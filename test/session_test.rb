@@ -12,8 +12,8 @@ class SessionTest < Minitest::Test
     SECRET = "s" * 40
     AT = Time.at(1_800_000_000)
 
-    # What ClimatControl's sessions were before sesam: the same bytes,
-    # so that nobody is signed out by the move.
+    # What the first application's sessions were before sesam: the same
+    # bytes, so that nobody is signed out by the move.
     ALICE = "YWxpY2U6MTgwMDAwMDAwMDAwMCAxODAwMDAzNjAw." \
             "HrX_ZjHQmBZBxUbcL_6wAgRcmgn4QIeFE4FLFz-P6Ag"
     ABC = "YWJjIDE4MDAwMDAzMDA.CMzL82a3VBCEGWu57rRzzMHB1X9YUNFfru9clJnYyqE"

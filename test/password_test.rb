@@ -8,7 +8,7 @@ class PasswordTest < Minitest::Test
     Password = Sesam::Password
     GIVEN = "a long enough password"
 
-    # What ClimatControl kept before sesam existed: a hash made there
+    # What sesam's first application kept before sesam: a hash made there
     # (salt sixteen 0x01 bytes) must still check here.
     KEPT = "scrypt$16384$8$1$AQEBAQEBAQEBAQEBAQEBAQ==$" \
            "fvgd++KWMrKEnSJmQQAPku9QVy8iYZLOAZQaTCU1a4s="

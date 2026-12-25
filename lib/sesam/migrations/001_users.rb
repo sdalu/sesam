@@ -6,7 +6,7 @@
 # digests; the LAN addresses they are known at; their passkeys, the
 # public half of each device's key pair. A user's keys, invitations,
 # addresses and passkeys go with them. Each table made only where
-# missing: a database that already holds them (ClimatControl's, made
+# missing: a database that already holds them (an application's, made
 # before sesam) keeps them as they are.
 Sequel.migration do
     up do

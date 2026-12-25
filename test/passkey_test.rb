@@ -46,11 +46,11 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
         end
     end
 
-    # ClimatControl's handles, derived as they were, so that its users'
-    # devices recognise them.
+    # The first application's handles, derived as they were, so that its
+    # users' devices recognise them: its name and handle are pinned here.
     def test_the_handle_is_derived_as_given
-        climat = Passkey.new(ORIGIN, name: "Climat", handle: "climat/")
-        options = climat.registration_for("alice", @keys)
+        first = Passkey.new(ORIGIN, name: "Climat", handle: "climat/")
+        options = first.registration_for("alice", @keys)
         assert_equal "2RaY7n5qQAN6DYkmTyP7KQo1ZkI_GGOOXmPGpcnEyXM",
                      options.user.id
         assert_equal "Climat", options.rp.name

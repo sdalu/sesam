@@ -41,7 +41,8 @@ class StampTest < Minitest::Test
 
     private
 
-    # Alice's passkey, written as ClimatControl sets Sequel.
+    # Alice's passkey, written by a host keeping UTC in the database and
+    # local time in the application.
     def written_keeping_utc
         db = Sequel.sqlite
         Sesam.migrate(db)

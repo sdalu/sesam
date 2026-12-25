@@ -12,10 +12,10 @@ class SettingsTest < Minitest::Test
     def settings(**) = Sesam::Settings.new(store: STORE, **)
 
     def test_the_names_follow_the_application
-        app = settings(app: "climat")
-        assert_equal 'Bearer realm="climat"', app.realm
-        assert_equal "X-Climat-Sign-In", app.sign_in_header
-        assert_equal "climat.internal", app.internal
+        app = settings(app: "shop")
+        assert_equal 'Bearer realm="shop"', app.realm
+        assert_equal "X-Shop-Sign-In", app.sign_in_header
+        assert_equal "shop.internal", app.internal
     end
 
     def test_networks_are_read_or_refused

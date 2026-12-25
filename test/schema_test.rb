@@ -22,7 +22,7 @@ class SchemaTest < Minitest::Test
                      db[:users].columns
     end
 
-    # ClimatControl's tables, made before sesam with columns of its own
+    # An application's tables, made before sesam with columns of its own
     # (a profile, then): kept as they are, rows included.
     def test_tables_made_before_are_kept
         db = made_before
@@ -62,7 +62,7 @@ class SchemaTest < Minitest::Test
                                            .dig(:public_key, :db_type)
     end
 
-    # ClimatControl's rows, its times read as the same moments in
+    # The application's rows, its times read as the same moments in
     # milliseconds where nothing is set; a moment not yet come stays
     # missing.
     def test_times_become_milliseconds
@@ -85,7 +85,7 @@ class SchemaTest < Minitest::Test
 
     def ms(time) = Sesam::Stamp.ms(time)
 
-    # Version 2 written as ClimatControl writes it, keeping UTC, and
+    # Version 2 written as an application keeping UTC writes it, and
     # migrated there; returned with nothing set.
     def migrated_from_utc_times
         Sequel.database_timezone = :utc
