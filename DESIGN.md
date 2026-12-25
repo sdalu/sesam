@@ -47,8 +47,9 @@ challenge spent (Spent, in memory as Throttle) until it would have
 lapsed. A synced passkey's counter stays at 0 and cannot tell a
 replay.
 
-The format is ClimatControl's, byte for byte (test/session_test.rb
-pins it), so that its sessions survive the move; the cookies' names
+The format is the one sesam's first application signed its sessions
+with before sesam, byte for byte (test/session_test.rb pins it), so
+that they survive the move; the cookies' names
 are parameters for the same reason.
 
 ## Tables of its own, migrated apart

@@ -12,11 +12,10 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
 
 - Releases are the owner's: never create or push a tag, nor move
   `VERSION`, unasked.
-- ClimatControl (~/Repos/ClimatControl, never edited from here: tell
-  the ClimatControl session) is the first user, and its stored
-  password hashes and live session cookies must keep checking: the
-  pinned values in test/password_test.rb and test/session_test.rb are
-  its, never to be regenerated to make a test pass.
+- The pinned values in test/password_test.rb and test/session_test.rb
+  are a deployed user's stored password hashes and live session
+  cookies, which must keep checking: never regenerated to make a test
+  pass.
 - Inside `module Sesam`, `Sinatra` is `Sesam::Sinatra`: Sinatra's own
   is `::Sinatra`. Sequel is written `::Sequel` there too, so that a
   `Sesam::Sequel` would never capture it; none is defined.
