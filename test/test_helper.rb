@@ -6,6 +6,7 @@ require "tmpdir"
 require "minitest/autorun"
 
 require "sesam"
+require "sesam/sequel"
 
 # The store the suite runs on, named by SESAM_STORE: `sequel` (the
 # default) for a migrated SQLite in memory, `json` for a JsonStore in a

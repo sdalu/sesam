@@ -44,7 +44,7 @@ class SchemaTest < Minitest::Test
         db = Sequel.sqlite
         Sesam.migrate(db)
         db[:sesam_schema].update(version: Sesam::Schema.latest + 1)
-        assert_raises(Sesam::Schema::TooNew) { Sesam.migrate(db) }
+        assert_raises(Sesam::TooNew) { Sesam.migrate(db) }
         assert db.table_exists?(:users)
     end
 

@@ -125,7 +125,8 @@ module Sesam
                 return store
             end
             raise Error, "store: a store, or a callable yielding one; a " \
-                         "Sequel database is given as SequelStore.new(db)"
+                         "Sequel database is given as SequelStore.new(db), " \
+                         "from sesam/sequel"
         end
 
         def passkey_of(passkey)

@@ -67,8 +67,9 @@ are optional.
   7239), as an address
 - `Sesam::Throttle`: failures counted per key over a window, in memory
 - `Sesam::SequelStore`, `Sesam::JsonStore`: where users and passkeys
-  are kept: the application's Sequel database, or a JSON file of
-  their own; either answers the same calls
+  are kept: the application's Sequel database (`require "sesam/sequel"`,
+  with the `sequel` gem, 5.100 or later), or a JSON file of their own;
+  either answers the same calls
 - `Sesam::Users`: users by name in a store: passwords, API
   keys, single-use invitations, the LAN addresses each is known at, the
   moment their sessions were ended
@@ -83,9 +84,9 @@ are optional.
 - `Sesam::Sinatra`: the gate's helpers and the sign-in routes
   (`require "sesam/sinatra"`, with the `sinatra` gem)
 
-Ruby ≥ 3.4; depends on `rack`, `base64` and `sequel`; passkeys also
-on `webauthn`, the routes on `sinatra`, which the application adds to
-its own Gemfile.
+Ruby ≥ 3.4; depends on `rack` and `base64`; a SequelStore also on
+`sequel` (5.100 or later), passkeys on `webauthn`, the routes on
+`sinatra`, which the application adds to its own Gemfile.
 
 ```ruby
 # Gemfile
@@ -176,6 +177,8 @@ throttle.clear!("try:alice@192.0.2.7")
 ## Users
 
 ```ruby
+require "sesam/sequel"       # SequelStore and Sesam.migrate
+
 db = Sequel.sqlite("app.db")
 Sesam.migrate(db)            # sesam's tables, before the application's
 store = Sesam::SequelStore.new(db)
@@ -220,12 +223,13 @@ newer than this sesam's. One process keeps one JsonStore per file:
 two on the same file, one used inside the other's transaction, wait
 for each other forever. Its limits are in the known shortfalls.
 
-On Sequel, `Sesam.migrate` keeps its own version (`sesam_schema`),
-apart from the application's migrations, and refuses a database newer
-than this sesam. Its tables are `users` (`name`, `password`, `sessions_since`,
-`created_at`), `user_keys`, `invites`, `user_addresses` and
-`passkeys`, each made only where missing. Anything else the
-application knows of a person (names, an email address) goes in a
+On Sequel (`require "sesam/sequel"`), `Sesam.migrate` keeps its own
+version (`sesam_schema`), apart from the application's migrations, and
+refuses a database newer than this sesam. Its tables are `users`
+(`name`, `password`, `sessions_since`, `created_at`), `user_keys`,
+`invites`, `user_addresses` and `passkeys`, each made only where
+missing. Anything else the application knows of a person (names, an
+email address) goes in a
 table of its own keyed by `user`, a foreign key to `users` cascading
 on delete, migrated after sesam's. A passkey's `public_key` is text
 where a String would be `varchar(255)` (MySQL), an RSA key being

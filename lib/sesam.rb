@@ -18,6 +18,10 @@ module Sesam
     # What sesam refuses, whatever the piece.
     class Error < StandardError; end
 
+    # A database or a document newer than this sesam: sesam is
+    # updated, the data never read as if older.
+    class TooNew < Error; end
+
     # What every store answers to.
     STORE = %i[all first count insert update delete transaction
                rollback! in_transaction?].freeze
@@ -27,13 +31,11 @@ module Sesam
     def self.store!(given)
         return given if STORE.all? { given.respond_to?(it) }
         raise Error, "not a store: a Sequel database is given as " \
-                     "Sesam::SequelStore.new(db)"
+                     "Sesam::SequelStore.new(db), from sesam/sequel"
     end
 end
 
 require "sesam/store"
-require "sesam/schema"
-require "sesam/sequel_store"
 require "sesam/json_store"
 require "sesam/users"
 require "sesam/passkeys"

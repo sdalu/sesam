@@ -33,9 +33,9 @@ module Sesam
                     raise Error, "#{path} is not a sesam document"
                 end
                 if doc[:sesam] > FORMAT
-                    raise Schema::TooNew, "#{path} is at format " \
-                                          "#{doc[:sesam]}, this sesam knows " \
-                                          "up to #{FORMAT}: update it"
+                    raise TooNew, "#{path} is at format " \
+                                  "#{doc[:sesam]}, this sesam knows " \
+                                  "up to #{FORMAT}: update it"
                 end
                 return if shaped?(doc)
                 raise Error, "#{path} is not a sesam document"

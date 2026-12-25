@@ -46,7 +46,7 @@ class JsonStoreFileTest < Minitest::Test
 
     def test_a_newer_document_raises_too_new
         File.write(@path, JSON.generate({ sesam: 2 }))
-        assert_raises(Sesam::Schema::TooNew) { @store.count(:users) }
+        assert_raises(Sesam::TooNew) { @store.count(:users) }
     end
 
     # Not a JSON object of the document's shape: refused, path named.

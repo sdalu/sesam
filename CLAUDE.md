@@ -18,6 +18,10 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
   pinned values in test/password_test.rb and test/session_test.rb are
   its, never to be regenerated to make a test pass.
 - Inside `module Sesam`, `Sinatra` is `Sesam::Sinatra`: Sinatra's own
-  is `::Sinatra`.
+  is `::Sinatra`. Sequel is written `::Sequel` there too, so that a
+  `Sesam::Sequel` would never capture it; none is defined.
+- Sequel is optional: `require "sesam"` must not load it (test/
+  sequel_test.rb); SequelStore and `Sesam.migrate` come with
+  `require "sesam/sequel"`.
 - base64 is no longer a default gem in Ruby 3.4: it is a dependency
   in the gemspec, or `require "base64"` fails under bundler.

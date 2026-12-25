@@ -9,13 +9,10 @@ module Sesam
     # first, its own tables (a profile keyed by the user) pointing at
     # sesam's.
     module Schema
-        Sequel.extension :migration
+        ::Sequel.extension :migration
 
         DIRECTORY = File.expand_path("migrations", __dir__)
         TABLE = :sesam_schema
-
-        # A database whose sesam tables are newer than this sesam.
-        class TooNew < Sesam::Error; end
 
         # The newest migration this sesam carries.
         def self.latest
@@ -37,10 +34,10 @@ module Sesam
         current = Schema.version(db)
         latest = Schema.latest
         if current > latest
-            raise Schema::TooNew, "sesam's tables are at #{current}, this " \
-                                  "sesam knows up to #{latest}: update it"
+            raise TooNew, "sesam's tables are at #{current}, this " \
+                          "sesam knows up to #{latest}: update it"
         end
-        Sequel::Migrator.run(db, Schema::DIRECTORY, target: latest,
-                                                    table: Schema::TABLE)
+        ::Sequel::Migrator.run(db, Schema::DIRECTORY, target: latest,
+                                                      table: Schema::TABLE)
     end
 end

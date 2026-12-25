@@ -119,6 +119,16 @@ with the old one; each transaction reads the document afresh under it,
 as another process may have written. The file holds password hashes
 and key digests, so it is made readable by its owner alone.
 
+## Sequel: an optional require
+
+`sesam/sequel` loads SequelStore and `Sesam.migrate`, and `sequel` is
+not in the gemspec: an application keeping its users in a JSON file
+runs no database and pulls none in. What both stores raise
+(`Sesam::TooNew`, `Sesam::Rollback`) lives with sesam, so the JSON
+side never names the Sequel side. Missing, the require says which gem
+to add; the floor (5.100) is stated in the README, since a gemspec
+no longer holds it.
+
 ## Passkeys: an optional require
 
 `sesam/passkey` is loaded on its own, and `webauthn` (with its CBOR
