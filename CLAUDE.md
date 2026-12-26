@@ -19,6 +19,8 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
 - Inside `module Sesam`, `Sinatra` is `Sesam::Sinatra`: Sinatra's own
   is `::Sinatra`. Sequel is written `::Sequel` there too, so that a
   `Sesam::Sequel` would never capture it; none is defined.
+- Inside `Sesam::Sinatra`, `Tokens` is `Sesam::Sinatra::Tokens` (the
+  routes and helpers): the core class is written `Sesam::Tokens` there.
 - Sequel is optional: `require "sesam"` must not load it (test/
   sequel_test.rb); SequelStore and `Sesam.migrate` come with
   `require "sesam/sequel"`.

@@ -2,7 +2,8 @@
 
 module Sesam
     module Sinatra
-        # Single-use tokens (Tokens) as the application uses them: a
+        # Single-use tokens (Sesam::Tokens: inside Sinatra, Tokens is
+        # this module) as the application uses them: a
         # one-shot link, which signs its user in once, and a token of
         # the application's own purpose (a new mail address confirmed by
         # a link mailed to it), which it spends in its own route. Only
@@ -18,7 +19,7 @@ module Sesam
         # gives a session marked "link" and by whom (Session::MARKED),
         # which changes no way in; the user is told (sesam_notify,
         # :link).
-        module Links
+        module Tokens
             def self.registered(app)
                 app.helpers Helpers
                 app.post("/session/link") { link_spend }
@@ -38,13 +39,13 @@ module Sesam
                 # A token for the application's `purpose` (a word:
                 # "email"), naming `name` and carrying `data` (the
                 # address to confirm), lasting `seconds` (at most
-                # Tokens::LONGEST, a day).
+                # Sesam::Tokens::LONGEST, a day).
                 def sesam_token(purpose, name, data: "", seconds: 3600)
                     tokens_given!.tokens.issue(own(purpose), user_named!(name),
                                                data:, seconds:)
                 end
 
-                # The token for `purpose` spent (Tokens::Token: name,
+                # The token for `purpose` spent (Sesam::Tokens::Token: name,
                 # issued, data), once; 404 link_closed for one used,
                 # lapsed, withdrawn or another purpose's.
                 def sesam_spend!(purpose, token)
@@ -53,20 +54,6 @@ module Sesam
                     spent = found && open?(found) &&
                             sesam.tokens.spend!("#{own(purpose)}:#{token}")
                     spent ? found : link_closed!
-                end
-
-                # The caller by their own proof (not the LAN, not a
-                # session given on their behalf), given at most `within`
-                # seconds ago (Settings#fresh_for unless said): what a
-                # grave change asks for (a new mail address, which can
-                # reset a password). 403 proof_required else; a key gives
-                # no moment, so it is never fresh.
-                def sesam_proof!(within: sesam.fresh_for)
-                    name = named!
-                    issued = @caller.issued
-                    fresh = issued && issued >= Stamp.ms(Time.now - within)
-                    sesam_refuse(403, :proof_required) unless fresh
-                    name
                 end
 
                 def link_spend
@@ -81,7 +68,7 @@ module Sesam
 
                 # An application's purpose, apart from sesam's own ("link").
                 def own(purpose)
-                    unless Tokens::PURPOSE.match?(purpose.to_s) &&
+                    unless Sesam::Tokens::PURPOSE.match?(purpose.to_s) &&
                            !purpose.to_s.include?(".")
                         raise ArgumentError, "purpose: a word, no dot"
                     end

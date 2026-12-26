@@ -15,7 +15,7 @@ require "sesam/sinatra/sessions"
 require "sesam/sinatra/passkeys"
 require "sesam/sinatra/invitations"
 require "sesam/sinatra/recovery"
-require "sesam/sinatra/links"
+require "sesam/sinatra/tokens"
 
 module Sesam
     # The sign-in routes and the gate's helpers, as a Sinatra extension:
@@ -48,7 +48,7 @@ module Sesam
             app.helpers(missing(app, Replies), missing(app, Hooks))
             app.helpers Gate, Refusing
             app.error(Refused) { refusal(env["sinatra.error"]) }
-            [Sessions, Passkeys, Invitations, Recovery, Links].each do |part|
+            [Sessions, Passkeys, Invitations, Recovery, Tokens].each do |part|
                 app.register part
             end
         end
