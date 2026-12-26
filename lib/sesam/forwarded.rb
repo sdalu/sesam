@@ -8,9 +8,12 @@ module Sesam
         module_function
 
         # The `for` of each hop, as an address: quotes, an IPv6's
-        # brackets and a port taken off. A hop without one, or naming
-        # no address ("unknown", an obfuscated name), is "": it stops
-        # a walk and admits nothing.
+        # brackets and a port taken off. A hop without one is "". One
+        # naming no address ("unknown", an obfuscated "_name") is kept
+        # as written: being no address, it stops a walk and admits
+        # nothing, and the failures of the callers behind it are counted
+        # under it, apart for each obfuscated name, which a proxy keeps
+        # for one client, together for every "unknown".
         def fors(header)
             header.to_s.split(",").map do |hop|
                 pair = hop.split(";").map(&:strip)

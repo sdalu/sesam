@@ -162,9 +162,12 @@ the walk starts at the right and stops here: what the client
 itself might have written lands further left, never reached.
 ```
 
-A hop naming no address (`unknown`, an obfuscated name) or none is
-`""`. Which hop to believe is the caller's: the rightmost not a proxy
-it trusts.
+A hop with no `for` is `""`; one naming no address (`unknown`, an
+obfuscated `_name`) is kept as written, which admits no one on the LAN.
+Which hop to believe is the caller's: the rightmost not a proxy it
+trusts. Failures are counted by that hop as it is written, so every
+client a proxy writes as `unknown` shares one count, while an
+obfuscated name, kept by the proxy for one client, has its own.
 
 ## Counting failures
 
