@@ -9,6 +9,10 @@ module Sesam
         # session or a key left somewhere is never enough to move the
         # account's way back in elsewhere.
         module Proofs
+            # Where a confirmation's proofs are read in its body.
+            CONFIRM_FIELDS = { "password" => "current",
+                               "passkey" => "passkey" }.freeze
+
             # The caller by their own proof (not the LAN, not a
             # session given on their behalf), given at most `within`
             # seconds ago (Settings#fresh_for unless said). 403
@@ -25,21 +29,25 @@ module Sesam
 
             # The caller's name, confirmed for a sensitive change (a new
             # mail address, which can reset a password) as a password
-            # change is, by what `given` (the request's body, a Hash)
-            # holds, read under sesam's own names. Its `current`, the
-            # caller's password, where #confirmation says "password"
-            # (403 confirmation_required, uncounted, where none is
-            # given; current_password_refused, counted as a sign-in's,
-            # for a wrong one); a proof of the last `within` seconds
-            # else (#sesam_proof!), `within` bounding nothing else. The
-            # LAN and a marked session are refused (#named!).
-            def sesam_confirm!(given, within: sesam.fresh_for)
+            # change is, by one of the proofs `by` names (#confirmation:
+            # what the application asks, sesam_confirm_by unless said),
+            # read from `given` (the request's body, a Hash) under sesam's
+            # names (CONFIRM_FIELDS). The first of those it holds is
+            # checked: a wrong password is current_password_refused,
+            # counted as a sign-in's; another wrong proof second_refused,
+            # counted as a second's. None held: a proof of the last
+            # `within` seconds where "fresh" is among them (#sesam_proof!,
+            # `within` bounding nothing else), else 403
+            # confirmation_required, saying by what, uncounted. The LAN
+            # and a marked session are refused (#named!), as is a caller
+            # nothing can confirm (proof_required).
+            def sesam_confirm!(given, by: nil, within: sesam.fresh_for)
                 unless given.is_a?(Hash)
                     raise TypeError, "sesam_confirm!: the request's body, " \
                                      "a Hash, not #{given.class}"
                 end
                 name = named!
-                sesam.with_users { confirmed!(it, name, given, within:) }
+                sesam.with_users { confirmed!(it, name, given, by:, within:) }
                 name
             end
 
@@ -59,19 +67,36 @@ module Sesam
             end
 
             # What confirming the caller takes, in `users` (their store):
-            # "password" (the current one given) for a user who has one
-            # where passwords are accepted; "fresh" (signed in within
-            # fresh_for, else again) for another's own session; nil
-            # where nothing can (the LAN, a marked session, a key with
-            # no password beside it, which gives no moment). A password
-            # no page offers (passwords off) is not asked for.
-            def confirmation(users)
-                return unless @caller&.verdict == :credential
-                return if @caller.marked?
-                if sesam.accept.include?("password") && users.password?(who)
-                    return "password"
-                end
-                "fresh" if @caller.issued
+            # the kinds any one of which does, in order, among what they
+            # can give (#confirm_usable), as `by` says or the application
+            # (sesam_confirm_by); [] where nothing can (the LAN, a marked
+            # session, a key with nothing beside it).
+            def confirmation(users, by = nil)
+                usable = confirm_usable(users)
+                asked = by || sesam_confirm_by(who, usable)
+                Array(asked).map(&:to_s) & usable
+            end
+
+            # What the caller can confirm by: their password where they
+            # have one and passwords are accepted (a password no page
+            # offers is not asked for); a proof offered (Settings#proofs)
+            # they can give; "fresh", a recent sign-in of their own, where
+            # their session gives a moment (a key gives none).
+            def confirm_usable(users)
+                return [] unless @caller&.verdict == :credential
+                return [] if @caller.marked?
+                kinds = password_usable?(users) ? ["password"] : []
+                kinds.concat(sesam.proofs.select { proof_usable?(it, who) })
+                kinds << "fresh" if @caller.issued
+                kinds
+            end
+
+            def password_usable?(users)
+                sesam.accept.include?("password") && users.password?(who)
+            end
+
+            def proof_usable?(kind, name)
+                kind != "passkey" || passkey_keys { it.of(name).any? }
             end
 
             # `name` confirmed (#sesam_confirm!), in the store of `users`
@@ -79,16 +104,48 @@ module Sesam
             # password to give, a fresh proof instead: a password set
             # gives the session again, newly stamped, and a stale one
             # held by someone else must not come out of it as a fresh
-            # proof. A password not given is no guess: it is not
-            # counted, so a page that forgot it spends no try.
-            def confirmed!(users, name, given, within: sesam.fresh_for)
-                return sesam_proof!(within:) unless
-                    confirmation(users) == "password"
+            # proof. A proof not given is no guess: it is not counted, so
+            # a page that forgot it spends no try.
+            def confirmed!(users, name, given, by: nil, within: sesam.fresh_for)
+                kinds = confirmation(users, by)
+                sesam_refuse(403, :proof_required) if kinds.empty?
+                kind = kinds.find { !given[CONFIRM_FIELDS[it]].nil? }
+                return confirmed_by!(users, name, kind, given) if kind
+                return sesam_proof!(within:) if kinds.include?("fresh")
+                field = kinds == ["password"] ? "current" : nil
+                sesam_refuse(403, :confirmation_required, field,
+                             by: kinds.join(" "))
+            end
+
+            # `name` confirmed by `kind`, as `given` holds it.
+            def confirmed_by!(users, name, kind, given)
+                return confirmed_by_password!(users, name, given) if
+                    kind == "password"
+                sesam_second_throttled!(name)
+                return sesam_second_forgotten!(name) if
+                    confirm_passkey?(name, given["passkey"])
+                sesam_second_failed!(name)
+            end
+
+            def confirmed_by_password!(users, name, given)
                 sign_in_throttled!(name)
                 current = current_given!(given)
                 return tries_forgotten!(name) if
                     users.password_match?(name, current)
                 sign_in_failed!(name, :current_password_refused)
+            end
+
+            # Whether `credential` is an assertion of a passkey of `name`'s,
+            # over the challenge their confirmation was given, the
+            # authenticator having verified its user: the device alone is
+            # what a browser left open already is.
+            def confirm_passkey?(name, credential)
+                return false unless credential.is_a?(Hash)
+                challenge = recalled!("confirm", name)
+                passkey_keys do |keys|
+                    passkey!.authenticate!(credential, challenge, keys,
+                                           user_verification: true)
+                end == name
             end
 
             # The password `given` holds, text; 403 confirmation_required

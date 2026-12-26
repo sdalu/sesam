@@ -111,6 +111,16 @@ module Sesam
                 first == "password" ? usable - ["code"] : []
             end
 
+            # What confirms a change of `name`'s (sesam_confirm! not
+            # told), among `usable` (what they can give, "fresh" a recent
+            # sign-in of their own): any one of those returned. By
+            # default what they can give but a mailed code, and a fresh
+            # sign-in only where nothing else.
+            def sesam_confirm_by(_name, usable)
+                proved = usable - %w[code fresh]
+                proved.empty? ? usable - ["code"] : proved
+            end
+
             # What GET /session and an invitation's check say of `name`
             # besides (nil for no user).
             def sesam_profile(_name) = {}

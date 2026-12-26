@@ -116,7 +116,7 @@ module Sesam
                 # The body, read once: a stream reads once.
                 def session_body = @session_body ||= parsed_body
 
-                def confirm_by = sesam.with_users { [confirmation(it)].compact }
+                def confirm_by = sesam.with_users { confirmation(it) }
 
                 def password_set?
                     return false unless @caller.verdict == :credential

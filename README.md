@@ -540,21 +540,28 @@ so a change of it is confirmed as a password change is, and a link
 mailed to the new address before it counts. sesam keeps no address
 and sends no mail; it gives the pieces:
 
-- `sesam_confirm!(body, within: seconds)`: the caller's name,
-  confirmed as a password change and a passkey's are, by what `body`
-  (the request's, a Hash: a `TypeError` else) holds under sesam's own
-  names. Where they have a password and passwords are accepted, its
-  `current`: 403 `confirmation_required` (field `current`, value `by`:
-  `password`) where none is given, never counted; 403
-  `current_password_refused` for a wrong one, counted as a failed
-  sign-in, by the same keys: five wrong ones lock that name's password
-  sign-in from that address, even to the right one, until the window
-  passes, and a right one before that clears the count. Elsewhere, a
-  proof of the last `within` seconds (`sesam_proof!`), `within`
-  bounding nothing else. The LAN is refused (403 `user_required`), as
-  is a marked session (403 `proof_required`), and a key with no
-  password beside it, which gives no moment. `GET /session` tells the
-  page what it takes, in `confirm`: `["password"]` (send `current`),
+- `sesam_confirm!(body, by: nil, within: seconds)`: the caller's
+  name, confirmed as a password change and a passkey's are, by any
+  one of the proofs `by` names (`sesam_confirm_by` unless told), among
+  those they can give: `password` (theirs, where passwords are
+  accepted), `passkey` (an assertion of theirs, where `proofs` offers
+  passkeys), `fresh` (their own sign-in within `within` seconds; a key
+  gives no moment). `body` is the request's (a Hash: a `TypeError`
+  else), read under sesam's names: `current` for the password,
+  `passkey` for the assertion (its options from `POST
+  /session/confirm/challenge`, the authenticator verifying its user).
+  The first named that `body` holds is checked. A wrong password is 403
+  `current_password_refused`, counted as a failed sign-in, by the same
+  keys: five wrong ones lock that name's password sign-in from that
+  address, even to the right one, until the window passes, and a right
+  one before that clears the count; a wrong assertion 403
+  `second_refused`, counted as a second proof is. None held: `fresh`
+  where named, else 403 `confirmation_required` (value `by`, the kinds
+  space-joined; field `current` where the password is the one), never
+  counted. The LAN is refused (403 `user_required`), as is a marked
+  session (403 `proof_required`), and a caller nothing can confirm.
+  `GET /session` tells the page what it takes, in `confirm`, in order:
+  `["password"]` (send `current`), `["password", "passkey"]` (either),
   `["fresh"]` (signed in within `fresh_for`, else sign in again), or
   `[]` (nothing can).
 - `sesam_proof!(within: seconds)`: the caller's name, by their own
@@ -733,6 +740,9 @@ registering sesam; sesam's own fills only what is missing:
   (`password`, `passkey`) asks besides, among `usable` (the proofs
   offered the user can give); `[]` signs in at once. By default, after
   a password, `usable` but a mailed code; after a passkey, nothing.
+- `sesam_confirm_by(name, usable)`: what confirms a change where
+  `sesam_confirm!` is not told, among `usable`; by default all but a
+  mailed code, and `fresh` only where nothing else.
 - `sesam_profile(name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
   `how`, `password`…) raises `Sesam::Error` rather than replace it.

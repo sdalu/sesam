@@ -18,6 +18,7 @@ module Sesam
                 app.post("/passkeys/challenge") { registration_options }
                 app.post("/passkeys") { passkey_add }
                 app.delete("/passkeys/:id") { passkey_remove }
+                app.post("/session/confirm/challenge") { confirm_challenge }
             end
 
             # A registration's ceremony, by whether the authenticator
@@ -46,6 +47,21 @@ module Sesam
                     sesam_refuse(403, :passkey_refused) unless name
                     tries_forgotten!(name)
                     sesam_signed_in_or_second!(name, "passkey")
+                end
+
+                # The options to confirm the caller (sesam_confirm!) with
+                # a passkey of their own, its user verified: offered
+                # their ids, a ceremony of theirs alone. 404 where a
+                # passkey is no proof here (Settings#proofs).
+                def confirm_challenge
+                    name = named!
+                    passkey_proof!
+                    ids = passkey_keys { it.of(name).map(&:id) }
+                    options = passkey!.authentication(
+                        allow: ids, user_verification: "required"
+                    )
+                    remember(options.challenge, "confirm", name)
+                    answer(options.as_json)
                 end
 
                 def passkeys_read
@@ -102,6 +118,11 @@ module Sesam
                 # feature not offered is a route that is not there.
                 def passkey!
                     sesam.passkey || sesam_refuse(404, :passkeys_off)
+                end
+
+                def passkey_proof!
+                    return passkey! if sesam.proofs.include?("passkey")
+                    sesam_refuse(404, :passkeys_off)
                 end
 
                 # The Passkey, where passkeys are a way in: kept only as
