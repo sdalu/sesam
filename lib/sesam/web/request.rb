@@ -145,6 +145,15 @@ module Sesam
                 part(LinkRoutes).token_spent!(purpose, token)
             end
 
+            # `name` told `kind` (sesam_notify) by the outbox's workers
+            # (Settings#outbox), once the change is kept and off the
+            # request's thread: a notice failing (a mail) fails no
+            # answer.
+            def notify(name, kind)
+                work = -> { hook(:sesam_notify, name, kind) }
+                settings.outbox.deliver(Outbox::Event.new(kind: :notify, work:))
+            end
+
             # A refusal sesam makes, the Message made here, checked
             # against MESSAGES, then handed to the application's refuse.
             def refuse(status, code, field = nil, **values)

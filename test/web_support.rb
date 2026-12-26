@@ -86,10 +86,11 @@ module WebSupport
     end
 
     # A call as a browser makes it, over https, from off the LAN unless
-    # said; the status.
+    # said; the status, once what it delivered to the outbox ran.
     def call(verb, path, body = nil, peer: WAN, **headers)
         send(verb, "https://#{HOST}#{path}", body && JSON.generate(body),
              from(peer, "CONTENT_TYPE" => "application/json", **headers))
+        app.settings.sesam&.outbox&.drain
         last_response.status
     end
 

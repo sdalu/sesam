@@ -26,14 +26,19 @@ module Sesam
                 @request = request
             end
 
-            Hooks.instance_methods(false).each do |name|
+            # Each hook but sesam_notify, the application's; that one is
+            # delivered after the answer (Request#notify).
+            HOOKS = Hooks.instance_methods(false) - %i[sesam_notify]
+            HOOKS.each do |name|
                 define_method(name) { |*args| @request.hook(name, *args) }
             end
-            private(*Hooks.instance_methods(false))
+            private(*HOOKS)
 
             private
 
             def sesam_request = @request
+
+            def sesam_notify(name, kind) = @request.notify(name, kind)
 
             def sesam = @request.settings
 

@@ -20,6 +20,10 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
   `Sesam::Passkey` and `Sesam::Totp` there.
 - Inside `module Sesam`, Sequel is written `::Sequel`, so that a
   `Sesam::Sequel` would never capture it; none is defined.
+- `require "sesam"` loads `Sesam::Web::Outbox` (Settings makes it),
+  and with it a `Sesam::Web` holding nothing else: what a test asks
+  of the web layer needs `require "sesam/web"`. A test reading what
+  `sesam_notify` was told drains the outbox first (WebSupport#call).
 - Sequel is optional: `require "sesam"` must not load it (test/
   sequel_test.rb); SequelStore and `Sesam.migrate` come with
   `require "sesam/sequel"`.

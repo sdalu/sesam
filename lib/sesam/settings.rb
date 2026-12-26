@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "sesam/settings/checks"
+require "sesam/web/outbox"
 
 module Sesam
     # What an application tells sesam, in one place: where its users are
@@ -11,7 +12,9 @@ module Sesam
     # Passkey it made, the Throttle counting failures, the names no user
     # may take (`reserved`), and the application's name (`app`), which
     # names the realm of a 401, its sign-in header, and the requests it
-    # makes to itself.
+    # makes to itself. It makes the application's `outbox`
+    # (Web::Outbox), which runs what follows an answer off the
+    # request's thread: one for each Settings, so one an application.
     class Settings
         include Checks
 
@@ -35,7 +38,7 @@ module Sesam
         attr_reader :accept, :mount, :session, :passkey, :throttle,
                     :reset_passkeys, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
-                    :proofs, :totp, :reset_second, :reset_keys
+                    :proofs, :totp, :reset_second, :reset_keys, :outbox
 
         # given: DEFAULTS' keys; another is refused. throttle: a
         # quarter of an hour's unless given. passkey: kept only where
@@ -49,6 +52,7 @@ module Sesam
             recovery!(set)
             fresh!(set)
             @access = Access.new(self)
+            @outbox = Web::Outbox.new
             freeze
         end
 

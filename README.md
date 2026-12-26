@@ -932,7 +932,15 @@ registering sesam; sesam's own fills only what is missing:
   open.
 - `sesam_notify(name, kind)`: after it, `:password` or `:passkey`
   set, `:passkey_removed`, `:totp` and `:totp_removed`, and `:link`
-  for a one-shot link spent; by default nothing.
+  for a one-shot link spent; by default nothing. Told once the change
+  is kept, off the request's thread, by the outbox
+  (`settings.sesam.outbox`, a `Sesam::Web::Outbox`: two workers, at
+  most 100 events waiting, one more dropped and said by its kind). A
+  failure there is said on the server's output by its class and an
+  id (`sesam: notify failed: IOError (id 9f2c41d07a6b3e85)`), and the
+  change, kept, is answered as made. `outbox.drain` waits for what
+  was delivered: a test reads what it was told after it, a server
+  shutting down calls it.
 - `sesam_second(name, first, usable)`: what a sign-in by `first`
   (`password`, `passkey`) asks besides, among `usable` (the proofs
   offered the user can give); `[]` signs in at once. By default, after
