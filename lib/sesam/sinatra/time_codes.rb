@@ -63,8 +63,10 @@ module Sesam
                 def totp_remove
                     name = sesam_confirm!(session_body)
                     sesam_totp!
-                    removed = sesam_totp_written(name) { it.remove(name) }
-                    sesam_refuse(404, :totp_none) unless removed.positive?
+                    sesam_totp_written(name) do |totps|
+                        removed = totps.remove(name)
+                        sesam_refuse(404, :totp_none) unless removed.positive?
+                    end
                     sesam_notify(name, :totp_removed)
                     answer({ enrolled: false })
                 end
@@ -138,13 +140,12 @@ module Sesam
                 end
 
                 # The block's change to `name`'s enrolment, told the
-                # application in its transaction.
+                # application in its transaction (Sessions'
+                # sesam_changed_in: 409 where it rolled it back).
                 def sesam_totp_written(name)
                     sesam.store do |store|
-                        store.transaction do
-                            result = yield sesam.totps_in(store)
-                            sesam_changed(name, store)
-                            result
+                        sesam_changed_in(store, name) do
+                            yield sesam.totps_in(store)
                         end
                     end
                 end

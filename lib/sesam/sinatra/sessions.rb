@@ -133,13 +133,26 @@ module Sesam
 
                 # The block's change to `name`'s way in, their sessions
                 # ended unless `sessions` is false, told the application, in
-                # one transaction.
+                # one transaction (#sesam_changed_in).
                 def reset!(store, users, name, sessions: true)
-                    store.transaction do
+                    sesam_changed_in(store, name) do
                         yield
                         users.end_sessions!(name) if sessions
-                        sesam_changed(name, store)
                     end
+                end
+
+                # The block's value, its change to `name`'s way in told the
+                # application (sesam_changed) in one transaction of
+                # `store`'s; 409 change_refused where the application rolled
+                # it back, so that nothing is said done that was not kept.
+                def sesam_changed_in(store, name)
+                    kept = store.transaction do
+                        result = yield
+                        sesam_changed(name, store)
+                        [result]
+                    end
+                    sesam_refuse(409, :change_refused) unless kept
+                    kept.first
                 end
 
                 # Set after the current one is checked; one refused is a

@@ -20,6 +20,7 @@ module Sesam
                         "just now: sign in again",
         confirmation_required: "this needs your %{by} to confirm it is you",
         cross_origin: "a write from another origin is refused",
+        change_refused: "the application refused this change",
         second_refused: "this second proof is refused",
         second_unavailable: "this sign-in needs a second proof none of " \
                             "yours can give: ask for an invitation",

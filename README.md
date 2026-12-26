@@ -771,7 +771,9 @@ registering sesam; sesam's own fills only what is missing:
   (one said to be nothing passes), 422 for one that is no object.
 - `sesam_changed(name, store)`: in the store's transaction where a
   user's way in changed; on a SequelStore, `store.db` writes in it
-  (an audit row); by default nothing.
+  (an audit row); by default nothing. A `store.rollback!` there
+  refuses the change (409 `change_refused`): nothing kept, no session
+  given, no `sesam_notify`.
 - `sesam_notify(name, kind)`: after it, `:password` or `:passkey`
   set, `:passkey_removed`, `:totp` and `:totp_removed`, and `:link`
   for a one-shot link spent; by default nothing.
