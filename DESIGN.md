@@ -242,6 +242,13 @@ on Android passes the resident-key requirement on to the phone only
 when credProps is asked for, and otherwise makes a passkey that
 registers but can never sign in.
 
+A passkey signing in alone requires its authenticator to verify its
+user (a PIN, a finger), asked as "required" and checked on the
+answer: a device merely touched proves who holds it, which is a
+second proof's worth, not a way in. A security key given as a second
+proof is checked for possession only, and registration only prefers
+verification, so a key without a PIN can still be kept for that.
+
 ## The gate in the core, the routes in Sinatra
 
 Who is calling (Access, Credential, Accept, Settings) needs a Rack env

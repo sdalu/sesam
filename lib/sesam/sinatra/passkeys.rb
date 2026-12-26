@@ -26,22 +26,28 @@ module Sesam
 
             # What the routes above call.
             module Helpers
+                # A passkey alone signs in only where its authenticator
+                # verifies its user (a PIN, a finger): a device merely
+                # touched proves who holds it, not who they are.
                 def sign_in_options
-                    options = passkey_sign_in!.authentication
+                    options = passkey_sign_in!.authentication(
+                        user_verification: "required"
+                    )
                     remember(options.challenge, "sign_in")
                     answer(options.as_json)
                 end
 
                 # The assertion: a user back means the signature verified,
-                # for a credential registered here, over the challenge set.
-                # Which of those failed is not said: it would tell a caller
-                # what to change.
+                # for a credential registered here, over the challenge set,
+                # its user verified. Which of those failed is not said: it
+                # would tell a caller what to change.
                 def sign_in
                     credential = ceremony
                     name = passkey_keys do |keys|
-                        passkey_sign_in!.authenticate!(credential,
-                                                       recalled!("sign_in"),
-                                                       keys, stored: true)
+                        passkey_sign_in!.authenticate!(
+                            credential, recalled!("sign_in"), keys,
+                            user_verification: true, stored: true
+                        )
                     end
                     sesam_refuse(403, :passkey_refused) unless name
                     tries_forgotten!(name)

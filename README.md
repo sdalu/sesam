@@ -703,7 +703,8 @@ one's other sessions only takes access away: a user is enough.
   `proof_required`), which may list the passkeys
 - `DELETE /session` (open): signs out
 - `POST /session/challenge`, `POST /session` (open): signs in by
-  passkey, two calls
+  passkey, two calls; the authenticator must verify its user (asked
+  `required`), or the answer is 403 `passkey_refused`
 - `GET /passkeys`, `POST /passkeys/challenge`, `POST /passkeys`,
   `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
   the challenge, removing one on the DELETE, each by its body's

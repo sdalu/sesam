@@ -88,7 +88,7 @@ class PasskeyRefusalsTest < Minitest::Test
         call(:post, "/session/challenge")
         ceremony = last_response.headers["set-cookie"][/sesam_ceremony=[^;]+/]
         [ceremony, @client.get(challenge: reply.dig("data", "challenge"),
-                               sign_count: 0)]
+                               sign_count: 0, user_verified: true)]
     end
 
     def register(client)

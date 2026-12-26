@@ -27,7 +27,8 @@ class DiscoverableTest < Minitest::Test
         client = security_key
         clear_cookies
         call(:post, "/session/challenge")
-        got = client.get(challenge: reply.dig("data", "challenge"))
+        got = client.get(challenge: reply.dig("data", "challenge"),
+                         user_verified: true)
         assert_equal 403, call(:post, "/session", { credential: got })
         assert_equal "passkey_refused", reply["code"]
     end

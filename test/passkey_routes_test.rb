@@ -1,11 +1,13 @@
 # frozen_string_literal: true
 
+require "passkey_answers"
 require "web_support"
 
 # The ceremonies as a browser goes through them: signed in by password,
 # a passkey registered, signed out, signed in again by the passkey
 # alone; with an invitation; and the doors that stay shut.
 class PasskeyRoutesTest < Minitest::Test
+    include PasskeyAnswers
     include WebSupport
 
     # A moment as an answer gives it: to the millisecond, its offset said.
@@ -63,8 +65,7 @@ class PasskeyRoutesTest < Minitest::Test
         signed_in_as_alice
         register
         call(:delete, "/session")
-        call(:post, "/session/challenge")
-        got = @client.get(challenge: reply.dig("data", "challenge"))
+        got = answered
         assert_equal 200, call(:post, "/session", { credential: got })
         assert_equal 422, call(:post, "/session", { credential: got })
         assert_equal "ceremony_expired", reply["code"]
@@ -136,8 +137,6 @@ class PasskeyRoutesTest < Minitest::Test
     end
 
     def sign_in(client = @client)
-        call(:post, "/session/challenge")
-        got = client.get(challenge: reply.dig("data", "challenge"))
-        call(:post, "/session", { credential: got })
+        call(:post, "/session", { credential: answered(client) })
     end
 end

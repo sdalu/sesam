@@ -101,7 +101,8 @@ class ThrottleCountingTest < Minitest::Test
 
     def passkey_sign_in(client)
         call(:post, "/session/challenge")
-        got = client.get(challenge: reply.dig("data", "challenge"))
+        got = client.get(challenge: reply.dig("data", "challenge"),
+                         user_verified: true)
         call(:post, "/session", { credential: got })
     end
 
