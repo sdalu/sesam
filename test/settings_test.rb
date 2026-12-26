@@ -11,6 +11,15 @@ class SettingsTest < Minitest::Test
 
     def settings(**) = Sesam::Settings.new(store: STORE, **)
 
+    # A name that would make no header, realm or env key is refused.
+    def test_an_application_name_is_one_header_word
+        ["", "my shop", "shop_2", "café", "2shop"].each do |bad|
+            assert_raises(Sesam::Settings::Error, bad) { settings(app: bad) }
+        end
+        assert_equal "X-My-shop-Sign-In",
+                     settings(app: "my-shop").sign_in_header
+    end
+
     def test_the_names_follow_the_application
         app = settings(app: "shop")
         assert_equal 'Bearer realm="shop"', app.realm

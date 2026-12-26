@@ -25,6 +25,9 @@ module Sesam
         # drop (both gone), drop_keep_sessions (the passkeys alone).
         RESETS = %w[keep drop drop_keep_sessions].freeze
 
+        # What an application's name may be (#app_of).
+        APP = /\A[a-z][a-z0-9-]*\z/i
+
         # ceremonies: the challenges spent (Spent), each until it would
         # have lapsed.
         attr_reader :accept, :mount, :session, :passkey, :throttle,
@@ -78,7 +81,7 @@ module Sesam
         def network!(set)
             @lan     = Networks.of(set[:lan], "lan")
             @proxies = Networks.of(set[:proxies], "proxies")
-            @app     = set[:app].to_s
+            @app     = app_of(set[:app])
             @reserved = set[:reserved].dup.freeze
         end
 
@@ -113,6 +116,16 @@ module Sesam
         end
 
         def accept_of(given) = given.is_a?(Accept) ? given : Accept.new(given)
+
+        # The application's name, which names a header, a realm and an
+        # env key: ASCII letters, digits and -, from a letter. An
+        # underscore would make a header some proxies drop.
+        def app_of(given)
+            name = given.to_s
+            return name if APP.match?(name)
+            raise Error, "app: ASCII letters, digits and -, from a " \
+                         "letter, not #{name.inspect}"
+        end
 
         # A store, as a callable yielding it, the same each time. A
         # database given bare is refused here, not at the first request
