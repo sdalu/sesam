@@ -412,8 +412,13 @@ user without one, and what the application asks `sesam_proof!` for.
 as a second factor after a sign-in or to confirm a change, where the
 application says: `passkey`, a passkey kept as a proof alone where
 `accept` does not list it, which then registers but signs no one in
-(`POST /session/challenge` is 404) and spends no invitation. A proof
-wants a session, and `passkey` a `passkey:`.
+(`POST /session/challenge` is 404) and spends no invitation; `totp`,
+an authenticator app, wanting `totp:` (a `Sesam::Totp.new(secret,
+issuer:)`, its secret 32 bytes or more kept as a session's is, and its
+own: the apps' secrets are sealed under it, and rotating a session's
+secret leaves them be). A proof wants a session. `reset_second`: what
+a spent invitation does to a user's app, `drop` (the default: a lost
+phone never locks its user out) or `keep`.
 
 A sign-in can ask a second proof after the first, where the
 application says (`sesam_second`, below): by default, after a
@@ -423,7 +428,8 @@ and no session: `second` the kinds any one of which completes it,
 `pending` a token lasting ten minutes (`Second::PENDING`), ended with
 the user's sessions. `POST /session/second/challenge` `{ pending }`
 answers a passkey's options, offering the user's own credentials;
-`POST /session/second` `{ pending, credential }` gives the session,
+`POST /session/second` `{ pending, credential }` (or `totp`, the
+app's code) gives the session,
 its `how` the pair (`password+passkey`), and spends the token. A body
 giving none of `second` is 403 `confirmation_required` (`by`: the
 kinds), not counted; a wrong one 403 `second_refused`, counted by name
@@ -545,10 +551,10 @@ and sends no mail; it gives the pieces:
   one of the proofs `by` names (`sesam_confirm_by` unless told), among
   those they can give: `password` (theirs, where passwords are
   accepted), `passkey` (an assertion of theirs, where `proofs` offers
-  passkeys), `fresh` (their own sign-in within `within` seconds; a key
+  passkeys), `totp` (their app's code), `fresh` (their own sign-in within `within` seconds; a key
   gives no moment). `body` is the request's (a Hash: a `TypeError`
   else), read under sesam's names: `current` for the password,
-  `passkey` for the assertion (its options from `POST
+  `totp` for the code, `passkey` for the assertion (its options from `POST
   /session/confirm/challenge`, the authenticator verifying its user).
   The first named that `body` holds is checked. A wrong password is 403
   `current_password_refused`, counted as a failed sign-in, by the same
@@ -629,6 +635,12 @@ one's other sessions only takes access away: a user is enough.
   `discoverable: false` in the challenge's body registers a security
   key (not stored by the authenticator, offered by its id: a second
   factor, not a way in alone); `GET /passkeys` lists `discoverable`
+- `GET /totp`: whether one's app is set up; `POST /totp/secret`
+  (confirmed): a new secret, `{ secret, uri, pending }`, shown once,
+  nothing kept; `POST /totp` `{ pending, totp }`: kept once its first
+  code is right (a wrong one leaves `pending` open; 409 `totp_enrolled`
+  for a second app); `DELETE /totp` (confirmed). A code serves once:
+  its step is spent, at a sign-in and a confirmation alike
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it
 - `POST /session/invite` (open): spends it on a password; other sessions
@@ -698,7 +710,7 @@ an address asks 20 times a window (429 after), a name is mailed 3
 times a window (silently after).
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
-`label`, `pending`). Failed sign-ins are counted by name and address (5) and by
+`label`, `pending`, `totp`). Failed sign-ins are counted by name and address (5) and by
 address (20), failed invitation lookups by address (20), an IPv6
 address counted by its /64, over the Throttle's window. Past them,
 429, saying in `Retry-After` and in `values.seconds` how long until
@@ -734,8 +746,8 @@ registering sesam; sesam's own fills only what is missing:
   user's way in changed; on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing.
 - `sesam_notify(name, kind)`: after it, `:password` or `:passkey`
-  set, `:passkey_removed`, and `:link` for a one-shot link spent; by
-  default nothing.
+  set, `:passkey_removed`, `:totp` and `:totp_removed`, and `:link`
+  for a one-shot link spent; by default nothing.
 - `sesam_second(name, first, usable)`: what a sign-in by `first`
   (`password`, `passkey`) asks besides, among `usable` (the proofs
   offered the user can give); `[]` signs in at once. By default, after

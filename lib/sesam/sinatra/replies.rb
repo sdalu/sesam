@@ -98,7 +98,7 @@ module Sesam
             def sesam_changed(_name, _store) = nil
 
             # After it: kind, :password or :passkey set for `name`, or
-            # :passkey_removed.
+            # :passkey_removed, :totp, :totp_removed.
             def sesam_notify(_name, _kind) = nil
 
             # What a sign-in of `name` by `first` (password, passkey)

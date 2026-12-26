@@ -104,6 +104,7 @@ module Sesam
                     lookup_throttled!
                     name = spent(&) || closed!
                     tries_forgotten_everywhere!(name)
+                    sesam_second_forgotten_everywhere!(name)
                     name
                 rescue Users::Error => e
                     refuse(422, e.said, "password")
@@ -123,6 +124,9 @@ module Sesam
                 def spend(store, users, user, &)
                     mode = sesam.reset_passkeys
                     sesam.passkeys_in(store).clear(user) unless mode == "keep"
+                    if sesam.reset_second == "drop"
+                        sesam.totps_in(store).remove(user)
+                    end
                     reset!(store, users, user,
                            sessions: mode != "drop_keep_sessions", &)
                 end

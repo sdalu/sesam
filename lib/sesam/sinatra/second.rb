@@ -12,6 +12,10 @@ module Sesam
             # How long a first proof waits for its second, in seconds.
             PENDING = 600
 
+            # Where a second proof is read in the body.
+            SECOND_FIELDS = { "passkey" => "credential",
+                              "totp" => "totp" }.freeze
+
             def self.registered(app)
                 app.helpers Helpers
                 app.post("/session/second/challenge") { second_challenge }
@@ -81,10 +85,7 @@ module Sesam
                 # offered (Settings#proofs), but the first again, and a
                 # passkey only where they have one.
                 def sesam_second_usable(name, first)
-                    (sesam.proofs - [first]).select do |kind|
-                        kind != "passkey" ||
-                            passkey_keys { it.of(name).any? }
-                    end
+                    (sesam.proofs - [first]).select { proof_usable?(it, name) }
                 end
 
                 # The pending sign-in the body names: its user, first
@@ -124,33 +125,23 @@ module Sesam
 
                 def pending_key(token) = "second:#{token}"
 
-                # The kind the body gives among `kinds`, checked: a
-                # passkey's assertion (credential). None given is said,
-                # not counted; a wrong one is counted.
+                # The first of `kinds` the body gives (SECOND_FIELDS),
+                # checked. None given is said, not counted; a wrong one
+                # is counted.
                 def sesam_second_proved!(name, kinds)
-                    if session_body["credential"]
-                        sesam_second_kind!(kinds, "passkey")
-                        return "passkey" if sesam_second_passkey?(name)
-                    else
-                        sesam_refuse(403, :confirmation_required, "pending",
-                                     by: kinds.join(" "))
-                    end
+                    kind = kinds.find { !session_body[SECOND_FIELDS[it]].nil? }
+                    sesam_second_kind!(kinds, kind)
+                    held = session_body[SECOND_FIELDS[kind]]
+                    return kind if proof_holds?(name, kind, held, "second")
                     sesam_second_failed!(name)
                 end
 
+                # 403 confirmation_required, saying `kinds` (what the
+                # pending sign-in takes), where `kind` is not among them.
                 def sesam_second_kind!(kinds, kind)
                     return if kinds.include?(kind)
                     sesam_refuse(403, :confirmation_required, "pending",
                                  by: kinds.join(" "))
-                end
-
-                # Whether the assertion is a passkey of `name`'s, over
-                # the challenge their second ceremony was given.
-                def sesam_second_passkey?(name)
-                    challenge = recalled!("second", name)
-                    passkey_keys do |keys|
-                        passkey!.authenticate!(ceremony, challenge, keys)
-                    end == name
                 end
             end
         end

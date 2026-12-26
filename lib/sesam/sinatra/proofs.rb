@@ -11,7 +11,8 @@ module Sesam
         module Proofs
             # Where a confirmation's proofs are read in its body.
             CONFIRM_FIELDS = { "password" => "current",
-                               "passkey" => "passkey" }.freeze
+                               "passkey" => "passkey",
+                               "totp" => "totp" }.freeze
 
             # The caller by their own proof (not the LAN, not a
             # session given on their behalf), given at most `within`
@@ -95,8 +96,25 @@ module Sesam
                 sesam.accept.include?("password") && users.password?(who)
             end
 
+            # Whether `name` can give `kind`, a proof offered: a
+            # passkey or an app they set up.
             def proof_usable?(kind, name)
-                kind != "passkey" || passkey_keys { it.of(name).any? }
+                case kind
+                when "passkey" then passkey_keys { it.of(name).any? }
+                when "totp" then !sesam_totps { it.of(name) }.nil?
+                else false
+                end
+            end
+
+            # Whether `value` proves `name` by `kind` (not a password),
+            # for `purpose`: second (a sign-in's, the device enough) or
+            # confirm (a passkey's user verified).
+            def proof_holds?(name, kind, value, purpose)
+                case kind
+                when "passkey" then passkey_holds?(name, value, purpose)
+                when "totp" then sesam_totp_holds?(name, value)
+                else false
+                end
             end
 
             # `name` confirmed (#sesam_confirm!), in the store of `users`
@@ -122,8 +140,9 @@ module Sesam
                 return confirmed_by_password!(users, name, given) if
                     kind == "password"
                 sesam_second_throttled!(name)
+                held = given[CONFIRM_FIELDS[kind]]
                 return sesam_second_forgotten!(name) if
-                    confirm_passkey?(name, given["passkey"])
+                    proof_holds?(name, kind, held, "confirm")
                 sesam_second_failed!(name)
             end
 
@@ -136,15 +155,17 @@ module Sesam
             end
 
             # Whether `credential` is an assertion of a passkey of `name`'s,
-            # over the challenge their confirmation was given, the
-            # authenticator having verified its user: the device alone is
-            # what a browser left open already is.
-            def confirm_passkey?(name, credential)
+            # over the challenge their `purpose` ceremony was given; for a
+            # confirmation, the authenticator having verified its user:
+            # the device alone is what a browser left open already is.
+            def passkey_holds?(name, credential, purpose)
                 return false unless credential.is_a?(Hash)
-                challenge = recalled!("confirm", name)
+                challenge = recalled!(purpose, name)
                 passkey_keys do |keys|
-                    passkey!.authenticate!(credential, challenge, keys,
-                                           user_verification: true)
+                    passkey!.authenticate!(
+                        credential, challenge, keys,
+                        user_verification: purpose == "confirm"
+                    )
                 end == name
             end
 

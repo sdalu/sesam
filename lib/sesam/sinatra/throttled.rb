@@ -86,6 +86,13 @@ module Sesam
 
             def second_name_key(name) = "second:#{name.downcase}"
 
+            # An invitation spent: the second's failures forgotten from
+            # every address, as a sign-in's are.
+            def sesam_second_forgotten_everywhere!(name)
+                sesam.throttle.clear_prefix!("second:#{name.downcase}@")
+                sesam.throttle.clear!(second_name_key(name))
+            end
+
             # A name that is no user's name is counted as one, so that
             # the body cannot make keys of any length; a name is counted
             # whatever its case, as it signs in.
