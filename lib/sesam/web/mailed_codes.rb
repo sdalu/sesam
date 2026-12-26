@@ -33,8 +33,9 @@ module Sesam
             module Helpers
                 # A code for the pending sign-in, sent: 202 `sent`.
                 def second_code
-                    name, _first, kinds = sesam_pending!
-                    sesam_second_kind!(kinds, "code")
+                    seconds = part(SecondRoutes)
+                    name, _first, kinds = seconds.pending!
+                    seconds.second_kind!(kinds, "code")
                     sesam_code_sent!(name, :sign_in)
                 end
 

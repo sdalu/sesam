@@ -5,7 +5,7 @@ module Sesam
         # Passkeys as a proof (Settings#proofs) besides a way in: an
         # assertion of the caller's own confirming a change
         # (sesam_confirm!), its user verified, or completing a sign-in
-        # as its second proof (Second), the device enough. Part of
+        # as its second proof (SecondRoutes), the device enough. Part of
         # PasskeyRoutes, whose passkeys and Passkey it reads.
         module PasskeyProof
             # The options to confirm the caller (sesam_confirm!) with

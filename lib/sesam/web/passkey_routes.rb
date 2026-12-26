@@ -51,7 +51,7 @@ module Sesam
                 end
                 sesam_request.refuse(403, :passkey_refused) unless name
                 limits.tries_forgotten!(name)
-                helper(:sesam_signed_in_or_second!, name, "passkey")
+                part(SecondRoutes).signed_in_or_second!(name, "passkey")
             end
 
             def passkeys_read

@@ -38,7 +38,7 @@ module Sesam
                 typed = sesam_request.body["name"].to_s
                 password_checked!(typed)
                 name = sesam.with_users { it.named(typed) }
-                helper(:sesam_signed_in_or_second!, name, "password")
+                part(SecondRoutes).signed_in_or_second!(name, "password")
             end
 
             # Its own password, the current one given when there is

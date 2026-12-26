@@ -4,7 +4,7 @@ module Sesam
     module Web
         # The proofs a user gives beside a password (Settings#proofs: a
         # passkey, an app, a mailed code), asked alike as a sign-in's
-        # second (Second) and at a confirmation (Proofs): whether one can
+        # second (SecondRoutes) and at a confirmation (Confirm): whether one can
         # be given, and whether a body proves it.
         module ProofKinds
             # Where a confirmation's proofs are read in its body.

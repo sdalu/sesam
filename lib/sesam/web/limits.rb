@@ -16,7 +16,7 @@ module Sesam
             BY_TRY = 5
             BY_PEER = 20
 
-            # Failures of a second proof (Second) a window: a name from
+            # Failures of a second proof (SecondRoutes) a window: a name from
             # one address, a name from anywhere. A name alone is counted
             # here, unlike a sign-in: only who holds the first proof can
             # raise it, and the password must not reset it.
