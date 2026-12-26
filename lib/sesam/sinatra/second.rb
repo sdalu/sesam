@@ -58,8 +58,10 @@ module Sesam
                 # The second proof given: the session, its pair said.
                 def second_given
                     name, first, kinds = sesam_pending!
-                    sesam_second_throttled!(name)
-                    kind = sesam_second_proved!(name, kinds)
+                    kind = second_counted(name) do
+                        sesam_second_proved(name, kinds)
+                    end
+                    sesam_refuse(403, :second_refused) unless kind
                     sesam_pending_spent!
                     sesam_second_forgotten!(name)
                     signed_in!(name, how: "#{first}+#{kind}")
@@ -127,15 +129,14 @@ module Sesam
                 def pending_key(token) = "second:#{token}"
 
                 # The first of `kinds` the body gives (SECOND_FIELDS),
-                # checked. None given is said, not counted; a wrong one
-                # is counted.
-                def sesam_second_proved!(name, kinds)
+                # where it holds; nil for a wrong one, counted. None given
+                # is said, not counted.
+                def sesam_second_proved(name, kinds)
                     kind = kinds.find { !session_body[SECOND_FIELDS[it]].nil? }
                     sesam_second_kind!(kinds, kind)
                     field = SECOND_FIELDS[kind]
-                    return kind if
+                    kind if
                         proof_holds?(name, kind, session_body, field, "second")
-                    sesam_second_failed!(name)
                 end
 
                 # 403 confirmation_required, saying `kinds` (what the

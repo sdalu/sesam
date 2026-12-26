@@ -363,6 +363,12 @@ the stale ones are swept when there are many, and the next sweep waits
 for twice the keys left, so that keys still counting cost each failure
 a few steps, not a walk of them all.
 
+A try is counted before it is checked, in the same step as the limit
+is looked at, and taken back once it held: checked first and counted
+after, tries sent at once would all pass the check before any was
+counted, and a guesser would get as many as it sends together. A
+refusal on the way (a proof not given) takes its count back too.
+
 A proof of who the caller is forgets their name's failures, so that
 the person who fumbled a password and then reset it is not refused
 with the new one. A password or a passkey forgets them from that

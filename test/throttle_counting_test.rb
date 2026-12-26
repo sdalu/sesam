@@ -83,6 +83,12 @@ class ThrottleCountingTest < Minitest::Test
         def retry_in(key, limit, now: Time.now)
             super(key, limit, now: now + @later.to_i)
         end
+
+        def attempt!(key, limit, now: Time.now)
+            super(key, limit, now: now + @later.to_i)
+        end
+
+        def release!(key, at) = super(key, at + @later.to_i)
     end
 
     private

@@ -87,8 +87,9 @@ module Sesam
                 # The open invitation the token is; a lookup that fails
                 # counted by address, and refused alike.
                 def invited!
-                    lookup_throttled!
-                    invite = sesam.with_users { it.invitation(token) }
+                    invite = lookup_counted do
+                        sesam.with_users { it.invitation(token) }
+                    end
                     invite || closed!
                 end
 
@@ -101,8 +102,7 @@ module Sesam
                 # forgotten once the spend is kept, not inside it: a
                 # transaction rolled back leaves the throttle as it was.
                 def redeemed(&)
-                    lookup_throttled!
-                    name = spent(&) || closed!
+                    name = lookup_counted { spent(&) } || closed!
                     tries_forgotten_everywhere!(name)
                     sesam_second_forgotten_everywhere!(name)
                     name
@@ -131,14 +131,13 @@ module Sesam
                            sessions: mode != "drop_keep_sessions", &)
                 end
 
-                def closed!
-                    sesam.throttle.failed!(lookup_key)
-                    sesam_refuse(404, :invitation_closed, "token")
-                end
+                def closed! = sesam_refuse(404, :invitation_closed, "token")
 
-                def lookup_throttled!
-                    wait = sesam.throttle.retry_in(lookup_key, BY_LOOKUP)
-                    too_many!(wait) if wait
+                # The block, a lookup by the body's token, counted by
+                # address (Throttled#sesam_counted): nil or false for none
+                # found, kept counted.
+                def lookup_counted(&)
+                    sesam_counted({ lookup_key => BY_LOOKUP }, &)
                 end
 
                 def lookup_key = "invite:#{sign_in_peer}"

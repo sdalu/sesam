@@ -49,16 +49,12 @@ module Sesam
                 # issued, data), once; 404 token_closed for one used,
                 # lapsed, withdrawn or another purpose's.
                 def sesam_spend!(purpose, token)
-                    lookup_throttled!
-                    found = sesam.session&.tokens&.redeem(own(purpose), token)
-                    spent = found && open?(found) &&
-                            sesam.tokens.spend!("#{own(purpose)}:#{token}")
-                    spent ? found : token_closed!
+                    found = lookup_counted { spendable(own(purpose), token) }
+                    found || token_closed!
                 end
 
                 def link_spend
-                    lookup_throttled!
-                    held = linked or token_closed!
+                    held = lookup_counted { linked } or token_closed!
                     signed_in!(held.name, how: "link", by: held.by)
                     sesam_notify(held.name, :link)
                     answer({ name: held.name })
@@ -93,6 +89,14 @@ module Sesam
                     end
                 end
 
+                # The token for `purpose` (the full one, "app.email"), if
+                # open and not spent before; spent from now on.
+                def spendable(purpose, token)
+                    found = sesam.session&.tokens&.redeem(purpose, token)
+                    found if found && open?(found) &&
+                             sesam.tokens.spend!("#{purpose}:#{token}")
+                end
+
                 # The link the body's token is, if open and not spent
                 # before; spent from now on.
                 def linked
@@ -100,10 +104,7 @@ module Sesam
                     held if open?(held) && sesam.tokens.spend!("link:#{token}")
                 end
 
-                def token_closed!
-                    sesam.throttle.failed!(lookup_key)
-                    sesam_refuse(404, :token_closed, "token")
-                end
+                def token_closed! = sesam_refuse(404, :token_closed, "token")
             end
         end
     end

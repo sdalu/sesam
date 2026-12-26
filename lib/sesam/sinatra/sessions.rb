@@ -78,11 +78,11 @@ module Sesam
                 # `name`'s password, as the body gives it, or 403, counted;
                 # their failures forgotten once it matches.
                 def password_checked!(name)
-                    sign_in_throttled!(name)
                     given = session_body["password"]
-                    unless sesam.with_users { it.password_match?(name, given) }
-                        sign_in_failed!(name, :sign_in_refused)
+                    matched = sign_in_counted(name) do
+                        sesam.with_users { it.password_match?(name, given) }
                     end
+                    sesam_refuse(403, :sign_in_refused) unless matched
                     tries_forgotten!(name)
                 end
 

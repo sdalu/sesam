@@ -201,7 +201,17 @@ throttle.failed!("try:alice@192.0.2.7")
 throttle.blocked?("try:alice@192.0.2.7", 5)  # => false until 5
 throttle.clear!("try:alice@192.0.2.7")
 throttle.clear_prefix!("try:alice@")         # alice, from everywhere
+
+now = Time.now
+throttle.attempt!("try:alice@192.0.2.7", 5, now:)  # nil: counted
+throttle.release!("try:alice@192.0.2.7", now)      # it held: taken back
 ```
+
+`attempt!` counts a try before it is checked, in one step under the
+throttle's lock, and answers the seconds to wait instead where the key
+is at its limit, counting nothing: tries made at once are let through
+the limit at most. sesam's routes count each try so, and take it back
+once it held.
 
 ## Users
 

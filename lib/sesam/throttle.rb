@@ -38,17 +38,35 @@ module Sesam
         # window); nil when it is not blocked. Refused tries are not
         # failures, so waiting that long is enough for one more try.
         def retry_in(key, limit, now: Time.now)
-            @lock.synchronize do
-                kept = recent(key, now)
-                next if kept.size < limit
-                (kept[kept.size - limit] + @window - now).floor + 1
-            end
+            @lock.synchronize { wait(recent(key, now), limit, now) }
         end
 
         def failed!(key, now: Time.now)
+            @lock.synchronize { record(key, now) }
+        end
+
+        # A try counted before it is checked, in one step: the seconds
+        # to wait (as #retry_in says them) where `key` is at `limit`
+        # already, nothing counted; else `now` counted as a failure, and
+        # nil. Tries at once are then let through `limit` at most, where
+        # a check and a count apart would let them all pass the check
+        # first. A try proved right takes its moment back (#release!).
+        def attempt!(key, limit, now: Time.now)
             @lock.synchronize do
-                sweep(now) if @hits.size >= @sweep
-                @hits[key] = recent(key, now) << now
+                waited = wait(recent(key, now), limit, now)
+                record(key, now) unless waited
+                waited
+            end
+        end
+
+        # The one failure counted at `at` for `key` taken back: the try
+        # #attempt! counted proved right.
+        def release!(key, at)
+            @lock.synchronize do
+                kept = @hits[key] or next
+                index = kept.index(at)
+                kept.delete_at(index) if index
+                @hits.delete(key) if kept.empty?
             end
         end
 
@@ -66,6 +84,16 @@ module Sesam
         def size = @lock.synchronize { @hits.size }
 
         private
+
+        def wait(kept, limit, now)
+            return if kept.size < limit
+            (kept[kept.size - limit] + @window - now).floor + 1
+        end
+
+        def record(key, now)
+            sweep(now) if @hits.size >= @sweep
+            @hits[key] = recent(key, now) << now
+        end
 
         # The key's failures in the window; the key forgotten when
         # none is left.

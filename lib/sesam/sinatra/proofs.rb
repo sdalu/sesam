@@ -145,19 +145,20 @@ module Sesam
             def confirmed_by!(users, name, kind, given)
                 return confirmed_by_password!(users, name, given) if
                     kind == "password"
-                sesam_second_throttled!(name)
                 field = CONFIRM_FIELDS[kind]
-                return sesam_second_forgotten!(name) if
+                held = second_counted(name, by_name: false) do
                     proof_holds?(name, kind, given, field, "confirm")
-                sesam_second_failed!(name, by_name: false)
+                end
+                return sesam_second_forgotten!(name) if held
+                sesam_refuse(403, :second_refused)
             end
 
             def confirmed_by_password!(users, name, given)
-                sign_in_throttled!(name)
-                current = current_given!(given)
-                return tries_forgotten!(name) if
-                    users.password_match?(name, current)
-                sign_in_failed!(name, :current_password_refused)
+                matched = sign_in_counted(name) do
+                    users.password_match?(name, current_given!(given))
+                end
+                return tries_forgotten!(name) if matched
+                sesam_refuse(403, :current_password_refused)
             end
 
             # The password `given` holds, text; 403 confirmation_required

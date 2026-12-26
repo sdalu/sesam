@@ -68,9 +68,8 @@ module Sesam
                 # none of the owner's confirmations' codes.
                 def sesam_code_sends!(name, why)
                     key = "send:#{why}:#{name.downcase}"
-                    wait = sesam.throttle.retry_in(key, SENDS)
+                    wait = sesam.throttle.attempt!(key, SENDS)
                     too_many!(wait) if wait
-                    sesam.throttle.failed!(key)
                 end
 
                 def sesam_code_token(name, why, code)

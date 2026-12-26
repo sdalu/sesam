@@ -7,7 +7,9 @@ module Sesam
         # would let anyone knowing it keep its owner out from elsewhere.
         # Behind trusted proxies the address is the client they
         # forwarded (Access#client); an IPv6 address is counted by its
-        # /64, which one subscriber holds whole.
+        # /64, which one subscriber holds whole. A try is counted before
+        # it is checked (#sesam_counted), so that tries at once are let
+        # through the limit at most, and taken back once it held.
         module Throttled
             # Failures a window: a name from one address, any name from
             # one address.
@@ -21,13 +23,31 @@ module Sesam
             SECOND_BY_TRY = 5
             SECOND_BY_NAME = 5
 
-            # 429 while the name from here, or anything from here, is
-            # past its limit: the longer wait of the two.
-            def sign_in_throttled!(name)
-                throttle = sesam.throttle
-                waits = [throttle.retry_in(try_key(name), BY_TRY),
-                         throttle.retry_in(peer_key, BY_PEER)].compact
-                too_many!(waits.max) unless waits.empty?
+            # The block, a check of `name`'s password, counted as a
+            # sign-in by name and address and by address (#sesam_counted),
+            # and by `also` besides (key => limit).
+            def sign_in_counted(name, also = {}, &)
+                counted = { try_key(name) => BY_TRY, peer_key => BY_PEER }
+                sesam_counted(counted.merge(also), &)
+            end
+
+            # The block, a check, run with each of `counted` (key =>
+            # limit) counted first as a failure (Throttle#attempt!) and
+            # each of `checked` only looked at: 429 for the longest wait
+            # where any is at its limit, what was counted on the others
+            # taken back. Its value, whether the check held: false or
+            # nil, a failure, kept counted; anything else, or a refusal
+            # on the way (a proof not given), and the counts are taken
+            # back (Throttle#release!), as if never made.
+            def sesam_counted(counted, checked = {})
+                now = Time.now
+                keys = sesam_attempted!(counted, checked, now)
+                failed = false
+                held = yield
+                failed = !held
+                held
+            ensure
+                sesam_released(keys, now) unless failed
             end
 
             # 429, and when to try again: the seconds until the caller
@@ -35,12 +55,6 @@ module Sesam
             def too_many!(seconds)
                 headers("Retry-After" => seconds.to_s)
                 sesam_refuse(429, :too_many_tries, seconds:)
-            end
-
-            def sign_in_failed!(name, code)
-                sesam.throttle.failed!(try_key(name))
-                sesam.throttle.failed!(peer_key)
-                sesam_refuse(403, code)
             end
 
             # Proof that the caller is `name` (their password, current or
@@ -57,28 +71,19 @@ module Sesam
                 sesam.throttle.clear_prefix!("try:#{name.downcase}@")
             end
 
-            # 429 while `name`'s second proofs from here, from
-            # anywhere, or anything from here, are past their limit.
-            def sesam_second_throttled!(name)
-                throttle = sesam.throttle
-                waits = [
-                    throttle.retry_in(second_key(name), SECOND_BY_TRY),
-                    throttle.retry_in(second_name_key(name), SECOND_BY_NAME),
-                    throttle.retry_in(peer_key, BY_PEER)
-                ].compact
-                too_many!(waits.max) unless waits.empty?
-            end
-
-            # A wrong second proof counted: by name and address, by
-            # address, and by name alone where only who holds the first
-            # proof reached it (`by_name`: a sign-in's second, not a
+            # The block, a check of a second proof of `name`'s, counted
+            # (#sesam_counted) by name and address, by address, by `also`
+            # besides, and by name alone where only who holds the first
+            # proof reaches it (`by_name`: a sign-in's second, not a
             # confirmation, which any session or key reaches, and where a
-            # name alone would let them lock its owner out).
-            def sesam_second_failed!(name, by_name: true)
-                keys = [second_key(name), peer_key]
-                keys << second_name_key(name) if by_name
-                keys.each { sesam.throttle.failed!(it) }
-                sesam_refuse(403, :second_refused)
+            # name alone would let them lock its owner out); the name
+            # alone is looked at in either case.
+            def second_counted(name, by_name: true, also: {}, &)
+                counted = { second_key(name) => SECOND_BY_TRY,
+                            peer_key => BY_PEER }.merge(also)
+                named = { second_name_key(name) => SECOND_BY_NAME }
+                return sesam_counted(counted.merge(named), &) if by_name
+                sesam_counted(counted, named, &)
             end
 
             # Both proofs given: the second's failures forgotten,
@@ -108,6 +113,32 @@ module Sesam
             end
 
             def peer_key = "peer:#{sign_in_peer}"
+
+            private
+
+            # Each of `counted` counted at `now`, each of `checked` looked
+            # at: the keys counted, or 429 for the longest wait, those
+            # taken back.
+            def sesam_attempted!(counted, checked, now)
+                waits = counted.to_h do |key, limit|
+                    [key, sesam.throttle.attempt!(key, limit, now:)]
+                end
+                keys = waits.filter_map { |key, wait| key unless wait }
+                longest = (waits.values + sesam_waits(checked, now)).compact.max
+                return keys unless longest
+                sesam_released(keys, now)
+                too_many!(longest)
+            end
+
+            def sesam_waits(checked, now)
+                checked.map do |key, limit|
+                    sesam.throttle.retry_in(key, limit, now:)
+                end
+            end
+
+            def sesam_released(keys, now)
+                keys&.each { sesam.throttle.release!(it, now) }
+            end
 
             # The client counted: behind a trusted proxy, the one it
             # forwarded (Access#client); over IPv6, its /64
