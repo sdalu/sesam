@@ -71,14 +71,9 @@ module Sesam
 
         # The name `name` is kept as, whatever its case, or nil: a name
         # is one person's whatever case it is typed in (#add refuses two
-        # that differ by case alone). Read from the row, never `name`
-        # itself: a database comparing without case finds "alice" for
-        # "ALICE".
-        def named(name)
-            text = name.to_s
-            get(:users, :name, name: text) ||
-                @store.all(:users).map { it[:name] }.find { it.casecmp?(text) }
-        end
+        # that differ by case alone), found by the key of the name in
+        # lower case. Read from the row, never `name` itself.
+        def named(name) = get(:users, :name, name_key: name.to_s.downcase)
 
         def names = @store.all(:users, order: [:name]).map { it[:name] }
 
@@ -87,13 +82,14 @@ module Sesam
         # A name is refused when it differs from a user's by case alone:
         # two such would be told apart by nobody reading an audit, and a
         # database comparing without case would take one for the other.
+        # Refused by the store's key on name_key (a Conflict), not by a
+        # read before the insert, which two adding at once both pass.
         def add(name, now: Time.now)
             name = Users.name!(name, reserved: @reserved)
-            @store.transaction do
-                free!(name)
-                @store.insert(:users, fresh(name, now))
-            end
+            @store.insert(:users, fresh(name, now))
             name
+        rescue Conflict
+            raise Error.new(:user_exists, name: taken(name))
         end
 
         # The user gone, and with them their keys, invitations, passkeys
@@ -171,13 +167,11 @@ module Sesam
                     addresses: addresses_of(name))
         end
 
-        # No user's name is `name` whatever its case; checked in the
-        # transaction that adds it, so of two adding it at once one is
-        # refused (a store need not hold a key on the name).
-        def free!(name)
-            taken = @store.all(:users).map { it[:name] }
-                          .find { it.downcase == name.downcase }
-            raise Error.new(:user_exists, name: taken) if taken
+        # The spelling kept of the name `name` met, `name` itself inside
+        # a transaction, which the refused insert may have left aborted
+        # (PostgreSQL): no read there.
+        def taken(name)
+            (@store.in_transaction? ? nil : named(name)) || name
         end
 
         # `name` as the String it is kept as, its case too; Error for no
