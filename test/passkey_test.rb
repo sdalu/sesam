@@ -92,6 +92,15 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
         assert_equal "ab#{heavy * 2}", Passkey.label("ab#{heavy * 3}")
     end
 
+    # A flag of England or Scotland is a black flag and tag characters,
+    # which are invisible marks (Cf) of their own: kept whole at the end
+    # of a label, as one grapheme.
+    def test_a_flag_at_the_end_is_kept_whole
+        england = "\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}" \
+                  "\u{E006E}\u{E0067}\u{E007F}"
+        assert_equal "home #{england}", Passkey.label("home #{england} ")
+    end
+
     # Cut at whole graphemes: a family emoji, joined by U+200D, and an
     # accent combined are each one.
     def test_a_label_is_cut_at_whole_graphemes

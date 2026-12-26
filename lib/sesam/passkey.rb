@@ -41,6 +41,8 @@ module Sesam
         # up (a grapheme may be many): what a varchar(255) holds.
         LABEL = 60
         LABEL_CODES = 255
+        # A grapheme that shows nothing.
+        BLANK = /\A[\p{Space}\p{Cf}]+\z/
 
         # What an answer the gem cannot read raises.
         UNREADABLE = [ArgumentError, TypeError, NoMethodError, KeyError,
@@ -136,13 +138,23 @@ module Sesam
         # Cut at LABEL graphemes and LABEL_CODES code points, never
         # inside a grapheme.
         def self.label(given)
-            text = given.to_s.gsub(/[[:cntrl:]]/, "")
-                        .gsub(/\A[\p{Space}\p{Cf}]+|[\p{Space}\p{Cf}]+\z/, "")
-            return nil if text.empty?
             kept = 0
-            text.each_grapheme_cluster.first(LABEL).take_while do |grapheme|
+            label = trimmed(given).first(LABEL).take_while do |grapheme|
                 (kept += grapheme.length) <= LABEL_CODES
             end.join
+            label.empty? ? nil : label
+        end
+
+        # `given`'s graphemes, control characters out, and those that
+        # are blank (spaces, invisible marks alone) gone at either end:
+        # judged by grapheme, so the tags that make a flag, invisible on
+        # their own, stay with it.
+        def self.trimmed(given)
+            graphemes = given.to_s.gsub(/[[:cntrl:]]/, "")
+                             .each_grapheme_cluster.to_a
+            graphemes.shift while graphemes.first&.match?(BLANK)
+            graphemes.pop while graphemes.last&.match?(BLANK)
+            graphemes
         end
 
         private
