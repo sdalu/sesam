@@ -57,7 +57,7 @@ class PasskeyConfirmTest < Minitest::Test
     def test_a_sign_in_s_ceremony_registers_nothing
         jar_held("bruno", ago: 0)
         assert_equal 422, add_with_a_sign_in_challenge({})
-        assert_equal "ceremony_expired", reply["code"]
+        assert_equal "ceremony_closed", reply["code"]
     end
 
     def test_the_ceremony_is_the_caller_s_own
@@ -67,7 +67,7 @@ class PasskeyConfirmTest < Minitest::Test
         made = @client.create(challenge: reply.dig("data", "challenge"))
         jar_held("bruno", ago: 0, keep: true)
         assert_equal 422, call(:post, "/passkeys", { credential: made })
-        assert_equal "ceremony_expired", reply["code"]
+        assert_equal "ceremony_closed", reply["code"]
     end
 
     # Removing is confirmed too, and told.

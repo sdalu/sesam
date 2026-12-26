@@ -31,7 +31,7 @@ class CeremonyCookieTest < Minitest::Test
         users.end_sessions!("alice")
         assert_equal 422, call(:post, "/passkeys", { credential: made },
                                "HTTP_COOKIE" => both_cookies)
-        assert_equal "ceremony_expired", reply["code"]
+        assert_equal "ceremony_closed", reply["code"]
         assert_empty @store.all(:passkeys), "a ceremony outlived its sessions"
     end
 

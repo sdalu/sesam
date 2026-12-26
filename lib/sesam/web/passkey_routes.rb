@@ -107,7 +107,7 @@ module Sesam
             # 404 where passkeys are not offered: to a caller, a
             # feature not offered is a route that is not there.
             def passkey!
-                sesam.passkey || sesam_request.refuse(404, :passkeys_off)
+                sesam.passkey || sesam_request.refuse(404, :passkey_off)
             end
 
             # The Passkey, where passkeys are a way in: kept only as
@@ -115,7 +115,7 @@ module Sesam
             # spend an invitation.
             def passkey_sign_in!
                 return passkey! if sesam.accept.include?("passkey")
-                sesam_request.refuse(404, :passkeys_off)
+                sesam_request.refuse(404, :passkey_off)
             end
 
             private

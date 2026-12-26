@@ -17,7 +17,7 @@ class PasskeyProofTest < Minitest::Test
         signed_in_as_alice
         assert_equal 201, register
         assert_equal 404, call(:post, "/session/challenge")
-        assert_equal "passkeys_off", reply["code"]
+        assert_equal "passkey_off", reply["code"]
         assert_equal 404, call(:post, "/session", { credential: {} })
     end
 

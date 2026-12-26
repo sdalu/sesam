@@ -48,11 +48,11 @@ module Sesam
                 response.set_cookie(session.ceremony,
                                     session.forget(sesam.mount))
                 in_store(store) { spent(token, kinds, name.to_s, it) } ||
-                    ceremony_expired!
+                    ceremony_closed!
             end
 
-            def ceremony_expired!
-                sesam_request.refuse(422, :ceremony_expired)
+            def ceremony_closed!
+                sesam_request.refuse(422, :ceremony_closed)
             end
 
             private

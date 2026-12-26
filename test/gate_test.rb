@@ -87,7 +87,7 @@ class GateTest < Minitest::Test
         @given = { accept: %w[key passkey] }
         users.password!("alice", PASSWORD)
         assert_equal 404, sign_in(PASSWORD)
-        assert_equal "passwords_off", reply["code"]
+        assert_equal "password_off", reply["code"]
         assert_equal "passwords are not offered here", reply["error"]
     end
 

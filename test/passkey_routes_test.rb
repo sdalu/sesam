@@ -68,7 +68,7 @@ class PasskeyRoutesTest < Minitest::Test
         got = answered
         assert_equal 200, call(:post, "/session", { credential: got })
         assert_equal 422, call(:post, "/session", { credential: got })
-        assert_equal "ceremony_expired", reply["code"]
+        assert_equal "ceremony_closed", reply["code"]
     end
 
     def test_an_answer_not_verifying_is_refused
@@ -82,7 +82,7 @@ class PasskeyRoutesTest < Minitest::Test
     def test_passkeys_not_accepted_no_routes
         @given = { accept: %w[key password], passkey: nil }
         assert_equal 404, call(:post, "/session/challenge")
-        assert_equal "passkeys_off", reply["code"]
+        assert_equal "passkey_off", reply["code"]
         call(:get, "/session", peer: LAN)
         assert_equal [nil, %w[password]],
                      reply["data"].values_at("origin", "sign_in")

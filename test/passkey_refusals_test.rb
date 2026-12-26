@@ -25,7 +25,7 @@ class PasskeyRefusalsTest < Minitest::Test
         clear_cookies
         assert_equal 422, call(:post, "/session/invite/passkey",
                                { token:, credential: made })
-        assert_equal "ceremony_expired", reply["code"]
+        assert_equal "ceremony_closed", reply["code"]
         refute_nil users.invitation(token)
         assert_empty @told
     end
@@ -35,7 +35,7 @@ class PasskeyRefusalsTest < Minitest::Test
         token = users.invite("alice")
         assert_equal 404, call(:post, "/session/invite/passkey",
                                { token:, credential: { "id" => "x" } })
-        assert_equal "passkeys_off", reply["code"]
+        assert_equal "passkey_off", reply["code"]
         refute_nil users.invitation(token)
     end
 
@@ -48,7 +48,7 @@ class PasskeyRefusalsTest < Minitest::Test
         clear_cookies
         assert_equal 422, call(:post, "/session", { credential: got },
                                "HTTP_COOKIE" => ceremony)
-        assert_equal "ceremony_expired", reply["code"]
+        assert_equal "ceremony_closed", reply["code"]
     end
 
     # bruno's authenticator offers alice's credential id: refused, and

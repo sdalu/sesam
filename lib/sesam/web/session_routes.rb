@@ -75,7 +75,7 @@ module Sesam
             # 404 where passwords are not accepted.
             def passwords!
                 return if sesam.accept.include?("password")
-                sesam_request.refuse(404, :passwords_off)
+                sesam_request.refuse(404, :password_off)
             end
 
             # The password the body gives, text; 422 else.
