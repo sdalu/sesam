@@ -50,7 +50,8 @@ class AccessTest < Minitest::Test
     end
 
     def test_a_key_is_not_read_where_keys_are_not_accepted
-        refused = access(accept: %w[password]).caller_for(bearer(WAN, ALICE))
+        refused = access(accept: %w[password], passkey: nil)
+                  .caller_for(bearer(WAN, ALICE))
         assert_predicate refused, :refused?
     end
 

@@ -5,8 +5,8 @@ module Sesam
     # second factor after a sign-in, or to confirm a change, where the
     # application says (Sinatra::Hooks); and what each wants, checked
     # once: a Passkey for passkeys, a Totp for an authenticator app,
-    # and a session for any, since each ends in one. A Passkey is kept
-    # where passkeys sign in (`accept`) or prove.
+    # and a session for any, since each ends in one. A Passkey is given
+    # only where passkeys sign in (`accept`) or prove.
     class Factors
         PROOFS = %w[passkey totp code].freeze
 
@@ -50,15 +50,24 @@ module Sesam
             refuse("proofs: totp, and no totp given (a Sesam::Totp)")
         end
 
+        # The Passkey, wanted where passkeys sign in or prove.
         def passkey_of(passkey)
-            wanted = @accept.include?("passkey") || @proofs.include?("passkey")
             if @proofs.include?("passkey") && !passkey
                 refuse("proofs: passkey, and no passkey given")
             end
-            return nil unless passkey && wanted
+            return nil unless passkey
+            unused!
             return passkey if @session
             refuse("passkey: passkeys end in a session, and there is no " \
                    "session")
+        end
+
+        # A Passkey given where neither `accept` nor `proofs` would use
+        # it: refused, not dropped, as a setting that does nothing.
+        def unused!
+            return if @accept.include?("passkey") || @proofs.include?("passkey")
+            refuse("passkey: given, and neither accept nor proofs names " \
+                   "passkey")
         end
 
         def refuse(said) = raise(Settings::Error, said)

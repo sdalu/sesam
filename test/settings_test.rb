@@ -71,14 +71,15 @@ class SettingsTest < Minitest::Test
     end
 
     # A passkey ends in a session: none to give, no passkey; passkeys
-    # not accepted, none either.
+    # not accepted, none either, and one given is refused.
     def test_a_passkey_wants_a_session_and_to_be_accepted
         passkey = Object.new
         assert_raises(Sesam::Settings::Error) { settings(passkey:) }
         session = Sesam::Session.new("s" * 40, lifetime: 60)
         assert_same passkey, settings(passkey:, session:).passkey
-        assert_nil settings(passkey:, session:,
-                            accept: %w[key password]).passkey
+        assert_raises(Sesam::Settings::Error) do
+            settings(passkey:, session:, accept: %w[key password])
+        end
     end
 
     # A passkey kept as a proof alone is kept, and wants one given; a

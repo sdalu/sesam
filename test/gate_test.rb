@@ -39,7 +39,7 @@ class GateTest < Minitest::Test
 
     # Keys alone: no browser signs in, and the header says none.
     def test_the_ways_in_are_those_accepted
-        @given = { accept: %w[key] }
+        @given = { accept: %w[key], passkey: nil }
         call(:get, "/secret")
         assert_equal "", last_response.headers["X-App-Sign-In"]
     end

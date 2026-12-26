@@ -31,7 +31,7 @@ class PasskeyRefusalsTest < Minitest::Test
     end
 
     def test_passkeys_not_offered_keep_the_invitation
-        @given = { accept: %w[key password] }
+        @given = { accept: %w[key password], passkey: nil }
         token = users.invite("alice")
         assert_equal 404, call(:post, "/session/invite/passkey",
                                { token:, credential: { "id" => "x" } })

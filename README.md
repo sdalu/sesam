@@ -504,10 +504,12 @@ A setting not in `Settings::DEFAULTS` is refused, as are networks that
 do not parse, a passkey without a session, a `store` that is neither a
 store nor a callable yielding one (a database given bare among them;
 a callable is entered once at a time by a confirmation, which reads
-everything it checks in the one store it yields), an `app` that is not ASCII letters, digits and `-` from a letter (it
-names a header, a realm and an env key), and `accept` empty or
-naming anything but `key`, `passkey` and `password`. A passkey given
-while passkeys are not accepted is dropped. The caller is, in order:
+everything it checks in the one store it yields), an `app` that is
+not ASCII letters, digits and `-` from a letter (it names a header, a
+realm and an env key), `accept` empty or naming anything but `key`,
+`passkey` and `password`, `reserved` that is not an Array of Strings,
+a `mount` neither empty nor a path from `/`, and a passkey given that
+neither `accept` nor `proofs` names. The caller is, in order:
 the user a Bearer key or a session names (a key only where `key` is
 accepted, a query string never); a LAN caller, named for the user
 known at that address if any (a name, not a proof); a request carrying

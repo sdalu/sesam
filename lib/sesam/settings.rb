@@ -89,13 +89,13 @@ module Sesam
             @lan     = Networks.of(set[:lan], "lan")
             @proxies = Networks.of(set[:proxies], "proxies")
             @app     = app_of(set[:app])
-            @reserved = set[:reserved].dup.freeze
+            @reserved = reserved_of(set[:reserved])
         end
 
         # The ways in, and what keeps a browser's.
         def ways!(set)
             @accept   = accept_of(set[:accept])
-            @mount    = set[:mount].to_s
+            @mount    = mount_of(set[:mount])
             @session  = set[:session]
             @throttle = set[:throttle] || Throttle.new(window: 900)
             proofs!(set)
@@ -152,6 +152,23 @@ module Sesam
         end
 
         def accept_of(given) = given.is_a?(Accept) ? given : Accept.new(given)
+
+        # The names no user may take: a list of names, which a single
+        # name or symbols would silently reserve nothing of.
+        def reserved_of(given)
+            if given.is_a?(Array) && given.all?(String)
+                return given.map { it.dup.freeze }.freeze
+            end
+            raise Error, "reserved: an Array of Strings, not #{given.inspect}"
+        end
+
+        # The cookie path: none (the whole site), or a path from "/";
+        # any other would be a cookie no browser sends back.
+        def mount_of(given)
+            mount = given.to_s
+            return mount if mount.empty? || mount.start_with?("/")
+            raise Error, "mount: empty or a path from /, not #{mount.inspect}"
+        end
 
         # The application's name, which names a header, a realm and an
         # env key: ASCII letters, digits and -, from a letter. An
