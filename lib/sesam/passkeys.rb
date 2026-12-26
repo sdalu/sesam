@@ -78,13 +78,12 @@ module Sesam
 
         private
 
-        # `name` as kept, a String; Error for a name no user has, whose
-        # passkey a user added later under it would inherit (a store need
-        # not hold a foreign key).
+        # `name` as Users keeps it, whatever its case (Users#named), so
+        # that the passkey is the user's and not a second spelling's;
+        # Error for a name no user has, whose passkey a user added later
+        # under it would inherit (a store need not hold a foreign key).
         def user!(name)
-            raise Error, "no user #{name}" unless
-                @store.count(:users, name: name.to_s).positive?
-            name.to_s
+            Users.new(@store).named(name) or raise Error, "no user #{name}"
         end
 
         # The row of `name`'s passkey `id`, registered now.

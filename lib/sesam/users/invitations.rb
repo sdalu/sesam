@@ -23,16 +23,19 @@ module Sesam
             # A new invitation for `name`, lasting `seconds`; the ones still
             # open withdrawn, so that only the newest link works. The token,
             # shown once: given to the block too, in the transaction, so
-            # that what fails there (a mail) leaves nothing issued.
+            # that what fails there (a mail) leaves nothing issued; nil
+            # where the block rolls it back (store.rollback!), a token
+            # that would open nothing.
             def invite(name, seconds: INVITE_FOR, now: Time.now)
                 token = SecureRandom.urlsafe_base64(32)
-                @store.transaction do
+                kept = @store.transaction do
                     name = found!(name)
                     withdraw(name, now)
                     @store.insert(:invites, issued(name, token, now, seconds))
                     yield token if block_given?
+                    true
                 end
-                token
+                token if kept
             end
 
             # The open invitation `token` is, or nil: unknown, used and

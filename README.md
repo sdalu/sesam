@@ -316,13 +316,17 @@ A name is refused when a user's differs from it by case alone, and a
 `reserved` one (strings or symbols) whatever its case. A name is ASCII
 letters, digits and `_ . -`, which is what makes its case one rule in
 every language, and it is found whatever its case: `named` gives the
-spelling kept, a sign-in is under it, and failures under one name in
-any case are counted as one. What `Users` refuses is a
+spelling kept, a sign-in is under it, a passkey and an app are kept
+under it (`Passkeys#add`, `Totps#enrol`), and failures under one name
+in any case are counted as one. What `Users` refuses is a
 `Users::Error`, whose
 `said` is the Message ([What sesam says](#what-sesam-says)).
 
 An invitation lasts a week unless told, and the newest withdraws
-those still open. `redeem` runs its block in the same transaction:
+those still open. `invite` gives its block the token in the
+transaction that issues it, and answers nil where the block rolls it
+back (`store.rollback!`: a mail that could not be sent). `redeem`
+runs its block in the same transaction:
 what the block refuses leaves the invitation open. An invitation
 spent or withdrawn is deleted, its row with it: two spending one at
 once, the one that deletes no row spends nothing. A wrong password

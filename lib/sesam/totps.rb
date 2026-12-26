@@ -25,16 +25,15 @@ module Sesam
                                        :created_at))
         end
 
-        # `name` enrolled with `sealed` (Totp#seal); Error where they are
-        # already, or are no user.
+        # `name` enrolled with `sealed` (Totp#seal), under the name as
+        # Users keeps it, whatever its case (Users#named); Error where
+        # they are already, or are no user.
         def enrol(name, sealed)
             @store.transaction do
-                unless @store.count(:users, name: name.to_s).positive?
+                user = Users.new(@store).named(name) or
                     raise Error, "no user #{name}"
-                end
-                raise Error, "#{name} is enrolled already" if of(name)
-                @store.insert(TABLE, { user: name.to_s, secret: sealed,
-                                       last_step: 0,
+                raise Error, "#{user} is enrolled already" if of(user)
+                @store.insert(TABLE, { user:, secret: sealed, last_step: 0,
                                        created_at: Stamp.ms(Time.now) })
             end
         end
