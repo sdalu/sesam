@@ -37,8 +37,10 @@ module Sesam
 
         # An origin: https and a host, else http on localhost, which
         # browsers count as secure; no path.
-        # The graphemes a label keeps.
+        # The graphemes a label keeps, and the code points they may make
+        # up (a grapheme may be many): what a varchar(255) holds.
         LABEL = 60
+        LABEL_CODES = 255
 
         # What an answer the gem cannot read raises.
         UNREADABLE = [ArgumentError, TypeError, NoMethodError, KeyError,
@@ -131,12 +133,16 @@ module Sesam
         # none, which the page names in its own language. Spaces and
         # invisible marks at either end go (a zero-width space alone is
         # no label); those inside stay, a joiner being part of an emoji.
-        # Cut at LABEL graphemes, never inside one.
+        # Cut at LABEL graphemes and LABEL_CODES code points, never
+        # inside a grapheme.
         def self.label(given)
             text = given.to_s.gsub(/[[:cntrl:]]/, "")
                         .gsub(/\A[\p{Space}\p{Cf}]+|[\p{Space}\p{Cf}]+\z/, "")
             return nil if text.empty?
-            text.each_grapheme_cluster.first(LABEL).join
+            kept = 0
+            text.each_grapheme_cluster.first(LABEL).take_while do |grapheme|
+                (kept += grapheme.length) <= LABEL_CODES
+            end.join
         end
 
         private

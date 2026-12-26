@@ -84,12 +84,21 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
         assert_nil Passkey.label("\u200B\u00A0")
     end
 
+    # One grapheme may be any length (a letter and a hundred marks over
+    # it): a label stays within LABEL_CODES code points, in whole
+    # graphemes.
+    def test_a_label_is_bounded_in_code_points
+        heavy = "e#{"\u0301" * 100}"
+        assert_equal "ab#{heavy * 2}", Passkey.label("ab#{heavy * 3}")
+    end
+
     # Cut at whole graphemes: a family emoji, joined by U+200D, and an
     # accent combined are each one.
     def test_a_label_is_cut_at_whole_graphemes
         family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"
         accent = "e\u0301"
-        assert_equal family * 60, Passkey.label(family * 61)
+        # Five code points each: 51 fit in LABEL_CODES, not 60.
+        assert_equal family * 51, Passkey.label(family * 61)
         cut = "#{"x" * 59}#{accent}"
         assert_equal cut, Passkey.label("#{cut}y")
         assert_equal "a\u200Db", Passkey.label("\u200Ba\u200Db\u200B")

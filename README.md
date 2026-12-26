@@ -321,7 +321,8 @@ a second credential. The challenge between the two calls of a
 ceremony is the caller's to carry (Session#challenge_cookie).
 `authenticate!` answers nil for a signature, challenge, origin or
 credential that is not right, and `register!` raises `WebAuthn::Error`.
-A label is text, cut at 60 graphemes, spaces and invisible marks at
+A label is text, cut at 60 graphemes and 255 code points (one grapheme
+may be many), never inside a grapheme, spaces and invisible marks at
 either end dropped; none given, or nothing left, is none (nil), for
 the page to name in its own language.
 
