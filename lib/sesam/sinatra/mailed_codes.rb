@@ -87,13 +87,20 @@ module Sesam
                     found = sesam_code_open(name, sent.to_s, why) or
                         return false
                     nonce, digest = found
+                    key = "code:#{sent}"
+                    now = Time.now
+                    return false if sesam.throttle.attempt!(key, GUESSES, now:)
+                    return false unless sesam_code_is?(code, nonce, digest)
+                    sesam.throttle.release!(key, now)
+                    sesam.tokens.spend!(key)
+                end
+
+                # Whether `code` is the one whose keyed digest, with
+                # `nonce`, is `digest`: compared in constant time.
+                def sesam_code_is?(code, nonce, digest)
                     given = sesam.session.tokens.digest("code",
                                                         "#{nonce}:#{code}")
-                    if OpenSSL.fixed_length_secure_compare(given, digest)
-                        return sesam.tokens.spend!("code:#{sent}")
-                    end
-                    sesam.throttle.failed!("code:#{sent}")
-                    false
+                    OpenSSL.fixed_length_secure_compare(given, digest)
                 end
 
                 # The nonce and digest `sent` carries, where it is

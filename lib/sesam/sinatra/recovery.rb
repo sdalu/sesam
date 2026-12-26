@@ -79,11 +79,22 @@ module Sesam
                     key = "recover-name:#{name}"
                     counts = { sesam.throttle => BY_NAME,
                                settings.public_send(DAILY) => BY_DAY }
-                    blocked = counts.any? do |count, limit|
-                        count.blocked?(key, limit)
+                    counted_by_all?(key, counts)
+                end
+
+                # Whether `key` is counted by every throttle of `counts`
+                # (throttle => limit), each one first; where one is at its
+                # limit, what the others counted is taken back.
+                def counted_by_all?(key, counts)
+                    now = Time.now
+                    counted = []
+                    counts.each do |count, limit|
+                        if count.attempt!(key, limit, now:)
+                            counted.each { it.release!(key, now) }
+                            return false
+                        end
+                        counted << count
                     end
-                    return false if blocked
-                    counts.each_key { it.failed!(key) }
                     true
                 end
 
