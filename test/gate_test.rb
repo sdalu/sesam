@@ -23,6 +23,20 @@ class GateTest < Minitest::Test
                      last_response.headers["X-App-Sign-In"]
     end
 
+    # A route the application leaves open, past no gate, asking who
+    # its caller is: refused, not a 500.
+    def test_an_open_route_asking_for_a_user_refuses
+        sesam = settings
+        @app = Class.new(Sinatra::Base) do
+            register Sesam::Sinatra
+            set :sesam, sesam
+            TestApp.settings(self)
+            post("/open") { answer({ name: sesam_proof! }) }
+        end
+        assert_equal 403, call(:post, "/open")
+        assert_equal "user_required", reply["code"]
+    end
+
     # Keys alone: no browser signs in, and the header says none.
     def test_the_ways_in_are_those_accepted
         @given = { accept: %w[key] }

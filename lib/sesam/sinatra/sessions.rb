@@ -160,9 +160,10 @@ module Sesam
                 # A user, not the LAN: a password and a passkey belong to
                 # one. To change one (`proof`), by their own proof: a
                 # session given on their behalf (a link, someone acting as
-                # them) reads them but changes neither.
+                # them) reads them but changes neither. A route the gate
+                # was not run for has no caller: no user either.
                 def named!(proof: true)
-                    credential = @caller.verdict == :credential
+                    credential = @caller&.verdict == :credential
                     sesam_refuse(403, :user_required) unless credential
                     proved = !(proof && @caller.marked?)
                     sesam_refuse(403, :proof_required) unless proved
