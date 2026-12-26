@@ -15,6 +15,9 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
 - The pinned values in test/password_test.rb are a deployed user's
   stored password hashes, which must keep checking: never regenerated
   to make a test pass.
+- Inside `Sesam::Proofs`, `Passkey` and `Totp` are the proof kinds
+  (Proofs::Passkey, Proofs::Totp): sesam's own classes are written
+  `Sesam::Passkey` and `Sesam::Totp` there.
 - Inside `module Sesam`, Sequel is written `::Sequel`, so that a
   `Sesam::Sequel` would never capture it; none is defined.
 - Sequel is optional: `require "sesam"` must not load it (test/

@@ -5,6 +5,7 @@ require "openssl"
 
 require "rack"
 
+require "sesam/proofs"
 require "sesam/signed"
 require "sesam/tokens"
 
@@ -29,19 +30,17 @@ module Sesam
     # to keep it in: it rides in a cookie of its own (#ceremony_for),
     # holding a token of the ceremony's (Tokens, ceremony.KIND).
     class Session
-        # How a session was given: by its user's own proof (FIRST: a
-        # password, a passkey), followed by a second one where the
-        # application asks for it (SECOND, the pair written "F+S":
-        # password+totp), or by the application on their behalf
-        # (MARKED: a one-shot link, someone acting as them), which no
-        # change of a way in accepts. A how not in HOWS is refused, when
-        # a cookie is made and when it is read.
-        FIRST = %w[password passkey].freeze
-        SECOND = %w[passkey totp code].freeze
+        # How a session was given: by its user's own proof (Proofs.hows: a
+        # first one, followed by a second where the application asks for
+        # it, the pair written "F+S": password+totp), or by the
+        # application on their behalf (MARKED: a one-shot link, someone
+        # acting as them), which no change of a way in accepts. A how
+        # neither says is refused, when a cookie is made and when it is
+        # read (Session.how?).
         MARKED = %w[link as].freeze
-        HOWS = (FIRST + FIRST.product(SECOND).filter_map do |first, second|
-            "#{first}+#{second}" unless first == second
-        end + MARKED).freeze
+
+        # Whether a session may say it was given `how`.
+        def self.how?(how) = MARKED.include?(how) || Proofs.hows.include?(how)
 
         # How long a marked session lasts at most unless told, in
         # seconds.
@@ -54,7 +53,7 @@ module Sesam
         COOKIE_KEY = "sesam cookie session"
 
         # A session as the cookie holds it: whose, when it was given, in
-        # milliseconds (what fresh_for reads), how (HOWS), by whom, for
+        # milliseconds (what fresh_for reads), how (Session.how?), by whom, for
         # a marked one (the application's name for who gave it), and the
         # user's sessions and given generations it was given under
         # (Users#gens).
@@ -103,8 +102,8 @@ module Sesam
         # it. Secure, so never sent in clear; HttpOnly, away from
         # scripts; SameSite=Lax, not spent by another site's request.
         # `marked` is `how:` and `by:`, as Held says (ArgumentError for
-        # a `how` not in HOWS, `by` holding a space, a marked one without
-        # `by`, or no generations). A marked one lasts marked_for.
+        # a `how` Session.how? refuses, `by` holding a space, a marked
+        # one without `by`, or no generations). A marked one lasts marked_for.
         def cookie_for(name, mount, gens:, now: Time.now, **marked)
             how, by = marked.values_at(:how, :by)
             held = [name, Stamp.ms(now), *generations(gens), *mark(how, by)]
@@ -151,7 +150,7 @@ module Sesam
         # generations or a moment that is no number.
         def held_of(fields)
             name, issued, sessions, given, how, by = fields
-            return nil unless HOWS.include?(how) && !sessions.empty? &&
+            return nil unless Session.how?(how) && !sessions.empty? &&
                               !given.empty?
             Held.new(name:, issued: Integer(issued), how:,
                      by: by.empty? ? nil : by, sessions:, given:)
@@ -168,8 +167,10 @@ module Sesam
 
         # How and by whom, which a marked one must say; empty for none.
         def mark(how, by)
-            raise ArgumentError, "how: one of #{HOWS.join(", ")}" unless
-                HOWS.include?(how)
+            unless Session.how?(how)
+                raise ArgumentError,
+                      "how: one of #{(Proofs.hows + MARKED).join(", ")}"
+            end
             raise ArgumentError, "by: no spaces" if by.to_s.match?(/\s/)
             if MARKED.include?(how) && by.to_s.empty?
                 raise ArgumentError, "by: who gives a #{how} session"

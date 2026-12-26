@@ -23,6 +23,30 @@ module Sesam
                              "session, and there is none"
             end
 
+            # The proofs offered (Proofs), each ending in a session.
+            def proofs_of(given, session)
+                proofs = Proofs.new(given)
+                return proofs if proofs.empty? || session
+                raise Error, "proofs: a proof ends in a session, and " \
+                             "there is no session"
+            rescue ArgumentError => e
+                raise Error, e.message
+            end
+
+            # The Passkey, kept where passkeys sign in (`accept`) or prove
+            # (`proofs`), and refused where neither would use it (a setting
+            # that does nothing) or there is no session for it to end in.
+            def passkey_of(passkey, accept, proofs, session)
+                return nil unless passkey
+                unless accept.include?("passkey") || proofs.offers?("passkey")
+                    raise Error, "passkey: given, and neither accept " \
+                                 "nor proofs names passkey"
+                end
+                return passkey if session
+                raise Error, "passkey: passkeys end in a session, and " \
+                             "there is no session"
+            end
+
             # set[key], one of `allowed` (compared as text where they are).
             def one_of!(set, key, allowed)
                 given = set[key]

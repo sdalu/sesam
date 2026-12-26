@@ -102,9 +102,10 @@ Every token is one service's (Tokens), each for one purpose of
 Tokens::PURPOSES, a frozen row saying how long it lasts at most and
 which of its user's generations it is bound to: none (a sign-in's
 ceremony, with no user yet), `sessions` (a pending second proof, a
-TOTP enrolment, a mailed code, a ceremony), or `given` too (a one-shot link, an
-application's token). One rule for all: the MAC, the expiry, the
-purpose, the user there, the bound generations equal, and not spent.
+TOTP enrolment, a mailed code, a ceremony), or `given` too (a
+one-shot link, an application's token). One rule for all: the MAC,
+the expiry, the purpose, the user there, the bound generations equal,
+and not spent.
 A token is signed, not stored: no table of tokens, no meeting with
 invitations, whose newest withdraws the others and whose spending sets
 a way in. It is signed under a key derived from the secret and its

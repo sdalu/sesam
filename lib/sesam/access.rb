@@ -27,7 +27,7 @@ module Sesam
 
         # user: the user the caller is, by a key, a session or a LAN
         # address they are known at (Users#address!); nil for none.
-        # how: "key", a session's (Session::HOWS, nil for one given
+        # how: "key", a session's (Session.how?, nil for one given
         # before sesam said), "lan", or "app" for the application
         # asking itself; by, for a marked session, who gave it; issued,
         # a session's moment (milliseconds), for an application asking
@@ -47,7 +47,7 @@ module Sesam
             # How a session given again to this caller says it came: as
             # theirs did (a pair stays one), a key's or an older
             # session's as a password's.
-            def renewed = Session::HOWS.include?(how) ? how : "password"
+            def renewed = Session.how?(how) ? how : "password"
         end
 
         def initialize(settings)

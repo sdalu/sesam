@@ -117,7 +117,7 @@ module Sesam
                 return [] unless admitted.credential?
                 return [] if admitted.caller.marked?
                 kinds = password_usable?(store) ? ["password"] : []
-                kinds.concat(sesam.proofs.select do |kind|
+                kinds.concat(sesam.proofs.kinds.select do |kind|
                     proof_usable?(kind, admitted.who, store)
                 end)
                 kinds << "fresh" if admitted.caller.issued

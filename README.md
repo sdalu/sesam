@@ -87,8 +87,11 @@ are optional.
   store, its codes used once, a step spent on the enrolment it was
   checked against (`spend!(enrolled, step)`, by its id): one removed
   and made again takes no step of the old
-- `Sesam::Factors`: what may be asked besides the ways in (`proofs`),
-  and what each wants
+- `Sesam::Proofs`: the proof registry, every kind of proof sesam knows
+  (`Proofs::ALL`: password, passkey, totp, code, fresh, each a
+  `Sesam::Proof` saying the roles it plays: first, second, confirm),
+  and what an application offers besides the ways in (`proofs`,
+  `Settings#proofs`), each wanting what it says
 - `Sesam::Spent`: challenges and tokens spent, kept in the store
   (table `spent`, their SHA-256) until they would have lapsed
 - `Sesam::Settings`: what the application tells sesam: its store,
@@ -147,13 +150,14 @@ outlive the process. The token service is the session's, made from
 that secret under a key of its own (`Settings#tokens`, nil where no
 session is given).
 
-A session says how it was given (`how`, one of `Session::HOWS`): by
-its user's own proof, `password` or `passkey` (`Session::FIRST`),
-followed by a second one where the application asks for it, the pair
-written `F+S` (`password+totp`; `Session::SECOND` is `passkey`, `totp`
-and `code`; `Held#proofs` and `Caller#proofs` split it), or on their
-behalf by the application, `link` or `as`, with `by` naming who gave
-it. Those two are marked (`Held#marked?`): they last `marked_for`
+A session says how it was given (`how`, one `Session.how?` takes): by
+its user's own proof, `password` or `passkey` (the proofs playing
+`first` in `Proofs::ALL`), followed by a second one where the
+application asks for it, the pair written `F+S` (`password+totp`;
+those playing `second` are `passkey`, `totp` and `code`; every one is
+in `Proofs.hows`; `Held#proofs` and `Caller#proofs` split it), or
+on their behalf by the application, `link` or `as`, with `by` naming
+who gave it. Those two are marked (`Held#marked?`): they last `marked_for`
 (an hour, or `lifetime` where shorter, unless `Session.new` is told;
 one told longer than `lifetime` raises), and sesam's routes
 that change a way in refuse them.

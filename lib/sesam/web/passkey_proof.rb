@@ -43,7 +43,7 @@ module Sesam
 
             # 404 where a passkey is no proof here.
             def passkey_proof!
-                return passkey! if sesam.proofs.include?("passkey")
+                return passkey! if sesam.proofs.offers?("passkey")
                 sesam_request.refuse(404, :passkeys_off)
             end
         end

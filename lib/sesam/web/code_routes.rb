@@ -37,7 +37,7 @@ module Sesam
             def confirm_code
                 name = sesam_request.user!
                 sesam_request.refuse(404, :code_off) unless
-                    sesam.proofs.include?("code")
+                    sesam.proofs.offers?("code")
                 sesam_code_sent!(name, :confirm)
             end
 

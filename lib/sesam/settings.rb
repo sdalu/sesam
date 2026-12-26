@@ -118,14 +118,19 @@ module Sesam
             raise Error, "recovery_for: seconds, a whole number more than 0"
         end
 
-        # What may be asked besides the ways in, what each wants, and
-        # what a reset does to it (Factors).
+        # What may be asked besides the ways in (Proofs, each wanting
+        # what it says: Proof#wants), the Passkey and the Totp they and
+        # the ways in use, and what a reset by invitation does to a
+        # second factor kept apart from the ways in (a TOTP enrolment):
+        # drop it (a lost phone never locks its user out), or keep it.
         def proofs!(set)
-            factors = Factors.new(set, accept: @accept, session: @session)
-            @proofs = factors.proofs
-            @passkey = factors.passkey
-            @totp = factors.totp
-            @reset_second = one_of!(set, :reset_second, Factors::RESETS)
+            @proofs = proofs_of(set[:proofs], @session)
+            @passkey = passkey_of(set[:passkey], @accept, @proofs, @session)
+            @totp = set[:totp] if @proofs.offers?("totp")
+            @proofs.each do |proof|
+                said = proof.wants(self) and raise Error, said
+            end
+            @reset_second = one_of!(set, :reset_second, %w[drop keep])
         end
 
         # How recent a proof must be where there is no password to

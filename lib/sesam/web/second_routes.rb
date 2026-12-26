@@ -100,7 +100,7 @@ module Sesam
             # offered (Settings#proofs), but the first again, and a
             # passkey only where they have one.
             def sesam_second_usable(name, first)
-                (sesam.proofs - [first]).select do |kind|
+                (sesam.proofs.kinds - [first]).select do |kind|
                     confirm.proof_usable?(kind, name)
                 end
             end
