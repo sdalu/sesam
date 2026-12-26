@@ -25,6 +25,7 @@ class OriginTest < Minitest::Test
     def test_a_same_site_write_is_refused
         users.password!("alice", PASSWORD)
         assert_equal 403, sign_in_from("HTTP_SEC_FETCH_SITE" => "same-site")
+        assert_equal "cross_origin", reply["code"]
         assert_equal 200, sign_in_from("HTTP_SEC_FETCH_SITE" => "same-origin")
         assert_equal 200, sign_in_from("HTTP_SEC_FETCH_SITE" => "none")
     end
@@ -57,6 +58,7 @@ class OriginTest < Minitest::Test
     def test_a_lan_write_from_another_origin_is_refused
         elsewhere = { "HTTP_ORIGIN" => "http://evil.example" }
         assert_equal 403, recover(elsewhere)
+        assert_equal "cross_origin", reply["code"]
     end
 
     # An empty body said to be a form is a form, refused before the
@@ -65,6 +67,7 @@ class OriginTest < Minitest::Test
         @given = { recovery: true }
         form = { "CONTENT_TYPE" => "application/x-www-form-urlencoded" }
         assert_equal 415, recover(form)
+        assert_equal "body_not_said_json", reply["code"]
         assert_equal 202, recover("CONTENT_TYPE" => "")
     end
 

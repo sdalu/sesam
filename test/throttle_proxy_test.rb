@@ -21,6 +21,7 @@ class ThrottleProxyTest < Minitest::Test
         users.password!("bruno", PASSWORD)
         20.times { sign_in("user#{it}", "wrong password!", "203.0.113.7") }
         assert_equal 429, sign_in("bruno", PASSWORD, "203.0.113.7")
+        assert_equal "too_many_tries", reply["code"]
         assert_equal 200, sign_in("bruno", PASSWORD, "203.0.113.8")
     end
 
@@ -32,6 +33,7 @@ class ThrottleProxyTest < Minitest::Test
                     "198.51.100.#{i}, 203.0.113.7, #{OUTER}")
         end
         assert_equal 429, sign_in("alice", PASSWORD, "203.0.113.7, #{OUTER}")
+        assert_equal "too_many_tries", reply["code"]
         assert_equal 200, sign_in("alice", PASSWORD, "203.0.113.8, #{OUTER}")
     end
 
@@ -45,6 +47,7 @@ class ThrottleProxyTest < Minitest::Test
         end
         assert_equal 429, call(:post, "/session/password",
                                { name: "alice", password: PASSWORD })
+        assert_equal "too_many_tries", reply["code"]
     end
 
     private

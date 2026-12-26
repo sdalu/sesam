@@ -35,6 +35,7 @@ class RefusalTest < Minitest::Test
         end
         assert_equal 429, call(:post, "/session/password",
                                { name: "alice", password: PASSWORD })
+        assert_equal "too_many_tries", reply["code"]
         assert_equal({ "seconds" => 900 }, reply["values"])
         assert_equal "900", last_response.headers["Retry-After"]
     end

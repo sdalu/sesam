@@ -15,6 +15,7 @@ class GateTest < Minitest::Test
 
     def test_a_wan_peer_is_refused_with_the_ways_in
         assert_equal 401, call(:get, "/secret")
+        assert_equal "sign_in_required", reply["code"]
         assert_match(/Bearer/, reply["error"])
         assert_equal 'Bearer realm="app"',
                      last_response.headers["WWW-Authenticate"]
@@ -51,7 +52,9 @@ class GateTest < Minitest::Test
     def test_failed_passwords_are_counted
         users.password!("alice", PASSWORD)
         assert_equal 403, sign_in("wrong password!!")
+        assert_equal "sign_in_refused", reply["code"]
         assert_equal 403, sign_in(PASSWORD, name: "carol")
+        assert_equal "sign_in_refused", reply["code"]
         4.times { sign_in("wrong password!!") }
         assert_equal 429, sign_in(PASSWORD)
     end
@@ -62,6 +65,7 @@ class GateTest < Minitest::Test
         users.password!("alice", PASSWORD)
         5.times { sign_in("wrong password!!") }
         assert_equal 429, sign_in(PASSWORD)
+        assert_equal "too_many_tries", reply["code"]
         assert_equal 200, sign_in(PASSWORD, peer: "198.51.100.9")
     end
 
@@ -69,6 +73,7 @@ class GateTest < Minitest::Test
         @given = { accept: %w[key passkey] }
         users.password!("alice", PASSWORD)
         assert_equal 404, sign_in(PASSWORD)
+        assert_equal "passwords_off", reply["code"]
         assert_equal "passwords are not offered here", reply["error"]
     end
 
@@ -79,6 +84,7 @@ class GateTest < Minitest::Test
         assert_equal 415, call(:post, "/session/password",
                                { name: "alice", password: PASSWORD },
                                "CONTENT_TYPE" => "text/plain")
+        assert_equal "body_not_said_json", reply["code"]
         assert_nil last_response.headers["Set-Cookie"]
     end
 
@@ -89,6 +95,7 @@ class GateTest < Minitest::Test
         app.set :dump_errors, true
         app.set :show_exceptions, true
         assert_equal 401, call(:get, "/secret")
+        assert_equal "sign_in_required", reply["code"]
         assert_match(/Bearer/, reply["error"])
         assert_empty last_request.env["rack.errors"].string
     end

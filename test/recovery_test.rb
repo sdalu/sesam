@@ -20,6 +20,7 @@ class RecoveryTest < Minitest::Test
     def test_off_unless_said
         @given = {}
         assert_equal 404, ask("alice")
+        assert_equal "recovery_off", reply["code"]
     end
 
     def test_by_name_a_link_is_handed_over
@@ -63,6 +64,7 @@ class RecoveryTest < Minitest::Test
     def test_an_address_asks_twenty_times_a_window
         20.times { ask("carol#{it}") }
         assert_equal 429, ask("alice")
+        assert_equal "too_many_tries", reply["code"]
     end
 
     # The sign-in screen learns it from a 401: `recover` among the ways.

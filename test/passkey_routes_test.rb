@@ -34,11 +34,14 @@ class PasskeyRoutesTest < Minitest::Test
         assert_equal 200, call(:delete, "/passkeys/#{id}")
         assert_equal 0, reply.dig("data", "remaining")
         assert_equal 404, call(:delete, "/passkeys/#{id}")
+        assert_equal "passkey_unknown", reply["code"]
     end
 
     def test_registering_needs_a_name
         assert_equal 401, call(:post, "/passkeys/challenge")
+        assert_equal "sign_in_required", reply["code"]
         assert_equal 403, call(:post, "/passkeys/challenge", peer: LAN)
+        assert_equal "user_required", reply["code"]
     end
 
     def test_an_unknown_passkey_is_refused
@@ -48,6 +51,7 @@ class PasskeyRoutesTest < Minitest::Test
         stranger = WebAuthn::FakeClient.new(ORIGIN)
         stranger.create(challenge: "AAAA")
         assert_equal 403, sign_in(stranger)
+        assert_equal "passkey_refused", reply["code"]
     end
 
     # The challenge is spent with the answer: replaying fails.
@@ -59,6 +63,7 @@ class PasskeyRoutesTest < Minitest::Test
         got = @client.get(challenge: reply.dig("data", "challenge"))
         assert_equal 200, call(:post, "/session", { credential: got })
         assert_equal 422, call(:post, "/session", { credential: got })
+        assert_equal "ceremony_expired", reply["code"]
     end
 
     def test_an_answer_not_verifying_is_refused
@@ -66,11 +71,13 @@ class PasskeyRoutesTest < Minitest::Test
         call(:post, "/passkeys/challenge")
         assert_equal 422, call(:post, "/passkeys",
                                { credential: { "id" => "x" } })
+        assert_equal "passkey_not_registered", reply["code"]
     end
 
     def test_passkeys_not_accepted_no_routes
         @given = { accept: %w[key password] }
         assert_equal 404, call(:post, "/session/challenge")
+        assert_equal "passkeys_off", reply["code"]
         call(:get, "/session", peer: LAN)
         assert_equal [nil, %w[password]],
                      reply["data"].values_at("origin", "sign_in")

@@ -31,6 +31,7 @@ class ExtensionTest < Minitest::Test
         assert_match(%r{\Aapplication/json}, last_response.content_type)
 
         assert_equal 401, call(:get, "/secret")
+        assert_equal "sign_in_required", reply["code"]
         assert_match(%r{\Aapplication/json}, last_response.content_type)
     end
 
