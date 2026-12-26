@@ -101,7 +101,7 @@ module Sesam
             # Spends the invitation, the block (given the store and
             # its user) in the same transaction, after the passkeys
             # they had are dropped where reset_passkeys says, their
-            # app where reset_second does, their API keys where
+            # app where reset_totp does, their API keys where
             # reset_keys does: their
             # other sessions end (but drop_keep_sessions), and the
             # application is told, all one Change of `purpose`. The

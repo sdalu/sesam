@@ -27,7 +27,7 @@ module Sesam
                      reset_keys: "drop",
                      recovery: false, recovery_for: 3600,
                      fresh_for: 600, proofs: [], totp: nil,
-                     reset_second: "drop" }.freeze
+                     reset_totp: "drop" }.freeze
 
         # What a reset by invitation does to the passkeys a user had and
         # their other sessions: keep (passkeys kept, sessions ended),
@@ -40,7 +40,7 @@ module Sesam
         attr_reader :accept, :mount, :session, :passkey, :throttle,
                     :reset_passkeys, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
-                    :proofs, :totp, :reset_second, :reset_keys, :outbox,
+                    :proofs, :totp, :reset_totp, :reset_keys, :outbox,
                     :recovery_daily
 
         # given: DEFAULTS' keys; another is refused. throttle: a
@@ -138,7 +138,7 @@ module Sesam
             @proofs.each do |proof|
                 said = proof.wants(self) and raise Error, said
             end
-            @reset_second = one_of!(set, :reset_second, %w[drop keep])
+            @reset_totp = one_of!(set, :reset_totp, %w[drop keep])
         end
 
         # How recent a proof must be where there is no password to

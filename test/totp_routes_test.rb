@@ -73,7 +73,7 @@ class TotpRoutesTest < Minitest::Test
     end
 
     def test_an_invitation_keeps_the_app_where_told
-        @given[:reset_second] = "keep"
+        @given[:reset_totp] = "keep"
         enrolled
         invited
         refute_nil totps.of("alice")

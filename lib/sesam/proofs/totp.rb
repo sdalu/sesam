@@ -23,9 +23,9 @@ module Sesam
             end
 
             # The enrolment, kept apart from the ways in, dropped by a
-            # reset where Settings#reset_second says.
+            # reset where Settings#reset_totp says.
             def reset(user, store, settings)
-                Totps.new(store).remove(user) if settings.reset_second == "drop"
+                Totps.new(store).remove(user) if settings.reset_totp == "drop"
             end
         end
     end

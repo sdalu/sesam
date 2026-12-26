@@ -109,8 +109,8 @@ class SettingsTest < Minitest::Test
         session = Sesam::Session.new("s" * 40, lifetime: 60)
         totp = Sesam::Totp.new("t" * 32, issuer: "app")
         assert_same totp, settings(session:, proofs: %w[totp], totp:).totp
-        assert_equal "drop", settings.reset_second
-        [{ proofs: %w[totp], session: }, { reset_second: "wipe" }].each do |bad|
+        assert_equal "drop", settings.reset_totp
+        [{ proofs: %w[totp], session: }, { reset_totp: "wipe" }].each do |bad|
             assert_raises(Sesam::Settings::Error) { settings(**bad) }
         end
     end

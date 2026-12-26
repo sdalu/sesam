@@ -521,7 +521,7 @@ issuer:)`, its secret 32 bytes or more kept as a session's is, and its
 own: the apps' secrets are sealed under it, and rotating a session's
 secret leaves them be); `code`, a code the application sends
 (`sesam_send_code`), asked only where it names it. A proof wants a
-session. `reset_second`: what
+session. `reset_totp`: what
 a spent invitation does to a user's app, `drop` (the default: a lost
 phone never locks its user out) or `keep`. With `drop`, a recovered
 account signs in with its password alone until the user sets up
