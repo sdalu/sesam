@@ -46,9 +46,10 @@ module Sesam
         # refusal, both sent as application/json rather than Sinatra's
         # text/html default.
         module Replies
-            # What a body may be said to be: JSON, or nothing said (curl
-            # -X POST, a body left empty).
-            JSON_SAID = [nil, "application/json"].freeze
+            # Where a request keeps its body once parsed: the body is read
+            # once, and every later call (the application's, then sesam's)
+            # returns that object.
+            BODY = "sesam.body"
 
             def answer(data)
                 content_type :json
@@ -71,23 +72,49 @@ module Sesam
                                 code: failed.code, values: failed.values })
             end
 
-            # The request's JSON object, {} for none; a body is JSON, said
-            # so (415 else): a page elsewhere can make a browser post
-            # text/plain without a preflight, application/json only after
-            # one no foreign origin passes. An empty body said to be
-            # something else is refused too: a form posted empty is still
-            # a form.
+            # The request's JSON object, {} for none, parsed once
+            # (request.env[BODY]); a body is JSON, said so (415 else): a
+            # page elsewhere can make a browser post text/plain, or a
+            # body of no type at all, without a preflight,
+            # application/json only after one no foreign origin passes.
+            # A request saying no type is taken only with nothing in it
+            # (curl -X POST); an empty body said to be something else is
+            # refused too: a form posted empty is still a form.
             def parsed_body
-                unless JSON_SAID.include?(request.media_type)
-                    sesam_refuse(415, :body_not_said_json, "body")
+                request.env[BODY] ||= begin
+                    body, status, said = Replies.body_of(request)
+                    refuse(status, said, "body") if said
+                    body
                 end
+            end
+
+            # The request's body as parsed_body takes it: [object], or
+            # [nil, status, Message] for its refusal. A module function, not
+            # a helper: Sesam::Sinatra.missing hands over the public
+            # helpers alone.
+            def self.body_of(request)
                 text = request.body.read.to_s
-                return {} if text.strip.empty?
+                unless request.media_type == "application/json" ||
+                       typeless_empty?(request, text)
+                    return [nil, 415, Message.new(code: :body_not_said_json)]
+                end
+                json_object(text)
+            end
+
+            # Nothing said and nothing sent: Rack may have read a typeless
+            # body as a form already, which its length still tells.
+            def self.typeless_empty?(request, text)
+                request.media_type.nil? && text.empty? &&
+                    request.content_length.to_i.zero?
+            end
+
+            def self.json_object(text)
+                return [{}] if text.strip.empty?
                 body = JSON.parse(text)
-                return body if body.is_a?(Hash)
-                sesam_refuse(422, :body_not_object, "body")
+                return [body] if body.is_a?(Hash)
+                [nil, 422, Message.new(code: :body_not_object)]
             rescue JSON::ParserError
-                sesam_refuse(422, :body_not_json, "body")
+                [nil, 422, Message.new(code: :body_not_json)]
             end
         end
 

@@ -826,9 +826,12 @@ registering sesam; sesam's own fills only what is missing:
   `{"error", "field", "code", "values"}`, the English beside the code
   and values (`{}` for none); the one place to translate when the
   application keeps sesam's `refuse`.
-- `parsed_body`: reading a body; by default the JSON object; 415 for a
-  body said to be anything but `application/json`, an empty one too
-  (one said to be nothing passes), 422 for one that is no object.
+- `parsed_body`: reading a body; by default the JSON object, parsed
+  once and kept in `request.env["sesam.body"]`, so that every later
+  call, the application's then sesam's, returns the same object; 415
+  for a body said to be anything but `application/json`, an empty one
+  too, and for one said to be nothing unless it is empty; 422 for one
+  that is no object.
 - `sesam_changed(name, store)`: in the store's transaction where a
   user's way in changed; on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing. A `store.rollback!` there

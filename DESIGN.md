@@ -288,15 +288,19 @@ place of the refusal.
 
 A browser posts `text/plain` to any site without asking, and can make
 it a JSON text: so a body is JSON only when it says so (415 else), the
-kind a foreign page can send only after a preflight it does not pass;
-and a write a browser makes for another origin's page is refused
-before anything else. Cookies are no defence for the LAN, which shows
-no credential for SameSite to withhold, nor JSON for an application's
-own HTML forms: what decides is where the browser says the page is.
-Its headers are the browser's, not the page's. `Sec-Fetch-Site` is
-its own verdict, trusted where given, but it comes over https only,
-and the LAN is mostly plain http; there `Origin` is weighed, whole
-(scheme, host, port), against the origins the request itself carries
+kind a foreign page can send only after a preflight it does not pass.
+A body that says no type at all is sent without a preflight too, so
+it is taken only empty. Read once, the body is kept on the request,
+so that the application reading it first leaves sesam the same
+object rather than a drained stream. And a write a browser makes for
+another origin's page is refused before anything else. Cookies are
+no defence for the LAN, which shows no credential for SameSite to
+withhold, nor JSON for an application's own HTML forms: what decides
+is where the browser says the page is. Its headers are the browser's,
+not the page's. `Sec-Fetch-Site` is its own verdict, trusted where
+given, but it comes over https only, and the LAN is mostly plain
+http; there `Origin` is weighed, whole (scheme, host, port), against
+the origins the request itself carries
 (Host, the host a proxy forwarded, at the scheme it came by) and the
 passkeys' origin, which stays right when a proxy renames the Host.
 Whole, because another port of the same host is same-site, which the
