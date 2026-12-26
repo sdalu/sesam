@@ -640,7 +640,8 @@ one's other sessions only takes access away: a user is enough.
 - `POST /session/second/challenge`, `POST /session/second` (open): the
   second proof, with the first's `pending` token
 - `PUT /session/password`: changes one's password, confirmed by the
-  `current` one given (as `sesam_confirm!` does); other sessions end.
+  `current` one given (as `sesam_confirm!` does); other sessions end,
+  and a browser's is given again, as it came; a key gets none.
   This and the `/passkeys` writes refuse a marked session (403,
   `proof_required`), which may list the passkeys
 - `DELETE /session` (open): signs out

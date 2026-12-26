@@ -49,13 +49,15 @@ module Sesam
                 # Its own password, the current one given when there is
                 # one: a session left open somewhere must not be enough to
                 # take the account. Its other sessions end; this browser's
-                # is given again, as it was given (a passkey's stays one),
-                # a key's as a password's.
+                # is given again, as it was given (a passkey's stays one).
+                # A key gets none: a key is given no session, and one given
+                # here would skip any second proof the user set up.
                 def password_change
                     passwords!
                     name = named!
                     changed_password(name, new_password)
-                    signed_in!(name, how: @caller.renewed)
+                    renewed = @caller.how != "key"
+                    signed_in!(name, how: @caller.renewed) if renewed
                     sesam_notify(name, :password)
                     answer({ name: })
                 end
