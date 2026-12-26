@@ -573,10 +573,14 @@ What the application calls of sesam is `Sesam::Web::Api`: `admit!`,
 `sesam_user!`, `sesam_proof!`, `sesam_confirm!`, `sesam_link`,
 `sesam_token`, `sesam_spend!`, `sesam_refuse` (a refusal by one of
 sesam's codes) and `sesam_body` (the request's body, read once: the
-object `parsed_body` gives). These names are sesam's: registering over
-an application that already defines one raises `Sesam::Error`, and
-sesam's own routes never call the application's methods by them, so
-one defined later changes the application's routes alone.
+object `parsed_body` gives), with one private name, `sesam_request`.
+These names are sesam's: registering over an application that already
+defines one, public or private, raises `Sesam::Error`, and sesam's own
+routes never call the application's methods by them, so one defined
+later changes the application's routes alone. Registering adds no
+other method to the application than these and the defaults of the
+ones it may define (below) that it lacks: sesam's routes and their
+helpers are objects of sesam's own.
 
 sesam's own routes run the gate themselves: `same_origin!`, then
 `admit!` unless the route is open to all (signing in, an invitation,

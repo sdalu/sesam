@@ -63,8 +63,6 @@ module Sesam
             private
 
             def sesam_request = Request.of(self)
-
-            def sesam = sesam_request.settings
         end
     end
 end

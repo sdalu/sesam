@@ -66,4 +66,42 @@ class WebApiTest < Minitest::Test
         end
         assert_match(/who/, failed.message, "register names the clash")
     end
+
+    # A private one too: sesam's own private name (sesam_request) would
+    # be the application's in its own routes.
+    def test_registering_over_an_application_s_private_one_raises
+        own = Module.new { def sesam_request = :mine }
+        own.send(:private, :sesam_request)
+        failed = assert_raises(Sesam::Error) do
+            Class.new(Sinatra::Base) do
+                helpers own
+                register Sesam::Web
+            end
+        end
+        assert_match(/sesam_request/, failed.message,
+                     "register names a private clash")
+    end
+
+    # What registering adds to the application's instances, public or
+    # private: Api's, Replies', Hooks', and nothing else.
+    SURFACE = %i[
+        admit! same_origin! sesam_open? who sesam_caller signed_in!
+        sesam_user! sesam_proof! sesam_confirm! sesam_link sesam_token
+        sesam_spend! sesam_refuse sesam_body sesam_request
+        answer refuse refusal parsed_body
+        sesam_changed sesam_notify sesam_second sesam_confirm_by
+        sesam_send_code sesam_profile sesam_named sesam_reached? sesam_asked
+    ].freeze
+
+    def test_register_adds_exactly_sesam_s_methods
+        bare = Class.new(Sinatra::Base)
+        app = Class.new(Sinatra::Base) { register Sesam::Web }
+        added = methods_of(app) - methods_of(bare)
+        assert_equal SURFACE.sort, added.sort,
+                     "register adds exactly Api, Replies and Hooks"
+    end
+
+    private
+
+    def methods_of(app) = app.instance_methods + app.private_instance_methods
 end

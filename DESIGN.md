@@ -310,8 +310,9 @@ variable of the application's, whose instance variables are its own.
 The application calls sesam through `Web::Api`, each method handed to
 that Request; sesam's routes call the Request directly, so that a
 method of the application's named as one of Api's changes no route
-of sesam's. One defined before registering is refused at once
-(`Sesam::Error`): the name would mean two things in its own routes.
+of sesam's. One defined before registering, public or private, is
+refused at once (`Sesam::Error`): the name would mean two things in
+its own routes.
 
 sesam's routes run the gate themselves (`Request#run`): the check of
 the page's origin, then the caller admitted unless the route is open

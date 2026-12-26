@@ -29,8 +29,9 @@ require "sesam/web/link_routes"
 module Sesam
     # The sign-in routes and the gate's helpers, as a Sinatra extension:
     # `register Sesam::Web` in the application, `set :sesam,` its
-    # Settings, and `same_origin!` then `admit! unless sesam_open?` in a
-    # before filter.
+    # Settings, and, for its own routes, `same_origin!` then
+    # `admit! unless sesam_open?` in a before filter: sesam's routes run
+    # both themselves (Request#run), each once a request.
     #
     # What the application may define, else sesam's default is used
     # (Replies, Hooks): `answer`, `refuse` (handed a Message, raising: a
@@ -89,10 +90,13 @@ module Sesam
             defined?(::WebAuthn::Error) ? [::WebAuthn::Error] : []
         end
 
-        # Api's names are sesam's: an application defining one already
-        # would mean two things by it in its own routes.
+        # Api's names, public or private, are sesam's: an application
+        # defining one already would mean two things by it in its own
+        # routes.
         def self.clashes!(app)
-            taken = Api.public_instance_methods(false).select do |name|
+            names = Api.instance_methods(false) +
+                    Api.private_instance_methods(false)
+            taken = names.select do |name|
                 (app.method_defined?(name) ||
                  app.private_method_defined?(name)) &&
                     app.instance_method(name).owner != Api
