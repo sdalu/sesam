@@ -9,7 +9,10 @@ module Sesam
         # lasting a week unless told, the newest withdrawing those still
         # open. Spent (#redeem), it sets its user's way in (a password,
         # a passkey) and signs no one in; what is set with it is kept
-        # only with it spent.
+        # only with it spent. An invitation spent or withdrawn is
+        # deleted: nothing reads one, and a row kept would be a digest
+        # of the user's kept for nothing. A row marked used (used_at, by
+        # a sesam that kept them) stays closed.
         module Invitations
             # How long an invitation lasts unless told.
             INVITE_FOR = 7 * 86_400
@@ -43,17 +46,17 @@ module Sesam
                                                 :used_at))
             end
 
-            # Spends `token`, once: the block, given its user, runs in the
-            # same transaction, so what it sets (a password) is kept only
-            # with the invitation used, and an invitation used only with it.
-            # The user, or nil for a token not open; two redeeming at once,
-            # one wins.
+            # Spends `token`, once: its row deleted, and the block, given
+            # its user, run in the same transaction, so what it sets (a
+            # password) is kept only with the invitation spent, and an
+            # invitation spent only with it. The user, or nil for a token
+            # not open; two redeeming at once, one wins: the one that
+            # deletes no row spends nothing.
             def redeem(token, now: Time.now)
                 @store.transaction do
                     invite = invitation(token, now:)
                     next nil unless invite
-                    spent = @store.update(:invites, { used_at: Stamp.ms(now) },
-                                          id: invite.id, used_at: nil)
+                    spent = @store.delete(:invites, id: invite.id)
                     next nil unless spent == 1
                     yield invite.user if block_given?
                     invite.user
@@ -82,13 +85,12 @@ module Sesam
                   expires_at: Stamp.ms(now + seconds) }
             end
 
-            # The invitations still open for `name`, marked used; how
-            # many.
+            # `name`'s invitations deleted, the lapsed ones with them; how
+            # many were open.
             def withdraw(name, now)
-                open_invites(name, now).each do |row|
-                    @store.update(:invites, { used_at: Stamp.ms(now) },
-                                  id: row[:id])
-                end.size
+                open = open_invites(name, now).size
+                @store.delete(:invites, user: name)
+                open
             end
         end
     end

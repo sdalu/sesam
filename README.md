@@ -298,7 +298,9 @@ any case are counted as one. What `Users` refuses is a
 
 An invitation lasts a week unless told, and the newest withdraws
 those still open. `redeem` runs its block in the same transaction:
-what the block refuses leaves the invitation open. A wrong password
+what the block refuses leaves the invitation open. An invitation
+spent or withdrawn is deleted, its row with it: two spending one at
+once, the one that deletes no row spends nothing. A wrong password
 and an unknown name take the same time, the name checked against a
 decoy hash.
 
@@ -740,7 +742,7 @@ someone who exists would otherwise show in the time it takes. It is
 made only for a user the application can reach (`sesam_reached?`), so
 that an open invitation of someone else's is never withdrawn in vain;
 an address asks 20 times a window (429 after), a name is mailed 3
-times a window (silently after).
+times a window and 10 times a day (silently after).
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`, `pending`, `totp`, `code`, `sent`). Failed sign-ins are counted by name and address (5) and by

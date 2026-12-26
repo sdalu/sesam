@@ -10,8 +10,10 @@ module Sesam
         # can reach (sesam_reached?, which mails the link), an invitation
         # lasting recovery_for; for anyone else, nothing, and their open
         # invitation stays theirs. Open to all (OPEN); counted by
-        # address (429 past BY_PEER) and, silently, by name (BY_NAME),
-        # so that nobody is mailed without end.
+        # address (429 past BY_PEER) and, silently, by name (BY_NAME a
+        # throttle's window, BY_DAY a day, the day's count the
+        # application's own, DAILY), so that nobody is mailed without
+        # end, not even by someone waiting out each window.
         #
         # Answered before the link is handed over, which runs on a
         # thread of its own: a mail takes its time only for a user who
@@ -22,10 +24,13 @@ module Sesam
         module Recovery
             BY_PEER = 20
             BY_NAME = 3
+            BY_DAY = 10
             HANDOVER = "sesam.handover"
+            DAILY = :sesam_recovery_daily
 
             def self.registered(app)
                 app.helpers Helpers
+                app.set(DAILY, Throttle.new(window: 86_400))
                 app.post("/session/recover") { recover }
             end
 
@@ -63,11 +68,21 @@ module Sesam
                     login = sesam.with_users { it.named(who) }
                     named = sesam_named(who)
                     name = login || named
+                    name if name && name_counted?(name)
+                end
+
+                # Whether `name` may be mailed once more, by the window
+                # and by the day; the ask counted by both where it may.
+                def name_counted?(name)
                     key = "recover-name:#{name}"
-                    return nil if name.nil? ||
-                                  sesam.throttle.blocked?(key, BY_NAME)
-                    sesam.throttle.failed!(key)
-                    name
+                    counts = { sesam.throttle => BY_NAME,
+                               settings.public_send(DAILY) => BY_DAY }
+                    blocked = counts.any? do |count, limit|
+                        count.blocked?(key, limit)
+                    end
+                    return false if blocked
+                    counts.each_key { it.failed!(key) }
+                    true
                 end
 
                 # The link handed over after the answer; a failure said on

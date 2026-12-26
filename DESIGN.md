@@ -338,7 +338,9 @@ thread, since mailing it takes long and happens only for a user who
 exists, and the hooks it calls then run off the request's thread. It
 makes an invitation only for a user the application can reach (an
 invitation withdraws the one still open, which asking for nobody must
-not do), and is counted by address and, silently, by name.
+not do), and is counted by address and, silently, by name: a few a
+window, and ten a day, so that waiting out each window still does
+not mail someone without end.
 
 A reset ends the user's other sessions; whether it also drops the
 passkeys they had is the application's call (`reset_passkeys`): kept,
