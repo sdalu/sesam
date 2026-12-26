@@ -4,7 +4,7 @@ module Sesam
     module Web
         # How a browser becomes a user: who it is now (GET /session), a
         # password, a passkey (PasskeyRoutes), and signing out; an invitation
-        # (Invitations) sets a password or registers a passkey and signs
+        # (InviteRoutes) sets a password or registers a passkey and signs
         # no one in.
         #
         # Failures are counted (Limits); what was wrong is never said.
@@ -120,6 +120,11 @@ module Sesam
                 kept.first
             end
 
+            # 422 saying why a password is refused (`said`, a Message).
+            def password_refused!(said)
+                sesam_request.refuse(422, said.code, "password", **said.values)
+            end
+
             private
 
             # Who the caller is and how they came, as GET /session says
@@ -168,11 +173,6 @@ module Sesam
                 end
             rescue Users::Error => e
                 password_refused!(e.said)
-            end
-
-            # 422 saying why a password is refused (`said`, a Message).
-            def password_refused!(said)
-                sesam_request.refuse(422, said.code, "password", **said.values)
             end
         end
     end

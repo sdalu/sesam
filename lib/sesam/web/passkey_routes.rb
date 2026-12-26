@@ -7,7 +7,7 @@ module Sesam
         # what to sign, the authenticator signs, this side checks; the
         # challenge between them rides in a signed cookie
         # (Session#challenge_cookie). Signing in is open (OPEN);
-        # registering with an invitation is Invitations'. The rest is a
+        # registering with an invitation is InviteRoutes'. The rest is a
         # user's, signed in. A passkey as a proof is PasskeyProof's.
         class PasskeyRoutes < Part
             include PasskeyProof

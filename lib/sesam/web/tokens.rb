@@ -29,7 +29,8 @@ module Sesam
             # calls reach (Api: sesam_link, sesam_token, sesam_spend!).
             module Helpers
                 def link_spend
-                    held = lookup_counted { linked } or token_closed!
+                    held = part(InviteRoutes).lookup_counted { linked } or
+                        token_closed!
                     sesam_request.signed_in!(held.name, how: "link",
                                                         by: held.by)
                     sesam_notify(held.name, :link)
@@ -60,7 +61,9 @@ module Sesam
                 # issued, data), once; 404 token_closed for one used,
                 # lapsed, withdrawn or another purpose's.
                 def token_spent!(purpose, token)
-                    found = lookup_counted { spendable(own(purpose), token) }
+                    found = part(InviteRoutes).lookup_counted do
+                        spendable(own(purpose), token)
+                    end
                     found || token_closed!
                 end
 
@@ -102,6 +105,7 @@ module Sesam
                 # The link the body's token is, if open and not spent
                 # before; spent from now on.
                 def linked
+                    token = part(InviteRoutes).token
                     held = sesam.session&.link_from(token) or return nil
                     held if open?(held) && sesam.tokens.spend!("link:#{token}")
                 end

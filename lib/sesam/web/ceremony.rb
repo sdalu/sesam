@@ -3,7 +3,7 @@
 module Sesam
     module Web
         # A passkey ceremony between its two calls (PasskeyRoutes,
-        # Invitations): the challenge kept in a signed cookie
+        # InviteRoutes): the challenge kept in a signed cookie
         # (Session#challenge_cookie), with what it is for and whom, and
         # spent once at the answer.
         class Ceremony < Part
