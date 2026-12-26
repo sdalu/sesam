@@ -71,11 +71,13 @@ module Sesam
 
         # The name `name` is kept as, whatever its case, or nil: a name
         # is one person's whatever case it is typed in (#add refuses two
-        # that differ by case alone).
+        # that differ by case alone). Read from the row, never `name`
+        # itself: a database comparing without case finds "alice" for
+        # "ALICE".
         def named(name)
             text = name.to_s
-            return text if @store.count(:users, name: text).positive?
-            @store.all(:users).map { it[:name] }.find { it.casecmp?(text) }
+            get(:users, :name, name: text) ||
+                @store.all(:users).map { it[:name] }.find { it.casecmp?(text) }
         end
 
         def names = @store.all(:users, order: [:name]).map { it[:name] }

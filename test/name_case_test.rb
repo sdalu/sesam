@@ -13,6 +13,14 @@ class NameCaseTest < Minitest::Test
         assert users.exists?("Alice")
     end
 
+    # A database comparing names without case (MySQL's default) finds
+    # "alice" for "ALICE": the name given back is still the one kept.
+    def test_a_database_comparing_without_case_gives_the_kept_spelling
+        caseless = caseless_store
+        Sesam::Users.new(caseless).add("alice")
+        assert_equal "alice", Sesam::Users.new(caseless).named("ALICE")
+    end
+
     def test_a_key_is_removed_whatever_the_case
         users.key("Alice", label: "script")
         id = users.keys_of("Alice").last.id
@@ -51,5 +59,23 @@ class NameCaseTest < Minitest::Test
         request.join
         invited = @told.select { it.first == :invited }.map { it[0, 2] }
         assert_equal [[:invited, "alice"]], invited
+    end
+
+    private
+
+    # A store whose lookups by name compare without case.
+    def caseless_store
+        TestStore.fresh.tap do |store|
+            def store.count(table, **equal) = super(table, **folded(equal))
+
+            def store.first(table, **equal) = super(table, **folded(equal))
+
+            def store.folded(equal)
+                given = equal[:name] or return equal
+                kept = all(:users).map { it[:name] }
+                                  .find { given.casecmp?(it) }
+                kept ? equal.merge(name: kept) : equal
+            end
+        end
     end
 end
