@@ -12,16 +12,17 @@ module Sesam
             # The document format this sesam reads and writes.
             FORMAT = 7
 
-            # How a document of an older format becomes the next one, read
-            # as it is and kept so at the next write, as a database is
-            # migrated: 1 to 2, a passkey with no label of its own holds
-            # none (nil), not an English word; 2 to 3, a user holds the
-            # moment what was given on their behalf was ended, 0 for
-            # none yet; 3 to 4, a passkey says whether its authenticator
-            # stores it, which every one before was asked to; 4 to 5, a
-            # table of TOTP enrolments, none yet; 5 to 6, what migration
-            # 9 does to a database (Keys.upgrade!); 6 to 7, a user holds
-            # no moment their sessions or what was given ended by, their
+            # How a document of an older format becomes the next one,
+            # written back at the read that upgrades it, so that the
+            # upgrade happens once, as a database is migrated: 1 to 2,
+            # a passkey with no label of its own holds none (nil), not
+            # an English word; 2 to 3, a user holds the moment what was
+            # given on their behalf was ended, 0 for none yet; 3 to 4, a
+            # passkey says whether its authenticator stores it, which
+            # every one before was asked to; 4 to 5, a table of TOTP
+            # enrolments, none yet; 5 to 6, what migration 9 does to a
+            # database (Keys.upgrade!); 6 to 7, a user holds no moment
+            # their sessions or what was given ended by, their
             # generations alone (migration 10).
             UPGRADES = {
                 1 => lambda do |doc|
@@ -55,12 +56,19 @@ module Sesam
 
             # The document at `path`, at this sesam's format, empty
             # tables for an absent file; TooNew past this sesam's format,
-            # Error for what is not a document of this shape.
+            # Error for what is not a document of this shape. One of an
+            # older format is written back upgraded at once: an upgrade
+            # draws random values (Keys.upgrade!), which a second draw
+            # would change under what was issued from the first.
             def self.read(path)
                 return empty unless File.exist?(path)
                 doc = JSON.parse(File.read(path), symbolize_names: true)
                 versioned!(path, doc)
-                upgraded(doc).tap { shaped!(path, it) }
+                was = doc[:sesam]
+                upgraded(doc).tap do |current|
+                    shaped!(path, current)
+                    write(path, current) unless was == FORMAT
+                end
             rescue JSON::ParserError
                 raise Error, "#{path} is not a JSON document"
             end

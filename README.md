@@ -317,9 +317,9 @@ an interrupted write leaves the old one. A block left early (`return`,
 `break`, `throw`) keeps its writes, as on Sequel; an exception keeps
 none. Text JSON cannot hold (not UTF-8) is refused, an `Error`,
 nothing written. Its `"sesam"` is the document's format, refused when
-newer than this sesam's; an older one is read at this sesam's, and kept
-so at the next write, as a database is migrated. One process keeps one
-JsonStore per file:
+newer than this sesam's; an older one is upgraded to this sesam's and
+written back at the first read, so that it is upgraded once, as a
+database is migrated. One process keeps one JsonStore per file:
 two on the same file, one used inside the other's transaction, wait
 for each other forever. Its limits are in the known shortfalls.
 
