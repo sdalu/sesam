@@ -399,10 +399,12 @@ ceremony is the caller's to carry (Session#challenge_cookie).
 `authenticate!` answers nil for a signature, challenge, origin or
 credential that is not right, and for a user handle returned that is
 not the credential's owner's; `register!` raises `WebAuthn::Error`.
-`stored: true`, as `POST /session` passes it, refuses a security key
-(a second factor, no way in alone) and wants a user handle returned;
-`POST /session` also asks the user's verification and requires it
-(`authentication(user_verification: "required")`,
+What the store raises (`Passkeys#add`, `#seen`, the lookup)
+propagates from both, as the store's failure rather than a refused
+passkey. `stored: true`, as `POST /session` passes it, refuses a
+security key (a second factor, no way in alone) and wants a user
+handle returned; `POST /session` also asks the user's verification
+and requires it (`authentication(user_verification: "required")`,
 `authenticate!(…, user_verification: true)`).
 A label is text, cut at 60 graphemes and 255 code points (one grapheme
 may be many), never inside a grapheme, spaces and invisible marks at

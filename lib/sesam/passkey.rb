@@ -37,16 +37,14 @@ module Sesam
 
         # An origin: https and a host, else http on localhost, which
         # browsers count as secure; no path.
-        # The graphemes a label keeps, and the code points they may make
-        # up (a grapheme may be many): what a varchar(255) holds.
-        LABEL = 60
-        LABEL_CODES = 255
-        # A grapheme that shows nothing.
-        BLANK = /\A[\p{Space}\p{Cf}]+\z/
-
         # What an answer the gem cannot read raises.
         UNREADABLE = [ArgumentError, TypeError, NoMethodError, KeyError,
                       JSON::ParserError].freeze
+
+        # A store's failure inside the gem's verification (the lookup
+        # it calls back for), carried past the rescue of what the gem
+        # raises, and raised again as it was (its cause).
+        class StoreFailed < StandardError; end
 
         ORIGIN = %r{\A(?:https://[^/\s:]+|http://localhost)(?::\d+)?\z}
 
@@ -98,19 +96,19 @@ module Sesam
         end
 
         # The id registered; WebAuthn::Error when it does not verify,
-        # an answer the gem cannot even read included. kept: `label`
-        # (Passkey.label), `discoverable` (true unless said).
+        # an answer the gem cannot even read included, or when another
+        # user holds the credential (Passkeys::Error). What else the
+        # store raises propagates. kept: `label` (Passkey.label),
+        # `discoverable` (true unless said).
         def register!(name, credential, challenge, keys, **kept)
-            verified = @party.verify_registration(
-                credential, challenge, user_verification: false
-            )
+            verified = registration(credential, challenge)
             keys.add(name, id: verified.id,
                            public_key: verified.public_key,
                            sign_count: verified.sign_count,
                            **kept, label: Passkey.label(kept[:label]))
             verified.id
-        rescue *UNREADABLE, Passkeys::Error => e
-            raise WebAuthn::Error, "unreadable answer (#{e.class})"
+        rescue Passkeys::Error => e
+            raise WebAuthn::Error, "not registered (#{e.class})"
         end
 
         # The options for navigator.credentials.get. No allow-list to
@@ -133,49 +131,37 @@ module Sesam
         # (`stored`), one returning no user handle, or a security key,
         # which is a second factor and no way in alone, whatever its
         # authenticator kept.
+        # What the store raises propagates.
         def authenticate!(credential, challenge, keys,
                           user_verification: false, stored: false)
             name, verified = verify(credential, challenge, keys,
                                     user_verification:, stored:)
+            return nil unless name
             keys.seen(name, verified.id, verified.sign_count)
             name
-        rescue WebAuthn::Error, *UNREADABLE
-            nil
+        rescue StoreFailed => e
+            raise e.cause
         end
 
-        # A label is shown to its owner alone: short, and text; nil for
-        # none, which the page names in its own language. Spaces and
-        # invisible marks at either end go (a zero-width space alone is
-        # no label); those inside stay, a joiner being part of an emoji.
-        # Cut at LABEL graphemes and LABEL_CODES code points, never
-        # inside a grapheme.
-        def self.label(given)
-            kept = 0
-            label = trimmed(given).first(LABEL).take_while do |grapheme|
-                (kept += grapheme.length) <= LABEL_CODES
-            end.join
-            label.empty? ? nil : label
-        end
-
-        # `given`'s graphemes, control characters out, and those that
-        # are blank (spaces, invisible marks alone) gone at either end:
-        # judged by grapheme, so the tags that make a flag, invisible on
-        # their own, stay with it.
-        def self.trimmed(given)
-            graphemes = given.to_s.gsub(/[[:cntrl:]]/, "")
-                             .each_grapheme_cluster.to_a
-            graphemes.shift while graphemes.first&.match?(BLANK)
-            graphemes.pop while graphemes.last&.match?(BLANK)
-            graphemes
-        end
+        # A label is shown to its owner alone (Label).
+        def self.label(given) = Label.of(given)
 
         private
 
         def resident(discoverable) = discoverable ? "required" : "discouraged"
 
-        # The user and the verified credential; WebAuthn::Error when
-        # the signature, the challenge, the origin or the credential
-        # is not ours.
+        # The gem's verified registration; WebAuthn::Error for an answer
+        # it cannot read.
+        def registration(credential, challenge)
+            @party.verify_registration(credential, challenge,
+                                       user_verification: false)
+        rescue *UNREADABLE => e
+            raise WebAuthn::Error, "unreadable answer (#{e.class})"
+        end
+
+        # The user and the verified credential; nil when the signature,
+        # the challenge, the origin or the credential is not ours, or
+        # the answer is unreadable. A store's failure is StoreFailed.
         def verify(credential, challenge, keys, user_verification:, stored:)
             name = nil
             verified, = @party.verify_authentication(
@@ -185,6 +171,8 @@ module Sesam
                 record
             end
             [name, verified]
+        rescue WebAuthn::Error, *UNREADABLE
+            nil
         end
 
         # Stable, opaque, derived rather than stored: the same on every
@@ -204,14 +192,22 @@ module Sesam
         # checks the signature: the signature proves an authenticator
         # answered, not that this deployment ever agreed to trust it.
         def registered!(offered, keys, stored)
-            name = keys.owner_of(offered.id)
-            found = name && keys.find(name, offered.id)
+            name, found = looked_up(keys, offered.id)
             raise WebAuthn::Error, "unregistered credential" unless found
             if stored && !found.discoverable
                 raise WebAuthn::Error, "a security key signs no one in"
             end
             owned!(name, offered.raw_user_handle, stored)
             [name, found]
+        end
+
+        # The owner of credential `id` and its record, or nils; what the
+        # store raises carried as StoreFailed.
+        def looked_up(keys, id)
+            name = keys.owner_of(id)
+            [name, name && keys.find(name, id)]
+        rescue StandardError
+            raise StoreFailed, "the store failed"
         end
 
         # The user handle returned names the credential's owner; to sign
@@ -223,6 +219,44 @@ module Sesam
             return if handle && OpenSSL.secure_compare(handle,
                                                        raw_handle_for(name))
             raise WebAuthn::Error, "a user handle not the owner's"
+        end
+    end
+
+    class Passkey
+        # What a passkey's label may be: short, and text.
+        module Label
+            # The graphemes a label keeps, and the code points they may
+            # make up (a grapheme may be many): what a varchar(255) holds.
+            LABEL = 60
+            LABEL_CODES = 255
+            # A grapheme that shows nothing.
+            BLANK = /\A[\p{Space}\p{Cf}]+\z/
+
+            # A label is shown to its owner alone: short, and text; nil for
+            # none, which the page names in its own language. Spaces and
+            # invisible marks at either end go (a zero-width space alone is
+            # no label); those inside stay, a joiner being part of an emoji.
+            # Cut at LABEL graphemes and LABEL_CODES code points, never
+            # inside a grapheme.
+            def self.of(given)
+                kept = 0
+                label = trimmed(given).first(LABEL).take_while do |grapheme|
+                    (kept += grapheme.length) <= LABEL_CODES
+                end.join
+                label.empty? ? nil : label
+            end
+
+            # `given`'s graphemes, control characters out, and those that
+            # are blank (spaces, invisible marks alone) gone at either end:
+            # judged by grapheme, so the tags that make a flag, invisible on
+            # their own, stay with it.
+            def self.trimmed(given)
+                graphemes = given.to_s.gsub(/[[:cntrl:]]/, "")
+                                 .each_grapheme_cluster.to_a
+                graphemes.shift while graphemes.first&.match?(BLANK)
+                graphemes.pop while graphemes.last&.match?(BLANK)
+                graphemes
+            end
         end
     end
 end
