@@ -37,9 +37,10 @@ module Sesam
             # names (CONFIRM_FIELDS). The first of those it holds is
             # checked: a wrong password is current_password_refused,
             # counted as a sign-in's; another wrong proof second_refused,
-            # counted as a second's. None held: a proof of the last
-            # `within` seconds where "fresh" is among them (#sesam_proof!,
-            # `within` bounding nothing else), else 403
+            # counted as a second's; either counted by the caller's
+            # credential too (Throttled#confirm_limit). None held: a
+            # proof of the last `within` seconds where "fresh" is among
+            # them (#sesam_proof!, `within` bounding nothing else), else 403
             # confirmation_required, saying by what, uncounted. The LAN
             # and a marked session are refused (#named!), as is a caller
             # nothing can confirm (proof_required).
@@ -146,7 +147,8 @@ module Sesam
                 return confirmed_by_password!(users, name, given) if
                     kind == "password"
                 field = CONFIRM_FIELDS[kind]
-                held = second_counted(name, by_name: false) do
+                held = second_counted(name, by_name: false,
+                                            also: confirm_limit(name)) do
                     proof_holds?(name, kind, given, field, "confirm")
                 end
                 return sesam_second_forgotten!(name) if held
@@ -154,7 +156,7 @@ module Sesam
             end
 
             def confirmed_by_password!(users, name, given)
-                matched = sign_in_counted(name) do
+                matched = sign_in_counted(name, confirm_limit(name)) do
                     users.password_match?(name, current_given!(given))
                 end
                 return tries_forgotten!(name) if matched

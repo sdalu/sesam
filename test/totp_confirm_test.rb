@@ -11,9 +11,14 @@ class TotpConfirmTest < Minitest::Test
     TOTP = Sesam::Totp.new("t" * 32, issuer: "app")
     ELSEWHERE = "198.51.100.9"
 
+    # The application asks for the app beside the password, which by
+    # default is asked alone (Hooks#sesam_confirm_by).
     def setup
         super
         @given = { proofs: %w[totp], totp: TOTP }
+        app.define_method(:sesam_confirm_by) do |_name, usable|
+            usable - %w[code fresh]
+        end
     end
 
     def test_the_app_confirms

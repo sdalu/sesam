@@ -576,7 +576,11 @@ and sends no mail; it gives the pieces:
   address, even to the right one, until the window passes, and a right
   one before that clears the count; a wrong assertion 403
   `second_refused`, counted by name and address (not by name alone:
-  any session or key reaches a confirmation). None held: `fresh`
+  any session or key reaches a confirmation). Either is counted by the
+  caller's credential too, a session by its moment and a key as one:
+  five wrong a window, whatever addresses they come from, and the
+  credential confirms nothing more until the window passes; the
+  owner's other sessions go on. None held: `fresh`
   where named, else 403 `confirmation_required` (value `by`, the kinds
   space-joined; field `current` where the password is the one), never
   counted. The LAN is refused (403 `user_required`), as is a marked
@@ -776,7 +780,8 @@ registering sesam; sesam's own fills only what is missing:
   a password, `usable` but a mailed code; after a passkey, nothing.
 - `sesam_confirm_by(name, usable)`: what confirms a change where
   `sesam_confirm!` is not told, among `usable`; by default all but a
-  mailed code, and `fresh` only where nothing else.
+  mailed code, and but `totp` where `password` is among them, and
+  `fresh` only where nothing else.
 - `sesam_send_code(name, code, why)`: hands a code over (mailed, to
   the address the application keeps), `why` `:sign_in` or `:confirm`;
   true once it is. By default nil: no code is sent.

@@ -23,6 +23,10 @@ module Sesam
             SECOND_BY_TRY = 5
             SECOND_BY_NAME = 5
 
+            # Wrong proofs at a confirmation a window from one credential
+            # (#confirm_limit), whatever addresses it is sent from.
+            CONFIRM_BY_CREDENTIAL = 5
+
             # The block, a check of `name`'s password, counted as a
             # sign-in by name and address and by address (#sesam_counted),
             # and by `also` besides (key => limit).
@@ -94,6 +98,16 @@ module Sesam
             end
 
             def second_key(name) = "second:#{name.downcase}@#{sign_in_peer}"
+
+            # A confirmation of `name`'s counted by the credential that
+            # asks it: a session by its moment, a key as one. A session
+            # or a key left somewhere then guesses CONFIRM_BY_CREDENTIAL
+            # times a window, however many addresses it is sent from,
+            # and the owner's other sessions are not held up by it.
+            def confirm_limit(name)
+                held = @caller.how == "key" ? "key" : @caller.issued
+                { "confirm:#{name.downcase}:#{held}" => CONFIRM_BY_CREDENTIAL }
+            end
 
             def second_name_key(name) = "second:#{name.downcase}"
 

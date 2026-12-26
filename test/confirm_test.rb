@@ -102,11 +102,10 @@ class ConfirmTest < Minitest::Test
                                { name: "alice", password: PASSWORD })
     end
 
-    # A right one before the limit clears the count.
+    # A right one before the limit is let through (what it forgets:
+    # ConfirmCredentialTest).
     def test_the_right_password_forgets_the_failures
         signed_in_as_alice
-        4.times { confirm("not the password") }
-        assert_equal 200, confirm(PASSWORD)
         4.times { confirm("not the password") }
         assert_equal 200, confirm(PASSWORD)
     end

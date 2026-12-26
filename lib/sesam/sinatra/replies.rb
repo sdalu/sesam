@@ -114,10 +114,12 @@ module Sesam
             # What confirms a change of `name`'s (sesam_confirm! not
             # told), among `usable` (what they can give, "fresh" a recent
             # sign-in of their own): any one of those returned. By
-            # default what they can give but a mailed code, and a fresh
-            # sign-in only where nothing else.
+            # default what they can give but a mailed code, and but an
+            # app where their password can be asked instead; a fresh
+            # sign-in only where nothing else remains.
             def sesam_confirm_by(_name, usable)
                 proved = usable - %w[code fresh]
+                proved -= ["totp"] if proved.include?("password")
                 proved.empty? ? usable - ["code"] : proved
             end
 

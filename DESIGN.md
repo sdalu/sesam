@@ -388,7 +388,16 @@ one a stranger cannot lock out; and the password, which that holder
 has, must not reset the count of guesses at the second. At a
 confirmation it is not: a session left open or a key reaches one, so
 there its failures are counted by name and address only, and no holder
-of either locks the owner out elsewhere.
+of either locks the owner out elsewhere. They are counted by the
+credential that asks too, a session by its moment and a key as one,
+never by name alone: whoever holds one session or key left somewhere
+gets five guesses a window, however many addresses they send them
+from, while the owner's other sessions are not held up. A right proof
+forgets the name's failures, not the credential's.
+
+By default a confirmation asks a user who has a password for it, or
+a passkey of theirs, not their app's code; the app confirms a user
+with no password.
 
 A first proof waiting for its second is a token, not a session nor a
 cookie: it signs nothing in, it lasts minutes, it is spent once, and
