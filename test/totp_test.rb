@@ -87,11 +87,11 @@ class TotpTest < Minitest::Test
     def test_a_step_is_used_once
         Sesam::Users.new(@store).add("alice")
         totps = Sesam::Totps.new(@store)
-        totps.enrol("alice", "sealed")
-        assert totps.spend!("alice", 10)
-        refute totps.spend!("alice", 10)
-        refute totps.spend!("alice", 9)
-        assert totps.spend!("alice", 11)
+        enrolled = totps.enrol("alice", "sealed")
+        assert totps.spend!(enrolled, 10)
+        refute totps.spend!(enrolled, 10)
+        refute totps.spend!(enrolled, 9)
+        assert totps.spend!(enrolled, 11)
         assert_raises(Sesam::Totps::Error) { totps.enrol("alice", "again") }
         assert_raises(Sesam::Totps::Error) { totps.enrol("ghost", "x") }
     end

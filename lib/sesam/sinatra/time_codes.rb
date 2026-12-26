@@ -83,7 +83,8 @@ module Sesam
                     enrolled = sesam_totps(store) { it.of(name) } or
                         return false
                     step = sesam_totp_step(name, enrolled.secret, code)
-                    !step.nil? && sesam_totps(store) { it.spend!(name, step) }
+                    !step.nil? &&
+                        sesam_totps(store) { it.spend!(enrolled, step) }
                 end
 
                 # The step `code` was made for, under the secret `sealed`
@@ -121,8 +122,7 @@ module Sesam
                 # where they enrolled meanwhile.
                 def sesam_totp_enrolled!(name, sealed, step)
                     sesam_totp_written(name) do |totps|
-                        totps.enrol(name, sealed)
-                        totps.spend!(name, step)
+                        totps.spend!(totps.enrol(name, sealed), step)
                     end
                 rescue Totps::Error
                     sesam_refuse(409, :totp_enrolled)

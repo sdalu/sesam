@@ -83,7 +83,9 @@ are optional.
   (`require "sesam/passkey"`, with the `webauthn` gem)
 - `Sesam::Totp`: an authenticator app's codes (RFC 6238), its shared
   secret sealed at rest; `Sesam::Totps`: each user's enrolment, in a
-  store, its codes used once
+  store, its codes used once, a step spent on the enrolment it was
+  checked against (`spend!(enrolled, step)`, by its id): one removed
+  and made again takes no step of the old
 - `Sesam::Factors`: what may be asked besides the ways in (`proofs`),
   and what each wants
 - `Sesam::Spent`: challenges and tokens spent, remembered in memory

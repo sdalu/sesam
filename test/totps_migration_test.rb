@@ -15,9 +15,9 @@ class TotpsMigrationTest < Minitest::Test
 
     def test_an_enrolment_is_kept_and_its_steps_used_once
         totps = Sesam::Totps.new(Sesam::SequelStore.new(@db))
-        totps.enrol("alice", "sealed")
-        assert totps.spend!("alice", 3)
-        refute totps.spend!("alice", 3)
+        enrolled = totps.enrol("alice", "sealed")
+        assert totps.spend!(enrolled, 3)
+        refute totps.spend!(enrolled, 3)
         assert_equal 1, totps.remove("alice")
     end
 
