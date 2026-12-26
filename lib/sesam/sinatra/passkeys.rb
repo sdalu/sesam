@@ -41,7 +41,7 @@ module Sesam
                     name = passkey_keys do |keys|
                         passkey_sign_in!.authenticate!(credential,
                                                        recalled!("sign_in"),
-                                                       keys)
+                                                       keys, stored: true)
                     end
                     sesam_refuse(403, :passkey_refused) unless name
                     tries_forgotten!(name)

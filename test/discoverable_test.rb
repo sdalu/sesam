@@ -21,6 +21,17 @@ class DiscoverableTest < Minitest::Test
         assert_equal [false], listed
     end
 
+    # A security key is a second factor: it signs no one in alone,
+    # whatever its authenticator stored.
+    def test_a_security_key_signs_no_one_in_alone
+        client = security_key
+        clear_cookies
+        call(:post, "/session/challenge")
+        got = client.get(challenge: reply.dig("data", "challenge"))
+        assert_equal 403, call(:post, "/session", { credential: got })
+        assert_equal "passkey_refused", reply["code"]
+    end
+
     def test_a_passkey_is_stored_by_default
         Sesam::Passkeys.new(@store).add("alice", id: "c1", public_key: "pk",
                                                  sign_count: 0, label: nil)
@@ -51,6 +62,17 @@ class DiscoverableTest < Minitest::Test
     end
 
     private
+
+    # alice signed in, a security key of hers registered: its client.
+    def security_key
+        signed_in_as_alice
+        client = WebAuthn::FakeClient.new(ORIGIN)
+        call(:post, "/passkeys/challenge",
+             { current: PASSWORD, discoverable: false })
+        made = client.create(challenge: reply.dig("data", "challenge"))
+        call(:post, "/passkeys", { credential: made })
+        client
+    end
 
     def listed
         call(:get, "/passkeys")

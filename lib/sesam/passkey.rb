@@ -128,11 +128,13 @@ module Sesam
         # not verify, a credential nobody here registered, a challenge
         # not ours, are all one ordinary refusal; so is one the
         # authenticator did not verify its user for, where
-        # `user_verification` asks it.
+        # `user_verification` asks it; and, to sign in (`stored`), a
+        # security key, which is a second factor and no way in alone,
+        # whatever its authenticator kept.
         def authenticate!(credential, challenge, keys,
-                          user_verification: false)
+                          user_verification: false, stored: false)
             name, verified = verify(credential, challenge, keys,
-                                    user_verification)
+                                    user_verification:, stored:)
             keys.seen(name, verified.id, verified.sign_count)
             name
         rescue WebAuthn::Error, *UNREADABLE
@@ -172,12 +174,12 @@ module Sesam
         # The user and the verified credential; WebAuthn::Error when
         # the signature, the challenge, the origin or the credential
         # is not ours.
-        def verify(credential, challenge, keys, user_verification)
+        def verify(credential, challenge, keys, user_verification:, stored:)
             name = nil
             verified, = @party.verify_authentication(
                 credential, challenge, user_verification:
             ) do |offered|
-                name, record = registered!(offered.id, keys)
+                name, record = registered!(offered.id, keys, stored)
                 record
             end
             [name, verified]
@@ -197,10 +199,13 @@ module Sesam
         # Whose credential `id` is, and the record whose public key
         # checks the signature: the signature proves an authenticator
         # answered, not that this deployment ever agreed to trust it.
-        def registered!(id, keys)
+        def registered!(id, keys, stored)
             name = keys.owner_of(id)
             found = name && keys.find(name, id)
             raise WebAuthn::Error, "unregistered credential" unless found
+            if stored && !found.discoverable
+                raise WebAuthn::Error, "a security key signs no one in"
+            end
             [name, found]
         end
     end
