@@ -184,7 +184,7 @@ module Sesam
                                             also: confirm_limit(name)) do
                     proof_holds?(name, kind, given, "confirm", store)
                 end
-                return sesam_second_forgotten!(name) if held
+                return confirm_forgotten!(name) if held
                 sesam_refuse(403, :second_refused)
             end
 
@@ -193,8 +193,17 @@ module Sesam
                 matched = sign_in_counted(name, confirm_limit(name)) do
                     users.password_match?(name, current_given!(given))
                 end
-                return tries_forgotten!(name) if matched
+                return confirm_forgotten!(name) if matched
                 sesam_refuse(403, :current_password_refused)
+            end
+
+            # A right proof at a confirmation: the credential's failures
+            # forgotten (only its owner gives one, so a slip before it
+            # locks nothing), and the name's here, as a sign-in's are.
+            def confirm_forgotten!(name)
+                confirm_limit(name).each_key { sesam.throttle.clear!(it) }
+                tries_forgotten!(name)
+                sesam_second_forgotten!(name)
             end
 
             # The password `given` holds, text; 403 confirmation_required

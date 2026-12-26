@@ -47,15 +47,15 @@ class ConfirmCredentialTest < Minitest::Test
                      "an app is asked of a password user"
     end
 
-    # A right password forgets the name's failures from here, so that
-    # signing in goes on; the session's own count stays for the window.
-    def test_a_right_password_forgets_the_name_s_failures_not_the_session_s
+    # A right password forgets the session's failures and the name's
+    # from here: only its owner gives one.
+    def test_a_right_password_forgets_the_failures
         signed_in_as_alice
         4.times { confirm_by_password("not the password") }
         assert_equal 200, confirm_by_password(PASSWORD)
         assert_equal 403, confirm_by_password("not the password")
-        assert_equal 429, confirm_by_password(PASSWORD),
-                     "the session's count was forgotten"
+        assert_equal 200, confirm_by_password(PASSWORD),
+                     "the session's count was kept"
         3.times { sign_in("not the password") }
         assert_equal 200, sign_in(PASSWORD), "the name's count was kept"
     end

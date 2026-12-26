@@ -438,7 +438,9 @@ credential that asks too, a session by its moment and a key as one,
 never by name alone: whoever holds one session or key left somewhere
 gets five guesses a window, however many addresses they send them
 from, while the owner's other sessions are not held up. A right proof
-forgets the name's failures, not the credential's.
+forgets the credential's failures and the name's from that address:
+only the owner gives one, so a slip before it locks them out of
+nothing, and a guesser gains nothing from it.
 
 By default a confirmation asks a user who has a password for it, or
 a passkey of theirs, not their app's code; the app confirms a user
