@@ -766,8 +766,8 @@ end
 
 post("/email/confirm") do
     found = sesam_spend!("email", parsed_body["token"])
-    old = addresses[found.name]                      # the application's store
-    addresses[found.name] = found.data
+    old = addresses[found.user]                      # the application's store
+    addresses[found.user] = found.data
     mail(old, "your address changed") if old         # the notice
     answer({ email: found.data })
 end
@@ -897,8 +897,9 @@ times a window (429 after), a name is mailed 3 times a window and 10
 times a day (silently after).
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
-`label`, `pending`, `totp`, `code`, `sent`). Failed sign-ins are counted by name and address (5) and by
-address (20), failed invitation lookups by address (20), an IPv6
+`label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).
+Failed sign-ins are counted by name and address (5) and by address
+(20), failed invitation lookups by address (20), an IPv6
 address counted by its /64, over the Throttle's window. Past them,
 429, saying in `Retry-After` and in `values.seconds` how long until
 one more try is let through: the window at most, shrinking as the

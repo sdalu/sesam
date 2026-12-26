@@ -68,7 +68,7 @@ module Sesam
 
             # The browser signed in as `name`: a session (the name, signed;
             # no secret in it) scoped to the mount; 404 where there is no
-            # session to give. `how` says how (Session::HOWS): an
+            # session to give. `how` says how (Proofs::HOWS): an
             # application giving one on a user's behalf says "link" or
             # "as", and `by` whom, which marks it (Session::MARKED).
             def sesam_sign_in(name, how:, by: nil)
