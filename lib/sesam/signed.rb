@@ -30,7 +30,8 @@ module Sesam
             "#{payload}.#{sign(payload, key)}"
         end
 
-        # The value, or nil: forged, tampered with or expired alike.
+        # The value (UTF-8), or nil: forged, tampered with, expired or
+        # not text alike.
         def unstamp(offered, now, key)
             payload, mac = offered.to_s.split(".", 2)
             return nil unless payload && mac && signed?(payload, mac, key)
@@ -48,8 +49,13 @@ module Sesam
             OpenSSL.secure_compare(sign(payload, key), mac)
         end
 
+        # The value as text, UTF-8, and its expiry; [nil, 0] for a
+        # payload that is no base64url or whose value is not valid UTF-8,
+        # so that no name read back is binary.
         def decode(payload)
-            value, expiry = Base64.urlsafe_decode64(payload).split(" ", 2)
+            text = Base64.urlsafe_decode64(payload).force_encoding("UTF-8")
+            return [nil, 0] unless text.valid_encoding?
+            value, expiry = text.split(" ", 2)
             [value, expiry.to_i]
         rescue ArgumentError
             [nil, 0]

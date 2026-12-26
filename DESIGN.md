@@ -122,6 +122,10 @@ base64url('NAME:ISSUED_MS EXPIRY_S')
 the challenge cookie: the same, the challenge in place of NAME:ISSUED_MS
 ```
 
+What a stamp carries reads back as UTF-8 text, and a value that is
+not valid UTF-8 is refused like a forged one, so that a name read
+from a cookie or a token is never binary.
+
 A passkey ceremony is two requests, and the challenge must reach the
 second before any session exists: it rides in a cookie signed the same
 way, for five minutes. A challenge nobody can forge is as safe held
