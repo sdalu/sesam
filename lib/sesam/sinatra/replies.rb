@@ -101,6 +101,16 @@ module Sesam
             # :passkey_removed.
             def sesam_notify(_name, _kind) = nil
 
+            # What a sign-in of `name` by `first` (password, passkey)
+            # asks besides, among `usable` (the proofs offered they can
+            # give, Settings#proofs): any one of those returned
+            # completes it, in their order; none, a session at once. By
+            # default, after a password, whatever they can give but a
+            # mailed code: what a user set up is asked for.
+            def sesam_second(_name, first, usable)
+                first == "password" ? usable - ["code"] : []
+            end
+
             # What GET /session and an invitation's check say of `name`
             # besides (nil for no user).
             def sesam_profile(_name) = {}

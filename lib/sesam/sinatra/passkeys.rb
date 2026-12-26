@@ -45,8 +45,7 @@ module Sesam
                     end
                     sesam_refuse(403, :passkey_refused) unless name
                     tries_forgotten!(name)
-                    signed_in!(name, how: "passkey")
-                    answer({ name: })
+                    sesam_signed_in_or_second!(name, "passkey")
                 end
 
                 def passkeys_read

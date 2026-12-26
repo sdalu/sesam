@@ -43,8 +43,7 @@ module Sesam
                     typed = session_body["name"].to_s
                     password_checked!(typed)
                     name = sesam.with_users { it.named(typed) }
-                    signed_in!(name, how: "password")
-                    answer({ name: })
+                    sesam_signed_in_or_second!(name, "password")
                 end
 
                 # Its own password, the current one given when there is

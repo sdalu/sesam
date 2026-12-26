@@ -374,3 +374,14 @@ part of the transaction. The name forgotten is always the server's
 (the invitation's user, the passkey's owner, the session's), never
 one the body gives. A guesser blocked on a name then sees 403 again
 once its owner resets, and learns that much.
+
+A second proof is the one exception: its failures are counted by name
+alone too, besides name and address, and a password does not forget
+them. Only who holds the first proof reaches it, so the owner is the
+one a stranger cannot lock out; and the password, which that holder
+has, must not reset the count of guesses at the second.
+
+A first proof waiting for its second is a token, not a session nor a
+cookie: it signs nothing in, it lasts minutes, it is spent once, and
+the user's sessions ended end it; the passkey ceremony of the second
+keeps the cookie for its own challenge. Nothing is stored for it.

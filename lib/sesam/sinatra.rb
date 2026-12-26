@@ -15,6 +15,7 @@ require "sesam/sinatra/throttled"
 require "sesam/sinatra/sessions"
 require "sesam/sinatra/ceremonies"
 require "sesam/sinatra/passkeys"
+require "sesam/sinatra/second"
 require "sesam/sinatra/invitations"
 require "sesam/sinatra/recovery"
 require "sesam/sinatra/tokens"
@@ -43,14 +44,16 @@ module Sesam
                 %w[POST /session/password], %w[POST /session/invite/check],
                 %w[POST /session/invite], %w[POST /session/invite/challenge],
                 %w[POST /session/invite/passkey], %w[POST /session/recover],
-                %w[POST /session/link], %w[DELETE /session]].freeze
+                %w[POST /session/link], %w[POST /session/second/challenge],
+                %w[POST /session/second], %w[DELETE /session]].freeze
 
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
             app.helpers(missing(app, Replies), missing(app, Hooks))
             app.helpers Gate, Proofs, Refusing
             app.error(Refused) { refusal(env["sinatra.error"]) }
-            [Sessions, Passkeys, Invitations, Recovery, Tokens].each do |part|
+            [Sessions, Passkeys, Second, Invitations, Recovery,
+             Tokens].each do |part|
                 app.register part
             end
         end

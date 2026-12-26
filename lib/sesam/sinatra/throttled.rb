@@ -14,6 +14,13 @@ module Sesam
             BY_TRY = 5
             BY_PEER = 20
 
+            # Failures of a second proof (Second) a window: a name from
+            # one address, a name from anywhere. A name alone is counted
+            # here, unlike a sign-in: only who holds the first proof can
+            # raise it, and the password must not reset it.
+            SECOND_BY_TRY = 5
+            SECOND_BY_NAME = 5
+
             # 429 while the name from here, or anything from here, is
             # past its limit: the longer wait of the two.
             def sign_in_throttled!(name)
@@ -49,6 +56,35 @@ module Sesam
             def tries_forgotten_everywhere!(name)
                 sesam.throttle.clear_prefix!("try:#{name.downcase}@")
             end
+
+            # 429 while `name`'s second proofs from here, from
+            # anywhere, or anything from here, are past their limit.
+            def sesam_second_throttled!(name)
+                throttle = sesam.throttle
+                waits = [
+                    throttle.retry_in(second_key(name), SECOND_BY_TRY),
+                    throttle.retry_in(second_name_key(name), SECOND_BY_NAME),
+                    throttle.retry_in(peer_key, BY_PEER)
+                ].compact
+                too_many!(waits.max) unless waits.empty?
+            end
+
+            def sesam_second_failed!(name)
+                [second_key(name), second_name_key(name), peer_key]
+                    .each { sesam.throttle.failed!(it) }
+                sesam_refuse(403, :second_refused)
+            end
+
+            # Both proofs given: the second's failures forgotten,
+            # here and by name.
+            def sesam_second_forgotten!(name)
+                sesam.throttle.clear!(second_key(name))
+                sesam.throttle.clear!(second_name_key(name))
+            end
+
+            def second_key(name) = "second:#{name.downcase}@#{sign_in_peer}"
+
+            def second_name_key(name) = "second:#{name.downcase}"
 
             # A name that is no user's name is counted as one, so that
             # the body cannot make keys of any length; a name is counted

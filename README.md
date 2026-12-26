@@ -415,6 +415,22 @@ application says: `passkey`, a passkey kept as a proof alone where
 (`POST /session/challenge` is 404) and spends no invitation. A proof
 wants a session, and `passkey` a `passkey:`.
 
+A sign-in can ask a second proof after the first, where the
+application says (`sesam_second`, below): by default, after a
+password, any proof offered that the user can give (a passkey they
+registered). The first then answers 202, `{ name, second, pending }`,
+and no session: `second` the kinds any one of which completes it,
+`pending` a token lasting ten minutes (`Second::PENDING`), ended with
+the user's sessions. `POST /session/second/challenge` `{ pending }`
+answers a passkey's options, offering the user's own credentials;
+`POST /session/second` `{ pending, credential }` gives the session,
+its `how` the pair (`password+passkey`), and spends the token. A body
+giving none of `second` is 403 `confirmation_required` (`by`: the
+kinds), not counted; a wrong one 403 `second_refused`, counted by name
+and address (5) and by name (5), which a password does not lift. Where
+the application asks what the user cannot give, 403
+`second_unavailable`: an invitation is the way back.
+
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
 do not parse, a passkey without a session, a `store` that is neither a
 store nor a callable yielding one (a database given bare among them),
@@ -587,7 +603,10 @@ one's other sessions only takes access away: a user is enough.
 - `GET /session`: who is calling: name, via, how and by (as
   `sesam_caller` says), the profile, password set, what confirming
   them takes (`confirm`), the passkeys' origin, the ways in
-- `POST /session/password` (open): signs in by name and password
+- `POST /session/password` (open): signs in by name and password, or
+  answers 202 where a second proof follows
+- `POST /session/second/challenge`, `POST /session/second` (open): the
+  second proof, with the first's `pending` token
 - `PUT /session/password`: changes one's password, confirmed by the
   `current` one given (as `sesam_confirm!` does); other sessions end.
   This and the `/passkeys` writes refuse a marked session (403,
@@ -672,7 +691,7 @@ an address asks 20 times a window (429 after), a name is mailed 3
 times a window (silently after).
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
-`label`). Failed sign-ins are counted by name and address (5) and by
+`label`, `pending`). Failed sign-ins are counted by name and address (5) and by
 address (20), failed invitation lookups by address (20), an IPv6
 address counted by its /64, over the Throttle's window. Past them,
 429, saying in `Retry-After` and in `values.seconds` how long until
@@ -710,6 +729,10 @@ registering sesam; sesam's own fills only what is missing:
 - `sesam_notify(name, kind)`: after it, `:password` or `:passkey`
   set, `:passkey_removed`, and `:link` for a one-shot link spent; by
   default nothing.
+- `sesam_second(name, first, usable)`: what a sign-in by `first`
+  (`password`, `passkey`) asks besides, among `usable` (the proofs
+  offered the user can give); `[]` signs in at once. By default, after
+  a password, `usable` but a mailed code; after a passkey, nothing.
 - `sesam_profile(name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
   `how`, `password`…) raises `Sesam::Error` rather than replace it.

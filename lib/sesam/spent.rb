@@ -24,5 +24,13 @@ module Sesam
                 true
             end
         end
+
+        # Whether `value` was spent within the window, spending nothing.
+        def spent?(value, now: Time.now)
+            @lock.synchronize do
+                at = @seen[value]
+                !at.nil? && now - at <= @window
+            end
+        end
     end
 end
