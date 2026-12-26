@@ -46,9 +46,6 @@ module Sesam
             def response = @request.response
 
             def params = @request.params
-
-            # A helper of sesam's routes not yet a Part's.
-            def helper(name, ...) = @request.helper(name, ...)
         end
     end
 end

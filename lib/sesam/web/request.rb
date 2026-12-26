@@ -174,9 +174,6 @@ module Sesam
                 reach(name, ...)
             end
 
-            # A helper of sesam's routes not yet a Part's.
-            def helper(name, ...) = reach(name, ...)
-
             def env = http.env
 
             private

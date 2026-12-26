@@ -48,8 +48,8 @@ module Sesam
                     part(PasskeyRoutes).holds?(name, value, purpose, store)
                 when "totp" then part(TotpRoutes).holds?(name, value, store)
                 when "code"
-                    helper(:sesam_code_holds?, name, value, given["sent"],
-                           CODE_WHY.fetch(purpose))
+                    part(CodeRoutes).holds?(name, value, given["sent"],
+                                            CODE_WHY.fetch(purpose))
                 else false
                 end
             end
