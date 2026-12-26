@@ -52,5 +52,18 @@ module Sesam
         # `text` written as Networks compares it: a mapped IPv4 as its
         # IPv4; anything that is not one address, as given.
         def self.canonical(text) = address(text)&.to_s || text.to_s
+
+        # The prefix one IPv6 subscriber is given at least, and takes
+        # its addresses from at will.
+        SUBSCRIBER = 64
+
+        # `text` as failures are counted for it: an IPv6 address as its
+        # /64, since whoever holds one address of it holds them all; an
+        # IPv4 address as itself; anything else as given.
+        def self.counted(text)
+            ip = address(text)
+            return canonical(text) unless ip&.ipv6?
+            "#{ip.mask(SUBSCRIBER)}/#{SUBSCRIBER}"
+        end
     end
 end

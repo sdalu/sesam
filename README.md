@@ -510,7 +510,8 @@ times a window (silently after).
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`). Failed sign-ins are counted by name and address (5) and by
-address (20), failed invitation lookups by address (20), over the
+address (20), failed invitation lookups by address (20), an IPv6
+address counted by its /64, over the
 Throttle's window: past them, 429, with `Retry-After` the window in
 seconds, the longest a failure is counted. A way not accepted answers
 404 on its routes.

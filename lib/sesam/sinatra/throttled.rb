@@ -6,7 +6,8 @@ module Sesam
         # together and by address, never by name alone: a name alone
         # would let anyone knowing it keep its owner out from elsewhere.
         # Behind trusted proxies the address is the client they
-        # forwarded (Access#client).
+        # forwarded (Access#client); an IPv6 address is counted by its
+        # /64, which one subscriber holds whole.
         module Throttled
             # Failures a window: a name from one address, any name from
             # one address.
@@ -45,8 +46,11 @@ module Sesam
             def peer_key = "peer:#{sign_in_peer}"
 
             # The client counted: behind a trusted proxy, the one it
-            # forwarded (Access#client).
-            def sign_in_peer = sesam.access.client(request.env)
+            # forwarded (Access#client); over IPv6, its /64
+            # (Networks.counted).
+            def sign_in_peer
+                Networks.counted(sesam.access.client(request.env))
+            end
         end
     end
 end

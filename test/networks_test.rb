@@ -18,4 +18,14 @@ class NetworksTest < Minitest::Test
         assert_equal "10.1.2.3", Sesam::Networks.canonical("::ffff:10.1.2.3")
         assert_equal "unknown", Sesam::Networks.canonical("unknown")
     end
+
+    # Counted as one subscriber: an IPv6 address by its /64, the rest
+    # as compared.
+    def test_an_ipv6_address_is_counted_by_its_subscriber_prefix
+        counted = Sesam::Networks.method(:counted)
+        assert_equal "2001:db8:1:2::/64", counted.call("2001:db8:1:2:aa::7")
+        assert_equal "10.1.2.3", counted.call("::ffff:10.1.2.3")
+        assert_equal "unknown", counted.call("unknown")
+        assert_equal "", counted.call("")
+    end
 end
