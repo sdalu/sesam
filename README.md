@@ -169,6 +169,10 @@ Sesam::Forwarded.fors('for=192.0.2.60, for="[2001:db8::17]:4711"')
 # => ["192.0.2.60", "2001:db8::17"]
 ```
 
+A comma or a semicolon inside a quoted value splits nothing, and a hop
+whose element is malformed (an unterminated quote, a parameter twice)
+names no address (`""`), as one without a `for` does.
+
 Through two trusted proxies, the header grows left to right as each
 one forwards; the application walks it from the right:
 

@@ -385,6 +385,10 @@ RFC 7239's header names each hop; a client can write only to the left
 of what trusted proxies append, so the caller is the rightmost hop not
 a trusted proxy. X-Forwarded-For is not read: an application behind a
 proxy writing only that one must have the proxy write Forwarded.
+The header is read as the RFC writes it, quoted-strings whole: a
+client's comma inside quotes must not make it a hop of its own, and
+an element that does not parse names no address, which stops a walk
+rather than guessing where its hops end.
 
 ## Throttling: never by name alone
 

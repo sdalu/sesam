@@ -1,31 +1,83 @@
 # frozen_string_literal: true
 
+require "strscan"
+
 module Sesam
     # The Forwarded request header (RFC 7239): each proxy's hop, left
     # to right, its `for` the caller it saw. X-Forwarded-For is another
     # header, read by nothing here.
     module Forwarded
+        # A parameter's name; a value written bare (lenient: a bare
+        # IPv6 is read whole), or as a quoted-string, its backslash
+        # escapes taken off.
+        NAME = /[!#$%&'*+\-.^_`|~0-9A-Za-z]+/
+        BARE = /[^\s",;]+/
+        QUOTED = /"((?:[^"\\]|\\.)*)"/m
+
+        # What is left of a malformed element, up to the comma that ends
+        # it outside quotes, an unterminated quote running to the end.
+        REST = /(?:[^",]|"(?:[^"\\]|\\.)*")*/m
+
         module_function
 
         # The `for` of each hop, as an address: quotes, an IPv6's
-        # brackets and a port taken off. A hop without one is "". One
-        # naming no address ("unknown", an obfuscated "_name") is kept
-        # as written: being no address, it stops a walk and admits
-        # nothing, and the failures of the callers behind it are counted
-        # under it, apart for each obfuscated name, which a proxy keeps
-        # for one client, together for every "unknown".
+        # brackets and a port taken off. A comma or a semicolon inside
+        # quotes splits nothing. A hop without one, or whose element is
+        # malformed (an unterminated quote, a parameter twice, a pair
+        # with no value), is "". One naming no address ("unknown", an
+        # obfuscated "_name") is kept as written: being no address, it
+        # stops a walk and admits nothing, and the failures of the
+        # callers behind it are counted under it, apart for each
+        # obfuscated name, which a proxy keeps for one client, together
+        # for every "unknown".
         def fors(header)
-            header.to_s.split(",").map do |hop|
-                pair = hop.split(";").map(&:strip)
-                          .find { it.downcase.start_with?("for=") }
-                pair ? node(pair.split("=", 2).last) : ""
-            end
+            scanner = StringScanner.new(header.to_s)
+            hops = []
+            hops << element(scanner)&.fetch("for", nil) until scanner.eos?
+            hops.map { it ? node(it) : "" }
         end
 
-        # "1.2.3.4", "\"1.2.3.4:80\"", "\"[2001:db8::1]:4711\"" => the
-        # address.
+        # The next element's parameters (names downcased), its comma
+        # taken; nil for one malformed, skipped whole.
+        def element(scanner)
+            pairs = {}
+            loop do
+                break if ended?(scanner)
+                name, value = pair(scanner)
+                return skipped(scanner) if name.nil? || pairs.key?(name)
+                pairs[name] = value
+                break if ended?(scanner)
+                return skipped(scanner) unless scanner.skip(/[ \t]*;/)
+            end
+            pairs
+        end
+
+        # One name=value, or nil.
+        def pair(scanner)
+            scanner.skip(/[ \t]*/)
+            name = scanner.scan(NAME) or return nil
+            return nil unless scanner.skip(/=/)
+            value = scanner.scan(BARE) ||
+                    (scanner.scan(QUOTED) && scanner[1].gsub(/\\(.)/m, '\1'))
+            value && [name.downcase, value]
+        end
+
+        # Whether the element ends here: its comma taken, or the header's
+        # end.
+        def ended?(scanner)
+            scanner.skip(/[ \t]*/)
+            scanner.eos? || !scanner.skip(/,/).nil?
+        end
+
+        def skipped(scanner)
+            scanner.skip(REST)
+            scanner.check(/"/) ? scanner.terminate : scanner.skip(/,/)
+            nil
+        end
+
+        # "1.2.3.4", "1.2.3.4:80", "[2001:db8::1]:4711" => the address.
         def node(value)
-            text = value.delete('"').strip
+            text = value.strip
             return text[/\A\[([^\]]+)\]/, 1].to_s if text.start_with?("[")
             text.count(":") == 1 ? text.split(":").first : text
         end
