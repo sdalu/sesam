@@ -9,17 +9,24 @@ module Sesam
         # The document on disk: read and checked, written whole.
         module Disk
             # The document format this sesam reads and writes.
-            FORMAT = 2
+            FORMAT = 3
 
             # How a document of an older format becomes the next one, read
             # as it is and kept so at the next write, as a database is
             # migrated: 1 to 2, a passkey with no label of its own holds
-            # none (nil), not an English word.
+            # none (nil), not an English word; 2 to 3, a user holds the
+            # moment what was given on their behalf was ended, 0 for
+            # none yet.
             UPGRADES = {
                 1 => lambda do |doc|
                     rows = doc[:passkeys]
                     return unless table?(rows)
                     rows.each { it[:label] = nil if it[:label] == "unnamed" }
+                end,
+                2 => lambda do |doc|
+                    rows = doc[:users]
+                    return unless table?(rows)
+                    rows.each { it[:given_since] ||= 0 }
                 end
             }.freeze
 

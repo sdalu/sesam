@@ -61,7 +61,17 @@ class JsonStoreFileTest < Minitest::Test
         labels = @store.all(:passkeys, order: [:id]).map { it[:label] }
         assert_equal [nil, "phone"], labels
         @store.insert(:users, { name: "a" })
-        assert_equal 2, JSON.parse(File.read(@path))["sesam"]
+        assert_equal Sesam::JsonStore::Disk::FORMAT,
+                     JSON.parse(File.read(@path))["sesam"]
+    end
+
+    # Format 2 to 3: a user there before has nothing given on their
+    # behalf ended.
+    def test_a_user_of_format_2_has_nothing_given_ended
+        old = Sesam::JsonStore::Disk.empty.merge(sesam: 2)
+        old[:users] = [{ name: "b", created_at: 0, sessions_since: 0 }]
+        File.write(@path, JSON.generate(old))
+        assert_equal 0, @store.first(:users, name: "b")[:given_since]
     end
 
     # Not a JSON object of the document's shape: refused, path named.

@@ -85,10 +85,11 @@ module Sesam
                         raise Users::Error.new(:user_unknown, name:)
                 end
 
-                # Given since its user's sessions were last ended.
+                # Given since its user's sessions were last ended, and
+                # since what was given on their behalf was.
                 def open?(found)
                     sesam.with_users do |users|
-                        users.session_valid?(found.name, found.issued)
+                        users.given_valid?(found.name, found.issued)
                     end
                 end
 

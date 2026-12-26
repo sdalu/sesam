@@ -92,7 +92,8 @@ module Sesam
             @store.transaction do
                 free!(name)
                 @store.insert(:users, { name:, created_at: Stamp.ms(now),
-                                        sessions_since: Stamp.ms(now) })
+                                        sessions_since: Stamp.ms(now),
+                                        given_since: Stamp.ms(now) })
             end
             name
         end

@@ -52,9 +52,15 @@ module Sesam
             owner = key && users.key_owner(key)
             return Found.new(name: owner, how: "key", by: nil, issued: nil) if
                 owner
-            return nil unless held && users.session_valid?(held.name,
-                                                           held.issued)
+            return nil unless held && valid?(users, held)
             Found.new(**held.to_h)
+        end
+
+        # A session given on its user's behalf ends with what was given
+        # so (Users#end_given!), their own with their sessions.
+        def valid?(users, held)
+            check = held.marked? ? :given_valid? : :session_valid?
+            users.public_send(check, held.name, held.issued)
         end
     end
 end

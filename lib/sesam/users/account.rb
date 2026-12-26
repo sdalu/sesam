@@ -60,6 +60,25 @@ module Sesam
                 issued >= row[:sessions_since].to_i
             end
 
+            # What was given on `name`'s behalf, ended: a session someone
+            # acting as them holds, a one-shot link, an application's
+            # token, given before now, no longer counts; their own
+            # sessions stay.
+            def end_given!(name, now: Time.now)
+                name = found!(name)
+                @store.update(:users, { given_since: Stamp.ms(now) }, name:)
+            end
+
+            # Whether what was given on `name`'s behalf at `issued` counts:
+            # a session of theirs that counts (#session_valid?), given
+            # after #end_given! too.
+            def given_valid?(name, issued)
+                row = @store.first(:users, name: name.to_s)
+                return false unless row
+                issued >= row.values_at(:sessions_since, :given_since)
+                             .map(&:to_i).max
+            end
+
             private
 
             # `address` as one person's: Error for loopback, which is

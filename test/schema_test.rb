@@ -18,7 +18,7 @@ class SchemaTest < Minitest::Test
         assert_equal %i[invites passkeys user_addresses user_keys users],
                      (db.tables - [:sesam_schema]).sort
         assert_equal Sesam::Schema.latest, db[:sesam_schema].get(:version)
-        assert_equal %i[name password sessions_since created_at],
+        assert_equal %i[name password sessions_since created_at given_since],
                      db[:users].columns
     end
 

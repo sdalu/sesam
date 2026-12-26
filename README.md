@@ -137,6 +137,13 @@ that change a way in refuse them. A cookie made before sesam said how
 reads with `how` nil, and one made without a `how` is the same bytes
 as before. A marked cookie is refused by an older sesam, which cannot
 tell it was marked.
+
+`Users#end_given!(name)` ends what was given on a user's behalf before
+now (a marked session, a one-shot link, an application's token still
+pending) and leaves their own sessions; `Users#end_sessions!(name)`
+ends both. `Users#uninvite(name)` withdraws their open invitations, a
+mailed recovery link among them. No one session or token is ended
+alone: none is stored.
 A cookie is Secure, HttpOnly, SameSite=Lax, its path the mount given.
 A forged, tampered or expired cookie reads as nil. Nothing on the
 server holds a session: its holder decides whether the name still
@@ -214,6 +221,7 @@ key = users.key("alice", label: "script")                 # shown once
 users.key_owner(key)                                      # => "alice"
 users.address!("alice", "192.0.2.7")   # a LAN caller named, not proved
 users.end_sessions!("alice")           # sessions given before end
+users.end_given!("alice")              # what others hold for her ends
 users.session_valid?("alice", held.issued)
 users.remove("alice")                  # their ways in go with them
 Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey

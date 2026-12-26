@@ -41,7 +41,15 @@ name and the moment, separated by colons as they are, it is read by
 an older sesam as a moment that is no number, and refused, so that a
 rollback never takes a marked session for a proved one; a cookie made
 without it is the same bytes as before. A marked session is short (an
-hour unless told), since it cannot be ended alone.
+hour unless told), since it cannot be ended alone. What can be ended
+at once is everything given on a user's behalf: a second moment kept
+with the user (`given_since`), beside the one their sessions end by,
+which a marked session, a one-shot link and an application's token
+must be later than, so that the impersonation or the link is ended
+without signing the user out of their own. Ending one session or one
+token alone would mean a list of what was ended, kept until each would
+have lapsed and read at every request: a table for what short
+lifetimes and the two moments already cover.
 
 How recent a proof is reads from the session's moment, and setting a
 password gives the session again, newly stamped; so a first password,
