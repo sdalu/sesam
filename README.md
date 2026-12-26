@@ -117,7 +117,9 @@ Sesam::Password.refusal("short")
 ```
 
 `match?` reads the cost from the hash, so a hash made at another cost
-still checks. Anything not an scrypt hash matches nothing.
+still checks. Anything not an scrypt hash as `digest` writes it (six
+fields, the cost in plain decimal) matches nothing, and so does one
+whose cost the KDF refuses: `match?` never raises over what is kept.
 
 ## Sessions
 

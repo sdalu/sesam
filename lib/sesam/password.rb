@@ -17,6 +17,8 @@ module Sesam
         LENGTH = 32
         # The least length a password may have.
         SHORTEST = 12
+        # A cost parameter as #digest writes it.
+        DECIMAL = /\A[1-9]\d*\z/
 
         module_function
 
@@ -29,16 +31,25 @@ module Sesam
         end
 
         # Whether `password` is the one `kept` was made from; false for
-        # nothing kept. Compared in constant time.
+        # nothing kept, and for anything not exactly what #digest writes
+        # (its six fields, the cost in plain decimal) or that the KDF
+        # refuses. Compared in constant time.
         def match?(password, kept)
-            kind, n, r, p, salt, hash = kept.to_s.split("$")
-            return false unless kind == "scrypt" && hash
-            cost = { N: Integer(n), r: Integer(r), p: Integer(p) }
+            found = parsed(kept) or return false
+            salt, hash, cost = found
             OpenSSL.secure_compare(
                 encode(derive(password, decode(salt), cost)), hash
             )
-        rescue ArgumentError
+        rescue ArgumentError, OpenSSL::KDF::KDFError
             false
+        end
+
+        # The salt, the hash and the cost `kept` holds, or nil.
+        def parsed(kept)
+            kind, *cost, salt, hash = kept.to_s.split("$", -1)
+            return nil unless kind == "scrypt" && cost.size == 3 &&
+                              cost.all?(DECIMAL)
+            [salt, hash, %i[N r p].zip(cost.map(&:to_i)).to_h]
         end
 
         # What is wrong with `password` as a new one (a Message), or nil.
