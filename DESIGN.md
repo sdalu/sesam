@@ -74,11 +74,11 @@ predicate, so that a page never works it out again.
 
 A passkey is confirmed at its challenge, before the authenticator
 makes one that could not be registered, and the challenge is kept
-with what it is for and whom (`register:NAME:…`,
-`register_key:NAME:…`, `sign_in::…`, `invited:NAME:…`,
-`second:NAME:…`, `confirm:NAME:…`): an answer counts only for the
-ceremony and the
-caller it was asked by. Were a passkey added on a user's being
+in a token of what it is for (`ceremony.register`,
+`ceremony.register_key`, `ceremony.sign_in`, `ceremony.invited`,
+`ceremony.second`, `ceremony.confirm`), naming whom: an answer counts
+only for the ceremony and the caller it was asked by. Were a passkey
+added on a user's being
 signed in alone, any session left open, or a key, would add its own,
 sign in with it, and come out a fresh proof, the first password and
 every confirmation with it. Asking the authenticator to verify its
@@ -102,7 +102,7 @@ Every token is one service's (Tokens), each for one purpose of
 Tokens::PURPOSES, a frozen row saying how long it lasts at most and
 which of its user's generations it is bound to: none (a sign-in's
 ceremony, with no user yet), `sessions` (a pending second proof, a
-TOTP enrolment, a mailed code), or `given` too (a one-shot link, an
+TOTP enrolment, a mailed code, a ceremony), or `given` too (a one-shot link, an
 application's token). One rule for all: the MAC, the expiry, the
 purpose, the user there, the bound generations equal, and not spent.
 A token is signed, not stored: no table of tokens, no meeting with
@@ -138,13 +138,16 @@ not valid UTF-8 is refused like a forged one, so that a name read
 from a cookie or a token is never binary.
 
 A passkey ceremony is two requests, and the challenge must reach the
-second before any session exists: it rides in a cookie signed the same
-way, for five minutes. A challenge nobody can forge is as safe held
-by the client, but not spent by it: dropping the cookie spends it
-for an honest browser only, so the server also remembers each
-challenge spent (Spent, in the store, as tokens are) until it would
-have lapsed. A synced passkey's counter stays at 0 and cannot tell a
-replay.
+second before any session exists: it rides in a cookie of its own,
+holding a token of the ceremony's kind (`ceremony.KIND`, five
+minutes), the challenge as its data. A key per kind: no session, nor
+another kind's ceremony, passes for one, whatever a user is named;
+and bound to its user's sessions, as a pending second proof is, so
+that ending them ends a ceremony begun. A challenge nobody can forge
+is as safe held by the client, but not spent by it: dropping the
+cookie spends it for an honest browser only, so the token is spent in
+the store (Spent), in the transaction of what it proves. A synced
+passkey's counter stays at 0 and cannot tell a replay.
 
 A session cookie is signed under a key derived from the secret for
 session cookies, so that no token, each signed under a key of its own
@@ -492,7 +495,8 @@ with no password.
 A first proof waiting for its second is a token, not a session nor a
 cookie: it signs nothing in, it lasts minutes, it is spent once, and
 the user's sessions ended end it; the passkey ceremony of the second
-keeps the cookie for its own challenge. Nothing is stored for it.
+keeps the ceremony cookie for its own challenge. Nothing is stored
+for it.
 
 A TOTP secret is the one secret sesam keeps that it must read back:
 the code is computed from it, so it cannot be a digest as a password

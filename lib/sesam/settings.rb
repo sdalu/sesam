@@ -65,9 +65,6 @@ module Sesam
         def passkeys_in(store) = Passkeys.new(store)
         def totps_in(store) = Totps.new(store)
 
-        # What was spent once (a challenge, a token: Spent) in `store`.
-        def spent_in(store) = Spent.new(store)
-
         # Users, given to the block, in the store.
         def with_users = store { yield users_in(it) }
 

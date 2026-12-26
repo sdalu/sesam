@@ -5,8 +5,9 @@ require "openssl"
 
 module Sesam
     # A value and its expiry signed together with HMAC-SHA256, as
-    # base64url("VALUE EXPIRY_S").base64url(MAC): what a session cookie,
-    # a ceremony's challenge and a token are. The value holds no space.
+    # base64url("VALUE EXPIRY_S").base64url(MAC): what a session cookie
+    # and a token (a ceremony's challenge among them) are. The value
+    # holds no space.
     module Signed
         module_function
 

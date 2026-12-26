@@ -75,9 +75,8 @@ class SessionTest < Minitest::Test
                                                gens: GENS)[:value]
         assert_equal "alice", named.name_from(env(value, "app_session"))
         assert_nil named.name_from(env(value))
-        challenge = named.challenge_cookie("abc", "/")[:value]
-        assert_equal "abc",
-                     named.challenge_from(env(challenge, "app_ceremony"))
+        ceremony = named.ceremony_for("abc", "/", 300)[:value]
+        assert_equal "abc", named.ceremony_in(env(ceremony, "app_ceremony"))
     end
 
     def test_a_tampered_session_is_nobody
@@ -109,13 +108,14 @@ class SessionTest < Minitest::Test
         assert_equal "/", root[:path]
     end
 
-    # A ceremony's challenge, signed for minutes, and only as signed.
-    def test_a_challenge_comes_back_for_minutes
-        value = session.challenge_cookie("abc", "/")[:value]
-        ceremony = env(value, "sesam_ceremony")
-        assert_equal "abc", session.challenge_from(ceremony)
-        assert_nil session.challenge_from(ceremony, now: Time.now + 301)
-        assert_nil session.challenge_from(env("abc", "sesam_ceremony"))
+    # A ceremony's cookie lasts as long as the token it carries, and is
+    # confined to the mount as a session's is.
+    def test_a_ceremony_cookie_lasts_its_token_s_seconds
+        cookie = session.ceremony_for("abc", "/a", 300)
+        assert_equal ["abc", 300, "/a"],
+                     cookie.values_at(:value, :max_age, :path)
+        assert cookie[:secure]
+        assert cookie[:httponly]
     end
 
     def test_forgetting_keeps_the_path

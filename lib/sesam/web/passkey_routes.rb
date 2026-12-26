@@ -5,8 +5,8 @@ module Sesam
         # Passkeys (Sesam::Passkey) as requests: signing in with one, and
         # the ones a user keeps. Each ceremony is two calls: this side says
         # what to sign, the authenticator signs, this side checks; the
-        # challenge between them rides in a signed cookie
-        # (Session#challenge_cookie). Signing in is open to all;
+        # challenge between them rides in a ceremony cookie
+        # (Ceremony). Signing in is open to all;
         # registering with an invitation is InviteRoutes'. The rest is a
         # user's, signed in. A passkey as a proof is PasskeyProof's.
         class PasskeyRoutes < Part

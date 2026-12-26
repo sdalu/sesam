@@ -63,7 +63,7 @@ are optional.
   shorter than 12 characters or holding control characters
 - `Sesam::Session`: a session as a signed cookie holding a name, the
   moment it was given and its user's generations, no secret; a passkey
-  ceremony's challenge carried signed too, for five minutes
+  ceremony's challenge carried in a cookie of its own, as a token
 - `Sesam::Tokens`: sesam's one token service, each token for one
   purpose (`Tokens::PURPOSES`: a one-shot link, a pending second proof,
   a TOTP enrolment, a mailed code, an application's `app.WORD`), bound
@@ -435,7 +435,8 @@ refused (`Sesam::Passkey::Error`). `name` is what the browser shows
 when it asks for a finger; each user's handle is derived from
 `handle` and their name, so changing it makes every device register
 a second credential. The challenge between the two calls of a
-ceremony is the caller's to carry (Session#challenge_cookie).
+ceremony is the caller's to carry: sesam's routes carry it as a
+`ceremony.KIND` token (Tokens) in a cookie (Session#ceremony_for).
 `authenticate!` answers nil for a signature, challenge, origin or
 credential that is not right, and for a user handle returned that is
 not the credential's owner's; `register!` raises `WebAuthn::Error`.
@@ -856,8 +857,10 @@ An invitation's life:
            └──────────────────────────────────────┘
 ```
 
-A ceremony's challenge is spent once, remembered as spent until it
-would have lapsed, so an answer sent again with its cookie is refused.
+A ceremony's challenge is a token of its kind (`ceremony.sign_in`,
+`ceremony.register`, ...), bound to its user's sessions, and spent
+once in the store, so an answer sent again with its cookie is refused,
+and a ceremony begun ends with its user's sessions.
 A credential id is one user's: a registration offering another user's
 is refused (422), theirs kept. Whatever refuses an invitation's
 password or passkey leaves the invitation open.

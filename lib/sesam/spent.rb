@@ -5,7 +5,7 @@ require "openssl"
 require "sesam/stamp"
 
 module Sesam
-    # Values spent once (a ceremony's challenge, a token), kept in the
+    # Values spent once (a token, a ceremony's among them), kept in the
     # store's `spent` table until they would have lapsed anyway: a
     # challenge or a token rides with the client, so dropping it spends
     # it for an honest client only, and one who kept it could replay it

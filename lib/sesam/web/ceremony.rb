@@ -3,9 +3,11 @@
 module Sesam
     module Web
         # A passkey ceremony between its two calls (PasskeyRoutes,
-        # InviteRoutes): the challenge kept in a signed cookie
-        # (Session#challenge_cookie), with what it is for and whom, and
-        # spent once at the answer.
+        # InviteRoutes): the challenge carried in a cookie holding a
+        # token of the ceremony's kind (ceremony.KIND, Settings#tokens),
+        # naming whom it is for, and spent once in the store at the
+        # answer. A key per kind: no session, nor another kind's
+        # ceremony, passes for one, whatever a user is named.
         class Ceremony < Part
             # The authenticator's answer, from the body.
             def credential
@@ -15,39 +17,38 @@ module Sesam
             end
 
             # The challenge kept for the ceremony's second call, with
-            # what it is for (`purpose`: sign_in, register, invited)
+            # what it is for (`kind`: sign_in, register, invited...)
             # and whom (`name`, none to sign in), so that no other
             # ceremony's answer, nor another caller's, is taken for it.
-            def remember(challenge, purpose, name = "")
+            def remember(challenge, kind, name = "")
                 session = sesam.session or
                     sesam_request.refuse(404, :sign_in_off)
-                kept = "#{purpose}:#{name}:#{challenge}"
+                purpose = "ceremony.#{kind}"
                 response.set_cookie(
                     session.ceremony,
-                    session.challenge_cookie(kept, sesam.mount)
+                    session.ceremony_for(issued(purpose, name, challenge),
+                                         sesam.mount,
+                                         Tokens.purpose(purpose).longest)
                 )
             end
 
-            # The challenge kept for `purpose` and `name` (#remember),
-            # spent: dropped whatever the answer, and remembered as
-            # spent, so that the same cookie sent again finds none. A
-            # name has no colon (Users::NAME), nor a purpose. Spent in
-            # `store` where the caller holds one open.
-            def recalled!(purpose, name = "", store = nil)
-                recalled_as!([purpose], name, store).last
+            # The challenge kept for `kind` and `name` (#remember),
+            # spent: dropped whatever the answer, and spent in the
+            # store, so that the same cookie sent again finds none.
+            # Spent in `store` where the caller holds one open.
+            def recalled!(kind, name = "", store = nil)
+                recalled_as!([kind], name, store).last
             end
 
-            # The ceremony kept for one of `purposes` and for `name`, spent as
-            # #recalled! says: its purpose and its challenge.
-            def recalled_as!(purposes, name, store = nil)
+            # The ceremony kept for one of `kinds` and for `name`, spent
+            # as #recalled! says: its kind and its challenge.
+            def recalled_as!(kinds, name, store = nil)
                 session = sesam.session
-                kept = session.challenge_from(sesam_request.env)
+                token = session.ceremony_in(sesam_request.env)
                 response.set_cookie(session.ceremony,
                                     session.forget(sesam.mount))
-                kind, challenge = kept_for(kept, purposes, name)
-                ceremony_expired! unless challenge &&
-                                         spent_now?(challenge, store)
-                [kind, challenge]
+                in_store(store) { spent(token, kinds, name.to_s, it) } ||
+                    ceremony_expired!
             end
 
             def ceremony_expired!
@@ -56,16 +57,24 @@ module Sesam
 
             private
 
-            def spent_now?(challenge, store)
-                spend_once!("ceremony:#{challenge}", Session::CEREMONY, store)
+            # A token for `purpose` naming `name`, carrying `challenge`.
+            def issued(purpose, name, challenge)
+                sesam.store do |store|
+                    tokens.issue(purpose, name, store:, data: challenge)
+                end
             end
 
-            # The purpose and challenge `kept` holds, where it was kept
-            # for one of `purposes` and for `name`; nil else.
-            def kept_for(kept, purposes, name)
-                kind, whose, challenge = kept.to_s.split(":", 3)
-                return unless purposes.include?(kind) && whose == name.to_s
-                [kind, challenge]
+            # The kind among `kinds` whose token `token` is, for `name`,
+            # and its challenge, the token spent; nil for none.
+            def spent(token, kinds, name, store)
+                kinds.each do |kind|
+                    purpose = "ceremony.#{kind}"
+                    found = tokens.read(purpose, token, store:)
+                    next unless found&.user == name
+                    return tokens.spend!(purpose, token, store:) &&
+                           [kind, found.data]
+                end
+                nil
             end
         end
     end

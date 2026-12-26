@@ -26,14 +26,9 @@ module Sesam
     #
     # A passkey's ceremony is two requests, and the challenge the
     # first makes must reach the second, before there is any session
-    # to keep it in: it goes back to the browser signed, for minutes,
-    # and comes back to be checked. Signed rather than stored: a
-    # challenge nobody can forge is as safe held by the client.
+    # to keep it in: it rides in a cookie of its own (#ceremony_for),
+    # holding a token of the ceremony's (Tokens, ceremony.KIND).
     class Session
-        # How long a ceremony's challenge lasts, in seconds: the gap
-        # between asking the authenticator and its answer.
-        CEREMONY = 300
-
         # How a session was given: by its user's own proof (FIRST: a
         # password, a passkey), followed by a second one where the
         # application asks for it (SECOND, the pair written "F+S":
@@ -91,8 +86,8 @@ module Sesam
         # everyone out).
         def initialize(secret, lifetime:, marked_for: nil,
                        cookie: "sesam_session", ceremony: "sesam_ceremony")
-            @secret   = Signed.secret(secret)
-            @key      = OpenSSL::HMAC.digest("SHA256", @secret, COOKIE_KEY)
+            @key      = OpenSSL::HMAC.digest("SHA256", Signed.secret(secret),
+                                             COOKIE_KEY)
             @tokens   = Tokens.new(secret)
             @lifetime = lifetime
             @marked_for = marked_for_of(marked_for, lifetime)
@@ -130,16 +125,14 @@ module Sesam
             held_of(fields) if fields&.size == 6
         end
 
-        # The cookie carrying a ceremony's challenge.
-        def challenge_cookie(challenge, mount, now: Time.now)
-            attributes(Signed.stamp(challenge, now + CEREMONY, @secret),
-                       mount, CEREMONY)
+        # The cookie carrying a ceremony's `token` (Tokens, ceremony.KIND),
+        # lasting `seconds`, as long as the token.
+        def ceremony_for(token, mount, seconds)
+            attributes(token, mount, seconds)
         end
 
-        # The challenge the request's ceremony began with, or nil.
-        def challenge_from(env, now: Time.now)
-            Signed.unstamp(cookie_in(env, @ceremony), now, @secret)
-        end
+        # The ceremony's token the request carries, "" for none.
+        def ceremony_in(env) = cookie_in(env, @ceremony)
 
         # What replaces a cookie to drop it: every attribute as it was
         # set, the path above all, or the browser keeps the old one
