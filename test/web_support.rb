@@ -44,7 +44,7 @@ module WebSupport
         @store.insert(
             :user_keys,
             { user: name, digest: OpenSSL::Digest.hexdigest("SHA256", key),
-              created_at: Sesam::Stamp.ms(Time.now) }
+              label: nil, created_at: Sesam::Stamp.ms(Time.now) }
         )
     end
 

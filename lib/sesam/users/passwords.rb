@@ -26,10 +26,12 @@ module Sesam
 
             def password?(name) = !get(:users, :password, name: name.to_s).nil?
 
-            # Whether `password` is `name`'s; false for no such user or no
-            # password, after as much work as a real check.
+            # Whether `password` is `name`'s, whatever its case; false for
+            # no such user or no password, after as much work as a real
+            # check.
             def password_match?(name, password)
-                kept = get(:users, :password, name: name.to_s)
+                found = named(name)
+                kept = found && get(:users, :password, name: found)
                 return Password.match?(password, DECOY) && false unless kept
                 Password.match?(password, kept)
             end

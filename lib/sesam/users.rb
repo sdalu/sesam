@@ -67,7 +67,16 @@ module Sesam
             text
         end
 
-        def exists?(name) = @store.count(:users, name: name.to_s).positive?
+        def exists?(name) = !named(name).nil?
+
+        # The name `name` is kept as, whatever its case, or nil: a name
+        # is one person's whatever case it is typed in (#add refuses two
+        # that differ by case alone).
+        def named(name)
+            text = name.to_s
+            return text if @store.count(:users, name: text).positive?
+            @store.all(:users).map { it[:name] }.find { it.casecmp?(text) }
+        end
 
         def names = @store.all(:users, order: [:name]).map { it[:name] }
 
@@ -125,9 +134,10 @@ module Sesam
         end
 
         def unkey(name, id)
-            gone = @store.delete(:user_keys, user: name.to_s, id: Integer(id))
+            name = found!(name)
+            gone = @store.delete(:user_keys, user: name, id: Integer(id))
             return unless gone.zero?
-            raise Error.new(:key_unknown, name: name.to_s, id: id.to_s)
+            raise Error.new(:key_unknown, name:, id: id.to_s)
         rescue ArgumentError
             raise Error.new(:key_id_malformed, id: id.to_s)
         end
@@ -160,12 +170,11 @@ module Sesam
             raise Error.new(:user_exists, name: taken) if taken
         end
 
-        # `name` as the String it is kept as; Error for no such user. A
-        # Symbol written as it is would match nothing in a file, and name
-        # a column in SQL.
+        # `name` as the String it is kept as, its case too; Error for no
+        # such user. A Symbol written as it is would match nothing in a
+        # file, and name a column in SQL.
         def found!(name)
-            raise Error.new(:user_unknown, name: name.to_s) unless exists?(name)
-            name.to_s
+            named(name) or raise Error.new(:user_unknown, name: name.to_s)
         end
 
         def digest(secret) = OpenSSL::Digest.hexdigest("SHA256", secret.to_s)

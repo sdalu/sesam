@@ -32,10 +32,13 @@ module Sesam
                                       sign_in: sesam.accept.sign_in }))
                 end
 
+                # Signed in under the name as kept, whatever case it was
+                # typed in.
                 def password_sign_in
                     passwords!
-                    name = session_body["name"].to_s
-                    password_checked!(name)
+                    typed = session_body["name"].to_s
+                    password_checked!(typed)
+                    name = sesam.with_users { it.named(typed) }
                     signed_in!(name)
                     answer({ name: })
                 end

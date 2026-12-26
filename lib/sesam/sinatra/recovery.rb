@@ -60,9 +60,9 @@ module Sesam
                 # nil for none, or for one asked for too often.
                 def recovered(who)
                     return nil if who.empty? || who.length > 254
-                    login = sesam.with_users { it.exists?(who) }
+                    login = sesam.with_users { it.named(who) }
                     named = sesam_named(who)
-                    name = login ? who : named
+                    name = login || named
                     key = "recover-name:#{name}"
                     return nil if name.nil? ||
                                   sesam.throttle.blocked?(key, BY_NAME)

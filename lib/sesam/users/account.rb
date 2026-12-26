@@ -24,12 +24,11 @@ module Sesam
             end
 
             def unaddress!(name, address)
-                gone = @store.delete(:user_addresses,
-                                     user: name.to_s,
-                                     address: ip_of(address).to_s)
+                name = found!(name)
+                ip = ip_of(address).to_s
+                gone = @store.delete(:user_addresses, user: name, address: ip)
                 return unless gone.zero?
-                raise Error.new(:address_unknown, name: name.to_s,
-                                                  address: address.to_s)
+                raise Error.new(:address_unknown, name:, address: address.to_s)
             end
 
             def addresses_of(name)

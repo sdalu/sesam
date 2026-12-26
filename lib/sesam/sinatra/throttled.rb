@@ -35,9 +35,10 @@ module Sesam
             end
 
             # A name that is no user's name is counted as one, so that
-            # the body cannot make keys of any length.
+            # the body cannot make keys of any length; a name is counted
+            # whatever its case, as it signs in.
             def try_key(name)
-                tried = Users::NAME.match?(name) ? name : "?"
+                tried = Users::NAME.match?(name) ? name.downcase : "?"
                 "try:#{tried}@#{sign_in_peer}"
             end
 
