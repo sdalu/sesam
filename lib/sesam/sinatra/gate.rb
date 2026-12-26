@@ -54,6 +54,14 @@ module Sesam
             # before the gate.
             def sesam_caller = @caller
 
+            # The caller's user name by a credential of their own, a key
+            # or a session, for an application's rule of who may (an
+            # administrator's route). Not #who: the LAN, and a caller
+            # known at an address by a user's name, have proved nothing
+            # (403 user_required); a marked session is someone acting as
+            # the user (403 proof_required).
+            def sesam_user! = named!
+
             # The browser signed in as `name`: a session (the name, signed;
             # no secret in it) scoped to the mount; 404 where there is no
             # session to give. `how` says how (Session::HOWS): an

@@ -513,7 +513,10 @@ own against current browsers. `admit!` refuses an unknown caller
 with a 401, `WWW-Authenticate: Bearer realm="app"` and
 `X-App-Sign-In` listing the browser's ways in
 (`password passkey`, empty for none, with `recover` where a link may
-be asked for); `who` is the caller's name, and `sesam_caller` the
+be asked for); `who` is the caller's name, a label for an audit:
+it names a LAN caller known at an address (`Users#address!`) by that
+user's name, without any proof, so a rule of who may asks
+`sesam_user!` instead. `sesam_caller` is the
 caller whole (`Access::Caller`): `how` it came (`key`, a session's
 `how`, `lan`, `app`; nil for a session older than that), `by` whom for
 a marked session, and the session's `issued` moment, for an
@@ -529,7 +532,7 @@ are left alone, and `DELETE /session` ends it:
 
 ```ruby
 post("/admin/as/:name") do
-    halt 403 unless admin?(who)       # the application's rule
+    halt 403 unless admin?(sesam_user!) # the application's rule
     audit("#{who} as #{params["name"]}")
     signed_in!(params["name"], how: "as", by: who)
     answer({ name: params["name"] })
@@ -554,7 +557,7 @@ restart within those minutes would open a spent link again.
 
 ```ruby
 post("/admin/link/:name") do
-    halt 403 unless admin?(who)       # the application's rule
+    halt 403 unless admin?(sesam_user!) # the application's rule
     token = sesam_link(params["name"])
     answer({ link: "https://app.example.org/welcome##{token}" })
 end
@@ -597,6 +600,11 @@ and sends no mail; it gives the pieces:
   `["password"]` (send `current`), `["password", "passkey"]` (either),
   `["fresh"]` (signed in within `fresh_for`, else sign in again), or
   `[]` (nothing can).
+- `sesam_user!`: the caller's user name by a credential of their own,
+  a key or a session, for the application's rule of who may (an
+  administrator's routes); 403 `user_required` for the LAN, a caller
+  known at an address by a user's name among it, and 403
+  `proof_required` for a marked session (someone acting as them).
 - `sesam_proof!(within: seconds)`: the caller's name, by their own
   recent proof alone (no LAN, no marked session) given at most that
   long ago (`fresh_for` unless said); 403 `proof_required` else,
