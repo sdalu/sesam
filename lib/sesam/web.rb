@@ -39,9 +39,9 @@ module Sesam
     # refusal must roll back the transaction it crosses), `refusal` (what
     # a Refused answers), `parsed_body`, and the hooks
     # `sesam_changed(name, store)` (in the transaction where a user changed
-    # their way in), `sesam_notify(name, kind)` (after it, :password or
-    # :passkey set, :passkey_removed, :totp, :totp_removed; :link for a
-    # one-shot link spent) and
+    # their way in), `sesam_notify(name, kind)` (after it,
+    # :password_set, :passkey_added, :passkey_removed, :totp_added,
+    # :totp_removed; :link_spent for a one-shot link spent) and
     # `sesam_profile(name)` (a Hash merged into what
     # GET /session and an invitation's check answer). A method the
     # application already has is never replaced, whichever comes first.

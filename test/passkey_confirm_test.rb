@@ -50,7 +50,7 @@ class PasskeyConfirmTest < Minitest::Test
     def test_a_fresh_session_adds
         jar_held("bruno", ago: 0)
         assert_equal 201, register(nil)
-        assert_equal [:notify, "bruno", :passkey], @told.last
+        assert_equal [:notify, "bruno", :passkey_added], @told.last
     end
 
     # Another ceremony's challenge, or another caller's, is refused.

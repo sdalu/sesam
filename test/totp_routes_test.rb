@@ -23,7 +23,7 @@ class TotpRoutesTest < Minitest::Test
         assert_equal "second_refused", reply["code"]
         assert_equal 201, call(:post, "/totp",
                                { pending:, totp: code(secret) })
-        assert_equal [:notify, "alice", :totp], @told.last
+        assert_equal [:notify, "alice", :totp_added], @told.last
     end
 
     # Kept sealed, never in clear; said enrolled.

@@ -668,7 +668,7 @@ token, `Users::Error` for no such user), never a route of sesam's and
 never recovery, and carries it after the `#` of a link to its page,
 which posts it to `POST /session/link`. Spent, it gives a session
 marked `link`, by whom, and tells the application
-(`sesam_notify(name, :link)`). It lasts 15 minutes
+(`sesam_notify(name, :link_spent)`). It lasts 15 minutes
 (`Tokens::PURPOSES`, `link`), is spent once, and is withdrawn when the
 user's sessions are ended, or what was given on their behalf. What is
 spent is kept in the store until it lapses, so neither another
@@ -937,9 +937,10 @@ registering sesam; sesam's own fills only what is missing:
   refuses the change (409 `change_refused`): nothing kept, no session
   given, no `sesam_notify`, and an invitation it was spent on still
   open.
-- `sesam_notify(name, kind)`: after it, `:password` or `:passkey`
-  set, `:passkey_removed`, `:totp` and `:totp_removed`, and `:link`
-  for a one-shot link spent; by default nothing. Told once the change
+- `sesam_notify(name, kind)`: after it, `:password_set`,
+  `:passkey_added`, `:passkey_removed`, `:totp_added` and
+  `:totp_removed`, and `:link_spent` for a one-shot link spent; by
+  default nothing. Told once the change
   is kept, off the request's thread, by the outbox
   (`settings.sesam.outbox`, a `Sesam::Outbox`: two workers, at
   most 100 events waiting, one more dropped and said by its kind). A

@@ -18,7 +18,7 @@ module Sesam
         # A one-shot link, spent at POST /session/link (open to all),
         # gives a session marked "link" and by whom (Session::MARKED),
         # which changes no way in; the user is told (sesam_notify,
-        # :link).
+        # :link_spent).
         class LinkRoutes < Part
             ROUTES = [Route.open_to_all(:post, "/session/link",
                                         :link_spend)].freeze
@@ -30,7 +30,7 @@ module Sesam
                 token_closed! unless found
                 sesam_request.sesam_sign_in(found.user, how: "link",
                                                         by: found.data)
-                sesam_notify(found.user, :link)
+                sesam_notify(found.user, :link_spent)
                 answer({ name: found.user })
             end
 

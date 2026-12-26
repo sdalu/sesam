@@ -58,7 +58,7 @@ class SessionsTest < Minitest::Test
         token = users.invite("alice")
         call(:post, "/session/invite", { token:, password: PASSWORD })
         assert_equal [[:changed, "alice", true],
-                      [:notify, "alice", :password]], @told
+                      [:notify, "alice", :password_set]], @told
     end
 
     # A reset ends the sessions given before it: a lost phone's too.
@@ -82,7 +82,7 @@ class SessionsTest < Minitest::Test
             assert_equal 200, call(:get, "/secret")
             refute_equal before, users.gens("alice").sessions
         end
-        assert_equal [:notify, "alice", :password], @told.last
+        assert_equal [:notify, "alice", :password_set], @told.last
     end
 
     def test_a_password_changed_with_the_current_one

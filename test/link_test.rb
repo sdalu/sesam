@@ -10,7 +10,7 @@ class LinkTest < Minitest::Test
     def test_a_link_signs_its_user_in_once
         token = minted("alice")
         assert_equal 200, spend(token)
-        assert_equal [:notify, "alice", :link], @told.last
+        assert_equal [:notify, "alice", :link_spent], @told.last
         call(:get, "/session")
         assert_equal ["alice", "link", "lan:#{LAN}"],
                      reply["data"].values_at("name", "how", "by")

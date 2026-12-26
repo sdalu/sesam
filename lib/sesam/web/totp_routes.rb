@@ -44,7 +44,7 @@ module Sesam
                 step = sesam_totp_step(name, sealed, asking.body["totp"])
                 asking.refuse(403, :second_refused, "totp") unless step
                 sesam_totp_enrolled!(name, sealed, step)
-                sesam_notify(name, :totp)
+                sesam_notify(name, :totp_added)
                 status(201)
                 answer({ enrolled: true })
             end
@@ -128,7 +128,7 @@ module Sesam
             # pending enrolment spent with it, in one Change; 409 where
             # they enrolled meanwhile.
             def sesam_totp_enrolled!(name, sealed, step)
-                change(name, :totp) do |store|
+                change(name, :totp_added) do |store|
                     sesam_totp_pending_spent!(store)
                     totps = sesam.totps_in(store)
                     totps.spend!(totps.enrol(name, sealed), step)

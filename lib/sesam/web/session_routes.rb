@@ -56,7 +56,7 @@ module Sesam
                 if admitted.how != "key"
                     sesam_request.sesam_sign_in(name, how: admitted.renewed)
                 end
-                sesam_notify(name, :password)
+                sesam_notify(name, :password_set)
                 answer({ name: })
             end
 
@@ -135,7 +135,8 @@ module Sesam
             # user's sessions ended with it.
             def changed_password(password)
                 password_acceptable!(password)
-                confirm.changed!(sesam_request.body, :password) do |name, store|
+                confirm.changed!(sesam_request.body,
+                                 :password_set) do |name, store|
                     users = sesam.users_in(store)
                     users.password!(name, password)
                     users.end_sessions!(name)

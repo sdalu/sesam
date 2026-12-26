@@ -24,8 +24,8 @@ class PasskeyRoutesTest < Minitest::Test
     def test_a_passkey_signs_in_after_signing_out
         signed_in_as_alice
         assert_equal 201, register
-        assert_equal [[:changed, "alice", true], [:notify, "alice", :passkey]],
-                     @told.last(2)
+        assert_equal [[:changed, "alice", true],
+                      [:notify, "alice", :passkey_added]], @told.last(2)
         call(:delete, "/session")
         assert_equal 401, call(:get, "/secret")
         assert_equal 200, sign_in
@@ -107,7 +107,7 @@ class PasskeyRoutesTest < Minitest::Test
         made = @client.create(challenge: reply.dig("data", "challenge"))
         call(:post, "/session/invite/passkey", { token:, credential: made })
         assert_equal [[:changed, "alice", true],
-                      [:notify, "alice", :passkey]], @told
+                      [:notify, "alice", :passkey_added]], @told
     end
 
     # An answer that does not verify leaves the invitation open.

@@ -116,9 +116,9 @@ module Sesam
             def sesam_changed(_name, _store) = nil
 
             # After it, or after a one-shot link spent: the kind, one of
-            # :password (set), :passkey (registered), :passkey_removed,
-            # :totp (an app enrolled), :totp_removed, :link (a one-shot
-            # link of `name`'s spent).
+            # :password_set, :passkey_added (registered),
+            # :passkey_removed, :totp_added (an app enrolled),
+            # :totp_removed, :link_spent (a one-shot link of `name`'s).
             def sesam_notify(_name, _kind) = nil
 
             # What a sign-in of `name` by `first` (password, passkey)

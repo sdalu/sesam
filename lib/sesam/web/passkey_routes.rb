@@ -78,7 +78,7 @@ module Sesam
                 name = sesam_request.user!
                 id = registered(name, ceremony.credential,
                                 sesam_request.body["label"])
-                sesam_notify(name, :passkey)
+                sesam_notify(name, :passkey_added)
                 status(201)
                 answer({ id: })
             end
@@ -171,7 +171,7 @@ module Sesam
             # The block's change to `name`'s passkeys (given them and
             # the store), a Change (Change#commit).
             def passkey_written(name)
-                change(name, :passkey) { yield sesam.passkeys_in(it), it }
+                change(name, :passkey_added) { yield sesam.passkeys_in(it), it }
             end
         end
     end

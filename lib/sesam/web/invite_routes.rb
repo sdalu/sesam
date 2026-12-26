@@ -34,10 +34,10 @@ module Sesam
             def invitation_accept
                 part(SessionRoutes).passwords!
                 password = part(SessionRoutes).new_password
-                name = accepted(:password) do |store, user|
+                name = accepted(:password_set) do |store, user|
                     sesam.users_in(store).password!(user, password)
                 end
-                sesam_notify(name, :password)
+                sesam_notify(name, :password_set)
                 answer({ name: })
             end
 
@@ -58,7 +58,7 @@ module Sesam
             def invited_passkey
                 name = invited_registration(ceremony.credential,
                                             sesam_request.body["label"])
-                sesam_notify(name, :passkey)
+                sesam_notify(name, :passkey_added)
                 status(201)
                 answer({ name: })
             rescue *Web.unverified
@@ -80,7 +80,7 @@ module Sesam
             # The invitation spent on the passkey the answer registers;
             # its user.
             def invited_registration(credential, label)
-                accepted(:passkey) do |store, user|
+                accepted(:passkey_added) do |store, user|
                     keys = sesam.passkeys_in(store)
                     passkey = part(PasskeyRoutes).passkey_sign_in!
                     challenge = ceremony.recalled!("invited", user, store)
