@@ -38,10 +38,10 @@ class SecondTest < Minitest::Test
     # Ended with the user's sessions; another token is none.
     def test_a_pending_sign_in_ends_with_the_sessions
         pending = first_proof
-        @store.update(:users, { sessions_since: Sesam::Stamp.ms(Time.now) + 1 },
-                      name: "alice")
+        users.end_sessions!("alice")
         assert_equal 404, call(:post, "/session/second/challenge", { pending: })
-        link = session.link_for("alice", by: "root")
+        link = session.tokens.issue("link", "alice", data: "root",
+                                                     store: @store)
         assert_equal 404, call(:post, "/session/second", { pending: link })
     end
 

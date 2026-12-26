@@ -52,43 +52,19 @@ module Sesam
 
             # Every session `name` holds, ended (a password set or reset, a
             # sign-out everywhere): a new sessions generation, which none
-            # was given under. The moment is kept too, for the tokens
-            # still counted by it (#session_valid?).
-            def end_sessions!(name, now: Time.now)
+            # was given under.
+            def end_sessions!(name)
                 name = found!(name)
-                @store.update(:users, { sessions_gen: Store.random_id,
-                                        sessions_since: Stamp.ms(now) }, name:)
-            end
-
-            # Whether a session given to `name` at `issued` (milliseconds)
-            # counts: given after their sessions were last ended, or after
-            # they were added (a name removed and added again holds none of
-            # the old ones).
-            def session_valid?(name, issued)
-                row = @store.first(:users, name: name.to_s)
-                return false unless row
-                issued >= row[:sessions_since].to_i
+                @store.update(:users, { sessions_gen: Store.random_id }, name:)
             end
 
             # What was given on `name`'s behalf, ended: a session someone
             # acting as them holds, a one-shot link, an application's
-            # token no longer counts (a new given generation, and the
-            # moment for the tokens still counted by it: #given_valid?);
-            # their own sessions stay.
-            def end_given!(name, now: Time.now)
+            # token no longer counts (a new given generation); their own
+            # sessions stay.
+            def end_given!(name)
                 name = found!(name)
-                @store.update(:users, { given_gen: Store.random_id,
-                                        given_since: Stamp.ms(now) }, name:)
-            end
-
-            # Whether what was given on `name`'s behalf at `issued` counts:
-            # a session of theirs that counts (#session_valid?), given
-            # after #end_given! too.
-            def given_valid?(name, issued)
-                row = @store.first(:users, name: name.to_s)
-                return false unless row
-                issued >= row.values_at(:sessions_since, :given_since)
-                             .map(&:to_i).max
+                @store.update(:users, { given_gen: Store.random_id }, name:)
             end
 
             private

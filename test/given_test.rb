@@ -11,15 +11,15 @@ class GivenTest < Minitest::Test
     def test_a_session_given_on_their_behalf_ends_theirs_stays
         own = cookie("alice", how: "password")
         as = cookie("alice", how: "as", by: "root")
-        users.end_given!("alice", now: Time.now + 1)
+        users.end_given!("alice")
         assert_equal 200, secret(own)
         assert_equal 401, secret(as)
     end
 
     def test_what_is_pending_is_withdrawn
-        link = session.link_for("alice", by: "root")
-        token = session.tokens.issue("app.email", "alice", seconds: 60)
-        users.end_given!("alice", now: Time.now + 1)
+        link = issued("link", data: "root")
+        token = issued("app.email", seconds: 60)
+        users.end_given!("alice")
         assert_equal 404, call(:post, "/session/link", { token: link })
         assert_equal 404, call(:post, "/email/confirm", { token: }, peer: LAN)
     end
@@ -27,7 +27,7 @@ class GivenTest < Minitest::Test
     # Ending their sessions ends all of it too, as before.
     def test_ending_their_sessions_ends_what_was_given
         as = cookie("alice", how: "as", by: "root")
-        users.end_sessions!("alice", now: Time.now + 1)
+        users.end_sessions!("alice")
         assert_equal 401, secret(as)
     end
 
@@ -39,6 +39,10 @@ class GivenTest < Minitest::Test
 
     def cookie(name, **mark)
         session.cookie_for(name, "/", gens: gens_of(name), **mark)[:value]
+    end
+
+    def issued(purpose, **)
+        session.tokens.issue(purpose, "alice", store: @store, **)
     end
 
     def secret(value)

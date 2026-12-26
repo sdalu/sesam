@@ -15,8 +15,6 @@ class GivenMigrationTest < Minitest::Test
 
     def test_a_user_there_before_has_nothing_ended
         assert_equal [0], @db[:users].select_map(:given_since)
-        users = Sesam::Users.new(Sesam::SequelStore.new(@db))
-        assert users.given_valid?("alice", 5)
     end
 
     def test_going_back_drops_the_moment

@@ -31,8 +31,9 @@ class UsersRemovalTest < Minitest::Test
         users.password!(:alice, "a long enough password")
         users.unpassword!(:alice)
         refute users.password?(:alice)
-        users.end_sessions!(:alice, now: Time.at(2000))
-        refute users.session_valid?("alice", 1_000_000)
+        before = users.gens("alice").sessions
+        users.end_sessions!(:alice)
+        refute_equal before, users.gens("alice").sessions
         users.remove(:alice)
         refute users.exists?("alice")
     end

@@ -6,12 +6,10 @@ module Sesam
         # one (Hooks#sesam_second): the first answered 202 with what may
         # follow and a pending token, no session; the second completes
         # it, giving the session its pair ("password+passkey"). The
-        # pending state is a token, not a cookie: no ceremony cookie is
-        # taken by it, and nothing is stored.
+        # pending state is a token (the purpose "second", lasting ten
+        # minutes and ended with the user's sessions), not a cookie: no
+        # ceremony cookie is taken by it, and it is spent once.
         class SecondRoutes < Part
-            # How long a first proof waits for its second, in seconds.
-            PENDING = 600
-
             ROUTES = [Route.open_to_all(:post, "/session/second/challenge",
                                         :second_challenge),
                       Route.open_to_all(:post, "/session/second",
@@ -55,7 +53,7 @@ module Sesam
                     sesam_second_proved(name, kinds)
                 end
                 sesam_request.refuse(403, :second_refused) unless kind
-                sesam_pending_spent!
+                pending_closed! unless sesam_pending_spent
                 limits.sesam_second_forgotten!(name)
                 sesam_request.signed_in!(name, how: "#{first}+#{kind}")
                 answer({ name: })
@@ -66,13 +64,12 @@ module Sesam
             # forged, lapsed, spent, or outlived by the user's
             # sessions ended.
             def pending!
-                token = sesam_request.body["pending"].to_s
-                found = sesam.session&.tokens&.redeem("second", token)
-                unless found && sesam_pending_open?(token, found)
-                    sesam_request.refuse(404, :pending_closed, "pending")
+                found = sesam.store do |store|
+                    tokens&.read("second", pending_token, store:)
                 end
+                pending_closed! unless found
                 first, kinds = found.data.split(":", 2)
-                [found.name, first, kinds.split]
+                [found.user, first, kinds.split]
             end
 
             # 403 confirmation_required, saying `kinds` (what the
@@ -108,28 +105,25 @@ module Sesam
                 end
             end
 
-            # Not spent, nor outlived by the user's sessions ended.
-            def sesam_pending_open?(token, found)
-                return false if spent?(pending_key(token))
-                sesam.with_users do |users|
-                    users.session_valid?(found.name, found.issued)
+            def sesam_pending_for(name, first, kinds)
+                data = "#{first}:#{kinds.join(" ")}"
+                sesam.store do |store|
+                    tokens.issue("second", name, store:, data:)
                 end
             end
 
-            def sesam_pending_for(name, first, kinds)
-                sesam.session.tokens.issue(
-                    "second", name, data: "#{first}:#{kinds.join(" ")}",
-                                    seconds: PENDING
-                )
+            # The body's pending token spent; nil where it was meanwhile.
+            def sesam_pending_spent
+                sesam.store do |store|
+                    tokens.spend!("second", pending_token, store:)
+                end
             end
 
-            def sesam_pending_spent!
-                key = pending_key(sesam_request.body["pending"].to_s)
-                return if spend_once!(key, Tokens::LONGEST)
+            def pending_token = sesam_request.body["pending"].to_s
+
+            def pending_closed!
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
-
-            def pending_key(token) = "second:#{token}"
 
             # The first of `kinds` the body gives (SECOND_FIELDS),
             # where it holds; nil for a wrong one, counted. None given

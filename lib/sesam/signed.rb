@@ -32,11 +32,14 @@ module Sesam
 
         # The value (UTF-8), or nil: forged, tampered with, expired or
         # not text alike.
-        def unstamp(offered, now, key)
+        def unstamp(offered, now, key) = opened(offered, now, key)&.first
+
+        # The value (as #unstamp) and its expiry (a Time), or nil.
+        def opened(offered, now, key)
             payload, mac = offered.to_s.split(".", 2)
             return nil unless payload && mac && signed?(payload, mac, key)
             value, expiry = decode(payload)
-            value if value && expiry > now.to_i
+            [value, Time.at(expiry)] if value && expiry > now.to_i
         end
 
         def sign(payload, key)

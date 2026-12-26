@@ -75,12 +75,12 @@ class SessionsTest < Minitest::Test
     # Changed here, the password ends the other sessions, not this one.
     def test_a_password_changed_keeps_this_session
         signed_in_as_alice
+        before = users.gens("alice").sessions
         travel(1) do
             call(:put, "/session/password",
                  { current: PASSWORD, password: "z" * 12 })
             assert_equal 200, call(:get, "/secret")
-            before = Sesam::Stamp.ms(Time.now) - 1000
-            refute users.session_valid?("alice", before)
+            refute_equal before, users.gens("alice").sessions
         end
         assert_equal [:notify, "alice", :password], @told.last
     end

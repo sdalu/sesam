@@ -35,10 +35,11 @@ class SignedTextTest < Minitest::Test
         assert_equal [Encoding::UTF_8] * 2, [held.name, held.by].map(&:encoding)
     end
 
-    def test_a_token_s_name_is_text
+    def test_a_token_s_user_is_text
         tokens = Sesam::Tokens.new("s" * 40)
-        token = tokens.issue("link", "zoé", seconds: 60, now: NOW)
-        assert_equal Encoding::UTF_8,
-                     tokens.redeem("link", token, now: NOW).name.encoding
+        store = TestStore.fresh
+        token = tokens.issue("ceremony.sign_in", "zoé", store:, now: NOW)
+        found = tokens.read("ceremony.sign_in", token, store:, now: NOW)
+        assert_equal Encoding::UTF_8, found.user.encoding
     end
 end

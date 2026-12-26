@@ -5,32 +5,48 @@ require "openssl"
 require "securerandom"
 
 require "sesam/signed"
+require "sesam/spent"
 require "sesam/stamp"
 
 module Sesam
-    # Single-use tokens, each for one purpose: a one-shot link, an
-    # application's confirmation of a new mail address. Signed, not
-    # stored, as a ceremony's challenge is, under a key derived from the
-    # secret and the purpose, so that no token passes for another
-    # purpose's, nor for a session cookie. A token names a user, carries
-    # the moment it was made (so that ending the user's sessions can
-    # withdraw it) and the data it was given (any text: the address to
-    # confirm), and lasts its seconds. Spending it once is the caller's
-    # to see to (Spent), and so is checking that its user exists.
+    # sesam's one token service: a token is for one purpose
+    # (PURPOSES), names a user and carries data (any text: the address
+    # to confirm, a sealed secret), lasting at most its purpose's
+    # longest. Signed, not stored, under a key derived from the secret
+    # and the purpose, so that no token passes for another purpose's,
+    # nor for a session cookie. It carries the user's generations its
+    # purpose binds it to (Users#gens), so that ending the user's
+    # sessions, or what was given on their behalf, ends it, and a name
+    # removed and added again holds none of the old ones; and it is
+    # spent once in the store (Spent), in the caller's transaction.
     class Tokens
-        # A purpose: a word, dots allowed.
-        PURPOSE = /\A[a-z][a-z0-9_.-]{0,63}\z/
+        # A purpose: its name, the longest a token lasts (seconds), and
+        # the generations it is bound to: none, the user's sessions
+        # generation, or that and their given one (Users#gens).
+        Purpose = Data.define(:name, :longest, :bind)
 
-        # The longest a token lasts, in seconds.
+        # The longest any token lasts, in seconds: an application's.
         LONGEST = 86_400
+
+        # An application's purpose: "app." and a word ("app.email").
+        APP = /\Aapp\.[a-z][a-z0-9_-]{0,59}\z/
+
+        PURPOSES = [
+            ["link", 900, :given],
+            *%w[second totp code.sign_in code.confirm]
+                .map { [it, 600, :sessions] },
+            ["ceremony.sign_in", 300, :none],
+            *%w[register register_key confirm second invited]
+                .map { ["ceremony.#{it}", 300, :sessions] }
+        ].to_h { [it[0], Purpose.new(*it).freeze] }.freeze
 
         # Random bytes in each token, so that two made for the same
         # purpose, user, data and millisecond differ: spending one
-        # (Spent, keyed by the token) leaves the other.
+        # leaves the other.
         NONCE = 12
 
-        # A token read back: whose, made when (milliseconds), with what.
-        Token = Data.define(:name, :issued, :data)
+        # A token read back: whose, with what, lasting until when.
+        Token = Data.define(:user, :data, :expires)
 
         # secret: a String of 32 bytes or more (ArgumentError else).
         def initialize(secret)
@@ -38,54 +54,105 @@ module Sesam
             freeze
         end
 
-        # A token for `purpose` naming `name`, carrying `data`, lasting
-        # `seconds` (1 to LONGEST); ArgumentError for a purpose that is
-        # no word or seconds out of bounds.
-        def issue(purpose, name, seconds:, data: "", now: Time.now)
-            unless (1..LONGEST).cover?(seconds)
-                raise ArgumentError, "seconds: 1 to #{LONGEST}"
+        # The purpose `name` is (PURPOSES, or an application's: APP);
+        # ArgumentError for none.
+        def self.purpose(name)
+            PURPOSES.fetch(name.to_s) do
+                raise ArgumentError, "purpose: #{name.inspect} is none" unless
+                    APP.match?(name.to_s)
+                Purpose.new(name.to_s, LONGEST, :given)
             end
-            unless data.to_s.dup.force_encoding("UTF-8").valid_encoding?
-                raise ArgumentError, "data: text, UTF-8"
-            end
-            Signed.stamp(payload(name, data, now), now + seconds,
-                         key(purpose))
         end
 
-        # The token for `purpose` (Token), or nil: forged, lapsed or
-        # another purpose's alike.
-        def redeem(purpose, token, now: Time.now)
-            value = Signed.unstamp(token, now, key(purpose)) or return nil
-            name, issued, carried, nonce = value.split(":", 4)
-            return nil if nonce.nil?
-            data = Base64.urlsafe_decode64(carried.to_s).force_encoding("UTF-8")
-            Token.new(name:, issued: Integer(issued), data:)
-        rescue ArgumentError, TypeError
+        # A token for `purpose` naming `user` (a user of `store`,
+        # ArgumentError else, but for a purpose bound to none),
+        # carrying `made`'s `data:` ("" unless given), lasting its
+        # `seconds:` (1 to the purpose's longest, which it is unless
+        # given).
+        def issue(purpose, user, store:, now: Time.now, **made)
+            kind = Tokens.purpose(purpose)
+            data, seconds = made_of(kind, **made)
+            gens = bound(kind, user, store) or
+                raise ArgumentError, "user: #{user.inspect} is none"
+            Signed.stamp(payload(user, gens, data), now + seconds,
+                         key(kind))
+        end
+
+        # The token for `purpose` (Token), or nil: forged, lapsed,
+        # another purpose's, its user gone, its generations ended, or
+        # spent, alike. Spends nothing.
+        def read(purpose, token, store:, now: Time.now)
+            kind = Tokens.purpose(purpose)
+            opened = Signed.opened(token, now, key(kind)) or return nil
+            value, expires = opened
+            user, gens, _nonce, carried = value.split(":", 4)
+            return nil if carried.nil? || bound(kind, user, store) != gens
+            return nil if Spent.new(store).spent?(token, now:)
+            Token.new(user:, data: text(carried), expires:)
+        rescue ArgumentError
             nil
+        end
+
+        # The token for `purpose` as #read finds it, spent once in
+        # `store` (in the caller's transaction where one is open); nil
+        # for one #read refuses, or spent meanwhile.
+        def spend!(purpose, token, store:, now: Time.now)
+            store.transaction do
+                found = read(purpose, token, store:, now:)
+                spent = found && Spent.new(store).spend!(
+                    token, expires: found.expires, now:
+                )
+                spent ? found : nil
+            end
         end
 
         # A keyed digest of `text` for `purpose` (hex), for what a token
         # carries that its holder must not read back (a mailed code):
         # under a key of its own, never a stamp's.
         def digest(purpose, text)
-            OpenSSL::HMAC.hexdigest("SHA256", key("#{purpose}.digest"), text)
+            under = OpenSSL::HMAC.digest("SHA256", @secret,
+                                         "sesam token #{purpose}.digest")
+            OpenSSL::HMAC.hexdigest("SHA256", under, text)
         end
 
         private
 
-        # NAME:ISSUED_MS:DATA:NONCE, the data and the nonce base64url.
-        def payload(name, data, now)
-            carried = Base64.urlsafe_encode64(data.to_s, padding: false)
-            nonce = Base64.urlsafe_encode64(SecureRandom.bytes(NONCE),
-                                            padding: false)
-            "#{name}:#{Stamp.ms(now)}:#{carried}:#{nonce}"
+        # The data and seconds a token is made with; ArgumentError for
+        # seconds out of the purpose's bounds.
+        def made_of(kind, data: "", seconds: nil)
+            seconds ||= kind.longest
+            return [data, seconds] if (1..kind.longest).cover?(seconds)
+            raise ArgumentError, "seconds: 1 to #{kind.longest}"
         end
 
-        def key(purpose)
-            unless PURPOSE.match?(purpose.to_s)
-                raise ArgumentError, "purpose: a word, as #{PURPOSE.inspect}"
+        # The generations a token of `kind` for `user` carries, as one
+        # field ("" for none, SESSIONS or SESSIONS.GIVEN); nil for no
+        # such user.
+        def bound(kind, user, store)
+            return "" if kind.bind == :none
+            gens = Users.new(store).gens(user) or return nil
+            return gens.sessions if kind.bind == :sessions
+            "#{gens.sessions}.#{gens.given}"
+        end
+
+        # NAME:GENS:NONCE:DATA, the nonce and the data base64url; the
+        # data text, UTF-8 (ArgumentError else).
+        def payload(user, gens, data)
+            unless data.to_s.dup.force_encoding("UTF-8").valid_encoding?
+                raise ArgumentError, "data: text, UTF-8"
             end
-            OpenSSL::HMAC.digest("SHA256", @secret, "sesam token #{purpose}")
+            "#{user}:#{gens}:#{base64(SecureRandom.bytes(NONCE))}:" \
+                "#{base64(data.to_s)}"
+        end
+
+        def base64(bytes) = Base64.urlsafe_encode64(bytes, padding: false)
+
+        def text(carried)
+            Base64.urlsafe_decode64(carried).force_encoding("UTF-8")
+        end
+
+        def key(kind)
+            OpenSSL::HMAC.digest("SHA256", @secret, "sesam token #{kind.name}")
         end
     end
 end

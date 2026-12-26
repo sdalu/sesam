@@ -28,10 +28,12 @@ class LinkTest < Minitest::Test
 
     # Lapsed, withdrawn by the user's sessions ended, or no link at all.
     def test_a_link_no_longer_open_is_refused
-        old = session.link_for("alice", by: "root", now: Time.now - 901)
+        old = session.tokens.issue("link", "alice", data: "root",
+                                                    store: @store,
+                                                    now: Time.now - 901)
         assert_equal 404, spend(old)
         ended = minted("alice")
-        users.end_sessions!("alice", now: Time.now + 1)
+        users.end_sessions!("alice")
         assert_equal 404, spend(ended)
         assert_equal 404, spend("garbage")
     end
@@ -56,7 +58,9 @@ class LinkTest < Minitest::Test
     # A link says who gave it: none is made by nobody.
     def test_a_link_names_who_gives_it
         [nil, ""].each do |by|
-            assert_raises(ArgumentError) { session.link_for("alice", by:) }
+            assert_raises(ArgumentError) do
+                Sesam::Web::LinkRoutes.new(nil).link_issued("alice", by:)
+            end
         end
     end
 

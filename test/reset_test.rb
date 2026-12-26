@@ -50,20 +50,20 @@ class ResetTest < Minitest::Test
     # passkeys she keeps.
     def reset_by_password
         signed_in_as_alice
-        issued = held_issued
+        held = held_sessions
         travel(1) do
             token = users.invite("alice")
             call(:post, "/session/invite", { token:, password: "z" * 12 })
         end
-        [users.session_valid?("alice", issued),
+        [held == users.gens("alice").sessions,
          Sesam::Passkeys.new(@store).of("alice").map(&:id)]
     end
 
-    # When the browser's session was given.
-    def held_issued
+    # The sessions generation the browser's session was given under.
+    def held_sessions
         signed = rack_mock_session.cookie_jar["sesam_session"]
         session.held_from({ "HTTP_COOKIE" => "sesam_session=#{signed}" })
-               .issued
+               .sessions
     end
 
     def travel(seconds, &)

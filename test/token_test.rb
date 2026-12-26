@@ -13,7 +13,7 @@ class TokenTest < Minitest::Test
     def test_a_token_is_spent_once_with_its_data
         token = minted("alice")
         assert_equal 200, confirm(token)
-        assert_equal ["alice", ADDRESS], reply["data"].values_at("name", "data")
+        assert_equal ["alice", ADDRESS], reply["data"].values_at("user", "data")
         assert_equal 404, confirm(token)
         assert_equal "token_closed", reply["code"]
     end
@@ -22,8 +22,8 @@ class TokenTest < Minitest::Test
     # no token of this purpose, nor this token one of theirs.
     def test_a_token_is_its_purpose_s_alone
         token = minted("alice")
-        link = session.link_for("alice", by: "root")
-        other = session.tokens.issue("app.phone", "alice", seconds: 60)
+        link = issued("link", data: "root")
+        other = issued("app.phone", seconds: 60)
         gens = gens_of("alice")
         cookie = session.cookie_for("alice", "/", how: "password",
                                                   gens:)[:value]
@@ -34,23 +34,21 @@ class TokenTest < Minitest::Test
     # Lapsed, or withdrawn by the user's sessions ended (a password
     # reset).
     def test_a_token_no_longer_open_is_refused
-        old = session.tokens.issue("app.email", "alice", seconds: 60,
-                                                         now: Time.now - 61)
+        old = issued("app.email", seconds: 60, now: Time.now - 61)
         assert_equal 404, confirm(old)
         token = minted("alice")
-        users.end_sessions!("alice", now: Time.now + 1)
+        users.end_sessions!("alice")
         assert_equal 404, confirm(token)
     end
 
     def test_a_token_is_made_within_bounds
-        tokens = session.tokens
-        assert_raises(ArgumentError) { tokens.issue("Bad", "a", seconds: 9) }
-        assert_raises(ArgumentError) { tokens.issue("ok", "a", seconds: 0) }
+        assert_raises(ArgumentError) { issued("app.Bad", seconds: 9) }
+        assert_raises(ArgumentError) { issued("app.ok", seconds: 0) }
         assert_raises(ArgumentError) do
-            tokens.issue("ok", "a", seconds: Sesam::Tokens::LONGEST + 1)
+            issued("app.ok", seconds: Sesam::Tokens::LONGEST + 1)
         end
         assert_raises(ArgumentError) do
-            tokens.issue("ok", "a", seconds: 9, data: "\xFF".b)
+            issued("app.ok", seconds: 9, data: "\xFF".b)
         end
         assert_raises(Sesam::Users::Error) { minted("nobody") }
     end
@@ -93,6 +91,10 @@ class TokenTest < Minitest::Test
         data = Rack::Utils.escape(ADDRESS)
         call(:post, "/email/ask/#{name}?data=#{data}", peer: LAN)
         reply.dig("data", "token")
+    end
+
+    def issued(purpose, **)
+        session.tokens.issue(purpose, "alice", store: @store, **)
     end
 
     def confirm(token) = call(:post, "/email/confirm", { token: }, peer: LAN)

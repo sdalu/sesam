@@ -46,12 +46,11 @@ alone. What can be ended at once is everything given on a user's
 behalf: a second generation kept with the user (`given_gen`), beside
 the one their sessions end by, which a marked session must carry too,
 so that the impersonation is ended without signing the user out of
-their own; a one-shot link and an application's token are ended so by
-a moment kept with the user (`given_since`), which they must be later
-than. Ending one session or one token alone would mean a list of what
-was ended, kept until each would have lapsed and read at every
-request: a table for what short lifetimes and the generations already
-cover.
+their own, as a one-shot link and an application's token are (bound
+to both generations: Tokens::PURPOSES). Ending one session or one
+token alone would mean a list of what was ended, kept until each would
+have lapsed and read at every request: a table for what short
+lifetimes and the generations already cover.
 
 How recent a proof is reads from the session's moment, and setting a
 password gives the session again, newly stamped; so a first password,
@@ -99,31 +98,36 @@ hold personal data and choose how a household is written to. An
 application's purposes are kept apart from sesam's ("app." before
 them), so no token it makes is a one-shot link.
 
-A one-shot link is a token signed, not stored, as a ceremony's
-challenge is: no table, no migration, no meeting with invitations,
-whose newest withdraws the others and whose spending sets a way in.
-It is signed under a key derived from the secret and its purpose, so
-that a token never passes for a session cookie, nor a cookie or
-another purpose's token for it. It is
-spent once (Spent, kept in the store until it lapses, so that every
-process sees it and a restart reopens none), and counts as given at
-its moment, so ending the user's sessions withdraws it. Only the
-application's code makes one: sesam has no notion of who may, and
-recovery never does, since a
+Every token is one service's (Tokens), each for one purpose of
+Tokens::PURPOSES, a frozen row saying how long it lasts at most and
+which of its user's generations it is bound to: none (a sign-in's
+ceremony, with no user yet), `sessions` (a pending second proof, a
+TOTP enrolment, a mailed code), or `given` too (a one-shot link, an
+application's token). One rule for all: the MAC, the expiry, the
+purpose, the user there, the bound generations equal, and not spent.
+A token is signed, not stored: no table of tokens, no meeting with
+invitations, whose newest withdraws the others and whose spending sets
+a way in. It is signed under a key derived from the secret and its
+purpose, so that a token never passes for a session cookie, nor a
+cookie or another purpose's token for it. It is spent once (Spent,
+kept in the store until it lapses, so that every process sees it and
+a restart reopens none), in the transaction of what it guards. Only
+the application's code makes a one-shot link: sesam has no notion of
+who may, and recovery never does, since a
 link mailed on request would make the mailbox a silent credential,
 where an invitation spent is loud (a password replaced, sessions
 ended, the application told).
 
-Its anatomy, for a made-up `alice` and made-up numbers:
+Its anatomy:
 
 ```text
-YWxpY2U6MTAwMCA1MDAw.oyIuymvmKiRvuGTCNa6cc1JmzclDsjTkBQzhLuHqvmU
-└──────────────────┘─└─────────────────────────────────────────┘
-base64url('NAME:ISSUED_MS EXPIRY_S')
-                       base64url(HMAC-SHA256(secret, payload))
+base64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
+  . base64url(HMAC-SHA256(key, payload))
 
-the challenge cookie: the same, the challenge in place of NAME:ISSUED_MS
-a token: NAME:ISSUED_MS:DATA:NONCE, DATA and 12 random bytes base64url
+a session: key = HMAC-SHA256(secret, "sesam cookie session")
+the challenge cookie: the challenge as the value, key = the secret
+a token: NAME:GENS:NONCE:DATA, NONCE (12 random bytes) and DATA
+  base64url, key = HMAC-SHA256(secret, "sesam token PURPOSE")
 ```
 
 The random bytes make two tokens for the same purpose, user, data and

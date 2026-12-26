@@ -52,10 +52,6 @@ module Sesam
         # seconds.
         MARKED_FOR = 3600
 
-        # How long a one-shot link lasts, in seconds: to be opened at
-        # once, not kept.
-        LINK_FOR = 900
-
         # A generation as a cookie carries it (Store.random_id's).
         GEN = /\A[\w-]+\z/
 
@@ -66,8 +62,7 @@ module Sesam
         # milliseconds (what fresh_for reads), how (HOWS), by whom, for
         # a marked one (the application's name for who gave it), and the
         # user's sessions and given generations it was given under
-        # (Users#gens; nil for a link's, which gives a session and is
-        # none).
+        # (Users#gens).
         Held = Data.define(:name, :issued, :how, :by, :sessions, :given) do
             def marked? = MARKED.include?(how)
 
@@ -133,23 +128,6 @@ module Sesam
         def held_from(env, now: Time.now)
             fields = unstamp(cookie_in(env, @cookie), now)&.split(":", 6)
             held_of(fields) if fields&.size == 6
-        end
-
-        # A one-shot link's token for `name`, given by `by`, lasting
-        # LINK_FOR (Tokens, for the purpose "link"). Spending it once is
-        # the caller's to see to (Spent), and so is checking that `name`
-        # exists.
-        def link_for(name, by:, now: Time.now)
-            mark("link", by)
-            @tokens.issue("link", name, data: by, seconds: LINK_FOR, now:)
-        end
-
-        # The session a link's token gives (Held, how "link"), or nil:
-        # forged, lapsed or not a link alike.
-        def link_from(token, now: Time.now)
-            found = @tokens.redeem("link", token, now:) or return nil
-            Held.new(name: found.name, issued: found.issued, how: "link",
-                     by: found.data, sessions: nil, given: nil)
         end
 
         # The cookie carrying a ceremony's challenge.

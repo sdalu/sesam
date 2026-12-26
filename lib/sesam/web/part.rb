@@ -66,8 +66,12 @@ module Sesam
                 sesam.store { sesam.spent_in(it).spend!(value, expires:) }
             end
 
-            # Whether `value` was spent (#spend_once!), spending nothing.
-            def spent?(value) = sesam.store { sesam.spent_in(it).spent?(value) }
+            # The block given `store` where the caller holds one open,
+            # else the store opened for it.
+            def in_store(store, &) = store ? yield(store) : sesam.store(&)
+
+            # The token service (Tokens), nil where no session is given.
+            def tokens = sesam.session&.tokens
         end
     end
 end

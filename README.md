@@ -64,9 +64,10 @@ are optional.
 - `Sesam::Session`: a session as a signed cookie holding a name, the
   moment it was given and its user's generations, no secret; a passkey
   ceremony's challenge carried signed too, for five minutes
-- `Sesam::Tokens`: single-use tokens, each for one purpose (a one-shot
-  link, an application's confirmation), signed with the secret, not
-  stored
+- `Sesam::Tokens`: sesam's one token service, each token for one
+  purpose (`Tokens::PURPOSES`: a one-shot link, a pending second proof,
+  a TOTP enrolment, a mailed code, an application's `app.WORD`), bound
+  to its user's generations, signed, and spent once in the store
 - `Sesam::Forwarded`: the `for` of each hop of a Forwarded header (RFC
   7239), as an address
 - `Sesam::Throttle`: failures counted per key over a window, in memory
@@ -278,9 +279,9 @@ users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once
 users.key_owner(key)                                      # => "alice"
 users.address!("alice", "192.0.2.7")   # a LAN caller named, not proved
-users.end_sessions!("alice")           # sessions given before end
+users.gens("alice")                    # => Gens(sessions, given, ways)
+users.end_sessions!("alice")           # her sessions and tokens end
 users.end_given!("alice")              # what others hold for her ends
-users.session_valid?("alice", held.issued)
 users.remove("alice")                  # their ways in go with them
 Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey
 ```
@@ -524,9 +525,10 @@ application says (`sesam_second`, below): by default, after a
 password, any proof offered that the user can give (a passkey they
 registered). The first then answers 202, `{ name, second, pending }`,
 and no session: `second` the kinds any one of which completes it,
-`pending` a token lasting ten minutes (`Second::PENDING`), ended with
-the user's sessions. `POST /session/second/challenge` `{ pending }`
-answers a passkey's options, offering the user's own credentials;
+`pending` a token lasting ten minutes (`Tokens::PURPOSES`, `second`),
+ended with the user's sessions. `POST /session/second/challenge`
+`{ pending }` answers a passkey's options, offering the user's own
+credentials;
 `POST /session/second` `{ pending, credential }` (or `totp`, the
 app's code, or `code` with `sent`, a mailed one's token from `POST
 /session/second/code` `{ pending }`) gives the session,
@@ -658,9 +660,10 @@ never recovery, and carries it after the `#` of a link to its page,
 which posts it to `POST /session/link`. Spent, it gives a session
 marked `link`, by whom, and tells the application
 (`sesam_notify(name, :link)`). It lasts 15 minutes
-(`Session::LINK_FOR`), is spent once, and is withdrawn when the user's
-sessions are ended. What is spent is kept in the store until it
-lapses, so neither another process nor a restart opens it again.
+(`Tokens::PURPOSES`, `link`), is spent once, and is withdrawn when the
+user's sessions are ended, or what was given on their behalf. What is
+spent is kept in the store until it lapses, so neither another
+process nor a restart opens it again.
 
 ```ruby
 post("/admin/link/:name") do
@@ -723,9 +726,10 @@ and sends no mail; it gives the pieces:
   application's `purpose` (a word, no dot), naming a user and carrying
   `data` (any text), lasting at most a day (`Tokens::LONGEST`).
 - `sesam_spend!(purpose, token)`: the token spent once, as
-  `Tokens::Token` (`name`, `issued`, `data`); 404 `token_closed` for one
-  used, lapsed, another purpose's, or withdrawn by the user's sessions
-  ended (a password reset withdraws a change asked for before it).
+  `Tokens::Token` (`user`, `data`, `expires`); 404 `token_closed` for
+  one used, lapsed, another purpose's, or withdrawn by the user's
+  sessions ended (a password reset withdraws a change asked for before
+  it) or by `Users#end_given!`.
   Failed spends are counted by address.
 
 ```ruby

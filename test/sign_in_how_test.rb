@@ -58,8 +58,7 @@ class SignInHowTest < Minitest::Test
             session.cookie_for("alice", "/", how: "password+sms",
                                              gens: gens_of("alice"))
         end
-        link = session.link_for("alice", by: "root")
-        assert_empty session.link_from(link).proofs
+        assert_empty Sesam::Session.proofs_of("link")
     end
 
     private

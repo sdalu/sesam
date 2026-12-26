@@ -124,25 +124,7 @@ class UsersTest < Minitest::Test
         assert_nil @users.address_owner("nowhere")
     end
 
-    # A name removed then added again holds none of the old sessions.
-    def test_a_user_added_again_keeps_none_of_the_old_sessions
-        @users.remove("alice")
-        @users.add("alice", now: NOW + 60)
-        refute @users.session_valid?("alice", ms(NOW + 30))
-        assert @users.session_valid?("alice", ms(NOW + 61))
-        refute @users.session_valid?("carol", ms(NOW + 61))
-    end
-
-    # A session given earlier in the very second sessions end, ends.
-    def test_a_sign_out_ends_a_session_of_the_same_second
-        @users.end_sessions!("alice", now: NOW + 0.9)
-        refute @users.session_valid?("alice", ms(NOW + 0.1))
-        assert @users.session_valid?("alice", ms(NOW + 0.95))
-    end
-
     private
-
-    def ms(time) = Sesam::Stamp.ms(time)
 
     def digests(table) = @store.all(table).map { it[:digest] }
 end

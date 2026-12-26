@@ -37,7 +37,7 @@ class CredentialTest < Minitest::Test
     def test_a_session_counts_while_its_user_has_not_ended_it
         held = cookie_env("bruno")
         assert_equal "bruno", named(held)
-        users.end_sessions!("bruno", now: Time.now + 1)
+        users.end_sessions!("bruno")
         assert_nil named(held)
         assert_nil named(cookie_env("carol"))
     end
@@ -47,7 +47,7 @@ class CredentialTest < Minitest::Test
     def test_ending_sessions_ends_one_given_that_millisecond
         now = Time.now
         held = cookie_env("bruno", now:)
-        users.end_sessions!("bruno", now:)
+        users.end_sessions!("bruno")
         assert_nil named(held), "a session given as they were ended counts"
     end
 

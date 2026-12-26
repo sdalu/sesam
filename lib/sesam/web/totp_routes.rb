@@ -9,9 +9,6 @@ module Sesam
         # and removing are changes of a way in: confirmed
         # (sesam_confirm!).
         class TotpRoutes < Part
-            # How long a secret shown waits for its first code, seconds.
-            ENROLLING = 600
-
             ROUTES = [Route.new(:get, "/totp", :totp_read),
                       Route.new(:post, "/totp/secret", :totp_secret),
                       Route.new(:post, "/totp", :totp_enrol),
@@ -33,14 +30,12 @@ module Sesam
                 name = sesam_request.confirm!(sesam_request.body)
                 totp = sesam_totp!
                 secret = totp.generate
-                pending = sesam.session.tokens.issue(
-                    "totp", name, data: totp.seal(name, secret),
-                                  seconds: ENROLLING
-                )
-                answer({ secret:, uri: totp.uri(name, secret), pending: })
+                answer({ secret:, uri: totp.uri(name, secret),
+                         pending: sesam_totp_pending(name, totp, secret) })
             end
 
-            # The secret `pending` carries enrolled, its first code
+            # The secret `pending` carries enrolled (a token of the
+            # purpose "totp", lasting ten minutes), its first code
             # given (`totp`), and that step spent.
             def totp_enrol
                 asking = sesam_request
@@ -101,27 +96,35 @@ module Sesam
                 totp.step_of(secret, code)
             end
 
+            # The pending enrolment's token, carrying `secret` sealed
+            # for `name`.
+            def sesam_totp_pending(name, totp, secret)
+                data = totp.seal(name, secret)
+                sesam.store do |store|
+                    tokens.issue("totp", name, store:, data:)
+                end
+            end
+
             # The sealed secret the body's pending enrolment carries,
             # for `name`, not spent yet; 404 pending_closed else.
             def sesam_totp_pending!(name)
-                found = sesam.session&.tokens&.redeem("totp", totp_token)
-                if found&.name == name &&
-                   !spent?(totp_token_key)
-                    return found.data
+                found = sesam.store do |store|
+                    tokens&.read("totp", totp_token, store:)
                 end
+                return found.data if found&.user == name
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 
             # The pending enrolment spent, once its code was right: a
             # code mistyped leaves it open.
             def sesam_totp_pending_spent!
-                return if spend_once!(totp_token_key, Tokens::LONGEST)
+                return if sesam.store do |store|
+                    tokens.spend!("totp", totp_token, store:)
+                end
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 
             def totp_token = sesam_request.body["pending"].to_s
-
-            def totp_token_key = "totp:#{totp_token}"
 
             # `sealed` kept as `name`'s, its first `step` spent; 409
             # where they enrolled meanwhile.
