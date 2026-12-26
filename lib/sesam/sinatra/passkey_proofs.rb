@@ -35,10 +35,11 @@ module Sesam
                 # over the challenge their `purpose` ceremony was given; for a
                 # confirmation, the authenticator having verified its user:
                 # the device alone is what a browser left open already is.
-                def sesam_passkey_holds?(name, credential, purpose)
+                # In `store` where one is held open.
+                def sesam_passkey_holds?(name, credential, purpose, store = nil)
                     return false unless credential.is_a?(Hash)
                     challenge = recalled!(purpose, name)
-                    passkey_keys do |keys|
+                    passkey_keys(store) do |keys|
                         passkey!.authenticate!(
                             credential, challenge, keys,
                             user_verification: purpose == "confirm"

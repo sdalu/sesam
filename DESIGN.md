@@ -244,7 +244,10 @@ default.
 
 sesam reaches users through a store, or a callable yielding one: the
 application decides how it opens and locks it, and sesam builds Users
-and Passkeys on what it is given, with the reserved names. The
+and Passkeys on what it is given, with the reserved names. A
+confirmation takes the store once for every check it makes (what the
+caller can give, the proof given, the password change after it), so
+that a store which is a lock no request may take twice serves. The
 application's part of a change (an audit row) needs the request, so it
 is a helper (`sesam_changed`), not a callable in the settings, and it
 runs inside the change's transaction so that one is kept only with the

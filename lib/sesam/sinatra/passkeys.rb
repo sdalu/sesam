@@ -125,7 +125,11 @@ module Sesam
                     sesam_refuse(422, :passkey_not_registered, "credential")
                 end
 
-                def passkey_keys
+                # The passkeys, in `store` where the caller holds one open
+                # (a confirmation's: a store that is a lock is taken
+                # once), else in one opened for them.
+                def passkey_keys(store = nil)
+                    return yield sesam.passkeys_in(store) if store
                     sesam.store { yield sesam.passkeys_in(it) }
                 end
 

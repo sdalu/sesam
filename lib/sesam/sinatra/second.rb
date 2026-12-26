@@ -12,11 +12,6 @@ module Sesam
             # How long a first proof waits for its second, in seconds.
             PENDING = 600
 
-            # Where a second proof is read in the body.
-            SECOND_FIELDS = { "passkey" => "credential",
-                              "totp" => "totp",
-                              "code" => "code" }.freeze
-
             def self.registered(app)
                 app.helpers Helpers
                 app.post("/session/second/challenge") { second_challenge }
@@ -132,11 +127,10 @@ module Sesam
                 # where it holds; nil for a wrong one, counted. None given
                 # is said, not counted.
                 def sesam_second_proved(name, kinds)
-                    kind = kinds.find { !session_body[SECOND_FIELDS[it]].nil? }
+                    fields = ProofKinds::SECOND_FIELDS
+                    kind = kinds.find { !session_body[fields[it]].nil? }
                     sesam_second_kind!(kinds, kind)
-                    field = SECOND_FIELDS[kind]
-                    kind if
-                        proof_holds?(name, kind, session_body, field, "second")
+                    kind if proof_holds?(name, kind, session_body, "second")
                 end
 
                 # 403 confirmation_required, saying `kinds` (what the

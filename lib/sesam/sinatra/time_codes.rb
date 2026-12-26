@@ -75,11 +75,13 @@ module Sesam
 
                 # Whether `code` is `name`'s app's, for a step not used
                 # yet, which it spends: at a sign-in and a confirmation
-                # alike, a code serves once.
-                def sesam_totp_holds?(name, code)
-                    enrolled = sesam_totps { it.of(name) } or return false
+                # alike, a code serves once. In `store` where one is held
+                # open.
+                def sesam_totp_holds?(name, code, store = nil)
+                    enrolled = sesam_totps(store) { it.of(name) } or
+                        return false
                     step = sesam_totp_step(name, enrolled.secret, code)
-                    !step.nil? && sesam_totps { it.spend!(name, step) }
+                    !step.nil? && sesam_totps(store) { it.spend!(name, step) }
                 end
 
                 # The step `code` was made for, under the secret `sealed`
@@ -134,8 +136,12 @@ module Sesam
                     sesam.totp || sesam_refuse(404, :totp_off)
                 end
 
-                def sesam_totps
+                # The enrolments, in `store` where the caller holds one open
+                # (a store that is a lock is taken once), else in one
+                # opened for them.
+                def sesam_totps(store = nil)
                     sesam_totp!
+                    return yield sesam.totps_in(store) if store
                     sesam.store { yield sesam.totps_in(it) }
                 end
 

@@ -452,8 +452,9 @@ the application asks what the user cannot give, 403
 
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
 do not parse, a passkey without a session, a `store` that is neither a
-store nor a callable yielding one (a database given bare among them),
-an `app` that is not ASCII letters, digits and `-` from a letter (it
+store nor a callable yielding one (a database given bare among them;
+a callable is entered once at a time by a confirmation, which reads
+everything it checks in the one store it yields), an `app` that is not ASCII letters, digits and `-` from a letter (it
 names a header, a realm and an env key), and `accept` empty or
 naming anything but `key`, `passkey` and `password`. A passkey given
 while passkeys are not accepted is dropped. The caller is, in order:

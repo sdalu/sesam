@@ -124,7 +124,7 @@ module Sesam
                 # The body, read once: a stream reads once.
                 def session_body = @session_body ||= parsed_body
 
-                def confirm_by = sesam.with_users { confirmation(it) }
+                def confirm_by = sesam.store { confirmation(it) }
 
                 def password_set?
                     return false unless @caller.verdict == :credential
@@ -162,7 +162,7 @@ module Sesam
                     password_acceptable!(password)
                     sesam.store do |store|
                         users = sesam.users_in(store)
-                        confirmed!(users, name, session_body)
+                        confirmed!(store, name, session_body)
                         reset!(store, users, name) do
                             users.password!(name, password)
                         end
