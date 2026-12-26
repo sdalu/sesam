@@ -153,14 +153,15 @@ module Sesam
                     sign_in_failed!(name, :current_password_refused)
                 end
 
-                # A user, not the LAN, by their own proof: a password and a
-                # passkey belong to one, and a session given on their
-                # behalf (a link, someone acting as them) changes neither.
-                def named!
-                    unless @caller.verdict == :credential
-                        sesam_refuse(403, :user_required)
-                    end
-                    sesam_refuse(403, :proof_required) if @caller.marked?
+                # A user, not the LAN: a password and a passkey belong to
+                # one. To change one (`proof`), by their own proof: a
+                # session given on their behalf (a link, someone acting as
+                # them) reads them but changes neither.
+                def named!(proof: true)
+                    credential = @caller.verdict == :credential
+                    sesam_refuse(403, :user_required) unless credential
+                    proved = !(proof && @caller.marked?)
+                    sesam_refuse(403, :proof_required) unless proved
                     who
                 end
             end

@@ -495,7 +495,7 @@ end
 - `POST /session/password` (open): signs in by name and password
 - `PUT /session/password`: changes one's password, the current one
   given; other sessions end. This and the `/passkeys` writes refuse a
-  marked session (403, `proof_required`)
+  marked session (403, `proof_required`), which may list the passkeys
 - `DELETE /session` (open): signs out
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls

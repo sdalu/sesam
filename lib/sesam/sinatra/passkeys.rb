@@ -44,7 +44,7 @@ module Sesam
                 end
 
                 def passkeys_read
-                    name = named!
+                    name = named!(proof: false)
                     answer(passkey_keys { it.of(name) }.map do |key|
                         { id: key.id, label: key.label,
                           created_at: key.created_at.xmlschema(3) }

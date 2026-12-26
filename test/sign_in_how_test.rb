@@ -39,6 +39,12 @@ class SignInHowTest < Minitest::Test
         assert users.password_match?("alice", PASSWORD)
     end
 
+    # It may list the passkeys, as its user would see them.
+    def test_a_marked_session_lists_the_passkeys
+        call(:post, "/as/alice", peer: LAN)
+        assert_equal 200, call(:get, "/passkeys")
+    end
+
     private
 
     def whoami(peer: WAN, **headers)
