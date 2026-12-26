@@ -7,8 +7,9 @@ module Sesam
     class Users
         # Invitations (Users): a single-use token, only its digest kept,
         # lasting a week unless told, the newest withdrawing those still
-        # open. Spent (#redeem), it signs its user in, and what is set
-        # with it (a password) is kept only with it spent.
+        # open. Spent (#redeem), it sets its user's way in (a password,
+        # a passkey) and signs no one in; what is set with it is kept
+        # only with it spent.
         module Invitations
             # How long an invitation lasts unless told.
             INVITE_FOR = 7 * 86_400

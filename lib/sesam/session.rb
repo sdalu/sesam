@@ -9,9 +9,9 @@ module Sesam
     # A browser's proof of who it is, once signed in: a cookie carrying
     # a name and an expiry signed together, and no secret at all. A
     # stolen session is a session, while the key in a cookie would
-    # also be the bearer token for every program. A password, an
-    # invitation and a passkey all end here, so everything after reads
-    # one thing.
+    # also be the bearer token for every program. A password and a
+    # passkey both end here (an invitation sets one of them, and signs
+    # no one in), so everything after reads one thing.
     #
     # Signed with a secret the application keeps, which outlives the
     # process: a secret made per boot would sign everybody out at every
