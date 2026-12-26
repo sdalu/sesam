@@ -11,10 +11,11 @@ require "sesam"
 require "sesam/web/replies"
 require "sesam/web/request"
 require "sesam/web/api"
-require "sesam/web/proofs"
-require "sesam/web/throttled"
+require "sesam/web/part"
+require "sesam/web/limits"
+require "sesam/web/ceremony"
+require "sesam/web/confirm"
 require "sesam/web/sessions"
-require "sesam/web/ceremonies"
 require "sesam/web/passkeys"
 require "sesam/web/passkey_proofs"
 require "sesam/web/second"
@@ -59,7 +60,7 @@ module Sesam
             app.set :sesam, nil unless app.respond_to?(:sesam)
             app.helpers(missing(app, Replies), missing(app, Hooks))
             clashes!(app)
-            app.helpers Api, Proofs
+            app.helpers Api
             app.error(Refused) { refusal(env["sinatra.error"]) }
             [Sessions, Passkeys, PasskeyProofs, Second, TimeCodes, MailedCodes,
              Invitations, Recovery, Tokens].each do |part|

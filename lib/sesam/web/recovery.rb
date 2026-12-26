@@ -51,9 +51,9 @@ module Sesam
 
                 # Each ask counted by address: past BY_PEER, 429.
                 def asked!
-                    peer = "recover:#{sign_in_peer}"
+                    peer = "recover:#{limits.sign_in_peer}"
                     wait = sesam.throttle.attempt!(peer, BY_PEER)
-                    too_many!(wait) if wait
+                    limits.too_many!(wait) if wait
                 end
 
                 # 404 where links are not asked for here.

@@ -11,7 +11,7 @@ module Sesam
         # user's, signed in.
         module Passkeys
             def self.registered(app)
-                app.helpers Helpers, Ceremonies
+                app.helpers Helpers
                 app.post("/session/challenge") { sign_in_options }
                 app.post("/session") { sign_in }
                 app.get("/passkeys") { passkeys_read }
@@ -33,7 +33,7 @@ module Sesam
                     options = passkey_sign_in!.authentication(
                         user_verification: "required"
                     )
-                    remember(options.challenge, "sign_in")
+                    ceremony.remember(options.challenge, "sign_in")
                     answer(options.as_json)
                 end
 
@@ -42,15 +42,15 @@ module Sesam
                 # its user verified. Which of those failed is not said: it
                 # would tell a caller what to change.
                 def sign_in
-                    credential = ceremony
+                    credential = ceremony.credential
                     name = passkey_keys do |keys|
                         passkey_sign_in!.authenticate!(
-                            credential, recalled!("sign_in"), keys,
+                            credential, ceremony.recalled!("sign_in"), keys,
                             user_verification: true, stored: true
                         )
                     end
                     sesam_request.refuse(403, :passkey_refused) unless name
-                    tries_forgotten!(name)
+                    limits.tries_forgotten!(name)
                     sesam_signed_in_or_second!(name, "passkey")
                 end
 
@@ -74,13 +74,15 @@ module Sesam
                     options = passkey_keys do |keys|
                         passkey!.registration_for(name, keys, discoverable:)
                     end
-                    remember(options.challenge, REGISTER[discoverable], name)
+                    ceremony.remember(options.challenge, REGISTER[discoverable],
+                                      name)
                     answer(options.as_json)
                 end
 
                 def passkey_add
                     name = sesam_request.user!
-                    id = registered(name, ceremony, sesam_request.body["label"])
+                    id = registered(name, ceremony.credential,
+                                    sesam_request.body["label"])
                     sesam_notify(name, :passkey)
                     status(201)
                     answer({ id: })
@@ -129,7 +131,8 @@ module Sesam
                 # The id the authenticator's answer registers, told the
                 # application; 422 for an answer that does not verify.
                 def registered(name, credential, label)
-                    kind, challenge = recalled_as!(REGISTER.values, name)
+                    kind, challenge = ceremony.recalled_as!(REGISTER.values,
+                                                            name)
                     discoverable = REGISTER.key(kind)
                     passkey_written(name) do |keys|
                         passkey!.register!(name, credential, challenge, keys,

@@ -55,14 +55,14 @@ module Sesam
                     options = passkey_keys do |keys|
                         passkey_sign_in!.registration_for(name, keys)
                     end
-                    remember(options.challenge, "invited", name)
+                    ceremony.remember(options.challenge, "invited", name)
                     answer(options.as_json)
                 end
 
                 # The invitation spent on the passkey registered; one that
                 # does not verify leaves it open.
                 def invited_passkey
-                    name = invited_registration(ceremony,
+                    name = invited_registration(ceremony.credential,
                                                 sesam_request.body["label"])
                     sesam_notify(name, :passkey)
                     status(201)
@@ -80,7 +80,8 @@ module Sesam
                     accepted do |store, user|
                         keys = sesam.passkeys_in(store)
                         passkey_sign_in!.register!(user, credential,
-                                                   recalled!("invited", user),
+                                                   ceremony.recalled!("invited",
+                                                                      user),
                                                    keys, label:)
                     end
                 end
@@ -108,8 +109,8 @@ module Sesam
                 # transaction rolled back leaves the throttle as it was.
                 def accepted(&)
                     name = lookup_counted { spent(&) } || closed!
-                    tries_forgotten_everywhere!(name)
-                    sesam_second_forgotten_everywhere!(name)
+                    limits.tries_forgotten_everywhere!(name)
+                    limits.sesam_second_forgotten_everywhere!(name)
                     name
                 rescue Users::Error => e
                     refuse(422, e.said, "password")
@@ -154,13 +155,13 @@ module Sesam
                 end
 
                 # The block, a lookup by the body's token, counted by
-                # address (Throttled#sesam_counted): nil or false for none
+                # address (Limits#sesam_counted): nil or false for none
                 # found, kept counted.
                 def lookup_counted(&)
-                    sesam_counted({ lookup_key => BY_LOOKUP }, &)
+                    limits.sesam_counted({ lookup_key => BY_LOOKUP }, &)
                 end
 
-                def lookup_key = "invite:#{sign_in_peer}"
+                def lookup_key = "invite:#{limits.sign_in_peer}"
             end
         end
     end

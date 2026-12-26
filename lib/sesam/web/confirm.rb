@@ -22,15 +22,15 @@ module Sesam
             # code confirms nothing.
             CODE_WHY = { "second" => :sign_in, "confirm" => :confirm }.freeze
 
-            private
-
             # Whether `name` can give `kind`, a proof offered: a
             # passkey or an app they set up; read in `store` where one
             # is held open, else in one opened for it.
             def proof_usable?(kind, name, store = nil)
                 case kind
-                when "passkey" then passkey_keys(store) { it.of(name).any? }
-                when "totp" then !sesam_totps(store) { it.of(name) }.nil?
+                when "passkey"
+                    helper(:passkey_keys, store) { it.of(name).any? }
+                when "totp"
+                    !helper(:sesam_totps, store) { it.of(name) }.nil?
                 else kind == "code"
                 end
             end
@@ -45,11 +45,11 @@ module Sesam
                 value = given[proof_field(kind, purpose)]
                 case kind
                 when "passkey"
-                    sesam_passkey_holds?(name, value, purpose, store)
-                when "totp" then sesam_totp_holds?(name, value, store)
+                    helper(:sesam_passkey_holds?, name, value, purpose, store)
+                when "totp" then helper(:sesam_totp_holds?, name, value, store)
                 when "code"
-                    sesam_code_holds?(name, value, given["sent"],
-                                      CODE_WHY.fetch(purpose))
+                    helper(:sesam_code_holds?, name, value, given["sent"],
+                           CODE_WHY.fetch(purpose))
                 else false
                 end
             end
@@ -63,13 +63,11 @@ module Sesam
         # Who the caller is by their own proof, for what only they may
         # do: a user (Request#user!), recently signed in
         # (Request#proof!), or confirmed for a change of a way in
-        # (#confirm_caller!), which a password change and a passkey's
+        # (#caller!), which a password change and a passkey's
         # are too. One rule, so that a session or a key left somewhere
         # is never enough to move the account's way back in elsewhere.
-        module Proofs
+        class Confirm < Part
             include ProofKinds
-
-            private
 
             # The caller's name, confirmed for a sensitive change (a new
             # mail address, which can reset a password) as a password
@@ -80,13 +78,13 @@ module Sesam
             # checked: a wrong password is current_password_refused,
             # counted as a sign-in's; another wrong proof second_refused,
             # counted as a second's; either counted by the caller's
-            # credential too (Throttled#confirm_limit). None held: a
+            # credential too (Limits#confirm_limit). None held: a
             # proof of the last `within` seconds where "fresh" is among
             # them (Request#proof!, `within` bounding nothing else), else 403
             # confirmation_required, saying by what, uncounted. The LAN
             # and a marked session are refused (Request#user!), as is a
             # caller nothing can confirm (proof_required).
-            def confirm_caller!(given, by:, within:)
+            def caller!(given, by:, within:)
                 unless given.is_a?(Hash)
                     raise TypeError, "sesam_confirm!: the request's body, " \
                                      "a Hash, not #{given.class}"
@@ -150,12 +148,14 @@ module Sesam
                               by: kinds.join(" "))
             end
 
+            private
+
             # `name` confirmed by `kind`, as `given` holds it, in `store`.
             def confirmed_by!(store, name, kind, given)
                 return confirmed_by_password!(store, name, given) if
                     kind == "password"
-                held = second_counted(name, by_name: false,
-                                            also: confirm_limit(name)) do
+                also = limits.confirm_limit(name)
+                held = limits.second_counted(name, by_name: false, also:) do
                     proof_holds?(name, kind, given, "confirm", store)
                 end
                 return confirm_forgotten!(name) if held
@@ -164,7 +164,8 @@ module Sesam
 
             def confirmed_by_password!(store, name, given)
                 users = sesam.users_in(store)
-                matched = sign_in_counted(name, confirm_limit(name)) do
+                also = limits.confirm_limit(name)
+                matched = limits.sign_in_counted(name, also) do
                     users.password_match?(name, current_given!(given))
                 end
                 return confirm_forgotten!(name) if matched
@@ -175,9 +176,10 @@ module Sesam
             # forgotten (only its owner gives one, so a slip before it
             # locks nothing), and the name's here, as a sign-in's are.
             def confirm_forgotten!(name)
-                confirm_limit(name).each_key { sesam.throttle.clear!(it) }
-                tries_forgotten!(name)
-                sesam_second_forgotten!(name)
+                throttle = sesam.throttle
+                limits.confirm_limit(name).each_key { throttle.clear!(it) }
+                limits.tries_forgotten!(name)
+                limits.sesam_second_forgotten!(name)
             end
 
             # The password `given` holds, text; 403 confirmation_required

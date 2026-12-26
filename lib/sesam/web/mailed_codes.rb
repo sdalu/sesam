@@ -69,7 +69,7 @@ module Sesam
                 def sesam_code_sends!(name, why)
                     key = "send:#{why}:#{name.downcase}"
                     wait = sesam.throttle.attempt!(key, SENDS)
-                    too_many!(wait) if wait
+                    limits.too_many!(wait) if wait
                 end
 
                 def sesam_code_token(name, why, code)

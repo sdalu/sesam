@@ -6,11 +6,9 @@ module Sesam
         # Invitations): the challenge kept in a signed cookie
         # (Session#challenge_cookie), with what it is for and whom, and
         # spent once at the answer.
-        module Ceremonies
-            private
-
+        class Ceremony < Part
             # The authenticator's answer, from the body.
-            def ceremony
+            def credential
                 credential = sesam_request.body["credential"]
                 return credential if credential.is_a?(Hash)
                 sesam_request.refuse(422, :credential_missing, "credential")
@@ -42,7 +40,7 @@ module Sesam
             # #recalled! says: its purpose and its challenge.
             def recalled_as!(purposes, name)
                 session = sesam.session
-                kept = session.challenge_from(request.env)
+                kept = session.challenge_from(sesam_request.env)
                 response.set_cookie(session.ceremony,
                                     session.forget(sesam.mount))
                 kind, challenge = kept_for(kept, purposes, name)
@@ -54,6 +52,8 @@ module Sesam
             def ceremony_expired!
                 sesam_request.refuse(422, :ceremony_expired)
             end
+
+            private
 
             # The purpose and challenge `kept` holds, where it was kept
             # for one of `purposes` and for `name`; nil else.

@@ -10,7 +10,7 @@ module Sesam
         # /64, which one subscriber holds whole. A try is counted before
         # it is checked (#sesam_counted), so that tries at once are let
         # through the limit at most, and taken back once it held.
-        module Throttled
+        class Limits < Part
             # Failures a window: a name from one address, any name from
             # one address.
             BY_TRY = 5
@@ -129,6 +129,13 @@ module Sesam
 
             def peer_key = "peer:#{sign_in_peer}"
 
+            # The client counted: behind a trusted proxy, the one it
+            # forwarded (Access#client); over IPv6, its /64
+            # (Networks.counted).
+            def sign_in_peer
+                Networks.counted(sesam.access.client(sesam_request.env))
+            end
+
             private
 
             # Each of `counted` counted at `now`, each of `checked` looked
@@ -153,13 +160,6 @@ module Sesam
 
             def sesam_released(keys, now)
                 keys&.each { sesam.throttle.release!(it, now) }
-            end
-
-            # The client counted: behind a trusted proxy, the one it
-            # forwarded (Access#client); over IPv6, its /64
-            # (Networks.counted).
-            def sign_in_peer
-                Networks.counted(sesam.access.client(request.env))
             end
         end
     end

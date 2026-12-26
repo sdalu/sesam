@@ -132,9 +132,9 @@ module Sesam
             end
 
             # The caller's name, confirmed for a sensitive change, as
-            # Proofs#confirm_caller! rules.
+            # Confirm#caller! rules.
             def confirm!(given, by: nil, within: settings.fresh_for)
-                reach(:confirm_caller!, given, by:, within:)
+                part(Confirm).caller!(given, by:, within:)
             end
 
             # A one-shot link's token, an application's token, and one
@@ -153,14 +153,41 @@ module Sesam
                 reach(:refuse, status, Message.new(code:, values:), field)
             end
 
+            # The request's collaborator of `kind` (a Part: Limits,
+            # Ceremony, Confirm, a route set), made once.
+            def part(kind) = (@parts ||= {})[kind] ||= kind.new(self)
+
+            # What a Part reaches of the application: its answer
+            # (Replies#answer), the status, headers and response, the
+            # params, and its hooks (Hooks), its own where it has one.
+            def answer(data) = reach(:answer, data)
+
+            def status(code) = @app.status(code)
+
+            def headers(...) = @app.headers(...)
+
+            def response = @app.response
+
+            def params = @app.params
+
+            def hook(name, ...)
+                unless Hooks.method_defined?(name)
+                    raise ArgumentError, "sesam: #{name} is no hook"
+                end
+                reach(name, ...)
+            end
+
+            # A helper of sesam's routes not yet a Part's.
+            def helper(name, ...) = reach(name, ...)
+
+            def env = http.env
+
             private
 
             # A method of the application's (a helper, public or not).
             def reach(name, ...) = @app.__send__(name, ...)
 
             def http = @app.request
-
-            def env = http.env
 
             # Whether the page asking is this application's: by
             # Sec-Fetch-Site where the browser sends it, its own verdict;

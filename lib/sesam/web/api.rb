@@ -41,7 +41,7 @@ module Sesam
             def sesam_proof!(...) = sesam_request.proof!(...)
 
             # The caller confirmed for a sensitive change
-            # (Proofs#confirm_caller!).
+            # (Confirm#caller!).
             def sesam_confirm!(...) = sesam_request.confirm!(...)
 
             # A one-shot link's token (Tokens::Helpers#link_issued).
@@ -65,6 +65,14 @@ module Sesam
             def sesam_request = Request.of(self)
 
             def sesam = sesam_request.settings
+
+            # The request's collaborators, for the helpers not yet a
+            # Part's.
+            def limits = sesam_request.part(Limits)
+
+            def ceremony = sesam_request.part(Ceremony)
+
+            def confirm = sesam_request.part(Confirm)
         end
     end
 end

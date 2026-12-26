@@ -46,19 +46,19 @@ module Sesam
                     options = passkey!.authentication(
                         allow: ids, user_verification: "discouraged"
                     )
-                    remember(options.challenge, "second", name)
+                    ceremony.remember(options.challenge, "second", name)
                     answer(options.as_json)
                 end
 
                 # The second proof given: the session, its pair said.
                 def second_given
                     name, first, kinds = sesam_pending!
-                    kind = second_counted(name) do
+                    kind = limits.second_counted(name) do
                         sesam_second_proved(name, kinds)
                     end
                     sesam_request.refuse(403, :second_refused) unless kind
                     sesam_pending_spent!
-                    sesam_second_forgotten!(name)
+                    limits.sesam_second_forgotten!(name)
                     sesam_request.signed_in!(name, how: "#{first}+#{kind}")
                     answer({ name: })
                 end
@@ -83,7 +83,9 @@ module Sesam
                 # offered (Settings#proofs), but the first again, and a
                 # passkey only where they have one.
                 def sesam_second_usable(name, first)
-                    (sesam.proofs - [first]).select { proof_usable?(it, name) }
+                    (sesam.proofs - [first]).select do |kind|
+                        confirm.proof_usable?(kind, name)
+                    end
                 end
 
                 # The pending sign-in the body names: its user, first
@@ -131,7 +133,7 @@ module Sesam
                     body = sesam_request.body
                     kind = kinds.find { !body[fields[it]].nil? }
                     sesam_second_kind!(kinds, kind)
-                    kind if proof_holds?(name, kind, body, "second")
+                    kind if confirm.proof_holds?(name, kind, body, "second")
                 end
 
                 # 403 confirmation_required, saying `kinds` (what the

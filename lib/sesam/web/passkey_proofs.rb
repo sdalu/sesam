@@ -12,7 +12,7 @@ module Sesam
                 app.post("/session/confirm/challenge") { confirm_challenge }
             end
 
-            # What the route above, Proofs and Second call.
+            # What the route above, Confirm and Second call.
             module Helpers
                 # The options to confirm the caller (sesam_confirm!) with
                 # a passkey of their own, its user verified: offered
@@ -25,7 +25,7 @@ module Sesam
                     options = passkey!.authentication(
                         allow: ids, user_verification: "required"
                     )
-                    remember(options.challenge, "confirm", name)
+                    ceremony.remember(options.challenge, "confirm", name)
                     answer(options.as_json)
                 end
 
@@ -38,7 +38,7 @@ module Sesam
                 # In `store` where one is held open.
                 def sesam_passkey_holds?(name, credential, purpose, store = nil)
                     return false unless credential.is_a?(Hash)
-                    challenge = recalled!(purpose, name)
+                    challenge = ceremony.recalled!(purpose, name)
                     passkey_keys(store) do |keys|
                         passkey!.authenticate!(
                             credential, challenge, keys,

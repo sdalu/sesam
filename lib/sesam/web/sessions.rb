@@ -7,12 +7,12 @@ module Sesam
         # (Invitations) sets a password or registers a passkey and signs
         # no one in.
         #
-        # Failures are counted (Throttled); what was wrong is never said.
+        # Failures are counted (Limits); what was wrong is never said.
         # A password set or changed ends the user's other sessions
         # (Users#end_sessions!).
         module Sessions
             def self.registered(app)
-                app.helpers Helpers, Throttled
+                app.helpers Helpers
                 app.get("/session") { whoami }
                 app.post("/session/password") { password_sign_in }
                 app.put("/session/password") { password_change }
@@ -22,7 +22,7 @@ module Sesam
             # What the routes above call.
             module Helpers
                 # Who the gate admitted, whether they have a password, what
-                # confirming them takes (Proofs#confirmation: [] for
+                # confirming them takes (Confirm#confirmation: [] for
                 # nothing that can), the origin passkeys are bound to (nil:
                 # none here), which the page compares with its own, and
                 # the browser's ways in.
@@ -82,11 +82,11 @@ module Sesam
                 # their failures forgotten once it matches.
                 def password_checked!(name)
                     given = sesam_request.body["password"]
-                    matched = sign_in_counted(name) do
+                    matched = limits.sign_in_counted(name) do
                         sesam.with_users { it.password_match?(name, given) }
                     end
                     sesam_request.refuse(403, :sign_in_refused) unless matched
-                    tries_forgotten!(name)
+                    limits.tries_forgotten!(name)
                 end
 
                 # 404 where passwords are not accepted.
@@ -122,7 +122,7 @@ module Sesam
                                         "is sesam's own key"
                 end
 
-                def confirm_by = sesam.store { confirmation(it) }
+                def confirm_by = sesam.store { confirm.confirmation(it) }
 
                 def password_set?
                     return false unless sesam_request.credential?
@@ -160,7 +160,7 @@ module Sesam
                     password_acceptable!(password)
                     sesam.store do |store|
                         users = sesam.users_in(store)
-                        confirmed!(store, name, sesam_request.body)
+                        confirm.confirmed!(store, name, sesam_request.body)
                         reset!(store, users, name) do
                             users.password!(name, password)
                         end
