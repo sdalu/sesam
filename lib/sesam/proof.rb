@@ -5,10 +5,23 @@ module Sesam
     # a session's `how` says) and the roles it plays (ROLES): a first
     # proof signing in, a second one after it, or one confirming a
     # change. Each kind is a subclass, one file in sesam/proofs, saying
-    # what it is and what it wants; nothing else names a kind.
+    # what it is, where a body carries it, how its tries are bounded and
+    # what proves it; the web layer reads these, naming no kind.
     class Proof
         # The roles a proof may play.
         ROLES = %i[first second confirm].freeze
+
+        # A proof held: its kind, and when.
+        Proved = Data.define(:kind, :at)
+
+        # How the tries of a proof are counted (Web::Limits#bounded):
+        # as a sign-in's (keys :sign_in) or a second's (:second); by
+        # name alone too (limit :name: only who holds the first proof
+        # reaches it) or by the credential asking (:credential, a
+        # confirmation's); what a right one forgets (forgets: among
+        # :credential, :sign_in, :second); and what a wrong one is
+        # refused with (a Message code).
+        Bound = Data.define(:keys, :limit, :forgets, :refusal)
 
         def self.kind = self::KIND
 
@@ -25,5 +38,44 @@ module Sesam
         # What this kind wants of `settings` (a Settings being made)
         # that is not there, as the refusal says it; nil for nothing.
         def wants(_settings) = nil
+
+        # Where a body carries this proof in `role`; nil where none
+        # does (a fresh sign-in is the session's).
+        def field(_role) = nil
+
+        # What else of the body it is read with.
+        def extras(_role) = []
+
+        # Whether it is asked in `role` where the application does not
+        # say (Web::Hooks).
+        def default?(_role) = true
+
+        # Whether `user` can give it, read in `store`.
+        def usable?(_user, _store) = true
+
+        # The proof `body` gives of `user` in `role` (Proved), checked
+        # through `context` (the web's side of it: Web::ProofContext),
+        # spending what it holds once in the store `context` holds;
+        # false for none.
+        def holds?(_user, _body, _role, _context) = false
+
+        # How its tries in `role` are counted (Bound).
+        def bound(role)
+            if role == :second
+                return Bound.new(keys: :second, limit: :name,
+                                 forgets: %i[second], refusal: :second_refused)
+            end
+            Bound.new(keys: :second, limit: :credential,
+                      forgets: %i[credential sign_in second],
+                      refusal: :second_refused)
+        end
+
+        # What a reset by invitation does to `user`'s proof of this
+        # kind in `store`, as `settings` say: nothing unless said.
+        def reset(_user, _store, _settings) = nil
+
+        private
+
+        def proved = Proved.new(kind:, at: Time.now)
     end
 end

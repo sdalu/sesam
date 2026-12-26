@@ -3,10 +3,24 @@
 module Sesam
     class Proofs
         # A password: a way in, and what confirms a change where its
-        # user has one.
+        # user has one. A wrong one is a sign-in's failure.
         class Password < Proof
             KIND = "password"
             ROLES = %i[first confirm].freeze
+
+            def field(role) = role == :confirm ? "current" : nil
+
+            def usable?(user, store) = Users.new(store).password?(user)
+
+            def holds?(user, body, role, context)
+                proved if context.password_holds?(user, body[field(role)])
+            end
+
+            def bound(_role)
+                Bound.new(keys: :sign_in, limit: :credential,
+                          forgets: %i[credential sign_in second],
+                          refusal: :current_password_refused)
+            end
         end
     end
 end

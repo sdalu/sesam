@@ -87,8 +87,15 @@ user would not close that: a software authenticator claims it.
 The rule takes its proof from the body under sesam's names
 (`current`, `passkey`, `totp`, `code`), so that each proof (a
 password, a passkey assertion verified with its user, an app's code,
-a mailed one) is one branch of it and one word in `confirm`, not a
-new signature for every application.
+a mailed one) is one word in `confirm`, not a new signature for every
+application. Each is a kind of the proof registry (Sesam::Proofs, one
+file in lib/sesam/proofs), which says where a body carries it
+(Proof#field, #extras), whether it is asked by default (#default?),
+how its tries are counted (#bound, read by one routine,
+Web::Limits#bounded), what proves it (#holds?, through the web's
+Web::ProofContext) and what a reset does to it (#reset): the
+confirmation, the second step and the hooks' defaults read these
+rather than naming kinds.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user

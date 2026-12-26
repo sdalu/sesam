@@ -9,8 +9,8 @@ class MessageTest < Minitest::Test
     LIB = File.expand_path("../lib", __dir__)
 
     # Where a code is given: to a refusal, a Users::Error, a Message, a
-    # failed sign-in.
-    SAID = /(?:refuse\(\d+,|Error\.new\(|code:)
+    # failed sign-in, a proof's refusal (Proof::Bound).
+    SAID = /(?:refuse\(\d+,|Error\.new\(|code:|refusal:)
             \s*:([a-z_]+)/x
 
     def said

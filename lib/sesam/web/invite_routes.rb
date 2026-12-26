@@ -151,13 +151,9 @@ module Sesam
             end
 
             def spend(store, users, user, &)
-                mode = sesam.reset_passkeys
-                sesam.passkeys_in(store).clear(user) unless mode == "keep"
-                if sesam.reset_second == "drop"
-                    sesam.totps_in(store).remove(user)
-                end
+                Proofs::ALL.each { it.new.reset(user, store, sesam) }
                 store.delete(:user_keys, user:) if sesam.reset_keys == "drop"
-                sessions = mode != "drop_keep_sessions"
+                sessions = sesam.reset_passkeys != "drop_keep_sessions"
                 part(SessionRoutes).reset!(store, users, user, sessions:, &)
             end
 

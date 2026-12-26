@@ -2,61 +2,37 @@
 
 module Sesam
     module Web
-        # The proofs a user gives beside a password (Settings#proofs: a
-        # passkey, an app, a mailed code), asked alike as a sign-in's
-        # second (SecondRoutes) and at a confirmation (Confirm): whether one can
-        # be given, and whether a body proves it.
-        module ProofKinds
-            # Where a confirmation's proofs are read in its body.
-            CONFIRM_FIELDS = { "password" => "current",
-                               "passkey" => "passkey",
-                               "totp" => "totp",
-                               "code" => "code" }.freeze
-
-            # Where a sign-in's second proof is read in its body.
-            SECOND_FIELDS = { "passkey" => "credential",
-                              "totp" => "totp",
-                              "code" => "code" }.freeze
-
-            # What a mailed code is made for, by purpose: a sign-in's
-            # code confirms nothing.
-            CODE_WHY = { "second" => :sign_in, "confirm" => :confirm }.freeze
-
-            # Whether `name` can give `kind`, a proof offered: a
-            # passkey or an app they set up; read in `store` where one
-            # is held open, else in one opened for it.
-            def proof_usable?(kind, name, store = nil)
-                case kind
-                when "passkey"
-                    part(PasskeyRoutes).passkey_keys(store) { it.of(name).any? }
-                when "totp"
-                    !part(TotpRoutes).totps(store) { it.of(name) }.nil?
-                else kind == "code"
-                end
+        # What a Proof checks through (Proof#holds?): the web's side of
+        # each kind's check, in `store` (held open by the caller, or nil
+        # for one opened for each check).
+        class ProofContext
+            def initialize(request, store)
+                @request = request
+                @store = store
             end
 
-            # Whether `given` (a body) proves `name` by `kind` (not a
-            # password), read from its field for `purpose`: second (a
-            # sign-in's, the device enough: SECOND_FIELDS) or confirm (a
-            # passkey's user verified: CONFIRM_FIELDS); a mailed code
-            # with the `sent` token naming it. In `store` where one is
-            # held open.
-            def proof_holds?(name, kind, given, purpose, store = nil)
-                value = given[proof_field(kind, purpose)]
-                case kind
-                when "passkey"
-                    part(PasskeyRoutes).holds?(name, value, purpose, store)
-                when "totp" then part(TotpRoutes).holds?(name, value, store)
-                when "code"
-                    part(CodeRoutes).holds?(name, value, given["sent"],
-                                            CODE_WHY.fetch(purpose), store)
-                else false
+            # Whether `current` is `name`'s password; 403
+            # confirmation_required (saying by what) where it is no text.
+            def password_holds?(name, current)
+                unless current.is_a?(String)
+                    @request.refuse(403, :confirmation_required, "current",
+                                    by: Proofs::Password.kind)
                 end
+                users = @request.settings.users_in(@store)
+                users.password_match?(name, current)
             end
 
-            def proof_field(kind, purpose)
-                fields = purpose == "second" ? SECOND_FIELDS : CONFIRM_FIELDS
-                fields[kind]
+            def passkey_holds?(name, credential, role)
+                @request.part(PasskeyRoutes).holds?(name, credential, role.to_s,
+                                                    @store)
+            end
+
+            def totp_holds?(name, code)
+                @request.part(TotpRoutes).holds?(name, code, @store)
+            end
+
+            def code_holds?(name, code, sent, why)
+                @request.part(CodeRoutes).holds?(name, code, sent, why, @store)
             end
         end
 
@@ -67,20 +43,19 @@ module Sesam
         # are too. One rule, so that a session or a key left somewhere
         # is never enough to move the account's way back in elsewhere.
         class Confirm < Part
-            include ProofKinds
-
             # The caller's name, confirmed for a sensitive change (a new
             # mail address, which can reset a password) as a password
             # change is, by one of the proofs `by` names (#confirmation:
             # what the application asks, sesam_confirm_by unless said),
             # read from `given` (the request's body, a Hash) under sesam's
-            # names (CONFIRM_FIELDS). The first of those it holds is
+            # names (Proof#field). The first of those it holds is
             # checked: a wrong password is current_password_refused,
             # counted as a sign-in's; another wrong proof second_refused,
             # counted as a second's; either counted by the caller's
             # credential too (Limits#confirm_limit). None held: a
-            # proof of the last `within` seconds where "fresh" is among
-            # them (Request#proof!, `within` bounding nothing else), else 403
+            # proof of the last `within` seconds where a fresh sign-in is
+            # among them (Request#proof!, `within` bounding nothing
+            # else), else 403
             # confirmation_required, saying by what, uncounted. The LAN
             # and a marked session are refused (Request#user!), as is a
             # caller nothing can confirm (proof_required).
@@ -116,17 +91,17 @@ module Sesam
                 admitted = sesam_request
                 return [] unless admitted.credential?
                 return [] if admitted.caller.marked?
-                kinds = password_usable?(store) ? ["password"] : []
-                kinds.concat(sesam.proofs.kinds.select do |kind|
-                    proof_usable?(kind, admitted.who, store)
-                end)
-                kinds << "fresh" if admitted.caller.issued
-                kinds
+                proofs = [*password_asked, *sesam.proofs].select do |proof|
+                    proof.usable?(admitted.who, store)
+                end
+                proofs << Proofs::Fresh.new if admitted.caller.issued
+                proofs.map(&:kind)
             end
 
-            def password_usable?(store)
-                sesam.accept.include?("password") &&
-                    sesam.users_in(store).password?(sesam_request.who)
+            # The password, asked where passwords are accepted.
+            def password_asked
+                password = Proofs::Password.new
+                sesam.accept.include?(password.kind) ? [password] : []
             end
 
             # `name` confirmed (#sesam_confirm!), in `store`, held open
@@ -140,55 +115,43 @@ module Sesam
                 asking = sesam_request
                 kinds = confirmation(store, by)
                 asking.refuse(403, :proof_required) if kinds.empty?
-                kind = kinds.find { !given[CONFIRM_FIELDS[it]].nil? }
-                return confirmed_by!(store, name, kind, given) if kind
-                return asking.proof!(within:) if kinds.include?("fresh")
-                field = kinds == ["password"] ? "current" : nil
-                asking.refuse(403, :confirmation_required, field,
+                proofs = kinds.map { Proofs[it] }
+                proof = proofs.find { given_in?(given, it) }
+                return confirmed_by!(store, name, proof, given) if proof
+                return asking.proof!(within:) unless
+                    proofs.all? { it.field(:confirm) }
+                asking.refuse(403, :confirmation_required, sole_field(proofs),
                               by: kinds.join(" "))
             end
 
             private
 
-            # `name` confirmed by `kind`, as `given` holds it, in `store`.
-            def confirmed_by!(store, name, kind, given)
-                return confirmed_by_password!(store, name, given) if
-                    kind == "password"
-                also = limits.confirm_limit(name)
-                held = limits.second_counted(name, by_name: false, also:) do
-                    proof_holds?(name, kind, given, "confirm", store)
+            # Whether `given` carries `proof` (its field) for a confirmation.
+            def given_in?(given, proof)
+                field = proof.field(:confirm)
+                !field.nil? && !given[field].nil?
+            end
+
+            # The field to name where one proof alone is asked and it is the
+            # password: what a page asks for when nothing else would do.
+            def sole_field(proofs)
+                proofs.first.field(:confirm) if
+                    proofs.map(&:kind) == [Proofs::Password.kind]
+            end
+
+            # `name` confirmed by `proof`, as `given` holds it, in `store`,
+            # its tries bounded as it says (Proof#bound): a wrong one
+            # refused with its refusal; a right one forgets the credential's
+            # failures (only its owner gives one, so a slip before it locks
+            # nothing), and the name's here, as a sign-in's are.
+            def confirmed_by!(store, name, proof, given)
+                bound = proof.bound(:confirm)
+                context = ProofContext.new(sesam_request, store)
+                held = limits.bounded(name, bound) do
+                    proof.holds?(name, given, :confirm, context)
                 end
-                return confirm_forgotten!(name) if held
-                sesam_request.refuse(403, :second_refused)
-            end
-
-            def confirmed_by_password!(store, name, given)
-                users = sesam.users_in(store)
-                also = limits.confirm_limit(name)
-                matched = limits.sign_in_counted(name, also) do
-                    users.password_match?(name, current_given!(given))
-                end
-                return confirm_forgotten!(name) if matched
-                sesam_request.refuse(403, :current_password_refused)
-            end
-
-            # A right proof at a confirmation: the credential's failures
-            # forgotten (only its owner gives one, so a slip before it
-            # locks nothing), and the name's here, as a sign-in's are.
-            def confirm_forgotten!(name)
-                throttle = sesam.throttle
-                limits.confirm_limit(name).each_key { throttle.clear!(it) }
-                limits.tries_forgotten!(name)
-                limits.sesam_second_forgotten!(name)
-            end
-
-            # The password `given` holds, text; 403 confirmation_required
-            # (saying by what) else.
-            def current_given!(given)
-                current = given["current"]
-                return current if current.is_a?(String)
-                sesam_request.refuse(403, :confirmation_required, "current",
-                                     by: "password")
+                return limits.bound_forgotten!(name, bound) if held
+                sesam_request.refuse(403, bound.refusal)
             end
         end
     end

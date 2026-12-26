@@ -28,11 +28,10 @@ module Sesam
             CONFIRM_BY_CREDENTIAL = 5
 
             # The block, a check of `name`'s password, counted as a
-            # sign-in by name and address and by address (#sesam_counted),
-            # and by `also` besides (key => limit).
-            def sign_in_counted(name, also = {}, &)
+            # sign-in by name and address and by address (#sesam_counted).
+            def sign_in_counted(name, &)
                 counted = { try_key(name) => BY_TRY, peer_key => BY_PEER }
-                sesam_counted(counted.merge(also), &)
+                sesam_counted(counted, &)
             end
 
             # The block, a check, run with each of `counted` (key =>
@@ -75,19 +74,35 @@ module Sesam
                 sesam.throttle.clear_prefix!("try:#{name.downcase}@")
             end
 
-            # The block, a check of a second proof of `name`'s, counted
-            # (#sesam_counted) by name and address, by address, by `also`
-            # besides, and by name alone where only who holds the first
-            # proof reaches it (`by_name`: a sign-in's second, not a
-            # confirmation, which any session or key reaches, and where a
-            # name alone would let them lock its owner out); the name
-            # alone is looked at in either case.
-            def second_counted(name, by_name: true, also: {}, &)
-                counted = { second_key(name) => SECOND_BY_TRY,
-                            peer_key => BY_PEER }.merge(also)
-                named = { second_name_key(name) => SECOND_BY_NAME }
-                return sesam_counted(counted.merge(named), &) if by_name
-                sesam_counted(counted, named, &)
+            # The block, a check of a proof of `name`'s, counted
+            # (#sesam_counted) as `bound` says (Proof#bound): as a sign-in's
+            # or a second's, by name and address and by address; then by
+            # name alone where only who holds the first proof reaches it
+            # (limit :name, a sign-in's second), or by the credential asking
+            # (:credential, a confirmation, which any session or key
+            # reaches, and where a name alone would let them lock its owner
+            # out). A second's name alone is looked at in either case.
+            def bounded(name, bound, &)
+                counted = bound_counted(name, bound)
+                named = {}
+                if bound.keys == :second
+                    named[second_name_key(name)] = SECOND_BY_NAME
+                end
+                if bound.limit == :name
+                    return sesam_counted(counted.merge(named), &)
+                end
+                sesam_counted(counted.merge(confirm_limit(name)), named, &)
+            end
+
+            # A right proof bounded by `bound`: what it forgets of `name`'s
+            # failures (Bound#forgets).
+            def bound_forgotten!(name, bound)
+                forgets = bound.forgets
+                if forgets.include?(:credential)
+                    confirm_limit(name).each_key { sesam.throttle.clear!(it) }
+                end
+                tries_forgotten!(name) if forgets.include?(:sign_in)
+                sesam_second_forgotten!(name) if forgets.include?(:second)
             end
 
             # Both proofs given: the second's failures forgotten,
@@ -137,6 +152,17 @@ module Sesam
             end
 
             private
+
+            # A proof's tries by name and address, as a sign-in's or a
+            # second's (Bound#keys), and by address.
+            def bound_counted(name, bound)
+                counted = if bound.keys == :second
+                              { second_key(name) => SECOND_BY_TRY }
+                          else
+                              { try_key(name) => BY_TRY }
+                          end
+                counted.merge(peer_key => BY_PEER)
+            end
 
             # Each of `counted` counted at `now`, each of `checked` looked
             # at: the keys counted, or 429 for the longest wait, those

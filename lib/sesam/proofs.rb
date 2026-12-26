@@ -48,6 +48,9 @@ module Sesam
 
         def offers?(kind) = kinds.include?(kind.to_s)
 
+        # The proof `kind` is (ALL), nil for none.
+        def self.[](kind) = kind(kind)&.new
+
         # The class of `kind` (ALL); nil for none.
         def self.kind(kind) = ALL.find { it.kind == kind.to_s }
 

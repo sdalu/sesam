@@ -125,22 +125,29 @@ module Sesam
             # asks besides, among `usable` (the proofs offered they can
             # give, Settings#proofs): any one of those returned
             # completes it, in their order; none, a session at once. By
-            # default, after a password, whatever they can give but a
-            # mailed code: what a user set up is asked for.
+            # default, after a password, whatever they can give that is
+            # asked by default (Proof#default?, not a mailed code): what
+            # a user set up is asked for.
             def sesam_second(_name, first, usable)
-                first == "password" ? usable - ["code"] : []
+                return [] unless first == Proofs::Password.kind
+                usable.select { Proofs[it].default?(:second) }
             end
 
             # What confirms a change of `name`'s (sesam_confirm! not
             # told), among `usable` (what they can give, "fresh" a recent
             # sign-in of their own): any one of those returned. By
-            # default what they can give but a mailed code, and but an
-            # app where their password can be asked instead; a fresh
-            # sign-in only where nothing else remains.
+            # default what they can give that is asked by default
+            # (Proof#default?, not a mailed code) and that a body carries
+            # (Proof#field, not a fresh sign-in), but an app where their
+            # password can be asked instead; a fresh sign-in only where
+            # nothing else remains.
             def sesam_confirm_by(_name, usable)
-                proved = usable - %w[code fresh]
-                proved -= ["totp"] if proved.include?("password")
-                proved.empty? ? usable - ["code"] : proved
+                asked = usable.select { Proofs[it].default?(:confirm) }
+                proved = asked.select { Proofs[it].field(:confirm) }
+                if proved.include?(Proofs::Password.kind)
+                    proved -= [Proofs::Totp.kind]
+                end
+                proved.empty? ? asked : proved
             end
 
             # A code for `name` (`why`: :sign_in, :confirm) handed over

@@ -36,7 +36,7 @@ module Sesam
             # key verifying no user among them.
             def second_challenge
                 name, _first, kinds = pending!
-                second_kind!(kinds, "passkey")
+                second_kind!(kinds, Proofs::Passkey.kind)
                 passkeys = part(PasskeyRoutes)
                 ids = passkeys.passkey_keys { it.of(name).map(&:id) }
                 options = passkeys.passkey!.authentication(
@@ -49,12 +49,13 @@ module Sesam
             # The second proof given: the session, its pair said.
             def second_given
                 name, first, kinds = pending!
-                kind = limits.second_counted(name) do
-                    sesam_second_proved(name, kinds)
+                proof, bound = second_given_of(kinds)
+                kind = limits.bounded(name, bound) do
+                    sesam_second_proved(name, kinds, proof)
                 end
-                sesam_request.refuse(403, :second_refused) unless kind
+                sesam_request.refuse(403, bound.refusal) unless kind
                 pending_closed! unless sesam_pending_spent
-                limits.sesam_second_forgotten!(name)
+                limits.bound_forgotten!(name, bound)
                 sesam_request.signed_in!(name, how: "#{first}+#{kind}")
                 answer({ name: })
             end
@@ -100,8 +101,10 @@ module Sesam
             # offered (Settings#proofs), but the first again, and a
             # passkey only where they have one.
             def sesam_second_usable(name, first)
-                (sesam.proofs.kinds - [first]).select do |kind|
-                    confirm.proof_usable?(kind, name)
+                sesam.store do |store|
+                    sesam.proofs.select do |proof|
+                        proof.kind != first && proof.usable?(name, store)
+                    end.map(&:kind)
                 end
             end
 
@@ -125,15 +128,24 @@ module Sesam
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 
-            # The first of `kinds` the body gives (SECOND_FIELDS),
-            # where it holds; nil for a wrong one, counted. None given
-            # is said, not counted.
-            def sesam_second_proved(name, kinds)
-                fields = ProofKinds::SECOND_FIELDS
+            # The first of `kinds` the body gives (its field,
+            # Proof#field), nil for none; and how its tries are bounded
+            # (Proof#bound), all second proofs' alike where none is given.
+            def second_given_of(kinds)
+                proofs = kinds.map { Proofs[it] }
                 body = sesam_request.body
-                kind = kinds.find { !body[fields[it]].nil? }
-                second_kind!(kinds, kind)
-                kind if confirm.proof_holds?(name, kind, body, "second")
+                proof = proofs.find { !body[it.field(:second)].nil? }
+                [proof, (proof || proofs.first).bound(:second)]
+            end
+
+            # The kind of `proof`, the first of `kinds` the body gives (its
+            # field, Proof#field), where it holds; nil for a wrong one,
+            # counted. None given is said, not counted.
+            def sesam_second_proved(name, kinds, proof)
+                second_kind!(kinds, proof&.kind)
+                context = ProofContext.new(sesam_request, nil)
+                proof.kind if proof.holds?(name, sesam_request.body, :second,
+                                           context)
             end
         end
     end
