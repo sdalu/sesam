@@ -401,9 +401,9 @@ lasting `recovery_for` seconds (an hour).
 
 `fresh_for` (ten minutes by default) is how recent a user's own proof
 must be where there is no password to give: setting a first password
-(a passkey-only user sets it soon after signing in), a sensitive
-change (`sesam_confirm!`) by a user without one, and what the
-application asks `sesam_proof!` for.
+(a passkey-only user sets it soon after signing in), a passkey added
+or removed and any other sensitive change (`sesam_confirm!`) by a
+user without one, and what the application asks `sesam_proof!` for.
 
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
 do not parse, a passkey without a session, a `store` that is neither a
@@ -515,7 +515,7 @@ mailed to the new address before it counts. sesam keeps no address
 and sends no mail; it gives the pieces:
 
 - `sesam_confirm!(body, within: seconds)`: the caller's name,
-  confirmed as a password change is, by what `body`
+  confirmed as a password change and a passkey's are, by what `body`
   (the request's, a Hash: a `TypeError` else) holds under sesam's own
   names. Where they have a password and passwords are accepted, its
   `current`: 403 `confirmation_required` (field `current`, value `by`:
@@ -586,7 +586,10 @@ one's other sessions only takes access away: a user is enough.
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls
 - `GET /passkeys`, `POST /passkeys/challenge`, `POST /passkeys`,
-  `DELETE /passkeys/:id`: one's passkeys
+  `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
+  the challenge, removing one on the DELETE, each by its body's
+  `current` as `sesam_confirm!` says; the answer to `POST /passkeys`
+  counts only for a challenge this caller asked to register
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it
 - `POST /session/invite` (open): spends it on a password; other sessions
@@ -691,8 +694,9 @@ registering sesam; sesam's own fills only what is missing:
 - `sesam_changed(name, store)`: in the store's transaction where a
   user's way in changed; on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing.
-- `sesam_notify(name, kind)`: after it, `:password` or `:passkey`, and
-  `:link` for a one-shot link spent; by default nothing.
+- `sesam_notify(name, kind)`: after it, `:password` or `:passkey`
+  set, `:passkey_removed`, and `:link` for a one-shot link spent; by
+  default nothing.
 - `sesam_profile(name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
   `how`, `password`…) raises `Sesam::Error` rather than replace it.

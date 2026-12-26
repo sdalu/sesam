@@ -13,6 +13,7 @@ require "sesam/sinatra/gate"
 require "sesam/sinatra/proofs"
 require "sesam/sinatra/throttled"
 require "sesam/sinatra/sessions"
+require "sesam/sinatra/ceremonies"
 require "sesam/sinatra/passkeys"
 require "sesam/sinatra/invitations"
 require "sesam/sinatra/recovery"
@@ -30,7 +31,7 @@ module Sesam
     # a Refused answers), `parsed_body`, and the hooks
     # `sesam_changed(name, store)` (in the transaction where a user changed
     # their way in), `sesam_notify(name, kind)` (after it, :password or
-    # :passkey; :link for a one-shot link spent) and
+    # :passkey set, :passkey_removed; :link for a one-shot link spent) and
     # `sesam_profile(name)` (a Hash merged into what
     # GET /session and an invitation's check answer). A method the
     # application already has is never replaced, whichever comes first.

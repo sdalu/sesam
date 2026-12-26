@@ -88,7 +88,7 @@ class ThrottleCountingTest < Minitest::Test
     private
 
     def enrol(client)
-        call(:post, "/passkeys/challenge")
+        call(:post, "/passkeys/challenge", { current: PASSWORD })
         made = client.create(challenge: reply.dig("data", "challenge"))
         call(:post, "/passkeys", { credential: made, label: "phone" })
     end

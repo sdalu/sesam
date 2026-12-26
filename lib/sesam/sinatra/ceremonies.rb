@@ -1,0 +1,55 @@
+# frozen_string_literal: true
+
+module Sesam
+    module Sinatra
+        # A passkey ceremony between its two calls (Passkeys,
+        # Invitations): the challenge kept in a signed cookie
+        # (Session#challenge_cookie), with what it is for and whom, and
+        # spent once at the answer.
+        module Ceremonies
+            private
+
+            # The authenticator's answer, from the body.
+            def ceremony
+                credential = session_body["credential"]
+                return credential if credential.is_a?(Hash)
+                sesam_refuse(422, :credential_missing, "credential")
+            end
+
+            # The challenge kept for the ceremony's second call, with
+            # what it is for (`purpose`: sign_in, register, invited)
+            # and whom (`name`, none to sign in), so that no other
+            # ceremony's answer, nor another caller's, is taken for it.
+            def remember(challenge, purpose, name = "")
+                session = sesam.session or sesam_refuse(404, :sign_in_off)
+                kept = "#{purpose}:#{name}:#{challenge}"
+                response.set_cookie(
+                    session.ceremony,
+                    session.challenge_cookie(kept, sesam.mount)
+                )
+            end
+
+            # The challenge kept for `purpose` and `name` (#remember),
+            # spent: dropped whatever the answer, and remembered as
+            # spent, so that the same cookie sent again finds none. A
+            # name has no colon (Users::NAME), nor a purpose.
+            def recalled!(purpose, name = "")
+                session = sesam.session
+                kept = session.challenge_from(request.env)
+                response.set_cookie(session.ceremony,
+                                    session.forget(sesam.mount))
+                challenge = kept_for(kept, purpose, name)
+                return challenge if challenge &&
+                                    sesam.ceremonies.spend!(challenge)
+                sesam_refuse(422, :ceremony_expired)
+            end
+
+            # The challenge `kept` holds, where it was kept for
+            # `purpose` and `name`; nil else.
+            def kept_for(kept, purpose, name)
+                kind, whose, challenge = kept.to_s.split(":", 3)
+                challenge if [kind, whose] == [purpose, name.to_s]
+            end
+        end
+    end
+end

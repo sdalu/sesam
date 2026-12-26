@@ -97,7 +97,8 @@ module Sesam
             # set, a passkey registered or removed, an invitation spent.
             def sesam_changed(_name, _store) = nil
 
-            # After it: kind, :password or :passkey set for `name`.
+            # After it: kind, :password or :passkey set for `name`, or
+            # :passkey_removed.
             def sesam_notify(_name, _kind) = nil
 
             # What GET /session and an invitation's check say of `name`

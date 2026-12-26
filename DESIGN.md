@@ -57,18 +57,29 @@ with no current one to check, wants a proof of the last `fresh_for`
 itself, or a stale session held by someone else would set one and come
 out a fresh proof, and with it the rest of the account.
 
-A change of a way in (a password, a new mail address, which can reset
-a password) is confirmed by one rule, which sesam's routes and the
-application's (`sesam_confirm!`) all run: the current password where
-there is one, which proves the moment whatever the session's age, and
-where there is none, or no page offers one (passwords off), a fresh
-proof. A recent session alone would let whoever finds a browser left
-open within `fresh_for` move the account's way back in elsewhere; a
-password is what such a browser does not hold. Its failures count as a
-sign-in's, under the same keys, so that it is no second place to guess
-a password; a password not given is no guess, and is not counted. What
-the rule asks is said to the page (`confirm` in `GET /session`) from
-the same predicate, so that a page never works it out again.
+A change of a way in (a password, a passkey added or removed, a new
+mail address, which can reset a password) is confirmed by one rule,
+which sesam's routes and the application's (`sesam_confirm!`) all
+run: the current password where there is one, which proves the
+moment whatever the session's age, and where there is none, or no
+page offers one (passwords off), a fresh proof. A recent session
+alone would let whoever finds a browser left open within `fresh_for`
+move the account's way back in elsewhere; a password is what such a
+browser does not hold. Its failures count as a sign-in's, under the
+same keys, so that it is no second place to guess a password; a
+password not given is no guess, and is not counted. What the rule
+asks is said to the page (`confirm` in `GET /session`) from the same
+predicate, so that a page never works it out again.
+
+A passkey is confirmed at its challenge, before the authenticator
+makes one that could not be registered, and the challenge is kept
+with what it is for and whom (`register:NAME:…`, `sign_in::…`,
+`invited:NAME:…`): an answer counts only for the ceremony and the
+caller it was asked by. Were a passkey added on a user's being
+signed in alone, any session left open, or a key, would add its own,
+sign in with it, and come out a fresh proof, the first password and
+every confirmation with it. Asking the authenticator to verify its
+user would not close that: a software authenticator claims it.
 
 The rule takes its proof from the body under sesam's names
 (`current` today), so that another (a passkey assertion verified

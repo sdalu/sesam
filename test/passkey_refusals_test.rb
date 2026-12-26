@@ -70,7 +70,7 @@ class PasskeyRefusalsTest < Minitest::Test
         assert_equal 403, call(:post, "/session", { credential: got },
                                "HTTP_COOKIE" => ceremony)
         signed_in_as_alice
-        call(:post, "/passkeys/challenge")
+        call(:post, "/passkeys/challenge", { current: PASSWORD })
         made = @client.create(challenge: reply.dig("data", "challenge"))
         made["response"]["clientDataJSON"] = "eHh4"
         assert_equal 422, call(:post, "/passkeys", { credential: made })
@@ -92,7 +92,7 @@ class PasskeyRefusalsTest < Minitest::Test
     end
 
     def register(client)
-        call(:post, "/passkeys/challenge")
+        call(:post, "/passkeys/challenge", { current: PASSWORD })
         made = client.create(challenge: reply.dig("data", "challenge"))
         call(:post, "/passkeys", { credential: made, label: "phone" })
     end

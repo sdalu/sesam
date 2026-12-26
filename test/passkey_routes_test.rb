@@ -9,6 +9,9 @@ class PasskeyRoutesTest < Minitest::Test
     include WebSupport
 
     # A moment as an answer gives it: to the millisecond, its offset said.
+    # What a removal is confirmed by.
+    CURRENT = { current: PASSWORD }.freeze
+
     ISO_8601 = /\A\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}(Z|[+-]\d\d:\d\d)\z/
 
     def setup
@@ -19,7 +22,8 @@ class PasskeyRoutesTest < Minitest::Test
     def test_a_passkey_signs_in_after_signing_out
         signed_in_as_alice
         assert_equal 201, register
-        assert_equal [:changed, "alice", true], @told.last
+        assert_equal [[:changed, "alice", true], [:notify, "alice", :passkey]],
+                     @told.last(2)
         call(:delete, "/session")
         assert_equal 401, call(:get, "/secret")
         assert_equal 200, sign_in
@@ -31,9 +35,9 @@ class PasskeyRoutesTest < Minitest::Test
         signed_in_as_alice
         register("the phone")
         id = listed_as("the phone")
-        assert_equal 200, call(:delete, "/passkeys/#{id}")
+        assert_equal 200, call(:delete, "/passkeys/#{id}", CURRENT)
         assert_equal 0, reply.dig("data", "remaining")
-        assert_equal 404, call(:delete, "/passkeys/#{id}")
+        assert_equal 404, call(:delete, "/passkeys/#{id}", CURRENT)
         assert_equal "passkey_unknown", reply["code"]
     end
 
@@ -68,7 +72,7 @@ class PasskeyRoutesTest < Minitest::Test
 
     def test_an_answer_not_verifying_is_refused
         signed_in_as_alice
-        call(:post, "/passkeys/challenge")
+        call(:post, "/passkeys/challenge", { current: PASSWORD })
         assert_equal 422, call(:post, "/passkeys",
                                { credential: { "id" => "x" } })
         assert_equal "passkey_not_registered", reply["code"]
@@ -126,7 +130,7 @@ class PasskeyRoutesTest < Minitest::Test
     end
 
     def register(label = "phone")
-        call(:post, "/passkeys/challenge")
+        call(:post, "/passkeys/challenge", { current: PASSWORD })
         made = @client.create(challenge: reply.dig("data", "challenge"))
         call(:post, "/passkeys", { credential: made, label: })
     end

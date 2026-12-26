@@ -11,7 +11,7 @@ module Sesam
         # user's, signed in.
         module Passkeys
             def self.registered(app)
-                app.helpers Helpers
+                app.helpers Helpers, Ceremonies
                 app.post("/session/challenge") { sign_in_options }
                 app.post("/session") { sign_in }
                 app.get("/passkeys") { passkeys_read }
@@ -24,7 +24,7 @@ module Sesam
             module Helpers
                 def sign_in_options
                     options = passkey!.authentication
-                    remember(options.challenge)
+                    remember(options.challenge, "sign_in")
                     answer(options.as_json)
                 end
 
@@ -35,7 +35,8 @@ module Sesam
                 def sign_in
                     credential = ceremony
                     name = passkey_keys do |keys|
-                        passkey!.authenticate!(credential, recalled!, keys)
+                        passkey!.authenticate!(credential, recalled!("sign_in"),
+                                               keys)
                     end
                     sesam_refuse(403, :passkey_refused) unless name
                     tries_forgotten!(name)
@@ -51,26 +52,32 @@ module Sesam
                     end)
                 end
 
+                # A passkey is a way in: confirmed as a password change
+                # is (sesam_confirm!), here, before the authenticator
+                # makes one that could not be registered. The ceremony is
+                # this caller's alone.
                 def registration_options
-                    name = named!
+                    name = sesam_confirm!(session_body)
                     options = passkey_keys do |keys|
                         passkey!.registration_for(name, keys)
                     end
-                    remember(options.challenge)
+                    remember(options.challenge, "register", name)
                     answer(options.as_json)
                 end
 
                 def passkey_add
                     name = named!
                     id = registered(name, ceremony, session_body["label"])
+                    sesam_notify(name, :passkey)
                     status(201)
                     answer({ id: })
                 end
 
-                # The last one may go too: an invitation still brings its
-                # user back.
+                # Confirmed as an addition is (the body's current). The
+                # last one may go too: an invitation still brings its user
+                # back.
                 def passkey_remove
-                    name = named!
+                    name = sesam_confirm!(session_body)
                     id = params["id"].to_s
                     kept = passkey_written(name) do |keys|
                         unless keys.find(name, id)
@@ -78,6 +85,7 @@ module Sesam
                         end
                         keys.remove(name, id)
                     end
+                    sesam_notify(name, :passkey_removed)
                     answer({ remaining: kept.size })
                 end
 
@@ -93,8 +101,9 @@ module Sesam
                 # application; 422 for an answer that does not verify.
                 def registered(name, credential, label)
                     passkey_written(name) do |keys|
-                        passkey!.register!(name, credential, recalled!, keys,
-                                           label:)
+                        passkey!.register!(name, credential,
+                                           recalled!("register", name),
+                                           keys, label:)
                     end
                 rescue *Sinatra.unverified
                     sesam_refuse(422, :passkey_not_registered, "credential")
@@ -114,34 +123,6 @@ module Sesam
                             result
                         end
                     end
-                end
-
-                # The authenticator's answer, from the body.
-                def ceremony
-                    credential = session_body["credential"]
-                    return credential if credential.is_a?(Hash)
-                    sesam_refuse(422, :credential_missing, "credential")
-                end
-
-                def remember(challenge)
-                    session = sesam.session or sesam_refuse(404, :sign_in_off)
-                    response.set_cookie(
-                        session.ceremony,
-                        session.challenge_cookie(challenge, sesam.mount)
-                    )
-                end
-
-                # The challenge, spent: dropped whatever the answer, and
-                # remembered as spent, so that the same cookie sent again
-                # finds none.
-                def recalled!
-                    session = sesam.session
-                    challenge = session.challenge_from(request.env)
-                    response.set_cookie(session.ceremony,
-                                        session.forget(sesam.mount))
-                    return challenge if challenge &&
-                                        sesam.ceremonies.spend!(challenge)
-                    sesam_refuse(422, :ceremony_expired)
                 end
             end
         end
