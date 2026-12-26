@@ -43,8 +43,7 @@ module Sesam
             @key = OpenSSL::HMAC.digest("SHA256", secret.to_s,
                                         "sesam totp seal")
             @issuer = issuer.to_s
-            @period = Integer(period)
-            @digits = Integer(digits)
+            @period, @digits = shaped(Integer(period), Integer(digits))
             freeze
         end
 
@@ -123,6 +122,15 @@ module Sesam
         end
 
         private
+
+        # A period no step follows, or digits an app would not show,
+        # refused at once rather than at a request.
+        def shaped(period, digits)
+            raise ArgumentError, "period: seconds, more than 0" unless
+                period.positive?
+            raise ArgumentError, "digits: 6 to 8" unless (6..8).cover?(digits)
+            [period, digits]
+        end
 
         def opened(name, nonce, sealed, tag)
             cipher = OpenSSL::Cipher.new("aes-256-gcm").decrypt

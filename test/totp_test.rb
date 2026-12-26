@@ -67,6 +67,15 @@ class TotpTest < Minitest::Test
         [version, nonce, other + text[1..], tag].join(".")
     end
 
+    # Settings no code could follow are refused at once, not at a
+    # request.
+    def test_degenerate_settings_are_refused
+        [{ digits: 0 }, { digits: 9 }, { period: 0 }, { period: -30 }]
+            .each do |bad|
+                assert_raises(ArgumentError) { totp(**bad) }
+            end
+    end
+
     def test_the_uri_names_the_issuer_and_the_user
         assert_equal "otpauth://totp/my%20app:alice?secret=ABC&issuer=" \
                      "my+app&algorithm=SHA1&digits=6&period=30",
