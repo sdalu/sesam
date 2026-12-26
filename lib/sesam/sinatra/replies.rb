@@ -7,8 +7,11 @@ module Sesam
         # A refusal decided by a route, raised rather than halted: an
         # exception rolls back the transaction it crosses (an invitation
         # stays open), where Sinatra's halt, a throw, would commit it.
-        # http_status keeps Sinatra from raising it on in tests.
-        class Refused < StandardError
+        # A Sinatra::Error, whose http_status Sinatra takes for the
+        # answer's: any other exception is a server error to it, dumped
+        # on the server's output and, in development, answered with its
+        # exception page instead of the refusal.
+        class Refused < ::Sinatra::Error
             attr_reader :status, :field
 
             def initialize(status, message, field = nil)

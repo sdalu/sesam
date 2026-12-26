@@ -186,7 +186,11 @@ own requests; the cookies' names are the Session's.
 A refusal is an exception (`Refused`), not Sinatra's `halt`: a halt is
 a throw, and a store commits a transaction a throw leaves, so an
 invitation spent inside one would stay spent behind a 422. An
-application's own `refuse` must raise as well.
+application's own `refuse` must raise as well. It is a
+`Sinatra::Error`, the one kind whose `http_status` Sinatra answers
+with: any other exception is a server error to it, dumped on the
+server's output and, in development, shown as an exception page in
+place of the refusal.
 
 A browser posts `text/plain` to any site without asking, and can make
 it a JSON text: so a body is JSON only when it says so (415 else), the

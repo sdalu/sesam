@@ -82,6 +82,17 @@ class GateTest < Minitest::Test
         assert_nil last_response.headers["Set-Cookie"]
     end
 
+    # A refusal is an answer, not a server error: nothing is dumped on
+    # the server's output, and no development exception page replaces
+    # it.
+    def test_a_refusal_is_no_server_error
+        app.set :dump_errors, true
+        app.set :show_exceptions, true
+        assert_equal 401, call(:get, "/secret")
+        assert_match(/Bearer/, reply["error"])
+        assert_empty last_request.env["rack.errors"].string
+    end
+
     private
 
     def sign_in(password, name: "alice", peer: WAN)

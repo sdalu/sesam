@@ -495,7 +495,8 @@ registering sesam; sesam's own fills only what is missing:
 - `refuse(status, message, field = nil)`: every refusal; by default
   raises `Sesam::Sinatra::Refused`, answered `{"error", "field"}`; an
   application's own must raise too, never `halt`, or a refusal inside a
-  transaction commits it.
+  transaction commits it, and raise a `Sinatra::Error` carrying its
+  `http_status`, or Sinatra takes it for a server error.
 - `parsed_body`: reading a body; by default the JSON object; 415 for a
   body said to be anything but `application/json`, an empty one too
   (one said to be nothing passes), 422 for one that is no object.
