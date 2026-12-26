@@ -2,10 +2,10 @@
 
 require "web_support"
 
-# A name is mailed a link ten times a day at most (Recovery::BY_DAY),
-# besides three times a throttle's window: past that, the same answer,
-# no more mail, so that nobody is mailed without end by someone
-# waiting out each window.
+# A name is mailed a link ten times a day at most
+# (RecoveryRoutes::BY_DAY), besides three times a throttle's window:
+# past that, the same answer, no more mail, so that nobody is mailed
+# without end by someone waiting out each window.
 class RecoveryDailyTest < Minitest::Test
     include WebSupport
 
@@ -42,7 +42,7 @@ class RecoveryDailyTest < Minitest::Test
     def ask(who, round)
         status = call(:post, "/session/recover", { who: },
                       peer: "198.51.100.#{round}")
-        last_request.env[Sesam::Web::Recovery::HANDOVER]&.join
+        last_request.env[Sesam::Web::RecoveryRoutes::HANDOVER]&.join
         status
     end
 

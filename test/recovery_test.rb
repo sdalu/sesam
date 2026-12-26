@@ -89,7 +89,7 @@ class RecoveryTest < Minitest::Test
         mailed = Thread::Queue.new
         app.define_method(:sesam_reached?) { |*| mailed.pop(timeout: 5) }
         assert_equal 202, call(:post, "/session/recover", { who: "alice" })
-        handover = last_request.env[Sesam::Web::Recovery::HANDOVER]
+        handover = last_request.env[Sesam::Web::RecoveryRoutes::HANDOVER]
         assert_instance_of Thread, handover
         assert_predicate handover, :alive?
         mailed << true
@@ -113,7 +113,7 @@ class RecoveryTest < Minitest::Test
     # is written then.
     def ask(who, peer: WAN)
         status = call(:post, "/session/recover", { who: }, peer:)
-        last_request.env[Sesam::Web::Recovery::HANDOVER]&.join
+        last_request.env[Sesam::Web::RecoveryRoutes::HANDOVER]&.join
         status
     end
 

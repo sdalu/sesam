@@ -167,6 +167,9 @@ module Sesam
 
             def params = @app.params
 
+            # The application's own setting `name` (a Sinatra setting).
+            def setting(name) = @app.settings.public_send(name)
+
             def hook(name, ...)
                 unless Hooks.method_defined?(name)
                     raise ArgumentError, "sesam: #{name} is no hook"

@@ -22,7 +22,7 @@ require "sesam/web/second_routes"
 require "sesam/web/totp_routes"
 require "sesam/web/code_routes"
 require "sesam/web/invite_routes"
-require "sesam/web/recovery"
+require "sesam/web/recovery_routes"
 require "sesam/web/tokens"
 
 module Sesam
@@ -58,7 +58,7 @@ module Sesam
 
         # The route sets, each a Part answering its ROUTES.
         SETS = [SessionRoutes, PasskeyRoutes, SecondRoutes, TotpRoutes,
-                CodeRoutes, InviteRoutes].freeze
+                CodeRoutes, InviteRoutes, RecoveryRoutes].freeze
 
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
@@ -67,9 +67,8 @@ module Sesam
             app.helpers Api
             app.error(Refused) { refusal(env["sinatra.error"]) }
             SETS.each { draw(app, it) }
-            [Recovery, Tokens].each do |part|
-                app.register part
-            end
+            app.set(RecoveryRoutes::DAILY, Throttle.new(window: 86_400))
+            app.register Tokens
         end
 
         # The routes of `set` (a Part's ROUTES) on `app`, each answered
