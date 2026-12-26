@@ -91,8 +91,9 @@ module WebSupport
         call(:post, "/session/password", { name: "alice", password: PASSWORD })
     end
 
-    # The application: sesam's routes, a route behind the gate (GET
-    # /secret, answering who), and the hooks.
+    # The application: sesam's routes, routes behind the gate (GET
+    # /secret, answering who; POST /as/NAME, its caller signing in as
+    # NAME, as an administrator's route would), and the hooks.
     module TestApp
         def self.build(sesam, told, profiles)
             Class.new(Sinatra::Base) do
@@ -100,8 +101,16 @@ module WebSupport
                 set :sesam, sesam
                 TestApp.settings(self)
                 TestApp.gate(self)
-                get("/secret") { answer({ who: }) }
+                TestApp.routes(self)
                 TestApp.hooks(self, told, profiles)
+            end
+        end
+
+        def self.routes(app)
+            app.get("/secret") { answer({ who: }) }
+            app.post("/as/:name") do
+                signed_in!(params["name"], how: "as", by: who)
+                answer({ name: params["name"] })
             end
         end
 

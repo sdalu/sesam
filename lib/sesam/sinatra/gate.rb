@@ -49,15 +49,25 @@ module Sesam
             # gate.
             def who = @caller&.name
 
+            # The caller whole (Access::Caller): who, and how they came
+            # (how, by, issued), for an application's own rules; nil
+            # before the gate.
+            def sesam_caller = @caller
+
             # The browser signed in as `name`: a session (the name, signed;
             # no secret in it) scoped to the mount; 404 where there is no
-            # session to give.
-            def signed_in!(name)
+            # session to give. `how` says how (Session::HOWS): an
+            # application giving one on a user's behalf says "link" or
+            # "as", and `by` whom, which marks it (Session::MARKED).
+            def signed_in!(name, how:, by: nil)
                 session = sesam.session or sesam_refuse(404, :sign_in_off)
-                @caller = Access::Caller.new(verdict: :credential, name:,
-                                             user: name)
+                now = Time.now
                 response.set_cookie(session.cookie,
-                                    session.cookie_for(name, sesam.mount))
+                                    session.cookie_for(name, sesam.mount,
+                                                       how:, by:, now:))
+                @caller = Access::Caller.new(verdict: :credential, name:,
+                                             user: name, how:, by:,
+                                             issued: Stamp.ms(now))
             end
 
             private

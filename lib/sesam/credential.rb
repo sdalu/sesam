@@ -15,20 +15,28 @@ module Sesam
         # The scheme's name is case-insensitive (RFC 7235).
         BEARER = /\ABearer\s+(\S+)\z/i
 
+        # Who a credential names, and how it was given: "key", or the
+        # session's how (Session::Held; nil for one given before sesam
+        # said), by whom, and when (milliseconds; nil for a key).
+        Found = Data.define(:name, :how, :by, :issued)
+
         def initialize(settings)
             @settings = settings
             freeze
         end
 
-        # The user the request's key is, else the user its session names;
-        # nil. A key in the query string is never read: a link must not
-        # act; nor one in the header where keys are not accepted.
-        def name_for(env)
+        # The user the request's key is, else the user its session
+        # names, as Found; nil. A key in the query string is never read:
+        # a link must not act; nor one in the header where keys are not
+        # accepted.
+        def found_for(env)
             key = key_in(env)
             held = @settings.session&.held_from(env)
             return nil unless key || held
             @settings.with_users { found(it, key, held) }
         end
+
+        def name_for(env) = found_for(env)&.name
 
         # The user known at the LAN address `peer`, or nil.
         def user_at(peer) = @settings.with_users { it.address_owner(peer) }
@@ -42,8 +50,11 @@ module Sesam
 
         def found(users, key, held)
             owner = key && users.key_owner(key)
-            return owner if owner
-            held.name if held && users.session_valid?(held.name, held.issued)
+            return Found.new(name: owner, how: "key", by: nil, issued: nil) if
+                owner
+            return nil unless held && users.session_valid?(held.name,
+                                                           held.issued)
+            Found.new(**held.to_h)
         end
     end
 end

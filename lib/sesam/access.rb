@@ -27,9 +27,23 @@ module Sesam
 
         # user: the user the caller is, by a key, a session or a LAN
         # address they are known at (Users#address!); nil for none.
-        Caller = Data.define(:verdict, :name, :user) do
-            def initialize(verdict:, name:, user: nil) = super
+        # how: "key", a session's (Session::HOWS, nil for one given
+        # before sesam said), "lan", or "app" for the application
+        # asking itself; by, for a marked session, who gave it; issued,
+        # a session's moment (milliseconds), for an application asking
+        # how recent its user's proof is.
+        Caller = Data.define(:verdict, :name, :user, :how, :by, :issued) do
+            def initialize(verdict:, name:, **given)
+                super(verdict:, name:, user: nil, how: nil, by: nil,
+                      issued: nil, **given)
+            end
+
             def refused? = verdict == :refused
+            def marked? = Session::MARKED.include?(how)
+
+            # How a session given again to this caller says it came: as
+            # theirs did, a key's or an older session's as a password's.
+            def renewed = Session::HOWS.include?(how) ? how : "password"
         end
 
         def initialize(settings)
@@ -41,8 +55,8 @@ module Sesam
         # The verdict and the name together, from one walk of the rules:
         # asked separately, they could disagree.
         def caller_for(env)
-            name = @credential.name_for(env)
-            return Caller.new(verdict: :credential, name:, user: name) if name
+            found = @credential.found_for(env)
+            return credential(found) if found
             caller = client(env)
             return lan(caller) if lan?(caller)
             internal(env[@settings.internal]) ||
@@ -71,7 +85,12 @@ module Sesam
         # The application asking itself, under its name; nil for a
         # request that is not.
         def internal(name)
-            name && Caller.new(verdict: :lan, name: "#{@settings.app}:#{name}")
+            name && Caller.new(verdict: :lan, name: "#{@settings.app}:#{name}",
+                               how: "app")
+        end
+
+        def credential(found)
+            Caller.new(verdict: :credential, user: found.name, **found.to_h)
         end
 
         # On the LAN, an address, and no proxy: a proxy forwards others.
@@ -85,7 +104,8 @@ module Sesam
         # wants a key or a session.
         def lan(caller)
             user = @credential.user_at(caller)
-            Caller.new(verdict: :lan, name: user || "lan:#{caller}", user:)
+            Caller.new(verdict: :lan, name: user || "lan:#{caller}", user:,
+                       how: "lan")
         end
 
         def address?(text) = !Networks.address(text).nil?

@@ -27,6 +27,22 @@ price is revocation: nothing on the server holds a session, so a
 user's sessions end by a moment kept with the user (`issued` must be
 later), checked by whoever reads the session.
 
+A session says how it was given: by its user's proof (a password, a
+passkey) or on their behalf (a one-shot link, an administrator acting
+as them), and then by whom. An application can give a session from
+any route of its own, and nothing told that apart from one its user
+proved; so it says, and a session given on a user's behalf changes no
+way in through sesam's routes, the ones no application can stand in
+front of: a silent session must not become a lasting takeover by
+adding a passkey. What else it may not do is the application's rule,
+read from `how`, `by` and `issued`. The mark rides in the cookie,
+after the moment: nothing is stored per session. Written after the
+name and the moment, separated by colons as they are, it is read by
+an older sesam as a moment that is no number, and refused, so that a
+rollback never takes a marked session for a proved one; a cookie made
+without it is the same bytes as before. A marked session is short (an
+hour unless told), since it cannot be ended alone.
+
 Its anatomy, for a made-up `alice` and made-up numbers:
 
 ```text
@@ -243,7 +259,8 @@ first (`sesam_refuse`), which no application replaces.
 ## Recovery: an invitation, asked for or given
 
 A forgotten password or a lost device is answered by an invitation,
-as a first sign-in is; nothing else signs anyone in. By default only
+as a first sign-in is; nothing else sets a way in (a session given on
+a user's behalf is marked and changes none). By default only
 the application gives one (sesam has no mail): asking from the
 sign-in screen (`recovery`) is off, since a route that takes a name or
 an address is one more door, and answering it differently for a name

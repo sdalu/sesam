@@ -39,7 +39,7 @@ module Sesam
                     end
                     sesam_refuse(403, :passkey_refused) unless name
                     tries_forgotten!(name)
-                    signed_in!(name)
+                    signed_in!(name, how: "passkey")
                     answer({ name: })
                 end
 

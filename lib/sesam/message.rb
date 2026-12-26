@@ -16,6 +16,8 @@ module Sesam
                           "Authorization: Bearer KEY",
         user_required: "this needs a user signed in: open your " \
                        "invitation link",
+        proof_required: "this needs you to sign in yourself, with your " \
+                        "password or a passkey",
         cross_origin: "a write from another origin is refused",
         too_many_tries: "too many tries: wait, at most %{seconds} " \
                         "seconds, and try again",

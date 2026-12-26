@@ -115,14 +115,25 @@ still checks. Anything not an scrypt hash matches nothing.
 session = Sesam::Session.new(secret, lifetime: 30 * 86_400,
                              cookie: "app_session",
                              ceremony: "app_ceremony")
-attributes = session.cookie_for("alice", "/app")
+attributes = session.cookie_for("alice", "/app", how: "password")
 # set it as the response's `app_session` cookie (Rack's set_cookie)
-session.held_from(env)  # => Held(name: "alice", issued: MILLISECONDS)
+session.held_from(env)  # => Held(name: "alice", issued: MILLISECONDS,
+                        #         how: "password", by: nil)
 session.forget("/app")  # the attributes that drop it
 ```
 
 The secret (32 bytes or more of randomness; nothing here checks it)
 must outlive the process.
+
+A session says how it was given (`how`, one of `Session::HOWS`): by
+its user's own proof, `password` or `passkey`, or on their behalf by
+the application, `link` or `as`, with `by` naming who gave it. Those two
+are marked (`Held#marked?`): they last `marked_for` (an hour unless
+`Session.new` is told, never more than `lifetime`), and sesam's routes
+that change a way in refuse them. A cookie made before sesam said how
+reads with `how` nil, and one made without a `how` is the same bytes
+as before. A marked cookie is refused by an older sesam, which cannot
+tell it was marked.
 A cookie is Secure, HttpOnly, SameSite=Lax, its path the mount given.
 A forged, tampered or expired cookie reads as nil. Nothing on the
 server holds a session: its holder decides whether the name still
@@ -431,13 +442,40 @@ own against current browsers. `admit!` refuses an unknown caller
 with a 401, `WWW-Authenticate: Bearer realm="app"` and
 `X-App-Sign-In` listing the browser's ways in
 (`password passkey`, empty for none, with `recover` where a link may
-be asked for); `who` is the caller's name.
+be asked for); `who` is the caller's name, and `sesam_caller` the
+caller whole (`Access::Caller`): `how` it came (`key`, a session's
+`how`, `lan`, `app`; nil for a session older than that), `by` whom for
+a marked session, and the session's `issued` moment, for an
+application's own rules (a recent proof before something grave).
+`signed_in!(name, how:, by: nil)` gives the browser a session; an
+application giving one on a user's behalf marks it (`how: "as"` or
+`"link"`).
 
-- `GET /session`: who is calling: name, via, the profile, password set,
+To sign in as someone (an administrator seeing what a user sees), the
+application's own route, behind its own rule of who may, gives a
+marked session and writes its own audit line; the user's own sessions
+are left alone, and `DELETE /session` ends it:
+
+```ruby
+post("/admin/as/:name") do
+    halt 403 unless admin?(who)       # the application's rule
+    audit("#{who} as #{params["name"]}")
+    signed_in!(params["name"], how: "as", by: who)
+    answer({ name: params["name"] })
+end
+```
+
+The page reads `how` and `by` from `GET /session` to say so. The
+administrator's own session is replaced in that browser: they sign in
+again after, or act from a private window.
+
+- `GET /session`: who is calling: name, via, how and by (as
+  `sesam_caller` says), the profile, password set,
   the passkeys' origin, the ways in
 - `POST /session/password` (open): signs in by name and password
 - `PUT /session/password`: changes one's password, the current one
-  given; other sessions end
+  given; other sessions end. This and the `/passkeys` writes refuse a
+  marked session (403, `proof_required`)
 - `DELETE /session` (open): signs out
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls
@@ -549,7 +587,7 @@ registering sesam; sesam's own fills only what is missing:
   default nothing.
 - `sesam_profile(name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
-  `password`…) raises `Sesam::Error` rather than replace it.
+  `how`, `password`…) raises `Sesam::Error` rather than replace it.
 - `sesam_named(text)`: a link asked for: the user `text` names besides a
   login (an email address); by default `nil`.
 - `sesam_reached?(name, token)`: a link asked for: hand the invitation
@@ -589,6 +627,7 @@ sesam's interface; one added, renamed or dropped is a change to it.
 
 What is not translated, being vocabulary a page turns into words of its
 own: the JSON keys and the `field` named, `via` (`credential`, `lan`),
+`how` (`password`, `passkey`, `link`, `as`, `key`, `lan`, `app`),
 the caller's name (`lan:ADDR`, `APP:NAME`), the ways in of
 `X-App-Sign-In` (`password passkey recover`), the headers and the
 cookies' names. Moments are ISO 8601 with their offset, numbers are

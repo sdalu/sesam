@@ -30,21 +30,39 @@ module Sesam
         # between asking the authenticator and its answer.
         CEREMONY = 300
 
-        # A session as the cookie holds it: whose, and when it was
-        # given, in milliseconds (a user's sessions end at once, and a
-        # session given a moment before must not outlive that).
-        Held = Data.define(:name, :issued)
+        # How a session was given: by its user's own proof (a password,
+        # a passkey), or by the application on their behalf (MARKED: a
+        # one-shot link, someone acting as them), which no change of a
+        # way in accepts.
+        HOWS = %w[password passkey link as].freeze
+        MARKED = %w[link as].freeze
+
+        # How long a marked session lasts at most unless told, in
+        # seconds.
+        MARKED_FOR = 3600
+
+        # A session as the cookie holds it: whose, when it was given, in
+        # milliseconds (a user's sessions end at once, and a session
+        # given a moment before must not outlive that), how (HOWS; nil
+        # for one given before sesam said), and by whom, for a marked
+        # one (the application's name for who gave it).
+        Held = Data.define(:name, :issued, :how, :by) do
+            def initialize(name:, issued:, how: nil, by: nil) = super
+            def marked? = MARKED.include?(how)
+        end
 
         # The names of the cookie holding a session and of the one
         # holding a ceremony's challenge.
         attr_reader :cookie, :ceremony
 
-        # lifetime: in seconds. cookie, ceremony: the cookies' names,
-        # the application's own (a name changed signs everyone out).
-        def initialize(secret, lifetime:, cookie: "sesam_session",
-                       ceremony: "sesam_ceremony")
+        # lifetime: in seconds; marked_for: a marked session's, at most
+        # lifetime. cookie, ceremony: the cookies' names, the
+        # application's own (a name changed signs everyone out).
+        def initialize(secret, lifetime:, marked_for: MARKED_FOR,
+                       cookie: "sesam_session", ceremony: "sesam_ceremony")
             @secret   = secret
             @lifetime = lifetime
+            @marked_for = [marked_for, lifetime].min
             @cookie   = cookie
             @ceremony = ceremony
             freeze
@@ -54,10 +72,14 @@ module Sesam
         # (its prefix), not a sub-application's SCRIPT_NAME, or a page
         # mounted beside it would never receive it. Secure, so never
         # sent in clear; HttpOnly, away from scripts; SameSite=Lax, not
-        # spent by another site's request.
-        def cookie_for(name, mount, now: Time.now)
-            held = "#{name}:#{Stamp.ms(now)}"
-            attributes(stamp(held, now + @lifetime), mount, @lifetime)
+        # spent by another site's request. `how` and `by` as Held says
+        # (ArgumentError for a `how` not in HOWS, or `by` without one);
+        # without them the cookie is as it was before sesam said how,
+        # byte for byte. A marked one lasts marked_for.
+        def cookie_for(name, mount, how: nil, by: nil, now: Time.now)
+            held = [name, Stamp.ms(now), *mark(how, by)].join(":")
+            seconds = MARKED.include?(how) ? @marked_for : @lifetime
+            attributes(stamp(held, now + seconds), mount, seconds)
         end
 
         # The name the request's session says, or nil: forged,
@@ -66,10 +88,15 @@ module Sesam
         def name_from(env, now: Time.now) = held_from(env, now:)&.name
 
         # The session the request holds (Held), or nil.
+        # How is the third field, by the last, which may hold colons
+        # (lan:192.0.2.7). An older sesam reads a third field as part of
+        # the moment and refuses the cookie: a session it could not tell
+        # was marked is never taken for one its user proved.
         def held_from(env, now: Time.now)
-            name, issued = unstamp(cookie_in(env, @cookie), now)
-                           &.split(":", 2)
-            name && Held.new(name:, issued: Integer(issued))
+            name, issued, how, by = unstamp(cookie_in(env, @cookie), now)
+                                    &.split(":", 4)
+            return nil if name.nil? || (how && !HOWS.include?(how))
+            Held.new(name:, issued: Integer(issued), how:, by:)
         rescue ArgumentError, TypeError
             nil
         end
@@ -90,6 +117,15 @@ module Sesam
         def forget(mount) = attributes("", mount, 0)
 
         private
+
+        # The fields after the moment: none, how, or how and by.
+        def mark(how, by)
+            return [] if how.nil? && by.nil?
+            raise ArgumentError, "how: one of #{HOWS.join(", ")}" unless
+                HOWS.include?(how)
+            raise ArgumentError, "by: no spaces" if by.to_s.match?(/\s/)
+            [how, by].compact
+        end
 
         def attributes(value, mount, seconds)
             { value:, max_age: seconds,

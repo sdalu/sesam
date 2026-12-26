@@ -65,7 +65,8 @@ class AccessTest < Minitest::Test
         users.address!("alice", LAN)
         users.address!("bruno", WAN)
         found = access.caller_for(from(LAN))
-        assert_equal [:lan, "alice", "alice"], found.to_h.values
+        assert_equal [:lan, "alice", "alice", "lan"],
+                     found.to_h.values_at(:verdict, :name, :user, :how)
         assert_predicate access.caller_for(from(WAN)), :refused?
     end
 

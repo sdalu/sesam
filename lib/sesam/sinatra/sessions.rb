@@ -27,6 +27,7 @@ module Sesam
                 def whoami
                     answer(profiled(@caller.user,
                                     { name: who, via: @caller.verdict.to_s,
+                                      how: @caller.how, by: @caller.by,
                                       password: password_set?,
                                       origin: sesam.passkey&.origin,
                                       sign_in: sesam.accept.sign_in }))
@@ -39,19 +40,20 @@ module Sesam
                     typed = session_body["name"].to_s
                     password_checked!(typed)
                     name = sesam.with_users { it.named(typed) }
-                    signed_in!(name)
+                    signed_in!(name, how: "password")
                     answer({ name: })
                 end
 
                 # Its own password, the current one given when there is
                 # one: a session left open somewhere must not be enough to
                 # take the account. Its other sessions end; this browser's
-                # is given again.
+                # is given again, as it was given (a passkey's stays one),
+                # a key's as a password's.
                 def password_change
                     passwords!
                     name = named!
                     changed_password(name, new_password)
-                    signed_in!(name)
+                    signed_in!(name, how: @caller.renewed)
                     sesam_notify(name, :password)
                     answer({ name: })
                 end
@@ -151,11 +153,15 @@ module Sesam
                     sign_in_failed!(name, :current_password_refused)
                 end
 
-                # A user, not the LAN: a password and a passkey belong to
-                # one.
+                # A user, not the LAN, by their own proof: a password and a
+                # passkey belong to one, and a session given on their
+                # behalf (a link, someone acting as them) changes neither.
                 def named!
-                    return who if @caller.verdict == :credential
-                    sesam_refuse(403, :user_required)
+                    unless @caller.verdict == :credential
+                        sesam_refuse(403, :user_required)
+                    end
+                    sesam_refuse(403, :proof_required) if @caller.marked?
+                    who
                 end
             end
         end

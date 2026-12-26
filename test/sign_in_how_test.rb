@@ -1,0 +1,48 @@
+# frozen_string_literal: true
+
+require "web_support"
+
+# How a session was given, as the application reads it, and what a
+# session given on a user's behalf may not do.
+class SignInHowTest < Minitest::Test
+    include WebSupport
+
+    def test_a_caller_says_how_it_came
+        assert_equal "lan", whoami(peer: LAN)
+        assert_equal "key", whoami("HTTP_AUTHORIZATION" => "Bearer #{ALICE}")
+        signed_in_as_alice
+        call(:get, "/session")
+        assert_equal ["alice", "password", nil],
+                     reply["data"].values_at("name", "how", "by")
+    end
+
+    # Someone acting as alice (an administrator's route) holds a
+    # session marked so, and by whom.
+    def test_a_session_given_as_someone_says_by_whom
+        assert_equal 200, call(:post, "/as/alice", peer: LAN)
+        call(:get, "/session")
+        assert_equal ["alice", "as", "lan:#{LAN}"],
+                     reply["data"].values_at("name", "how", "by")
+        assert_equal 200, call(:get, "/secret")
+    end
+
+    # A marked session changes no way in: not the password, not the
+    # passkeys.
+    def test_a_marked_session_changes_no_way_in
+        users.password!("alice", PASSWORD)
+        call(:post, "/as/alice", peer: LAN)
+        assert_equal 403, call(:put, "/session/password",
+                               { current: PASSWORD, password: "z" * 12 })
+        assert_equal "proof_required", reply["code"]
+        assert_equal 403, call(:post, "/passkeys/challenge")
+        assert_equal "proof_required", reply["code"]
+        assert users.password_match?("alice", PASSWORD)
+    end
+
+    private
+
+    def whoami(peer: WAN, **headers)
+        call(:get, "/session", peer:, **headers)
+        reply.dig("data", "how")
+    end
+end
