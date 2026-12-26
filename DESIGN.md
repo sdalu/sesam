@@ -276,4 +276,7 @@ name with an address, an address). An IPv6 address counts as its
 at will, so counting the address alone would give a guesser a fresh
 count at every try. In memory: for an application in
 one process, a restart costs a guesser one window. Only keys with
-failures in the window are kept, so a flood of lookups costs nothing.
+failures in the window are kept, so a flood of lookups costs nothing;
+the stale ones are swept when there are many, and the next sweep waits
+for twice the keys left, so that keys still counting cost each failure
+a few steps, not a walk of them all.

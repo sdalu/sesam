@@ -43,4 +43,29 @@ class ThrottleTest < Minitest::Test
         throttle.failed!("new", now: NOW + 901)
         assert_equal 1, throttle.size
     end
+
+    # Keys still counting are not walked at every failure: once a sweep
+    # leaves them, the next waits for twice as many.
+    def test_keys_still_counting_are_not_swept_each_time
+        throttle = Sweeps.new(window: 900)
+        (2 * Throttle::SWEEP).times { throttle.failed!("live:#{it}", now: NOW) }
+        assert_equal 1, throttle.sweeps
+    end
+
+    # A Throttle telling how often it swept.
+    class Sweeps < Throttle
+        attr_reader :sweeps
+
+        def initialize(...)
+            super
+            @sweeps = 0
+        end
+
+        private
+
+        def sweep(now)
+            @sweeps += 1
+            super
+        end
+    end
 end

@@ -10,9 +10,12 @@ module Sesam
     # restart forgetting the count costs a guesser one window. Only keys
     # with failures still in the window are kept, so that asking about
     # anything else costs nothing; when there are many, every stale
-    # one goes.
+    # one goes, and the next sweep waits until there are twice as many
+    # as were left, so that keys still counting do not make every
+    # failure walk them all.
     class Throttle
-        # Keys past which a failure sweeps out every stale one.
+        # Keys past which a failure sweeps out every stale one, at the
+        # fewest.
         SWEEP = 1000
 
         # The seconds a failure is counted for.
@@ -22,6 +25,7 @@ module Sesam
             @window = window
             @hits   = {}
             @lock   = Mutex.new
+            @sweep  = SWEEP
         end
 
         def blocked?(key, limit, now: Time.now)
@@ -30,7 +34,7 @@ module Sesam
 
         def failed!(key, now: Time.now)
             @lock.synchronize do
-                sweep(now) if @hits.size >= SWEEP
+                sweep(now) if @hits.size >= @sweep
                 @hits[key] = recent(key, now) << now
             end
         end
@@ -50,6 +54,12 @@ module Sesam
             kept
         end
 
-        def sweep(now) = @hits.each_key.to_a.each { recent(it, now) }
+        # Every stale key dropped; the next sweep at twice the keys
+        # left, SWEEP at the fewest: a sweep costs the keys it walks, so
+        # spread over as many failures, each costs a few at most.
+        def sweep(now)
+            @hits.each_key.to_a.each { recent(it, now) }
+            @sweep = [SWEEP, 2 * @hits.size].max
+        end
     end
 end
