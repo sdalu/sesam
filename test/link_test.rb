@@ -51,6 +51,13 @@ class LinkTest < Minitest::Test
         assert_equal({ name: "nobody" }, failed.said.values)
     end
 
+    # A link says who gave it: none is made by nobody.
+    def test_a_link_names_who_gives_it
+        [nil, ""].each do |by|
+            assert_raises(ArgumentError) { session.link_for("alice", by:) }
+        end
+    end
+
     private
 
     def minted(name)

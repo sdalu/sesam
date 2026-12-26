@@ -144,12 +144,16 @@ module Sesam
 
         private
 
-        # The fields after the moment: none, how, or how and by.
+        # The fields after the moment: none, how, or how and by, which a
+        # marked one must say.
         def mark(how, by)
             return [] if how.nil? && by.nil?
             raise ArgumentError, "how: one of #{HOWS.join(", ")}" unless
                 HOWS.include?(how)
             raise ArgumentError, "by: no spaces" if by.to_s.match?(/\s/)
+            if MARKED.include?(how) && by.to_s.empty?
+                raise ArgumentError, "by: who gives a #{how} session"
+            end
             [how, by].compact
         end
 

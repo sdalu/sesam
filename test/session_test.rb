@@ -47,8 +47,9 @@ class SessionTest < Minitest::Test
         marked = session(7200).cookie_for("alice", "/", how: "as", by: "x")
         assert_equal 3600, marked[:max_age]
         short = session(7200, marked_for: 600)
-        assert_equal 600, short.cookie_for("bo", "/", how: "link")[:max_age]
-        brief = session(60).cookie_for("bo", "/", how: "link")
+        linked = short.cookie_for("bo", "/", how: "link", by: "x")
+        assert_equal 600, linked[:max_age]
+        brief = session(60).cookie_for("bo", "/", how: "link", by: "x")
         assert_equal 60, brief[:max_age]
     end
 
@@ -58,6 +59,11 @@ class SessionTest < Minitest::Test
         assert_raises(ArgumentError) do
             session.cookie_for("a", "/", how: "as", by: "a b")
         end
+    end
+
+    # A session given on a user's behalf says by whom.
+    def test_a_marked_session_names_who_gave_it
+        assert_raises(ArgumentError) { session.cookie_for("a", "/", how: "as") }
     end
 
     def test_a_cookie_saying_some_other_way_is_nobody
