@@ -18,6 +18,7 @@ module Sesam
         DEFAULTS = { lan: [], proxies: [], accept: Accept::ALL, mount: "",
                      session: nil, passkey: nil, throttle: nil,
                      reserved: [], app: "sesam", reset_passkeys: "keep",
+                     reset_keys: "drop",
                      recovery: false, recovery_for: 3600,
                      fresh_for: 600, proofs: [], totp: nil,
                      reset_second: "drop" }.freeze
@@ -36,7 +37,7 @@ module Sesam
         attr_reader :accept, :mount, :session, :passkey, :throttle,
                     :ceremonies, :tokens, :reset_passkeys, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
-                    :proofs, :totp, :reset_second
+                    :proofs, :totp, :reset_second, :reset_keys
 
         # given: DEFAULTS' keys; another is refused. throttle: a
         # quarter of an hour's unless given. passkey: kept only where
@@ -102,13 +103,18 @@ module Sesam
             @tokens = Spent.new(window: Tokens::LONGEST)
         end
 
-        # A reset's effect (RESETS), and whether a link may be asked for
+        # A reset's effect on passkeys (RESETS) and on API keys
+        # (reset_keys: drop, keep), and whether a link may be asked for
         # from the sign-in screen (recovery, true or false), lasting
-        # recovery_for seconds.
+        # recovery_for seconds, a whole number: a link lasting no time,
+        # or a fraction rounded away, would be no link at all.
         def recovery!(set)
             @reset_passkeys = one_of!(set, :reset_passkeys, RESETS)
+            @reset_keys = one_of!(set, :reset_keys, %w[drop keep])
             @recovery = one_of!(set, :recovery, [true, false])
-            @recovery_for = Integer(set[:recovery_for])
+            @recovery_for = set[:recovery_for]
+            return if @recovery_for.is_a?(Integer) && @recovery_for.positive?
+            raise Error, "recovery_for: seconds, a whole number more than 0"
         end
 
         # What may be asked besides the ways in, what each wants, and

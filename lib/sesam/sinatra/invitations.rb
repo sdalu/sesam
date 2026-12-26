@@ -95,7 +95,9 @@ module Sesam
 
                 # Spends the invitation, the block (given the store and
                 # its user) in the same transaction, after the passkeys
-                # they had are dropped where reset_passkeys says: their
+                # they had are dropped where reset_passkeys says, their
+                # app where reset_second does, their API keys where
+                # reset_keys does: their
                 # other sessions end (but drop_keep_sessions), and the
                 # application is told. The user; a refusal of the block's
                 # (a password too short), a 422. Their failed sign-ins are
@@ -126,6 +128,9 @@ module Sesam
                     sesam.passkeys_in(store).clear(user) unless mode == "keep"
                     if sesam.reset_second == "drop"
                         sesam.totps_in(store).remove(user)
+                    end
+                    if sesam.reset_keys == "drop"
+                        store.delete(:user_keys, user:)
                     end
                     reset!(store, users, user,
                            sessions: mode != "drop_keep_sessions", &)

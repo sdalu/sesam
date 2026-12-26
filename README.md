@@ -404,13 +404,15 @@ The order `Access#caller_for` decides in:
 └───────────────┘
 ```
 
-Two settings say what an account's recovery does. `reset_passkeys`:
+Three settings say what an account's recovery does. `reset_passkeys`:
 what a reset by invitation does to the passkeys a user had, `keep`
 (the default: kept, their other sessions ended), `drop` (both gone:
 a lost device signs in no more), or `drop_keep_sessions` (the
-passkeys alone). `recovery`: whether a link may be asked for from the
-sign-in screen (`POST /session/recover`, false by default), the link
-lasting `recovery_for` seconds (an hour).
+passkeys alone). `reset_keys`: what it does to their API keys, `drop`
+(the default: a key that leaked works no more) or `keep`. `recovery`:
+whether a link may be asked for from the sign-in screen (`POST
+/session/recover`, false by default), the link lasting `recovery_for`
+seconds (an hour; a whole number more than 0).
 
 `fresh_for` (ten minutes by default) is how recent a user's own proof
 must be where there is no password to give: setting a first password
@@ -715,7 +717,8 @@ An invitation's life:
                                ▼
          ┌─────────────────────┴────────────────────┐
          │ their other sessions end, their passkeys │
-         │ go, each as reset_passkeys says          │
+         │ and API keys go, as reset_passkeys and   │
+         │ reset_keys say                           │
          └─────────────────────┬────────────────────┘
                                │
                                ▼

@@ -343,7 +343,10 @@ not do), and is counted by address and, silently, by name.
 A reset ends the user's other sessions; whether it also drops the
 passkeys they had is the application's call (`reset_passkeys`): kept,
 a lost phone still signs in after its owner's reset; dropped, every
-device they still hold must register again.
+device they still hold must register again. Their API keys are
+dropped unless the application says to keep them (`reset_keys`): an
+account recovered because something of its owner's leaked should not
+go on answering to a key that leaked with it.
 
 ## Forwarded, not X-Forwarded-For
 
