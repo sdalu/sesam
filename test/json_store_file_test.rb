@@ -45,8 +45,23 @@ class JsonStoreFileTest < Minitest::Test
     end
 
     def test_a_newer_document_raises_too_new
-        File.write(@path, JSON.generate({ sesam: 2 }))
+        newer = Sesam::JsonStore::Disk::FORMAT + 1
+        File.write(@path, JSON.generate({ sesam: newer }))
         assert_raises(Sesam::TooNew) { @store.count(:users) }
+    end
+
+    # A document of format 1 is read at this one's: a passkey sesam
+    # had called "unnamed" holds no label, one named by its owner keeps
+    # its own; written so at the next change, and an older sesam then
+    # refuses it.
+    def test_an_older_document_is_upgraded_and_kept_so
+        old = Sesam::JsonStore::Disk.empty.merge(sesam: 1)
+        old[:passkeys] = [passkey("p1", "unnamed"), passkey("p2", "phone")]
+        File.write(@path, JSON.generate(old))
+        labels = @store.all(:passkeys, order: [:id]).map { it[:label] }
+        assert_equal [nil, "phone"], labels
+        @store.insert(:users, { name: "a" })
+        assert_equal 2, JSON.parse(File.read(@path))["sesam"]
     end
 
     # Not a JSON object of the document's shape: refused, path named.
@@ -95,5 +110,10 @@ class JsonStoreFileTest < Minitest::Test
         @store.all(:users)
         @store.first(:users, name: "a")
         @store.count(:users)
+    end
+
+    def passkey(id, label)
+        { id:, user: "alice", public_key: "pk", sign_count: 0, label:,
+          created_at: 0 }
     end
 end

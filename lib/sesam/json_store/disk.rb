@@ -9,16 +9,28 @@ module Sesam
         # The document on disk: read and checked, written whole.
         module Disk
             # The document format this sesam reads and writes.
-            FORMAT = 1
+            FORMAT = 2
 
-            # The document at `path`, empty tables for an absent file;
-            # TooNew past this sesam's format, Error for what is not a
-            # document of this shape.
+            # How a document of an older format becomes the next one, read
+            # as it is and kept so at the next write, as a database is
+            # migrated: 1 to 2, a passkey with no label of its own holds
+            # none (nil), not an English word.
+            UPGRADES = {
+                1 => lambda do |doc|
+                    rows = doc[:passkeys]
+                    return unless table?(rows)
+                    rows.each { it[:label] = nil if it[:label] == "unnamed" }
+                end
+            }.freeze
+
+            # The document at `path`, at this sesam's format, empty
+            # tables for an absent file; TooNew past this sesam's format,
+            # Error for what is not a document of this shape.
             def self.read(path)
                 return empty unless File.exist?(path)
                 doc = JSON.parse(File.read(path), symbolize_names: true)
-                check(path, doc)
-                doc
+                versioned!(path, doc)
+                upgraded(doc).tap { shaped!(path, it) }
             rescue JSON::ParserError
                 raise Error, "#{path} is not a JSON document"
             end
@@ -28,17 +40,31 @@ module Sesam
                   **JsonStore::TABLES.to_h { [it, []] } }
             end
 
-            def self.check(path, doc)
+            # A Hash saying its format, one this sesam knows.
+            def self.versioned!(path, doc)
                 unless doc.is_a?(Hash) && doc[:sesam].is_a?(Integer)
                     raise Error, "#{path} is not a sesam document"
                 end
-                if doc[:sesam] > FORMAT
-                    raise TooNew, "#{path} is at format " \
-                                  "#{doc[:sesam]}, this sesam knows " \
-                                  "up to #{FORMAT}: update it"
-                end
+                return unless doc[:sesam] > FORMAT
+                raise TooNew, "#{path} is at format " \
+                              "#{doc[:sesam]}, this sesam knows " \
+                              "up to #{FORMAT}: update it"
+            end
+
+            def self.shaped!(path, doc)
                 return if shaped?(doc)
                 raise Error, "#{path} is not a sesam document"
+            end
+
+            # `doc` at FORMAT, each upgrade from its own on applied in
+            # turn; a format with none (0, a negative) is left as it is,
+            # for #shaped? to refuse.
+            def self.upgraded(doc)
+                while UPGRADES.key?(doc[:sesam])
+                    UPGRADES.fetch(doc[:sesam]).call(doc)
+                    doc[:sesam] += 1
+                end
+                doc
             end
 
             def self.shaped?(doc)

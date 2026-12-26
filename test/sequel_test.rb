@@ -16,7 +16,7 @@ class SequelTest < Minitest::Test
             path = File.join(dir, "users.json")
             store = Sesam::JsonStore.new(path)
             Sesam::Users.new(store).add("alice")
-            File.write(path, '{"sesam": 2}')
+            File.write(path, '{"sesam": 99}')
             begin
                 store.count(:users)
             rescue Sesam::TooNew

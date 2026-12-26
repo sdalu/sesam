@@ -80,8 +80,8 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
         record = @keys.find("alice", id)
         assert_equal "thephone", record.label
         refute_empty record.public_key
-        assert_equal "unnamed", Passkey.label(" ")
-        assert_equal "unnamed", Passkey.label("\u200B\u00A0")
+        assert_nil Passkey.label(" ")
+        assert_nil Passkey.label("\u200B\u00A0")
     end
 
     # Cut at whole graphemes: a family emoji, joined by U+200D, and an

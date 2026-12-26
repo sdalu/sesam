@@ -220,7 +220,9 @@ an interrupted write leaves the old one. A block left early (`return`,
 `break`, `throw`) keeps its writes, as on Sequel; an exception keeps
 none. Text JSON cannot hold (not UTF-8) is refused, an `Error`,
 nothing written. Its `"sesam"` is the document's format, refused when
-newer than this sesam's. One process keeps one JsonStore per file:
+newer than this sesam's; an older one is read at this sesam's, and kept
+so at the next write, as a database is migrated. One process keeps one
+JsonStore per file:
 two on the same file, one used inside the other's transaction, wait
 for each other forever. Its limits are in the known shortfalls.
 
@@ -234,7 +236,9 @@ email address) goes in a
 table of its own keyed by `user`, a foreign key to `users` cascading
 on delete, migrated after sesam's. A passkey's `public_key` is text
 where a String would be `varchar(255)` (MySQL), an RSA key being
-longer; SQLite's table is left as it is. Every moment (`created_at`,
+longer; SQLite's table is left as it is. A passkey's `label` may be
+null, and the labels sesam once wrote as `unnamed` become null when
+migrated. Every moment (`created_at`,
 `sessions_since`, an invitation's `expires_at` and `used_at`) is an
 integer, milliseconds since the epoch, read the same whatever Sequel
 timezone a process sets; sesam's objects give it back as a `Time`,
@@ -317,6 +321,9 @@ a second credential. The challenge between the two calls of a
 ceremony is the caller's to carry (Session#challenge_cookie).
 `authenticate!` answers nil for a signature, challenge, origin or
 credential that is not right, and `register!` raises `WebAuthn::Error`.
+A label is text, cut at 60 graphemes, spaces and invisible marks at
+either end dropped; none given, or nothing left, is none (nil), for
+the page to name in its own language.
 
 ## Who is calling
 

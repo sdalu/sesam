@@ -127,14 +127,15 @@ module Sesam
             nil
         end
 
-        # A label is shown to its owner alone: short, and text. Spaces
-        # and invisible marks at either end go (a zero-width space alone
-        # is no label); those inside stay, a joiner being part of an
-        # emoji. Cut at LABEL graphemes, never inside one.
+        # A label is shown to its owner alone: short, and text; nil for
+        # none, which the page names in its own language. Spaces and
+        # invisible marks at either end go (a zero-width space alone is
+        # no label); those inside stay, a joiner being part of an emoji.
+        # Cut at LABEL graphemes, never inside one.
         def self.label(given)
             text = given.to_s.gsub(/[[:cntrl:]]/, "")
                         .gsub(/\A[\p{Space}\p{Cf}]+|[\p{Space}\p{Cf}]+\z/, "")
-            return "unnamed" if text.empty?
+            return nil if text.empty?
             text.each_grapheme_cluster.first(LABEL).join
         end
 
