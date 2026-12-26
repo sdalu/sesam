@@ -813,7 +813,11 @@ registering sesam; sesam's own fills only what is missing:
 These two run after the answer, on a thread of their own: a
 thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
-itself. A failure there is said on the server's output.
+itself. A failure there is said on the server's output by the
+exception's class and a random id (`sesam: no link for alice: IOError
+(id 9f2c41d07a6b3e85)`), never by its message, which may hold an
+address or the link itself: the application logs more in its own
+hooks.
 
 ## What sesam says
 

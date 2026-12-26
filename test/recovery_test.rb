@@ -101,7 +101,7 @@ class RecoveryTest < Minitest::Test
     # kept; the answer was given already.
     def test_a_hand_over_that_fails_is_said
         app.define_method(:sesam_reached?) { |*| raise IOError, "no mail" }
-        assert_output(nil, /no link for alice: IOError: no mail/) do
+        assert_output(nil, /no link for alice: IOError/) do
             assert_equal 202, ask("alice")
         end
         assert_equal 0, @store.count(:invites)

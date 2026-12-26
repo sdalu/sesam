@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "securerandom"
+
 module Sesam
     module Sinatra
         # A link asked for from the sign-in screen, where the settings
@@ -86,13 +88,15 @@ module Sesam
                 end
 
                 # The link handed over after the answer; a failure said on
-                # the server's output, the only one left to tell.
+                # the server's output, the only one left to tell: by its
+                # class and a random id to find it by, never its message,
+                # which may hold an address or the link itself.
                 def handed_over(name)
                     request.env[HANDOVER] = Thread.new do
                         invited(name)
                     rescue StandardError => e
-                        warn "sesam: no link for #{name}: #{e.class}: " \
-                             "#{e.message}"
+                        warn "sesam: no link for #{name}: #{e.class} " \
+                             "(id #{SecureRandom.hex(8)})"
                     end
                 end
 
