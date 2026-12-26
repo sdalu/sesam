@@ -10,6 +10,7 @@ end
 require "sesam"
 require "sesam/sinatra/replies"
 require "sesam/sinatra/gate"
+require "sesam/sinatra/proofs"
 require "sesam/sinatra/throttled"
 require "sesam/sinatra/sessions"
 require "sesam/sinatra/passkeys"
@@ -46,7 +47,7 @@ module Sesam
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
             app.helpers(missing(app, Replies), missing(app, Hooks))
-            app.helpers Gate, Refusing
+            app.helpers Gate, Proofs, Refusing
             app.error(Refused) { refusal(env["sinatra.error"]) }
             [Sessions, Passkeys, Invitations, Recovery, Tokens].each do |part|
                 app.register part

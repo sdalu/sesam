@@ -54,20 +54,6 @@ module Sesam
             # before the gate.
             def sesam_caller = @caller
 
-            # The caller by their own proof (not the LAN, not a
-            # session given on their behalf), given at most `within`
-            # seconds ago (Settings#fresh_for unless said): what a
-            # grave change asks for (a new mail address, which can
-            # reset a password). 403 proof_required else; a key gives
-            # no moment, so it is never fresh.
-            def sesam_proof!(within: sesam.fresh_for)
-                name = named!
-                issued = @caller.issued
-                fresh = issued && issued >= Stamp.ms(Time.now - within)
-                sesam_refuse(403, :proof_required) unless fresh
-                name
-            end
-
             # The browser signed in as `name`: a session (the name, signed;
             # no secret in it) scoped to the mount; 404 where there is no
             # session to give. `how` says how (Session::HOWS): an

@@ -400,9 +400,10 @@ sign-in screen (`POST /session/recover`, false by default), the link
 lasting `recovery_for` seconds (an hour).
 
 `fresh_for` (ten minutes by default) is how recent a user's own proof
-must be for a grave change: setting a first password, where there is
-no current one to give (a passkey-only user sets it soon after signing
-in), and what the application asks `sesam_proof!` for.
+must be where there is no password to give: setting a first password
+(a passkey-only user sets it soon after signing in), a sensitive
+change (`sesam_confirm!`) by a user without one, and what the
+application asks `sesam_proof!` for.
 
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
 do not parse, a passkey without a session, a `store` that is neither a
@@ -463,7 +464,7 @@ be asked for); `who` is the caller's name, and `sesam_caller` the
 caller whole (`Access::Caller`): `how` it came (`key`, a session's
 `how`, `lan`, `app`; nil for a session older than that), `by` whom for
 a marked session, and the session's `issued` moment, for an
-application's own rules (a recent proof before something grave).
+application's own rules (a change of a way in asks `sesam_confirm!`).
 `signed_in!(name, how:, by: nil)` gives the browser a session; an
 application giving one on a user's behalf marks it (`how: "as"` or
 `"link"`).
@@ -509,15 +510,34 @@ end
 A token of the application's own purpose confirms what the
 application keeps itself, a user's new mail address above all: an
 address is a way in, since a link mailed to it resets the password,
-so a change of it wants the user's own recent proof and a link mailed
-to the new address before it counts. sesam keeps no address and sends
-no mail; it gives the pieces:
+so a change of it is confirmed as a password change is, and a link
+mailed to the new address before it counts. sesam keeps no address
+and sends no mail; it gives the pieces:
 
+- `sesam_confirm!(body, within: seconds)`: the caller's name,
+  confirmed as a password change is, by what `body`
+  (the request's, a Hash: a `TypeError` else) holds under sesam's own
+  names. Where they have a password and passwords are accepted, its
+  `current`: 403 `confirmation_required` (field `current`, value `by`:
+  `password`) where none is given, never counted; 403
+  `current_password_refused` for a wrong one, counted as a failed
+  sign-in, by the same keys: five wrong ones lock that name's password
+  sign-in from that address, even to the right one, until the window
+  passes, and a right one before that clears the count. Elsewhere, a
+  proof of the last `within` seconds (`sesam_proof!`), `within`
+  bounding nothing else. The LAN is refused (403 `user_required`), as
+  is a marked session (403 `proof_required`), and a key with no
+  password beside it, which gives no moment. `GET /session` tells the
+  page what it takes, in `confirm`: `["password"]` (send `current`),
+  `["fresh"]` (signed in within `fresh_for`, else sign in again), or
+  `[]` (nothing can).
 - `sesam_proof!(within: seconds)`: the caller's name, by their own
-  proof (no LAN, no marked session) given at most that long ago
-  (`fresh_for` unless said); 403
-  `proof_required` else, which the page answers by asking them to sign
-  in again. A key gives no moment, so it is never fresh.
+  recent proof alone (no LAN, no marked session) given at most that
+  long ago (`fresh_for` unless said); 403 `proof_required` else,
+  which the page answers by asking them to sign in again. A key gives
+  no moment, so it is never fresh. It is for freshness alone: a change
+  of a way in asks `sesam_confirm!`, which asks a password of whoever
+  has one.
 - `sesam_token(purpose, name, data:, seconds: 3600)`: a token for the
   application's `purpose` (a word, no dot), naming a user and carrying
   `data` (any text), lasting at most a day (`Tokens::LONGEST`).
@@ -529,8 +549,9 @@ no mail; it gives the pieces:
 
 ```ruby
 put("/me/email") do
-    name = sesam_proof!                    # given in the last fresh_for
-    address = parsed_body["email"].to_s
+    body = parsed_body
+    name = sesam_confirm!(body)            # its current, or a fresh proof
+    address = body["email"].to_s
     token = sesam_token("email", name, data: address)
     mail(address, "https://app.example.org/email##{token}")  # the app's
     status 202
@@ -545,16 +566,22 @@ post("/email/confirm") do
 end
 ```
 
-Asking for a change is the application's to throttle, by name and
-address, as recovery is (`sesam.throttle`).
+sesam counts wrong passwords given to `sesam_confirm!`; asking for a
+change is the application's to throttle, by name and address, as
+recovery is (`sesam.throttle`). Of the `Users` calls an application
+makes behind its own routes, those that give a way in want
+`sesam_confirm!` before them when a user asks for themselves: a key
+minted for oneself (`Users#key`), as a new mail address does. Ending
+one's other sessions only takes access away: a user is enough.
 
 - `GET /session`: who is calling: name, via, how and by (as
-  `sesam_caller` says), the profile, password set,
-  the passkeys' origin, the ways in
+  `sesam_caller` says), the profile, password set, what confirming
+  them takes (`confirm`), the passkeys' origin, the ways in
 - `POST /session/password` (open): signs in by name and password
-- `PUT /session/password`: changes one's password, the current one
-  given; other sessions end. This and the `/passkeys` writes refuse a
-  marked session (403, `proof_required`), which may list the passkeys
+- `PUT /session/password`: changes one's password, confirmed by the
+  `current` one given (as `sesam_confirm!` does); other sessions end.
+  This and the `/passkeys` writes refuse a marked session (403,
+  `proof_required`), which may list the passkeys
 - `DELETE /session` (open): signs out
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls

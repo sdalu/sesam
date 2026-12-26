@@ -21,14 +21,17 @@ module Sesam
 
             # What the routes above call.
             module Helpers
-                # Who the gate admitted, whether they have a password, the
-                # origin passkeys are bound to (nil: none here), which the
-                # page compares with its own, and the browser's ways in.
+                # Who the gate admitted, whether they have a password, what
+                # confirming them takes (Proofs#confirmation: [] for
+                # nothing that can), the origin passkeys are bound to (nil:
+                # none here), which the page compares with its own, and
+                # the browser's ways in.
                 def whoami
                     answer(profiled(@caller.user,
                                     { name: who, via: @caller.verdict.to_s,
                                       how: @caller.how, by: @caller.by,
                                       password: password_set?,
+                                      confirm: confirm_by,
                                       origin: sesam.passkey&.origin,
                                       sign_in: sesam.accept.sign_in }))
                 end
@@ -114,6 +117,8 @@ module Sesam
                 # The body, read once: a stream reads once.
                 def session_body = @session_body ||= parsed_body
 
+                def confirm_by = sesam.with_users { [confirmation(it)].compact }
+
                 def password_set?
                     return false unless @caller.verdict == :credential
                     sesam.with_users { it.password?(who) }
@@ -135,39 +140,13 @@ module Sesam
                 def changed_password(name, password)
                     sesam.store do |store|
                         users = sesam.users_in(store)
-                        current!(users, name)
+                        confirmed!(users, name, session_body)
                         reset!(store, users, name) do
                             users.password!(name, password)
                         end
                     end
                 rescue Users::Error => e
                     refuse(422, e.said, "password")
-                end
-
-                # With no password to give, a fresh proof instead
-                # (sesam_proof!): a password set gives the session again,
-                # newly stamped, and a stale one held by someone else
-                # must not come out of it as a fresh proof.
-                def current!(users, name)
-                    return sesam_proof! unless users.password?(name)
-                    sign_in_throttled!(name)
-                    if users.password_match?(name, session_body["current"])
-                        return tries_forgotten!(name)
-                    end
-                    sign_in_failed!(name, :current_password_refused)
-                end
-
-                # A user, not the LAN: a password and a passkey belong to
-                # one. To change one (`proof`), by their own proof: a
-                # session given on their behalf (a link, someone acting as
-                # them) reads them but changes neither. A route the gate
-                # was not run for has no caller: no user either.
-                def named!(proof: true)
-                    credential = @caller&.verdict == :credential
-                    sesam_refuse(403, :user_required) unless credential
-                    proved = !(proof && @caller.marked?)
-                    sesam_refuse(403, :proof_required) unless proved
-                    who
                 end
             end
         end

@@ -117,7 +117,8 @@ class SessionsTest < Minitest::Test
         assert_equal 200, call(:get, "/session", peer: LAN)
         assert_equal({ "name" => "lan:#{LAN}", "via" => "lan",
                        "how" => "lan", "by" => nil,
-                       "password" => false, "origin" => ORIGIN,
+                       "password" => false, "confirm" => [],
+                       "origin" => ORIGIN,
                        "sign_in" => %w[password passkey] }, reply["data"])
         assert_equal 403, call(:put, "/session/password",
                                { password: "y" * 12 }, peer: LAN)

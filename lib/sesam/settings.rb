@@ -113,8 +113,9 @@ module Sesam
             @recovery_for = Integer(set[:recovery_for])
         end
 
-        # How recent a proof must be for a grave change (fresh_for, in
-        # seconds): setting a first password, or what an application
+        # How recent a proof must be where there is no password to
+        # give (fresh_for, in seconds): setting a first password, a
+        # sensitive change (sesam_confirm!), or what an application
         # asks sesam_proof! for.
         def fresh!(set)
             @fresh_for = Integer(set[:fresh_for])

@@ -104,13 +104,13 @@ module WebSupport
                 TestApp.gate(self)
                 TestApp.routes(self)
                 TestApp.token_routes(self)
+                TestApp.proof_routes(self)
                 TestApp.hooks(self, told, profiles)
             end
         end
 
         # An application's own use of tokens: one minted for "email"
-        # carrying ?data=, spent by POST /email/confirm, and a route
-        # wanting a proof of the last minute.
+        # carrying ?data=, spent by POST /email/confirm.
         def self.token_routes(app)
             app.post("/email/ask/:name") do
                 answer({ token: sesam_token("email", params["name"],
@@ -119,7 +119,17 @@ module WebSupport
             app.post("/email/confirm") do
                 answer(sesam_spend!("email", session_body["token"]).to_h)
             end
-            app.post("/grave") { answer({ name: sesam_proof!(within: 60) }) }
+        end
+
+        # Routes asking for a proof of the last minute (POST /proof),
+        # and confirming their caller (POST /confirm, the body's
+        # current).
+        def self.proof_routes(app)
+            app.post("/proof") { answer({ name: sesam_proof!(within: 60) }) }
+            app.post("/confirm") do
+                answer({ name: sesam_confirm!(session_body,
+                                              within: 60) })
+            end
         end
 
         def self.routes(app)

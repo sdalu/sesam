@@ -4,7 +4,7 @@ require "web_support"
 
 # A token of the application's own purpose (a new mail address to
 # confirm): spent once, in its own route, and a proof of the last
-# minute asked for before a grave change.
+# minute asked for.
 class TokenTest < Minitest::Test
     include WebSupport
 
@@ -67,22 +67,22 @@ class TokenTest < Minitest::Test
         refute users.password?("alice")
     end
 
-    # A grave change wants the user's own proof, given within the
+    # A proof of the user's own, given within the
     # minute: not a marked session, not an older one, not a key.
-    def test_a_grave_change_wants_a_fresh_proof
+    def test_a_proof_must_be_fresh
         signed_in_as_alice
-        assert_equal 200, call(:post, "/grave")
+        assert_equal 200, call(:post, "/proof")
         @store.update(:users, { sessions_since: 0 }, name: "alice")
         old = session.cookie_for("alice", "/", how: "password",
                                                now: Time.now - 120)
-        assert_equal 403, grave("HTTP_COOKIE" => "sesam_session=#{old[:value]}")
+        assert_equal 403, proof("HTTP_COOKIE" => "sesam_session=#{old[:value]}")
         assert_equal "proof_required", reply["code"]
-        assert_equal 403, grave("HTTP_AUTHORIZATION" => "Bearer #{ALICE}")
+        assert_equal 403, proof("HTTP_AUTHORIZATION" => "Bearer #{ALICE}")
     end
 
     def test_a_marked_session_is_no_proof
         call(:post, "/as/alice", peer: LAN)
-        assert_equal 403, call(:post, "/grave")
+        assert_equal 403, call(:post, "/proof")
     end
 
     private
@@ -95,9 +95,9 @@ class TokenTest < Minitest::Test
 
     def confirm(token) = call(:post, "/email/confirm", { token: }, peer: LAN)
 
-    # The grave route from a fresh browser: no cookie but the one given.
-    def grave(headers)
+    # The proof route from a fresh browser: no cookie but the one given.
+    def proof(headers)
         clear_cookies
-        call(:post, "/grave", **headers)
+        call(:post, "/proof", **headers)
     end
 end
