@@ -10,6 +10,20 @@ module Sesam
     module Signed
         module_function
 
+        # The shortest secret a stamp is signed under, in bytes.
+        SHORTEST = 32
+
+        # `secret`, or ArgumentError unless it is a String of SHORTEST
+        # bytes or more: a short one is guessed offline from a single
+        # cookie.
+        def secret(secret)
+            unless secret.is_a?(String) && secret.bytesize >= SHORTEST
+                raise ArgumentError, "secret: a String of #{SHORTEST} " \
+                                     "bytes or more"
+            end
+            secret
+        end
+
         def stamp(value, expiry, key)
             payload = Base64.urlsafe_encode64("#{value} #{expiry.to_i}",
                                               padding: false)

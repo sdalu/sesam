@@ -132,8 +132,9 @@ session.held_from(env)  # => Held(name: "alice", issued: MILLISECONDS,
 session.forget("/app")  # the attributes that drop it
 ```
 
-The secret (32 bytes or more of randomness; nothing here checks it)
-must outlive the process.
+The secret (32 bytes or more of randomness: a String any shorter is
+an ArgumentError, from `Session.new` as from `Tokens.new`) must
+outlive the process.
 
 A session says how it was given (`how`, one of `Session::HOWS`): by
 its user's own proof, `password` or `passkey` (`Session::FIRST`),

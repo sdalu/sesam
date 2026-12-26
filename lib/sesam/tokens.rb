@@ -26,8 +26,9 @@ module Sesam
         # A token read back: whose, made when (milliseconds), with what.
         Token = Data.define(:name, :issued, :data)
 
+        # secret: a String of 32 bytes or more (ArgumentError else).
         def initialize(secret)
-            @secret = secret
+            @secret = Signed.secret(secret)
             freeze
         end
 

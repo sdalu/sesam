@@ -80,12 +80,13 @@ module Sesam
         # secret (Tokens).
         attr_reader :cookie, :ceremony, :tokens
 
+        # secret: a String of 32 bytes or more (ArgumentError else);
         # lifetime: in seconds; marked_for: a marked session's, at most
         # lifetime. cookie, ceremony: the cookies' names, the
         # application's own (a name changed signs everyone out).
         def initialize(secret, lifetime:, marked_for: MARKED_FOR,
                        cookie: "sesam_session", ceremony: "sesam_ceremony")
-            @secret   = secret
+            @secret   = Signed.secret(secret)
             @tokens   = Tokens.new(secret)
             @lifetime = lifetime
             @marked_for = [marked_for, lifetime].min
