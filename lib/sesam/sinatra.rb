@@ -15,6 +15,7 @@ require "sesam/sinatra/sessions"
 require "sesam/sinatra/passkeys"
 require "sesam/sinatra/invitations"
 require "sesam/sinatra/recovery"
+require "sesam/sinatra/links"
 
 module Sesam
     # The sign-in routes and the gate's helpers, as a Sinatra extension:
@@ -28,7 +29,8 @@ module Sesam
     # a Refused answers), `parsed_body`, and the hooks
     # `sesam_changed(name, store)` (in the transaction where a user changed
     # their way in), `sesam_notify(name, kind)` (after it, :password or
-    # :passkey) and `sesam_profile(name)` (a Hash merged into what
+    # :passkey; :link for a one-shot link spent) and
+    # `sesam_profile(name)` (a Hash merged into what
     # GET /session and an invitation's check answer). A method the
     # application already has is never replaced, whichever comes first.
     module Sinatra
@@ -39,14 +41,14 @@ module Sesam
                 %w[POST /session/password], %w[POST /session/invite/check],
                 %w[POST /session/invite], %w[POST /session/invite/challenge],
                 %w[POST /session/invite/passkey], %w[POST /session/recover],
-                %w[DELETE /session]].freeze
+                %w[POST /session/link], %w[DELETE /session]].freeze
 
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
             app.helpers(missing(app, Replies), missing(app, Hooks))
             app.helpers Gate, Refusing
             app.error(Refused) { refusal(env["sinatra.error"]) }
-            [Sessions, Passkeys, Invitations, Recovery].each do |part|
+            [Sessions, Passkeys, Invitations, Recovery, Links].each do |part|
                 app.register part
             end
         end

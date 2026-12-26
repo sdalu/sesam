@@ -37,6 +37,7 @@ module Sesam
         ceremony_expired: "the ceremony expired: start again",
         invitation_closed: "this invitation is not open: used, lapsed " \
                            "or replaced by a newer one",
+        link_closed: "this link is not open: used, lapsed or withdrawn",
 
         # A body, and what it lacks.
         body_not_said_json: "body: Content-Type application/json",

@@ -43,6 +43,19 @@ rollback never takes a marked session for a proved one; a cookie made
 without it is the same bytes as before. A marked session is short (an
 hour unless told), since it cannot be ended alone.
 
+A one-shot link is a token signed, not stored, as a ceremony's
+challenge is: no table, no migration, no meeting with invitations,
+whose newest withdraws the others and whose spending sets a way in.
+It is signed under a key derived from the secret, so that a token
+never passes for a session cookie nor a cookie for a token. It is
+spent once (Spent, in memory: a restart within its minutes reopens
+it, hence minutes), and counts as given at its moment, so ending the
+user's sessions withdraws it. Only the application's code makes one:
+sesam has no notion of who may, and recovery never does, since a
+link mailed on request would make the mailbox a silent credential,
+where an invitation spent is loud (a password replaced, sessions
+ended, the application told).
+
 Its anatomy, for a made-up `alice` and made-up numbers:
 
 ```text

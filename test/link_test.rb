@@ -1,0 +1,61 @@
+# frozen_string_literal: true
+
+require "web_support"
+
+# A one-shot link the application makes for a user: spent once, for a
+# session marked so, which changes no way in.
+class LinkTest < Minitest::Test
+    include WebSupport
+
+    def test_a_link_signs_its_user_in_once
+        token = minted("alice")
+        assert_equal 200, spend(token)
+        assert_equal [:notify, "alice", :link], @told.last
+        call(:get, "/session")
+        assert_equal ["alice", "link", "lan:#{LAN}"],
+                     reply["data"].values_at("name", "how", "by")
+        assert_equal 404, spend(token)
+        assert_equal "link_closed", reply["code"]
+    end
+
+    # A link's session is marked: it sets no password.
+    def test_a_link_s_session_changes_no_way_in
+        spend(minted("alice"))
+        assert_equal 403, call(:put, "/session/password",
+                               { password: "z" * 12 })
+        assert_equal "proof_required", reply["code"]
+    end
+
+    # Lapsed, withdrawn by the user's sessions ended, or no link at all.
+    def test_a_link_no_longer_open_is_refused
+        old = session.link_for("alice", by: "root", now: Time.now - 901)
+        assert_equal 404, spend(old)
+        ended = minted("alice")
+        users.end_sessions!("alice", now: Time.now + 1)
+        assert_equal 404, spend(ended)
+        assert_equal 404, spend("garbage")
+    end
+
+    # A link is signed under a key of its own: no session cookie spends
+    # as one, and no link admits as a session.
+    def test_a_link_and_a_session_never_pass_for_each_other
+        cookie = session.cookie_for("alice", "/", how: "password")[:value]
+        assert_equal 404, spend(cookie)
+        token = minted("alice")
+        assert_equal 401, call(:get, "/secret",
+                               "HTTP_COOKIE" => "sesam_session=#{token}")
+    end
+
+    def test_a_link_names_a_user
+        assert_raises(Sesam::Users::Error) { minted("nobody") }
+    end
+
+    private
+
+    def minted(name)
+        call(:post, "/link/#{name}", peer: LAN)
+        reply.dig("data", "token")
+    end
+
+    def spend(token) = call(:post, "/session/link", { token: })
+end

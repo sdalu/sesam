@@ -93,7 +93,8 @@ module WebSupport
 
     # The application: sesam's routes, routes behind the gate (GET
     # /secret, answering who; POST /as/NAME, its caller signing in as
-    # NAME, as an administrator's route would), and the hooks.
+    # NAME, and POST /link/NAME, a one-shot link for NAME, as an
+    # administrator's routes would), and the hooks.
     module TestApp
         def self.build(sesam, told, profiles)
             Class.new(Sinatra::Base) do
@@ -111,6 +112,9 @@ module WebSupport
             app.post("/as/:name") do
                 signed_in!(params["name"], how: "as", by: who)
                 answer({ name: params["name"] })
+            end
+            app.post("/link/:name") do
+                answer({ token: sesam_link(params["name"]) })
             end
         end
 

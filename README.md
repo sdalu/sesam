@@ -469,6 +469,26 @@ The page reads `how` and `by` from `GET /session` to say so. The
 administrator's own session is replaced in that browser: they sign in
 again after, or act from a private window.
 
+A one-shot link signs its user in once, for a guest who should not
+have to invent a password, or a device the administrator hands over:
+the application's own code makes it (`sesam_link(name, by: who)`, a
+token, `Users::Error` for no such user), never a route of sesam's and
+never recovery, and carries it after the `#` of a link to its page,
+which posts it to `POST /session/link`. Spent, it gives a session
+marked `link`, by whom, and tells the application
+(`sesam_notify(name, :link)`). It lasts 15 minutes
+(`Session::LINK_FOR`), is spent once, and is withdrawn when the user's
+sessions are ended. What is spent is remembered in memory, so a
+restart within those minutes would open a spent link again.
+
+```ruby
+post("/admin/link/:name") do
+    halt 403 unless admin?(who)       # the application's rule
+    token = sesam_link(params["name"])
+    answer({ link: "https://app.example.org/welcome##{token}" })
+end
+```
+
 - `GET /session`: who is calling: name, via, how and by (as
   `sesam_caller` says), the profile, password set,
   the passkeys' origin, the ways in
@@ -490,6 +510,8 @@ again after, or act from a private window.
 - `POST /session/recover` (open): a link asked for by `who`, a login or
   what the application knows a user by; 202 whatever it names; 404 where
   `recovery` is off
+- `POST /session/link` (open): spends a one-shot link (`token`) for a
+  marked session; 404, `link_closed`, for one used, lapsed or withdrawn
 
 An invitation's life:
 
@@ -583,8 +605,8 @@ registering sesam; sesam's own fills only what is missing:
 - `sesam_changed(name, store)`: in the store's transaction where a
   user's way in changed; on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing.
-- `sesam_notify(name, kind)`: after it, `:password` or `:passkey`; by
-  default nothing.
+- `sesam_notify(name, kind)`: after it, `:password` or `:passkey`, and
+  `:link` for a one-shot link spent; by default nothing.
 - `sesam_profile(name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
   `how`, `password`…) raises `Sesam::Error` rather than replace it.
