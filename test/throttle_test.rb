@@ -15,6 +15,23 @@ class ThrottleTest < Minitest::Test
         refute throttle.blocked?("k", 5, now: NOW + 901)
     end
 
+    # How long until a key is free: until enough of its failures lapse
+    # to fall under the limit; none when it is under already.
+    def test_the_time_left_is_said
+        throttle = seven_failures
+        assert_equal 821, throttle.retry_in("k", 5, now: NOW + 100)
+        assert_nil throttle.retry_in("k", 8, now: NOW + 100)
+    end
+
+    # A failure counts until strictly past the window: at its very end
+    # the key is still blocked, and the time said is never 0.
+    def test_the_time_left_ends_past_the_window
+        throttle = seven_failures
+        assert_equal 1, throttle.retry_in("k", 5, now: NOW + 920)
+        assert throttle.blocked?("k", 5, now: NOW + 920)
+        assert_nil throttle.retry_in("k", 5, now: NOW + 920.001)
+    end
+
     def test_a_key_cleared_starts_again
         throttle = Throttle.new(window: 900)
         5.times { throttle.failed!("k", now: NOW) }
@@ -50,6 +67,13 @@ class ThrottleTest < Minitest::Test
         throttle = Sweeps.new(window: 900)
         (2 * Throttle::SWEEP).times { throttle.failed!("live:#{it}", now: NOW) }
         assert_equal 1, throttle.sweeps
+    end
+
+    # Failures of "k" every 10 seconds from NOW to NOW + 60.
+    def seven_failures
+        throttle = Throttle.new(window: 900)
+        7.times { throttle.failed!("k", now: NOW + (10 * it)) }
+        throttle
     end
 
     # A Throttle telling how often it swept.

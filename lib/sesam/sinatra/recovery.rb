@@ -45,7 +45,8 @@ module Sesam
                 # Each ask counted by address: past BY_PEER, 429.
                 def asked!
                     peer = "recover:#{sign_in_peer}"
-                    too_many! if sesam.throttle.blocked?(peer, BY_PEER)
+                    wait = sesam.throttle.retry_in(peer, BY_PEER)
+                    too_many!(wait) if wait
                     sesam.throttle.failed!(peer)
                 end
 

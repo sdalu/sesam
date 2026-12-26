@@ -14,17 +14,18 @@ module Sesam
             BY_TRY = 5
             BY_PEER = 20
 
+            # 429 while the name from here, or anything from here, is
+            # past its limit: the longer wait of the two.
             def sign_in_throttled!(name)
                 throttle = sesam.throttle
-                tried = throttle.blocked?(try_key(name), BY_TRY)
-                from = throttle.blocked?(peer_key, BY_PEER)
-                too_many! if tried || from
+                waits = [throttle.retry_in(try_key(name), BY_TRY),
+                         throttle.retry_in(peer_key, BY_PEER)].compact
+                too_many!(waits.max) unless waits.empty?
             end
 
-            # 429, and when to try again: within the throttle's window,
-            # the longest a failure is counted.
-            def too_many!
-                seconds = sesam.throttle.window
+            # 429, and when to try again: the seconds until the caller
+            # may (Throttle#retry_in), the throttle's window at the most.
+            def too_many!(seconds)
                 headers("Retry-After" => seconds.to_s)
                 sesam_refuse(429, :too_many_tries, seconds:)
             end

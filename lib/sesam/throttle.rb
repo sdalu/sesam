@@ -32,6 +32,19 @@ module Sesam
             @lock.synchronize { recent(key, now).size >= limit }
         end
 
+        # The seconds until `key` falls under `limit`, as a whole number
+        # after which it is free (the time left, its fraction dropped,
+        # and one more: a failure counts until strictly past the
+        # window); nil when it is not blocked. Refused tries are not
+        # failures, so waiting that long is enough for one more try.
+        def retry_in(key, limit, now: Time.now)
+            @lock.synchronize do
+                kept = recent(key, now)
+                next if kept.size < limit
+                (kept[kept.size - limit] + @window - now).floor + 1
+            end
+        end
+
         def failed!(key, now: Time.now)
             @lock.synchronize do
                 sweep(now) if @hits.size >= @sweep

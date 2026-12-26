@@ -62,6 +62,29 @@ class ThrottleCountingTest < Minitest::Test
         assert_equal 200, sign_in(PASSWORD)
     end
 
+    # A 429 says the time left, which shrinks as the failures lapse, in
+    # the body and in Retry-After alike.
+    def test_too_many_tries_says_the_time_left
+        clock = Later.new(window: 900)
+        @given = { throttle: clock }
+        users.password!("alice", PASSWORD)
+        5.times { sign_in("wrong password!!") }
+        clock.later = 600
+        assert_equal 429, sign_in(PASSWORD)
+        seconds = reply.dig("values", "seconds")
+        assert_includes 300..301, seconds
+        assert_equal seconds.to_s, last_response.headers["Retry-After"]
+    end
+
+    # A Throttle asked `later` seconds after the failures it counted.
+    class Later < Sesam::Throttle
+        attr_writer :later
+
+        def retry_in(key, limit, now: Time.now)
+            super(key, limit, now: now + @later.to_i)
+        end
+    end
+
     private
 
     def enrol(client)

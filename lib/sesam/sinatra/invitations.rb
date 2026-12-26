@@ -131,9 +131,8 @@ module Sesam
                 end
 
                 def lookup_throttled!
-                    return unless sesam.throttle.blocked?(lookup_key,
-                                                          BY_LOOKUP)
-                    too_many!
+                    wait = sesam.throttle.retry_in(lookup_key, BY_LOOKUP)
+                    too_many!(wait) if wait
                 end
 
                 def lookup_key = "invite:#{sign_in_peer}"
