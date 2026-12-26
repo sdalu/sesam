@@ -40,14 +40,15 @@ class JsonStoreTest < Minitest::Test
         assert_equal "a", @store.first(:users, note: nil)[:name]
     end
 
-    # An id is the store's, up and never back, even past a delete.
+    # An id is the store's, up and never back, even past a delete. Each
+    # row a user of its own, an invitation being one per user.
     def test_ids_increase_and_are_not_reused
         %i[user_keys invites].each do |table|
-            ids = Array.new(3) { @store.insert(table, { user: "a" }) }
+            ids = Array.new(3) { @store.insert(table, { user: "a#{it}" }) }
             assert_equal ids.sort, ids
             assert_equal 3, ids.uniq.size
             @store.delete(table, id: ids.last)
-            assert_operator @store.insert(table, { user: "a" }), :>, ids.last
+            assert_operator @store.insert(table, { user: "a3" }), :>, ids.last
         end
     end
 

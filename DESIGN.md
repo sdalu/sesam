@@ -203,10 +203,18 @@ Sequel's do, and a rollback undoes the whole: a change is kept whole
 or not at all, and savepoints would let half of one stand. A block
 left early (return, break, throw) keeps its writes on both, as
 Sequel's does: one rule for both stores, the refusals raising. A store
-holds no keys and does not cascade: Users and Passkeys check that a
-name is free, or that a user exists, in the transaction that writes,
-where one process at a time runs, and Users removes what was a
-user's itself, the same on either.
+does not cascade: Users and Passkeys check that a user exists in the
+transaction that writes, and Users removes what was a user's itself,
+the same on either.
+
+What two writers may race for is a key of the store's (Store::KEYS),
+held by JsonStore under its lock and by SequelStore's unique indexes,
+not a check read before a write: a check passes for both writers
+wherever a transaction does not lock what it reads. `insert` raises
+`Sesam::Conflict` on a taken key; `claim` answers false instead, as
+`INSERT ... ON CONFLICT DO NOTHING`, since a unique violation rescued
+inside a PostgreSQL transaction leaves the transaction aborted. A row
+with a nil among a key's values holds none, as in SQL.
 
 JsonStore is one document rewritten whole, not a log appended to: at a
 household's size the rewrite costs nothing, while a log needs

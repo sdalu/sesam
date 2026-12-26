@@ -4,6 +4,7 @@ require "monitor"
 
 require "sesam/store"
 require "sesam/json_store/disk"
+require "sesam/json_store/keys"
 
 module Sesam
     # sesam's six tables as one JSON document at a path (a store:
@@ -39,25 +40,45 @@ module Sesam
 
         def insert(table, row)
             transaction do
-                id = next_id(table) if IDS.include?(table)
                 stored = row.transform_keys(&:to_sym)
+                Keys.check!(table, rows(table) + [stored])
+                id = next_id(table) if IDS.include?(table)
                 rows(table) << (id ? stored.merge(id:) : stored)
                 id
+            end
+        end
+
+        # Checked under the lock, so of two claiming a key one wins.
+        def claim(table, row)
+            transaction do
+                insert(table, row)
+                true
+            rescue Conflict
+                false
             end
         end
 
         def update(table, changes, **equal)
             transaction do
                 changes = changes.transform_keys(&:to_sym)
-                match(table, equal).each { it.merge!(changes) }.size
+                hit = match(table, equal)
+                Keys.check!(table, rows(table).map do |row|
+                    hit.any? { it.equal?(row) } ? row.merge(changes) : row
+                end)
+                hit.each { it.merge!(changes) }.size
             end
         end
 
         def delete(table, **equal)
+            transaction { remove(table, match(table, equal)) }
+        end
+
+        # A row whose `column` is nil is not below any bound, as in SQL.
+        def delete_before(table, column, bound)
             transaction do
-                gone = match(table, equal)
-                rows(table).reject! { |row| gone.any? { it.equal?(row) } }
-                gone.size
+                remove(table, rows(table).select do |row|
+                    !row[column].nil? && row[column] < bound
+                end)
             end
         end
 
@@ -115,6 +136,11 @@ module Sesam
                 raise Error, "no such table: #{table.inspect}"
             end
             @doc.fetch(table)
+        end
+
+        def remove(table, gone)
+            rows(table).reject! { |row| gone.any? { it.equal?(row) } }
+            gone.size
         end
 
         def match(table, equal)

@@ -40,12 +40,30 @@ module Sesam
         def count(table, **equal) = rows(table, equal).count
 
         def insert(table, row)
-            id = rows(table, {}).insert(row)
+            id = keyed(table) { rows(table, {}).insert(row) }
             NUMBERED.include?(table) ? id : nil
         end
 
-        def update(table, changes, **equal) = rows(table, equal).update(changes)
+        # INSERT ... ON CONFLICT DO NOTHING (INSERT IGNORE on MySQL), so
+        # that nothing is raised: a unique violation rescued would leave
+        # a PostgreSQL transaction aborted. A NOT NULL violation still
+        # raises on SQLite and PostgreSQL, where INSERT OR IGNORE would
+        # have skipped the row.
+        def claim(table, row)
+            set = rows(table, {})
+            set = mysql? ? set.insert_ignore : set.insert_conflict({})
+            @db.execute_dui(set.insert_sql(row)) == 1
+        end
+
+        def update(table, changes, **equal)
+            keyed(table) { rows(table, equal).update(changes) }
+        end
+
         def delete(table, **equal) = rows(table, equal).delete
+
+        def delete_before(table, column, bound)
+            rows(table, {}).where(::Sequel[column] < bound).delete
+        end
 
         # A rollback! anywhere inside, in a joined transaction too, undoes
         # the outermost one, which answers nil: Sequel's Rollback, raised
@@ -67,6 +85,15 @@ module Sesam
         end
 
         private
+
+        def mysql? = @db.database_type == :mysql
+
+        # A unique index refusing the write, as the store's Conflict.
+        def keyed(table)
+            yield
+        rescue ::Sequel::UniqueConstraintViolation
+            raise Conflict, "#{table}: a key is taken"
+        end
 
         def rows(table, equal)
             raise Error, "no table #{table.inspect} in a store" unless

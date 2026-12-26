@@ -13,9 +13,17 @@ module Sesam
     #   of `order`, a nil first
     # - first(table, **equal), count(table, **equal)
     # - insert(table, row): the id the store gives a row of user_keys or
-    #   invites (never given twice), nil for the other tables
+    #   invites (never given twice), nil for the other tables; Conflict
+    #   where a key of the table (Store::KEYS) is taken
+    # - claim(table, row): true where the row is inserted, false where a
+    #   key of the table is taken, the row holding it left as it is;
+    #   atomic, so of two claiming one key one wins, and nothing raised,
+    #   so that a transaction around it goes on
     # - update(table, changes, **equal), delete(table, **equal): the
-    #   rows changed or removed
+    #   rows changed or removed; an update matching a count is a
+    #   compare-and-set
+    # - delete_before(table, column, bound): the rows whose `column` is
+    #   below `bound` removed; how many
     # - transaction { }: the block's value, its changes kept together or
     #   not at all (kept when the block is left early, by return, break
     #   or throw; none on an exception); one opened inside another joins
@@ -24,11 +32,25 @@ module Sesam
     #   nil; an Error outside one
     # - in_transaction?
     #
-    # A table not among the six is an Error. A store holds no keys and
-    # does not cascade: Users and Passkeys check a name free or a user
-    # there in the transaction that writes, and Users#remove takes what
-    # was a user's itself.
-    #
+    # A table not among the six is an Error. A store does not cascade:
+    # Users and Passkeys check a user there in the transaction that
+    # writes, and Users#remove takes what was a user's itself.
+    module Store
+        # The keys each table holds, enforced by each store (JsonStore
+        # under its lock, SequelStore by unique indexes): no two rows
+        # share the values of one, a row with a nil among them holding
+        # none, as SQL's unique indexes do.
+        KEYS = {
+            users: [%i[name_key]],
+            user_keys: [%i[digest]],
+            user_addresses: [%i[address]],
+            invites: [%i[digest], %i[user]],
+            passkeys: [%i[id]],
+            totps: [%i[user]],
+            spent: [%i[digest]]
+        }.transform_values { |keys| keys.map(&:freeze).freeze }.freeze
+    end
+
     # Raised by rollback!. Not an Error, as nothing failed.
     class Rollback < StandardError; end
 end

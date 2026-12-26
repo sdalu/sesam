@@ -273,10 +273,15 @@ Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey
 
 Users and Passkeys take a store, never a database given bare (an
 `Error` naming `SequelStore`). Both stores answer `all`, `first`,
-`count`, `insert`, `update`, `delete`, `transaction`, `rollback!` and
-`in_transaction?` alike (lib/sesam/store.rb): a transaction opened
-inside another joins it, and a `rollback!` anywhere in it undoes the
-whole, which answers nil. A user removed takes their keys,
+`count`, `insert`, `claim`, `update`, `delete`, `delete_before`,
+`transaction`, `rollback!` and `in_transaction?` alike
+(lib/sesam/store.rb): a transaction opened inside another joins it,
+and a `rollback!` anywhere in it undoes the whole, which answers nil.
+Each holds the keys of `Sesam::Store::KEYS` (a user's key digest, an
+address, a passkey's id, one invitation per user...): `insert` on a
+taken one raises `Sesam::Conflict`, `claim` answers false and writes
+nothing. A store of the application's own answers these calls too.
+A user removed takes their keys,
 invitations, addresses and passkeys along in Users itself, as a file
 has no foreign keys.
 

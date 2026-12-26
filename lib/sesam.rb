@@ -25,9 +25,13 @@ module Sesam
     # updated, the data never read as if older.
     class TooNew < Error; end
 
+    # A row whose key (Store::KEYS) another row holds: of two writers,
+    # the one raising wrote nothing.
+    class Conflict < Error; end
+
     # What every store answers to.
-    STORE = %i[all first count insert update delete transaction
-               rollback! in_transaction?].freeze
+    STORE = %i[all first count insert claim update delete delete_before
+               transaction rollback! in_transaction?].freeze
 
     # `given` as a store; Error for anything else, a database given
     # bare among them: wrapped, it is a store, never silently.
