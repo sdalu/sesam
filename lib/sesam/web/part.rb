@@ -2,6 +2,10 @@
 
 module Sesam
     module Web
+        # A route of a Part's (its ROUTES): the verb and path, and the
+        # method of the Part that answers it.
+        Route = Data.define(:verb, :path, :action)
+
         # What a route set and the request's collaborators (Limits,
         # Ceremony, Confirm) are made of: a plain object taking the
         # request's Request, never a helper of the application's, so

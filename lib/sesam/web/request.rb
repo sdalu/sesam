@@ -96,13 +96,6 @@ module Sesam
                                              issued: Stamp.ms(now))
             end
 
-            # Who the caller is and how they came, as GET /session says
-            # it.
-            def came
-                { name: who, via: @caller.verdict.to_s, how: @caller.how,
-                  by: @caller.by }
-            end
-
             # Whether the caller came by a credential (a key, a session).
             def credential? = @caller&.verdict == :credential
 
@@ -153,6 +146,10 @@ module Sesam
                 reach(:refuse, status, Message.new(code:, values:), field)
             end
 
+            # A route of sesam's answered: `action` of the request's `set`
+            # (a Part's ROUTES, Web.draw).
+            def run(set, action) = part(set).public_send(action)
+
             # The request's collaborator of `kind` (a Part: Limits,
             # Ceremony, Confirm, a route set), made once.
             def part(kind) = (@parts ||= {})[kind] ||= kind.new(self)
@@ -184,8 +181,10 @@ module Sesam
 
             private
 
-            # A method of the application's (a helper, public or not).
-            def reach(name, ...) = @app.__send__(name, ...)
+            # A method of the application's (a helper, public or not),
+            # called as a Method: __send__ hands a splatted argument whole
+            # to a method defined from a block naming `it` (Ruby 3.4).
+            def reach(name, ...) = @app.method(name).call(...)
 
             def http = @app.request
 

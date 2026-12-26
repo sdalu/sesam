@@ -15,7 +15,7 @@ require "sesam/web/part"
 require "sesam/web/limits"
 require "sesam/web/ceremony"
 require "sesam/web/confirm"
-require "sesam/web/sessions"
+require "sesam/web/session_routes"
 require "sesam/web/passkeys"
 require "sesam/web/passkey_proofs"
 require "sesam/web/second"
@@ -62,9 +62,20 @@ module Sesam
             clashes!(app)
             app.helpers Api
             app.error(Refused) { refusal(env["sinatra.error"]) }
-            [Sessions, Passkeys, PasskeyProofs, Second, TimeCodes, MailedCodes,
+            draw(app, SessionRoutes)
+            [Passkeys, PasskeyProofs, Second, TimeCodes, MailedCodes,
              Invitations, Recovery, Tokens].each do |part|
                 app.register part
+            end
+        end
+
+        # The routes of `set` (a Part's ROUTES) on `app`, each answered
+        # by the request's `set` (Request#run).
+        def self.draw(app, set)
+            set::ROUTES.each do |route|
+                app.public_send(route.verb, route.path) do
+                    Request.of(self).run(set, route.action)
+                end
             end
         end
 

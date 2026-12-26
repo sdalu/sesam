@@ -27,20 +27,18 @@ module Sesam
                 def invitation_read # rubocop:disable Metrics/AbcSize
                     invite = invited!
                     password = sesam.with_users { it.password?(invite.user) }
-                    answer(profiled(invite.user,
-                                    { name: invite.user,
-                                      expires_at:
-                                          invite.expires_at.xmlschema(3),
-                                      password:,
-                                      origin: sesam.passkey&.origin,
-                                      sign_in: sesam.accept.sign_in }))
+                    said = { name: invite.user,
+                             expires_at: invite.expires_at.xmlschema(3),
+                             password:, origin: sesam.passkey&.origin,
+                             sign_in: sesam.accept.sign_in }
+                    answer(part(SessionRoutes).profiled(invite.user, said))
                 end
 
                 # Spends the invitation on a password (refused, it stays
                 # open); signs no one in.
                 def invitation_accept
-                    passwords!
-                    password = new_password
+                    part(SessionRoutes).passwords!
+                    password = part(SessionRoutes).new_password
                     name = accepted do |store, user|
                         sesam.users_in(store).password!(user, password)
                     end
@@ -146,8 +144,8 @@ module Sesam
                     if sesam.reset_keys == "drop"
                         store.delete(:user_keys, user:)
                     end
-                    reset!(store, users, user,
-                           sessions: mode != "drop_keep_sessions", &)
+                    sessions = mode != "drop_keep_sessions"
+                    part(SessionRoutes).reset!(store, users, user, sessions:, &)
                 end
 
                 def closed!
@@ -160,6 +158,8 @@ module Sesam
                 def lookup_counted(&)
                     limits.sesam_counted({ lookup_key => BY_LOOKUP }, &)
                 end
+
+                def token = sesam_request.body["token"].to_s
 
                 def lookup_key = "invite:#{limits.sign_in_peer}"
             end

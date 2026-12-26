@@ -156,11 +156,11 @@ module Sesam
                 end
 
                 # The block's change to `name`'s enrolment, told the
-                # application in its transaction (Sessions'
+                # application in its transaction (SessionRoutes#
                 # sesam_changed_in: 409 where it rolled it back).
                 def sesam_totp_written(name)
                     sesam.store do |store|
-                        sesam_changed_in(store, name) do
+                        part(SessionRoutes).sesam_changed_in(store, name) do
                             yield sesam.totps_in(store)
                         end
                     end

@@ -11,7 +11,7 @@ module Sesam
     # (%{name}), not as Ruby's format would type them (%<name>s).
     # rubocop:disable-next Style/FormatStringToken
     MESSAGES = {
-        # Who may call (Web::Request, Sessions).
+        # Who may call (Web::Request, SessionRoutes).
         sign_in_required: "sign in, or send a key from this network: " \
                           "Authorization: Bearer KEY",
         user_required: "this needs a user signed in: open your " \

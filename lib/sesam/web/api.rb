@@ -73,6 +73,8 @@ module Sesam
             def ceremony = sesam_request.part(Ceremony)
 
             def confirm = sesam_request.part(Confirm)
+
+            def part(kind) = sesam_request.part(kind)
         end
     end
 end
