@@ -100,7 +100,9 @@ module Sesam
                 # reset_keys does: their
                 # other sessions end (but drop_keep_sessions), and the
                 # application is told. The user; a refusal of the block's
-                # (a password too short), a 422. Their failed sign-ins are
+                # (a password too short), a 422; a reset the application
+                # rolls back (store.rollback! in sesam_changed), a 409,
+                # the invitation still open. Their failed sign-ins are
                 # forgotten once the spend is kept, not inside it: a
                 # transaction rolled back leaves the throttle as it was.
                 def redeemed(&)
@@ -113,14 +115,20 @@ module Sesam
                 end
 
                 # The invitation spent, in one transaction; its user, nil
-                # for none open.
+                # for none open. One the transaction kept nothing of,
+                # though its user was found, the application rolled back:
+                # 409, nothing told and nothing forgotten.
                 def spent
-                    sesam.store do |store|
+                    found = nil
+                    name = sesam.store do |store|
                         users = sesam.users_in(store)
                         users.redeem(token) do |user|
+                            found = user
                             spend(store, users, user) { yield store, user }
                         end
                     end
+                    sesam_refuse(409, :change_refused) if found && name.nil?
+                    name
                 end
 
                 def spend(store, users, user, &)

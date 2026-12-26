@@ -781,7 +781,8 @@ registering sesam; sesam's own fills only what is missing:
   user's way in changed; on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing. A `store.rollback!` there
   refuses the change (409 `change_refused`): nothing kept, no session
-  given, no `sesam_notify`.
+  given, no `sesam_notify`, and an invitation it was spent on still
+  open.
 - `sesam_notify(name, kind)`: after it, `:password` or `:passkey`
   set, `:passkey_removed`, `:totp` and `:totp_removed`, and `:link`
   for a one-shot link spent; by default nothing.
