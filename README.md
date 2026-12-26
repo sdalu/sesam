@@ -278,7 +278,10 @@ on delete, migrated after sesam's. A passkey's `public_key` is text
 where a String would be `varchar(255)` (MySQL), an RSA key being
 longer; SQLite's table is left as it is. A passkey's `label` may be
 null, and the labels sesam once wrote as `unnamed` become null when
-migrated. Every moment (`created_at`,
+migrated. A passkey's `sign_count` is a 64-bit integer, WebAuthn's
+counter being unsigned 32-bit, and `user_keys`, `invites` and
+`passkeys` are indexed on `user` (one index of the application's
+there already is kept, and no second made). Every moment (`created_at`,
 `sessions_since`, an invitation's `expires_at` and `used_at`) is an
 integer, milliseconds since the epoch, read the same whatever Sequel
 timezone a process sets; sesam's objects give it back as a `Time`,

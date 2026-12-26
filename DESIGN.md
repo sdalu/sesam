@@ -144,7 +144,14 @@ for a database that held them before sesam. A database past what this
 sesam knows is refused, not migrated down. A later migration changes
 only what a database needs: a passkey's public key made text where a
 String has a length (MySQL), SQLite left as it is, since copying a
-table anew to change a length it ignores is a risk for nothing.
+table anew to change a length it ignores is a risk for nothing; a
+passkey's counter made 64-bit, since WebAuthn's is unsigned 32-bit
+and a signed 32-bit column refuses half of it; an index on `user`
+where a table has none, since every read and delete of a user's rows
+goes by it. The migration that made moments integers adds only the
+columns it lacks: on a database whose DDL no transaction undoes
+(MySQL), a run stopped once it added them keeps them, and the next
+run completes it.
 
 Every moment sesam keeps is an integer, milliseconds since the epoch,
 never a time column. A time column reads through the Sequel timezone

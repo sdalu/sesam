@@ -8,7 +8,10 @@
 # application migrating its own database does; run otherwise, every
 # moment shifts by the offset between the two, and nothing here can
 # tell. Each column replaced in place: added, filled, the old dropped
-# (SQLite 3.35 or later), the new renamed, NOT NULL set back.
+# (SQLite 3.35 or later), the new renamed, NOT NULL set back. A new
+# column there already is not added again: a run stopped after adding
+# it, on a database whose DDL no transaction undoes (MySQL), completes
+# on the next.
 Sequel.migration do
     up do
         # Each table's key, its moments, and those that may be missing.
@@ -21,8 +24,9 @@ Sequel.migration do
         }
         tables.each do |table, (key, columns, optional)|
             fresh = columns.to_h { [it, :"#{it}_ms"] }
+            missing = fresh.values - self[table].columns!
             alter_table(table) do
-                fresh.each_value { add_column it, :Bignum }
+                missing.each { add_column it, :Bignum }
             end
             self[table].select(key, *columns).each do |row|
                 self[table].where(key => row[key]).update(
