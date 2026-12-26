@@ -25,8 +25,9 @@ class TotpConfirmTest < Minitest::Test
         secret = enrolled
         call(:get, "/session")
         assert_equal %w[password totp], reply.dig("data", "confirm")
-        assert_equal 200, call(:post, "/confirm", { totp: code(secret, 1) })
-        assert_equal 403, call(:post, "/confirm", { totp: code(secret, 1) })
+        taken = { totp: code(secret, 1) }
+        assert_equal 200, call(:post, "/confirm", taken)
+        assert_equal 403, call(:post, "/confirm", taken)
         assert_equal "second_refused", reply["code"]
     end
 
@@ -50,8 +51,8 @@ class TotpConfirmTest < Minitest::Test
     def test_a_second_app_refused_spends_no_proof
         secret = enrolled
         assert_equal 409, call(:post, "/totp/secret",
-                               { totp: code(secret, 1) })
-        assert_equal 200, call(:post, "/confirm", { totp: code(secret, 1) })
+                               kept = { totp: code(secret, 1) })
+        assert_equal 200, call(:post, "/confirm", kept)
     end
 
     private

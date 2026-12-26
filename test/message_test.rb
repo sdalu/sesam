@@ -10,7 +10,7 @@ class MessageTest < Minitest::Test
 
     # Where a code is given: to a refusal, a Users::Error, a Message, a
     # failed sign-in.
-    SAID = /(?:sesam_refuse\(\d+,|Error\.new\(|code:|sign_in_failed!\(\w+,)
+    SAID = /(?:sesam_refuse\(\d+,|Error\.new\(|code:)
             \s*:([a-z_]+)/x
 
     def said

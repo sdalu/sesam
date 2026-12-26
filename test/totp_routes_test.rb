@@ -48,10 +48,11 @@ class TotpRoutesTest < Minitest::Test
         clear_cookies
         pending = first_proof
         assert_equal %w[totp], reply.dig("data", "second")
-        assert_equal 200, second(pending, code(secret, 1))
+        taken = code(secret, 1)
+        assert_equal 200, second(pending, taken)
         assert_equal "password+totp", how
         clear_cookies
-        assert_equal 403, second(first_proof, code(secret, 1))
+        assert_equal 403, second(first_proof, taken)
     end
 
     def test_an_app_is_removed_confirmed
