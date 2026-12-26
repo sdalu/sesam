@@ -34,21 +34,28 @@ module Sesam
             # spent, so that the same cookie sent again finds none. A
             # name has no colon (Users::NAME), nor a purpose.
             def recalled!(purpose, name = "")
+                recalled_as!([purpose], name).last
+            end
+
+            # The ceremony kept for one of `purposes` and for `name`, spent as
+            # #recalled! says: its purpose and its challenge.
+            def recalled_as!(purposes, name)
                 session = sesam.session
                 kept = session.challenge_from(request.env)
                 response.set_cookie(session.ceremony,
                                     session.forget(sesam.mount))
-                challenge = kept_for(kept, purpose, name)
-                return challenge if challenge &&
-                                    sesam.ceremonies.spend!(challenge)
+                kind, challenge = kept_for(kept, purposes, name)
+                return [kind, challenge] if challenge &&
+                                            sesam.ceremonies.spend!(challenge)
                 sesam_refuse(422, :ceremony_expired)
             end
 
-            # The challenge `kept` holds, where it was kept for
-            # `purpose` and `name`; nil else.
-            def kept_for(kept, purpose, name)
+            # The purpose and challenge `kept` holds, where it was kept
+            # for one of `purposes` and for `name`; nil else.
+            def kept_for(kept, purposes, name)
                 kind, whose, challenge = kept.to_s.split(":", 3)
-                challenge if [kind, whose] == [purpose, name.to_s]
+                return unless purposes.include?(kind) && whose == name.to_s
+                [kind, challenge]
             end
         end
     end

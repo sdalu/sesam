@@ -78,13 +78,14 @@ module Sesam
         end
 
         # The options for navigator.credentials.create; keys: the
-        # store's Passkeys.
-        def registration_for(name, keys)
+        # store's Passkeys. `discoverable`: stored by the authenticator,
+        # so it can be offered later without being told whom we look for
+        # (a passkey); false for a security key kept as a second factor,
+        # offered by its id, which most keys cannot store.
+        def registration_for(name, keys, discoverable: true)
             @party.options_for_registration(
                 user: { id: handle_for(name), name:, display_name: name },
-                # Stored by the authenticator, so it can be offered
-                # later without being told whom we look for.
-                authenticator_selection: { resident_key: "required",
+                authenticator_selection: { resident_key: resident(discoverable),
                                            user_verification:
                                                "preferred" },
                 # Asked for, or Firefox on Android never passes the
@@ -97,34 +98,41 @@ module Sesam
         end
 
         # The id registered; WebAuthn::Error when it does not verify,
-        # an answer the gem cannot even read included.
-        def register!(name, credential, challenge, keys, label:)
+        # an answer the gem cannot even read included. kept: `label`
+        # (Passkey.label), `discoverable` (true unless said).
+        def register!(name, credential, challenge, keys, **kept)
             verified = @party.verify_registration(
                 credential, challenge, user_verification: false
             )
             keys.add(name, id: verified.id,
                            public_key: verified.public_key,
                            sign_count: verified.sign_count,
-                           label: Passkey.label(label))
+                           **kept, label: Passkey.label(kept[:label]))
             verified.id
         rescue *UNREADABLE, Passkeys::Error => e
             raise WebAuthn::Error, "unreadable answer (#{e.class})"
         end
 
-        # The options for navigator.credentials.get. No allow-list:
-        # naming the credentials we accept would tell anybody which
-        # users exist.
-        def authentication
-            @party.options_for_authentication(
-                user_verification: "preferred"
-            )
+        # The options for navigator.credentials.get. No allow-list to
+        # sign in (`allow` nil): naming the credentials we accept would
+        # tell anybody which users exist. A user already known (a
+        # second factor, a confirmation) is offered their own ids, so a
+        # key that stores none still answers. `user_verification`:
+        # "required" where the assertion proves the person, not only
+        # the device.
+        def authentication(allow: nil, user_verification: "preferred")
+            @party.options_for_authentication(allow:, user_verification:)
         end
 
         # The user this assertion proves, or nil: a signature that does
         # not verify, a credential nobody here registered, a challenge
-        # not ours, are all one ordinary refusal.
-        def authenticate!(credential, challenge, keys)
-            name, verified = verify(credential, challenge, keys)
+        # not ours, are all one ordinary refusal; so is one the
+        # authenticator did not verify its user for, where
+        # `user_verification` asks it.
+        def authenticate!(credential, challenge, keys,
+                          user_verification: false)
+            name, verified = verify(credential, challenge, keys,
+                                    user_verification)
             keys.seen(name, verified.id, verified.sign_count)
             name
         rescue WebAuthn::Error, *UNREADABLE
@@ -159,13 +167,15 @@ module Sesam
 
         private
 
+        def resident(discoverable) = discoverable ? "required" : "discouraged"
+
         # The user and the verified credential; WebAuthn::Error when
         # the signature, the challenge, the origin or the credential
         # is not ours.
-        def verify(credential, challenge, keys)
+        def verify(credential, challenge, keys, user_verification)
             name = nil
             verified, = @party.verify_authentication(
-                credential, challenge, user_verification: false
+                credential, challenge, user_verification:
             ) do |offered|
                 name, record = registered!(offered.id, keys)
                 record

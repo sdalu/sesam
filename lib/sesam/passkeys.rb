@@ -17,8 +17,11 @@ module Sesam
 
         TABLE = :passkeys
 
+        # discoverable: whether the authenticator stores it, signing in
+        # without a name (a passkey), or must be offered its id (a
+        # security key).
         Registered = Data.define(:id, :user, :public_key, :sign_count,
-                                 :label, :created_at)
+                                 :label, :created_at, :discoverable)
 
         def initialize(store)
             @store = Sesam.store!(store)
@@ -41,7 +44,9 @@ module Sesam
         # Registered again by its owner, an id replaces its record;
         # Error for one another user holds (WebAuthn: a credential id is
         # refused when already registered), which would take theirs.
-        def add(name, id:, public_key:, sign_count:, label:)
+        # kept: what the record holds besides (Registered: public_key,
+        # sign_count, label, discoverable, true unless said).
+        def add(name, id:, **kept)
             @store.transaction do
                 name = user!(name)
                 held = owner_of(id)
@@ -49,8 +54,7 @@ module Sesam
                     raise Error, "credential #{id} is another user's"
                 end
                 @store.delete(TABLE, id:)
-                @store.insert(TABLE, row(name, id, public_key, sign_count,
-                                         label))
+                @store.insert(TABLE, row(name, id, kept))
             end
         end
 
@@ -82,14 +86,16 @@ module Sesam
         end
 
         # The row of `name`'s passkey `id`, registered now.
-        def row(name, id, public_key, sign_count, label)
-            { id:, user: name, public_key:, sign_count: sign_count.to_i,
-              label:, created_at: Stamp.ms(Time.now) }
+        def row(name, id, kept)
+            { id:, user: name, public_key: kept.fetch(:public_key),
+              sign_count: kept.fetch(:sign_count).to_i,
+              label: kept.fetch(:label), created_at: Stamp.ms(Time.now),
+              discoverable: kept.fetch(:discoverable, true) ? true : false }
         end
 
         def entry(row)
-            Registered.new(**Stamp.times(row.slice(*Registered.members),
-                                         :created_at))
+            kept = Stamp.times(row.slice(*Registered.members), :created_at)
+            Registered.new(**kept, discoverable: kept[:discoverable] != false)
         end
     end
 end

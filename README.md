@@ -599,7 +599,10 @@ one's other sessions only takes access away: a user is enough.
   `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
   the challenge, removing one on the DELETE, each by its body's
   `current` as `sesam_confirm!` says; the answer to `POST /passkeys`
-  counts only for a challenge this caller asked to register
+  counts only for a challenge this caller asked to register.
+  `discoverable: false` in the challenge's body registers a security
+  key (not stored by the authenticator, offered by its id: a second
+  factor, not a way in alone); `GET /passkeys` lists `discoverable`
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it
 - `POST /session/invite` (open): spends it on a password; other sessions

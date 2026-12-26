@@ -20,6 +20,10 @@ module Sesam
                 app.delete("/passkeys/:id") { passkey_remove }
             end
 
+            # A registration's ceremony, by whether the authenticator
+            # stores the credential (Passkey#registration_for).
+            REGISTER = { true => "register", false => "register_key" }.freeze
+
             # What the routes above call.
             module Helpers
                 def sign_in_options
@@ -49,6 +53,7 @@ module Sesam
                     name = named!(proof: false)
                     answer(passkey_keys { it.of(name) }.map do |key|
                         { id: key.id, label: key.label,
+                          discoverable: key.discoverable,
                           created_at: key.created_at.xmlschema(3) }
                     end)
                 end
@@ -56,13 +61,15 @@ module Sesam
                 # A passkey is a way in: confirmed as a password change
                 # is (sesam_confirm!), here, before the authenticator
                 # makes one that could not be registered. The ceremony is
-                # this caller's alone.
+                # this caller's alone. `discoverable` false in the body
+                # registers a security key, offered by its id.
                 def registration_options
                     name = sesam_confirm!(session_body)
+                    discoverable = session_body["discoverable"] != false
                     options = passkey_keys do |keys|
-                        passkey!.registration_for(name, keys)
+                        passkey!.registration_for(name, keys, discoverable:)
                     end
-                    remember(options.challenge, "register", name)
+                    remember(options.challenge, REGISTER[discoverable], name)
                     answer(options.as_json)
                 end
 
@@ -109,10 +116,11 @@ module Sesam
                 # The id the authenticator's answer registers, told the
                 # application; 422 for an answer that does not verify.
                 def registered(name, credential, label)
+                    kind, challenge = recalled_as!(REGISTER.values, name)
+                    discoverable = REGISTER.key(kind)
                     passkey_written(name) do |keys|
-                        passkey!.register!(name, credential,
-                                           recalled!("register", name),
-                                           keys, label:)
+                        passkey!.register!(name, credential, challenge, keys,
+                                           label:, discoverable:)
                     end
                 rescue *Sinatra.unverified
                     sesam_refuse(422, :passkey_not_registered, "credential")
