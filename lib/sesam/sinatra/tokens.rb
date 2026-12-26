@@ -46,19 +46,19 @@ module Sesam
                 end
 
                 # The token for `purpose` spent (Sesam::Tokens::Token: name,
-                # issued, data), once; 404 link_closed for one used,
+                # issued, data), once; 404 token_closed for one used,
                 # lapsed, withdrawn or another purpose's.
                 def sesam_spend!(purpose, token)
                     lookup_throttled!
                     found = sesam.session&.tokens&.redeem(own(purpose), token)
                     spent = found && open?(found) &&
                             sesam.tokens.spend!("#{own(purpose)}:#{token}")
-                    spent ? found : link_closed!
+                    spent ? found : token_closed!
                 end
 
                 def link_spend
                     lookup_throttled!
-                    held = linked or link_closed!
+                    held = linked or token_closed!
                     signed_in!(held.name, how: "link", by: held.by)
                     sesam_notify(held.name, :link)
                     answer({ name: held.name })
@@ -100,9 +100,9 @@ module Sesam
                     held if open?(held) && sesam.tokens.spend!("link:#{token}")
                 end
 
-                def link_closed!
+                def token_closed!
                     sesam.throttle.failed!(lookup_key)
-                    sesam_refuse(404, :link_closed, "token")
+                    sesam_refuse(404, :token_closed, "token")
                 end
             end
         end

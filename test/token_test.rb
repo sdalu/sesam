@@ -15,7 +15,7 @@ class TokenTest < Minitest::Test
         assert_equal 200, confirm(token)
         assert_equal ["alice", ADDRESS], reply["data"].values_at("name", "data")
         assert_equal 404, confirm(token)
-        assert_equal "link_closed", reply["code"]
+        assert_equal "token_closed", reply["code"]
     end
 
     # Another purpose's token, a one-shot link, or a session cookie is

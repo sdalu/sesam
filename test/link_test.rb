@@ -15,7 +15,7 @@ class LinkTest < Minitest::Test
         assert_equal ["alice", "link", "lan:#{LAN}"],
                      reply["data"].values_at("name", "how", "by")
         assert_equal 404, spend(token)
-        assert_equal "link_closed", reply["code"]
+        assert_equal "token_closed", reply["code"]
     end
 
     # A link's session is marked: it sets no password.

@@ -522,7 +522,7 @@ no mail; it gives the pieces:
   application's `purpose` (a word, no dot), naming a user and carrying
   `data` (any text), lasting at most a day (`Tokens::LONGEST`).
 - `sesam_spend!(purpose, token)`: the token spent once, as
-  `Tokens::Token` (`name`, `issued`, `data`); 404 `link_closed` for one
+  `Tokens::Token` (`name`, `issued`, `data`); 404 `token_closed` for one
   used, lapsed, another purpose's, or withdrawn by the user's sessions
   ended (a password reset withdraws a change asked for before it).
   Failed spends are counted by address.
@@ -570,7 +570,7 @@ address, as recovery is (`sesam.throttle`).
   what the application knows a user by; 202 whatever it names; 404 where
   `recovery` is off
 - `POST /session/link` (open): spends a one-shot link (`token`) for a
-  marked session; 404, `link_closed`, for one used, lapsed or withdrawn
+  marked session; 404, `token_closed`, for one used, lapsed or withdrawn
 
 An invitation's life:
 
