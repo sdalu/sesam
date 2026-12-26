@@ -30,7 +30,7 @@ class MailedCodeTest < Minitest::Test
     def test_the_token_does_not_carry_the_code
         sent = code_for(first_proof)
         stamped = Base64.urlsafe_decode64(sent.split(".").first)
-        carried = stamped.split.first.split(":", 3).last
+        carried = stamped.split.first.split(":", 4)[2]
         data = Base64.urlsafe_decode64(carried)
         assert_match(/\Asign_in:/, data)
         refute_includes data, @sent.last[1]

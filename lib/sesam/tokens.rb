@@ -2,6 +2,7 @@
 
 require "base64"
 require "openssl"
+require "securerandom"
 
 require "sesam/signed"
 require "sesam/stamp"
@@ -23,6 +24,11 @@ module Sesam
         # The longest a token lasts, in seconds.
         LONGEST = 86_400
 
+        # Random bytes in each token, so that two made for the same
+        # purpose, user, data and millisecond differ: spending one
+        # (Spent, keyed by the token) leaves the other.
+        NONCE = 12
+
         # A token read back: whose, made when (milliseconds), with what.
         Token = Data.define(:name, :issued, :data)
 
@@ -42,16 +48,16 @@ module Sesam
             unless data.to_s.dup.force_encoding("UTF-8").valid_encoding?
                 raise ArgumentError, "data: text, UTF-8"
             end
-            carried = Base64.urlsafe_encode64(data.to_s, padding: false)
-            Signed.stamp("#{name}:#{Stamp.ms(now)}:#{carried}",
-                         now + seconds, key(purpose))
+            Signed.stamp(payload(name, data, now), now + seconds,
+                         key(purpose))
         end
 
         # The token for `purpose` (Token), or nil: forged, lapsed or
         # another purpose's alike.
         def redeem(purpose, token, now: Time.now)
             value = Signed.unstamp(token, now, key(purpose)) or return nil
-            name, issued, carried = value.split(":", 3)
+            name, issued, carried, nonce = value.split(":", 4)
+            return nil if nonce.nil?
             data = Base64.urlsafe_decode64(carried.to_s).force_encoding("UTF-8")
             Token.new(name:, issued: Integer(issued), data:)
         rescue ArgumentError, TypeError
@@ -66,6 +72,14 @@ module Sesam
         end
 
         private
+
+        # NAME:ISSUED_MS:DATA:NONCE, the data and the nonce base64url.
+        def payload(name, data, now)
+            carried = Base64.urlsafe_encode64(data.to_s, padding: false)
+            nonce = Base64.urlsafe_encode64(SecureRandom.bytes(NONCE),
+                                            padding: false)
+            "#{name}:#{Stamp.ms(now)}:#{carried}:#{nonce}"
+        end
 
         def key(purpose)
             unless PURPOSE.match?(purpose.to_s)

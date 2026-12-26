@@ -120,7 +120,11 @@ base64url('NAME:ISSUED_MS EXPIRY_S')
                        base64url(HMAC-SHA256(secret, payload))
 
 the challenge cookie: the same, the challenge in place of NAME:ISSUED_MS
+a token: NAME:ISSUED_MS:DATA:NONCE, DATA and 12 random bytes base64url
 ```
+
+The random bytes make two tokens for the same purpose, user, data and
+millisecond two tokens, so that spending one leaves the other open.
 
 What a stamp carries reads back as UTF-8 text, and a value that is
 not valid UTF-8 is refused like a forged one, so that a name read
