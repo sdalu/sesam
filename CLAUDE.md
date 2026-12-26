@@ -12,10 +12,9 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
 
 - Releases are the owner's: never create or push a tag, nor move
   `VERSION`, unasked.
-- The pinned values in test/password_test.rb and test/session_test.rb
-  are a deployed user's stored password hashes and live session
-  cookies, which must keep checking: never regenerated to make a test
-  pass.
+- The pinned values in test/password_test.rb are a deployed user's
+  stored password hashes, which must keep checking: never regenerated
+  to make a test pass.
 - Inside `module Sesam`, Sequel is written `::Sequel`, so that a
   `Sesam::Sequel` would never capture it; none is defined.
 - Sequel is optional: `require "sesam"` must not load it (test/

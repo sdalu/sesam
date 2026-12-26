@@ -24,7 +24,9 @@ class TokenTest < Minitest::Test
         token = minted("alice")
         link = session.link_for("alice", by: "root")
         other = session.tokens.issue("app.phone", "alice", seconds: 60)
-        cookie = session.cookie_for("alice", "/", how: "password")[:value]
+        gens = gens_of("alice")
+        cookie = session.cookie_for("alice", "/", how: "password",
+                                                  gens:)[:value]
         [link, other, cookie].each { assert_equal 404, confirm(it) }
         assert_equal 404, call(:post, "/session/link", { token: })
     end
@@ -57,8 +59,8 @@ class TokenTest < Minitest::Test
     # stale session held by someone else neither sets it nor comes out
     # of it as a fresh proof.
     def test_a_first_password_needs_a_fresh_proof
-        @store.update(:users, { sessions_since: 0 }, name: "alice")
         old = session.cookie_for("alice", "/", how: "passkey",
+                                               gens: gens_of("alice"),
                                                now: Time.now - 900)
         stale = { "HTTP_COOKIE" => "sesam_session=#{old[:value]}" }
         assert_equal 403, call(:put, "/session/password",
@@ -72,8 +74,8 @@ class TokenTest < Minitest::Test
     def test_a_proof_must_be_fresh
         signed_in_as_alice
         assert_equal 200, call(:post, "/proof")
-        @store.update(:users, { sessions_since: 0 }, name: "alice")
         old = session.cookie_for("alice", "/", how: "password",
+                                               gens: gens_of("alice"),
                                                now: Time.now - 120)
         assert_equal 403, proof("HTTP_COOKIE" => "sesam_session=#{old[:value]}")
         assert_equal "proof_required", reply["code"]

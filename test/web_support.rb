@@ -66,9 +66,18 @@ module WebSupport
         { "REMOTE_ADDR" => peer, "HTTP_HOST" => HOST }.merge(headers)
     end
 
-    def cookie_env(name)
-        value = session.cookie_for(name, "/")[:value]
+    # A cookie for `name`'s session, given by password under their
+    # generations (Users#gens): a name no user holds is given some.
+    def cookie_env(name, now: Time.now)
+        value = session.cookie_for(name, "/", how: "password",
+                                              gens: gens_of(name), now:)[:value]
         { "HTTP_COOKIE" => "sesam_session=#{value}" }
+    end
+
+    def gens_of(name)
+        users.gens(name) ||
+            Sesam::Users::Gens.new(sessions: "s" * 16, given: "g" * 16,
+                                   ways: "w" * 16)
     end
 
     # Built once a test, with the settings it gave (@given).

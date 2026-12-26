@@ -19,13 +19,17 @@ raising.
 
 ## Sessions: signed, not stored
 
-A session is a name and the moment it was given, signed with HMAC-
-SHA256 and an expiry: no table to sweep, nothing to look up per
-request. Not the API key in a cookie: a stolen session is a session,
-while a stolen key would also be every program's bearer token. The
-price is revocation: nothing on the server holds a session, so a
-user's sessions end by a moment kept with the user (`issued` must be
-later), checked by whoever reads the session.
+A session is a name, the moment it was given and its user's
+generations, signed with HMAC-SHA256 and an expiry: no table to sweep,
+nothing to look up per request. Not the API key in a cookie: a stolen
+session is a session, while a stolen key would also be every program's
+bearer token. The price is revocation: nothing on the server holds a
+session, so a user's sessions end by a generation kept with the user
+(`sessions_gen`), renewed to end them, which a session must carry to
+count, checked by whoever reads the session. Random, not a moment nor
+a counter: a session given the millisecond its user's sessions end
+would pass a moment compared, and a counter would start over for a
+name removed and added again, reviving its old cookies.
 
 A session says how it was given: by its user's proof (a password, a
 passkey) or on their behalf (a one-shot link, an administrator acting
@@ -36,20 +40,18 @@ way in through sesam's routes, the ones no application can stand in
 front of: a silent session must not become a lasting takeover by
 adding a passkey. What else it may not do is the application's rule,
 read from `how`, `by` and `issued`. The mark rides in the cookie,
-after the moment: nothing is stored per session. Written after the
-name and the moment, separated by colons as they are, it is read by
-an older sesam as a moment that is no number, and refused, so that a
-rollback never takes a marked session for a proved one; a cookie made
-without it is the same bytes as before. A marked session is short (an
-hour unless told), since it cannot be ended alone. What can be ended
-at once is everything given on a user's behalf: a second moment kept
-with the user (`given_since`), beside the one their sessions end by,
-which a marked session, a one-shot link and an application's token
-must be later than, so that the impersonation or the link is ended
-without signing the user out of their own. Ending one session or one
-token alone would mean a list of what was ended, kept until each would
-have lapsed and read at every request: a table for what short
-lifetimes and the two moments already cover.
+after the generations: nothing is stored per session. A marked
+session is short (an hour unless told), since it cannot be ended
+alone. What can be ended at once is everything given on a user's
+behalf: a second generation kept with the user (`given_gen`), beside
+the one their sessions end by, which a marked session must carry too,
+so that the impersonation is ended without signing the user out of
+their own; a one-shot link and an application's token are ended so by
+a moment kept with the user (`given_since`), which they must be later
+than. Ending one session or one token alone would mean a list of what
+was ended, kept until each would have lapsed and read at every
+request: a table for what short lifetimes and the generations already
+cover.
 
 How recent a proof is reads from the session's moment, and setting a
 password gives the session again, newly stamped; so a first password,
@@ -140,10 +142,12 @@ challenge spent (Spent, in the store, as tokens are) until it would
 have lapsed. A synced passkey's counter stays at 0 and cannot tell a
 replay.
 
-The format is the one sesam's first application signed its sessions
-with before sesam, byte for byte (test/session_test.rb pins it), so
-that they survive the move; the cookies' names
-are parameters for the same reason.
+A session cookie is signed under a key derived from the secret for
+session cookies, so that no token, each signed under a key of its own
+purpose, passes for one. The format before generations is not read:
+before 1.0 sesam keeps no legacy format, and the upgrade signs
+everybody out once. The cookies' names are parameters, the
+application's own.
 
 ## Tables of its own, migrated apart
 

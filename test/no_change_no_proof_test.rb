@@ -45,8 +45,8 @@ class NoChangeNoProofTest < Minitest::Test
     # The cookie of a session of `name`'s by passkey, given just now.
     def held(name)
         clear_cookies
-        @store.update(:users, { sessions_since: 0 }, name:)
-        value = session.cookie_for(name, "/", how: "passkey")[:value]
+        value = session.cookie_for(name, "/", how: "passkey",
+                                              gens: gens_of(name))[:value]
         { "HTTP_COOKIE" => "sesam_session=#{value}" }
     end
 end

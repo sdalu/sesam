@@ -83,8 +83,8 @@ class ConfirmCredentialTest < Minitest::Test
     # seconds ago.
     def held(name, ago:)
         clear_cookies
-        @store.update(:users, { sessions_since: 0 }, name:)
         value = session.cookie_for(name, "/", how: "passkey",
+                                              gens: gens_of(name),
                                               now: Time.now - ago)[:value]
         { "HTTP_COOKIE" => "sesam_session=#{value}" }
     end

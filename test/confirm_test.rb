@@ -142,8 +142,7 @@ class ConfirmTest < Minitest::Test
     # A browser holding only `name`'s session, given `ago` seconds ago.
     def held(name, how:, ago:)
         clear_cookies
-        @store.update(:users, { sessions_since: 0 }, name:)
-        value = session.cookie_for(name, "/", how:,
+        value = session.cookie_for(name, "/", how:, gens: gens_of(name),
                                               now: Time.now - ago)[:value]
         { "HTTP_COOKIE" => "sesam_session=#{value}" }
     end

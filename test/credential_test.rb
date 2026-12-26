@@ -35,10 +35,28 @@ class CredentialTest < Minitest::Test
     end
 
     def test_a_session_counts_while_its_user_has_not_ended_it
-        assert_equal "bruno", named(cookie_env("bruno"))
+        held = cookie_env("bruno")
+        assert_equal "bruno", named(held)
         users.end_sessions!("bruno", now: Time.now + 1)
-        assert_nil named(cookie_env("bruno"))
+        assert_nil named(held)
         assert_nil named(cookie_env("carol"))
+    end
+
+    # A session counts while its user's generation is the one it was
+    # given under: ended in the very millisecond it was given, it ends.
+    def test_ending_sessions_ends_one_given_that_millisecond
+        now = Time.now
+        held = cookie_env("bruno", now:)
+        users.end_sessions!("bruno", now:)
+        assert_nil named(held), "a session given as they were ended counts"
+    end
+
+    # A name removed and added again holds none of the old sessions.
+    def test_a_name_added_again_holds_no_old_session
+        held = cookie_env("bruno", now: Time.now + 1)
+        users.remove("bruno")
+        users.add("bruno")
+        assert_nil named(held), "an old session came back with the name"
     end
 
     # An auth scheme's name is case-insensitive (RFC 7235).

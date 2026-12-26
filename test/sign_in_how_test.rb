@@ -55,7 +55,8 @@ class SignInHowTest < Minitest::Test
 
     def test_an_unknown_second_and_a_link_say_no_proof
         assert_raises(ArgumentError) do
-            session.cookie_for("alice", "/", how: "password+sms")
+            session.cookie_for("alice", "/", how: "password+sms",
+                                             gens: gens_of("alice"))
         end
         link = session.link_for("alice", by: "root")
         assert_empty session.link_from(link).proofs
@@ -69,10 +70,13 @@ class SignInHowTest < Minitest::Test
     end
 
     def paired(how, raw: false)
+        gens = gens_of("alice")
         value = if raw
-                    Sesam::Signed.stamp("alice:1:#{how}", Time.now + 60, SECRET)
+                    session.send(:stamp, "alice:1:#{gens.sessions}:" \
+                                         "#{gens.given}:#{how}:",
+                                 Time.now + 60)
                 else
-                    session.cookie_for("alice", "/", how:)[:value]
+                    session.cookie_for("alice", "/", how:, gens:)[:value]
                 end
         { "HTTP_COOKIE" => "sesam_session=#{value}" }
     end

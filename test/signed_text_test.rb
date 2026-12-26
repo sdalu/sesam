@@ -26,8 +26,10 @@ class SignedTextTest < Minitest::Test
 
     def test_a_session_s_name_and_by_are_text
         session = Sesam::Session.new("s" * 40, lifetime: 3600)
+        gens = Sesam::Users::Gens.new(sessions: "s" * 16, given: "g" * 16,
+                                      ways: "w" * 16)
         value = session.cookie_for("zoé", "/", how: "as", by: "rené",
-                                               now: NOW)[:value]
+                                               gens:, now: NOW)[:value]
         held = session.held_from({ "HTTP_COOKIE" => "sesam_session=#{value}" },
                                  now: NOW)
         assert_equal [Encoding::UTF_8] * 2, [held.name, held.by].map(&:encoding)

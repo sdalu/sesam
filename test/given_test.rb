@@ -37,7 +37,9 @@ class GivenTest < Minitest::Test
 
     private
 
-    def cookie(name, **mark) = session.cookie_for(name, "/", **mark)[:value]
+    def cookie(name, **mark)
+        session.cookie_for(name, "/", gens: gens_of(name), **mark)[:value]
+    end
 
     def secret(value)
         clear_cookies

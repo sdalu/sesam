@@ -115,8 +115,8 @@ class PasskeyConfirmTest < Minitest::Test
     # ago, beside what it held where `keep` (a ceremony begun).
     def jar_held(name, ago:, keep: false)
         clear_cookies unless keep
-        @store.update(:users, { sessions_since: 0 }, name:)
         value = session.cookie_for(name, "/", how: "passkey",
+                                              gens: gens_of(name),
                                               now: Time.now - ago)[:value]
         set_cookie("sesam_session=#{value}; domain=#{HOST}; path=/; secure",
                    URI("https://#{HOST}/"))

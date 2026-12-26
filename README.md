@@ -61,9 +61,9 @@ are optional.
 - `Sesam::Password`: a password kept as an scrypt hash, its cost and
   salt beside it; checked in constant time; a new one refused when
   shorter than 12 characters or holding control characters
-- `Sesam::Session`: a session as a signed cookie holding a name and the
-  moment it was given, no secret; a passkey ceremony's challenge carried
-  the same way, for five minutes
+- `Sesam::Session`: a session as a signed cookie holding a name, the
+  moment it was given and its user's generations, no secret; a passkey
+  ceremony's challenge carried signed too, for five minutes
 - `Sesam::Tokens`: single-use tokens, each for one purpose (a one-shot
   link, an application's confirmation), signed with the secret, not
   stored
@@ -75,8 +75,8 @@ are optional.
   with the `sequel` gem, 5.100 or later), or a JSON file of their own;
   either answers the same calls
 - `Sesam::Users`: users by name in a store: passwords, API
-  keys, single-use invitations, the LAN addresses each is known at, the
-  moment their sessions were ended
+  keys, single-use invitations, the LAN addresses each is known at,
+  their generations (`Users#gens`), renewed to end their sessions
 - `Sesam::Passkeys`: each user's passkeys: the public half of a key
   pair, by credential id
 - `Sesam::Passkey`: the WebAuthn ceremonies, registering and signing in
@@ -131,10 +131,12 @@ or the KDF refuses: `match?` never raises over what is kept.
 session = Sesam::Session.new(secret, lifetime: 30 * 86_400,
                              cookie: "app_session",
                              ceremony: "app_ceremony")
-attributes = session.cookie_for("alice", "/app", how: "password")
+attributes = session.cookie_for("alice", "/app", how: "password",
+                                gens: users.gens("alice"))
 # set it as the response's `app_session` cookie (Rack's set_cookie)
 session.held_from(env)  # => Held(name: "alice", issued: MILLISECONDS,
-                        #         how: "password", by: nil)
+                        #         how: "password", by: nil,
+                        #         sessions: GEN, given: GEN)
 session.forget("/app")  # the attributes that drop it
 ```
 
@@ -151,22 +153,30 @@ behalf by the application, `link` or `as`, with `by` naming who gave
 it. Those two are marked (`Held#marked?`): they last `marked_for`
 (an hour, or `lifetime` where shorter, unless `Session.new` is told;
 one told longer than `lifetime` raises), and sesam's routes
-that change a way in refuse them. A cookie made before sesam said how
-reads with `how` nil, and one made without a `how` is the same bytes
-as before. A marked cookie is refused by an older sesam, which cannot
-tell it was marked.
+that change a way in refuse them.
 
-`Users#end_given!(name)` ends what was given on a user's behalf before
-now (a marked session, a one-shot link, an application's token still
+A session is given under its user's generations (`Users#gens`: 16
+random base64url characters each, `sessions`, `given` and `ways`),
+and its cookie carries the first two, as
+`NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY`, signed under a key derived
+from the secret for session cookies, so that no token passes for one.
+The format before generations (`NAME:ISSUED_MS`, under the secret
+itself) is not read: upgrading to it signs everybody out once.
+
+`Users#end_given!(name)` ends what was given on a user's behalf (a
+marked session, a one-shot link, an application's token still
 pending) and leaves their own sessions; `Users#end_sessions!(name)`
-ends both. `Users#uninvite(name)` withdraws their open invitations, a
-mailed recovery link among them. No one session or token is ended
-alone: none is stored.
+ends both. Each writes a new random generation, so a session given
+the very millisecond before ends too, and a name removed and added
+again holds none of the old sessions. `Users#uninvite(name)`
+withdraws their open invitations, a mailed recovery link among them.
+No one session or token is ended alone: none is stored.
 A cookie is Secure, HttpOnly, SameSite=Lax, its path the mount given.
 A forged, tampered or expired cookie reads as nil. Nothing on the
 server holds a session: its holder decides whether the name still
-counts, `issued` against the moment that user's sessions were last
-ended. The cookies' names default to `sesam_session` and
+counts, its `sessions` generation (and a marked one's `given`) against
+the user's; `issued` serves `fresh_for` alone. The cookies' names
+default to `sesam_session` and
 `sesam_ceremony`; changing one signs everybody out.
 
 ## The caller behind proxies

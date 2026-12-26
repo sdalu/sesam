@@ -38,6 +38,13 @@ module Sesam
         NAME = /\A[a-z0-9][a-z0-9_.-]{0,31}\z/i
 
         Key = Data.define(:id, :user, :label, :created_at)
+
+        # A user's generations (#gens), each random (Store.random_id):
+        # what a session or a token was given under counts while the
+        # generation is the same. `sessions` ends with their sessions
+        # (#end_sessions!), `given` with what was given on their behalf
+        # (#end_given!), `ways` with a change of a way in.
+        Gens = Data.define(:sessions, :given, :ways)
         include Invitations
         include Passwords
         include Account

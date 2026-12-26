@@ -39,7 +39,9 @@ class LinkTest < Minitest::Test
     # A link is signed under a key of its own: no session cookie spends
     # as one, and no link admits as a session.
     def test_a_link_and_a_session_never_pass_for_each_other
-        cookie = session.cookie_for("alice", "/", how: "password")[:value]
+        gens = gens_of("alice")
+        cookie = session.cookie_for("alice", "/", how: "password",
+                                                  gens:)[:value]
         assert_equal 404, spend(cookie)
         token = minted("alice")
         assert_equal 401, call(:get, "/secret",

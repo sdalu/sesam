@@ -75,8 +75,7 @@ module Sesam
                 session = settings.session or refuse(404, :sign_in_off)
                 now = Time.now
                 @app.response.set_cookie(
-                    session.cookie,
-                    session.cookie_for(name, settings.mount, how:, by:, now:)
+                    session.cookie, cookie_of(session, name, how:, by:, now:)
                 )
                 @caller = Access::Caller.new(verdict: :credential, name:,
                                              user: name, how:, by:,
@@ -184,6 +183,13 @@ module Sesam
             def env = http.env
 
             private
+
+            # `name`'s session cookie, given under their generations as
+            # they are now (Users#gens).
+            def cookie_of(session, name, now:, **marked)
+                gens = settings.with_users { it.gens(name) }
+                session.cookie_for(name, settings.mount, gens:, now:, **marked)
+            end
 
             # A method of the application's (a helper, public or not),
             # called as a Method: __send__ hands a splatted argument whole
