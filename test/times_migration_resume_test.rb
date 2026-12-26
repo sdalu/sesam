@@ -10,11 +10,12 @@ class TimesMigrationResumeTest < Minitest::Test
 
     def test_a_run_stopped_after_adding_completes_on_the_next
         db = stopped_after_adding
-        Sesam.migrate(db)
+        Sequel::Migrator.run(db, Sesam::Schema::DIRECTORY,
+                             target: 9, table: Sesam::Schema::TABLE)
         ms = Sesam::Stamp.ms(T)
         assert_equal [[ms, ms]],
                      db[:users].select_map(%i[sessions_since created_at])
-        assert_equal Sesam::Schema.latest, Sesam::Schema.version(db)
+        assert_equal 9, Sesam::Schema.version(db)
     end
 
     private

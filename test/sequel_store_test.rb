@@ -74,8 +74,8 @@ class SequelStoreTest < Minitest::Test
 
     def test_a_nil_sorts_first
         @store.insert(:users, { name: "bruno", created_at: NOW,
-                                sessions_since: NOW })
-        names = @store.all(:users, order: [:sessions_since]).map { it[:name] }
+                                password: "p" })
+        names = @store.all(:users, order: [:password]).map { it[:name] }
         assert_equal %w[alice bruno], names
     end
 

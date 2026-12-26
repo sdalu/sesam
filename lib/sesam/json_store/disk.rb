@@ -10,7 +10,7 @@ module Sesam
         # The document on disk: read and checked, written whole.
         module Disk
             # The document format this sesam reads and writes.
-            FORMAT = 6
+            FORMAT = 7
 
             # How a document of an older format becomes the next one, read
             # as it is and kept so at the next write, as a database is
@@ -20,7 +20,9 @@ module Sesam
             # none yet; 3 to 4, a passkey says whether its authenticator
             # stores it, which every one before was asked to; 4 to 5, a
             # table of TOTP enrolments, none yet; 5 to 6, what migration
-            # 9 does to a database (Keys.upgrade!).
+            # 9 does to a database (Keys.upgrade!); 6 to 7, a user holds
+            # no moment their sessions or what was given ended by, their
+            # generations alone (migration 10).
             UPGRADES = {
                 1 => lambda do |doc|
                     rows = doc[:passkeys]
@@ -40,7 +42,15 @@ module Sesam
                     end
                 end,
                 4 => ->(doc) { doc[:totps] ||= [] },
-                5 => ->(doc) { Keys.upgrade!(doc) }
+                5 => ->(doc) { Keys.upgrade!(doc) },
+                6 => lambda do |doc|
+                    rows = doc[:users]
+                    return unless table?(rows)
+                    rows.each do |row|
+                        row.delete(:sessions_since)
+                        row.delete(:given_since)
+                    end
+                end
             }.freeze
 
             # The document at `path`, at this sesam's format, empty

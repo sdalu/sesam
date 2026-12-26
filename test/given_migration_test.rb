@@ -10,7 +10,8 @@ class GivenMigrationTest < Minitest::Test
         Sequel::Migrator.run(@db, Sesam::Schema::DIRECTORY,
                              target: 4, table: Sesam::Schema::TABLE)
         @db[:users].insert(name: "alice", created_at: 5, sessions_since: 5)
-        Sesam.migrate(@db)
+        Sequel::Migrator.run(@db, Sesam::Schema::DIRECTORY,
+                             target: 5, table: Sesam::Schema::TABLE)
     end
 
     def test_a_user_there_before_has_nothing_ended

@@ -18,8 +18,8 @@ class SchemaTest < Minitest::Test
         assert_equal %i[invites passkeys spent totps user_addresses user_keys
                         users], (db.tables - [:sesam_schema]).sort
         assert_equal Sesam::Schema.latest, db[:sesam_schema].get(:version)
-        assert_equal %i[name password sessions_since created_at given_since
-                        name_key sessions_gen given_gen ways_gen],
+        assert_equal %i[name password created_at name_key sessions_gen
+                        given_gen ways_gen],
                      db[:users].columns
     end
 
@@ -94,7 +94,8 @@ class SchemaTest < Minitest::Test
         Sequel::Migrator.run(db, Sesam::Schema::DIRECTORY,
                              target: 2, table: Sesam::Schema::TABLE)
         alice_invited(db)
-        Sesam.migrate(db)
+        Sequel::Migrator.run(db, Sesam::Schema::DIRECTORY,
+                             target: 9, table: Sesam::Schema::TABLE)
         db
     ensure
         Sequel.database_timezone = nil

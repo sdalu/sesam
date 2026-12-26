@@ -65,13 +65,15 @@ class JsonStoreFileTest < Minitest::Test
                      JSON.parse(File.read(@path))["sesam"]
     end
 
-    # Format 2 to 3: a user there before has nothing given on their
-    # behalf ended.
+    # Format 2 on: a user there before reads at this format, with
+    # generations of their own and no moment, nothing ended.
     def test_a_user_of_format_2_has_nothing_given_ended
         old = Sesam::JsonStore::Disk.empty.merge(sesam: 2)
         old[:users] = [{ name: "b", created_at: 0, sessions_since: 0 }]
         File.write(@path, JSON.generate(old))
-        assert_equal 0, @store.first(:users, name: "b")[:given_since]
+        row = @store.first(:users, name: "b")
+        assert_equal 16, row[:given_gen].size
+        refute row.key?(:given_since), "a moment was kept"
     end
 
     # Not a JSON object of the document's shape: refused, path named.

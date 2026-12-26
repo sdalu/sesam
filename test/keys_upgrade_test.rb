@@ -43,7 +43,8 @@ class KeysUpgradeTest < Minitest::Test
     def test_the_spent_table_is_there
         write({})
         assert @store.claim(:spent, { digest: "d", expires_at: 1 })
-        assert_equal 6, JSON.parse(File.read(@path))["sesam"]
+        assert_equal Sesam::JsonStore::Disk::FORMAT,
+                     JSON.parse(File.read(@path))["sesam"]
     end
 
     def test_two_names_differing_by_case_are_refused

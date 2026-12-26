@@ -158,7 +158,6 @@ module Sesam
         # generation of each kind of its own (Store.random_id).
         def fresh(name, now)
             { name:, name_key: name.downcase, created_at: Stamp.ms(now),
-              sessions_since: Stamp.ms(now), given_since: Stamp.ms(now),
               sessions_gen: Store.random_id, given_gen: Store.random_id,
               ways_gen: Store.random_id }
         end

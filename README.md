@@ -320,8 +320,8 @@ for each other forever. Its limits are in the known shortfalls.
 On Sequel (`require "sesam/sequel"`), `Sesam.migrate` keeps its own
 version (`sesam_schema`), apart from the application's migrations, and
 refuses a database newer than this sesam. Its seven tables are
-`users` (`name`, `password`, `sessions_since`, `created_at`,
-`given_since`, `name_key`, `sessions_gen`, `given_gen`, `ways_gen`),
+`users` (`name`, `password`, `created_at`, `name_key`,
+`sessions_gen`, `given_gen`, `ways_gen`),
 `user_keys`, `invites`, `user_addresses`, `passkeys`, `totps` and
 `spent`, the first five made only where missing. `name_key` is the
 name in lower case, unique; the three generations are 16 random
@@ -329,7 +329,9 @@ base64url characters each, filled for every user when migrated, as an
 enrolment's `id` is. An invitation is one per user (unique): when
 migrated, a user's several rows become the newest open one, else the
 newest, and two users whose names differ by case alone are refused,
-an `Error` naming them, the database left as it was. A JsonStore's
+an `Error` naming them, the database left as it was. The moments a
+user's sessions once ended by (`sessions_since`, `given_since`) are
+dropped (migration 10): generations alone end them. A JsonStore's
 document does the same at its first read. Anything else the application
 knows of a person (names, an
 email address) goes in a
@@ -341,8 +343,8 @@ null, and the labels sesam once wrote as `unnamed` become null when
 migrated. A passkey's `sign_count` is a 64-bit integer, WebAuthn's
 counter being unsigned 32-bit, and `user_keys`, `invites` and
 `passkeys` are indexed on `user` (one index of the application's
-there already is kept, and no second made). Every moment (`created_at`,
-`sessions_since`, an invitation's `expires_at` and `used_at`) is an
+there already is kept, and no second made). Every moment
+(`created_at`, an invitation's `expires_at` and `used_at`) is an
 integer, milliseconds since the epoch, read the same whatever Sequel
 timezone a process sets; sesam's objects give it back as a `Time`,
 and its answers as ISO 8601 (`2026-11-17T13:50:46.640+01:00`).
