@@ -30,11 +30,9 @@ module Sesam
                 def sesam_link(name, by: who)
                     session = sesam.session or
                         raise Sesam::Error, "sesam_link: no session to give"
-                    sesam.with_users do |users|
-                        name = users.named(name) or
-                            raise Users::Error.new(:user_unknown, name:)
-                    end
-                    session.link_for(name, by:)
+                    kept = sesam.with_users { it.named(name) } or
+                        raise Users::Error.new(:user_unknown, name:)
+                    session.link_for(kept, by:)
                 end
 
                 def link_spend

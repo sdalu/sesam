@@ -47,7 +47,8 @@ class LinkTest < Minitest::Test
     end
 
     def test_a_link_names_a_user
-        assert_raises(Sesam::Users::Error) { minted("nobody") }
+        failed = assert_raises(Sesam::Users::Error) { minted("nobody") }
+        assert_equal({ name: "nobody" }, failed.said.values)
     end
 
     private
