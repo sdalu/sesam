@@ -32,6 +32,11 @@ module Sesam
         # ciphertext and the tag, base64url, dot-separated.
         SEALED = "v1"
 
+        # GCM's nonce and tag, in bytes: a shorter tag would be guessed
+        # in a few tries, so nothing else opens.
+        NONCE = 12
+        TAG = 16
+
         attr_reader :issuer, :period, :digits
 
         # secret: 32 bytes or more, kept as a Session's is; issuer: the
@@ -74,11 +79,12 @@ module Sesam
         end
 
         # The base32 secret `kept` holds for `name`, or nil: tampered
-        # with, sealed under another key, or another user's.
+        # with, cut short, sealed under another key, or another user's.
         def unseal(name, kept)
             version, *parts = kept.to_s.split(".")
             return nil unless version == SEALED && parts.size == 3
             nonce, sealed, tag = parts.map { decode(it) }
+            return nil unless nonce.bytesize == NONCE && tag.bytesize == TAG
             opened(name, nonce, sealed, tag)
         rescue ArgumentError, OpenSSL::Cipher::CipherError
             nil
