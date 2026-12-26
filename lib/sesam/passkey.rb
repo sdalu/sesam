@@ -37,6 +37,9 @@ module Sesam
 
         # An origin: https and a host, else http on localhost, which
         # browsers count as secure; no path.
+        # The graphemes a label keeps.
+        LABEL = 60
+
         # What an answer the gem cannot read raises.
         UNREADABLE = [ArgumentError, TypeError, NoMethodError, KeyError,
                       JSON::ParserError].freeze
@@ -124,10 +127,15 @@ module Sesam
             nil
         end
 
-        # A label is shown to its owner alone: short, and text.
+        # A label is shown to its owner alone: short, and text. Spaces
+        # and invisible marks at either end go (a zero-width space alone
+        # is no label); those inside stay, a joiner being part of an
+        # emoji. Cut at LABEL graphemes, never inside one.
         def self.label(given)
-            text = given.to_s.gsub(/[[:cntrl:]]/, "").strip
-            text.empty? ? "unnamed" : text[0, 60]
+            text = given.to_s.gsub(/[[:cntrl:]]/, "")
+                        .gsub(/\A[\p{Space}\p{Cf}]+|[\p{Space}\p{Cf}]+\z/, "")
+            return "unnamed" if text.empty?
+            text.each_grapheme_cluster.first(LABEL).join
         end
 
         private

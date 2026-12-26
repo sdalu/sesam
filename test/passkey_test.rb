@@ -81,6 +81,18 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
         assert_equal "thephone", record.label
         refute_empty record.public_key
         assert_equal "unnamed", Passkey.label(" ")
+        assert_equal "unnamed", Passkey.label("\u200B\u00A0")
+    end
+
+    # Cut at whole graphemes: a family emoji, joined by U+200D, and an
+    # accent combined are each one.
+    def test_a_label_is_cut_at_whole_graphemes
+        family = "\u{1F468}\u200D\u{1F469}\u200D\u{1F467}"
+        accent = "e\u0301"
+        assert_equal family * 60, Passkey.label(family * 61)
+        cut = "#{"x" * 59}#{accent}"
+        assert_equal cut, Passkey.label("#{cut}y")
+        assert_equal "a\u200Db", Passkey.label("\u200Ba\u200Db\u200B")
     end
 
     def test_a_device_registered_is_excluded_next_time
