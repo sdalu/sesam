@@ -565,7 +565,8 @@ and sends no mail; it gives the pieces:
   keys: five wrong ones lock that name's password sign-in from that
   address, even to the right one, until the window passes, and a right
   one before that clears the count; a wrong assertion 403
-  `second_refused`, counted as a second proof is. None held: `fresh`
+  `second_refused`, counted by name and address (not by name alone:
+  any session or key reaches a confirmation). None held: `fresh`
   where named, else 403 `confirmation_required` (value `by`, the kinds
   space-joined; field `current` where the password is the one), never
   counted. The LAN is refused (403 `user_required`), as is a marked
@@ -643,7 +644,8 @@ one's other sessions only takes access away: a user is enough.
   code made and handed to `sesam_send_code`, 202 `{ sent }`, the token
   to give back with it: ten minutes, once, for its own purpose (a
   confirmation's signs no one in), closed after five wrong guesses,
-  three sent a name a window; it carries a keyed digest, never the
+  three sent a name a window, a sign-in's and a confirmation's apart;
+  it carries a keyed digest, never the
   code. 422 `code_not_sent` where the application could not send it
 - `GET /totp`: whether one's app is set up; `POST /totp/secret`
   (confirmed): a new secret, `{ secret, uri, pending }`, shown once,

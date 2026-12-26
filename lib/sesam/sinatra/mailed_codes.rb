@@ -53,7 +53,7 @@ module Sesam
                 # 429 past SENDS a window; 422 code_not_sent where the
                 # application could not.
                 def sesam_code_sent!(name, why)
-                    sesam_code_sends!(name)
+                    sesam_code_sends!(name, why)
                     code = SecureRandom.random_number(10**DIGITS)
                                        .to_s.rjust(DIGITS, "0")
                     sent = sesam_code_token(name, why, code)
@@ -64,8 +64,10 @@ module Sesam
                     answer({ sent: })
                 end
 
-                def sesam_code_sends!(name)
-                    key = "send:#{name.downcase}"
+                # Counted by name and why: who holds the password spends
+                # none of the owner's confirmations' codes.
+                def sesam_code_sends!(name, why)
+                    key = "send:#{why}:#{name.downcase}"
                     wait = sesam.throttle.retry_in(key, SENDS)
                     too_many!(wait) if wait
                     sesam.throttle.failed!(key)

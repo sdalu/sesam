@@ -379,7 +379,10 @@ A second proof is the one exception: its failures are counted by name
 alone too, besides name and address, and a password does not forget
 them. Only who holds the first proof reaches it, so the owner is the
 one a stranger cannot lock out; and the password, which that holder
-has, must not reset the count of guesses at the second.
+has, must not reset the count of guesses at the second. At a
+confirmation it is not: a session left open or a key reaches one, so
+there its failures are counted by name and address only, and no holder
+of either locks the owner out elsewhere.
 
 A first proof waiting for its second is a token, not a session nor a
 cookie: it signs nothing in, it lasts minutes, it is spent once, and

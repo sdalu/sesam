@@ -69,9 +69,15 @@ module Sesam
                 too_many!(waits.max) unless waits.empty?
             end
 
-            def sesam_second_failed!(name)
-                [second_key(name), second_name_key(name), peer_key]
-                    .each { sesam.throttle.failed!(it) }
+            # A wrong second proof counted: by name and address, by
+            # address, and by name alone where only who holds the first
+            # proof reached it (`by_name`: a sign-in's second, not a
+            # confirmation, which any session or key reaches, and where a
+            # name alone would let them lock its owner out).
+            def sesam_second_failed!(name, by_name: true)
+                keys = [second_key(name), peer_key]
+                keys << second_name_key(name) if by_name
+                keys.each { sesam.throttle.failed!(it) }
                 sesam_refuse(403, :second_refused)
             end
 

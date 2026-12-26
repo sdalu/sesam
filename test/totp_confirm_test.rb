@@ -1,0 +1,64 @@
+# frozen_string_literal: true
+
+require "web_support"
+
+# An authenticator app confirming a change (sesam_confirm!): each code
+# once, wrong ones counted where they lock no one out elsewhere, and
+# no proof spent on a change refused.
+class TotpConfirmTest < Minitest::Test
+    include WebSupport
+
+    TOTP = Sesam::Totp.new("t" * 32, issuer: "app")
+    ELSEWHERE = "198.51.100.9"
+
+    def setup
+        super
+        @given = { proofs: %w[totp], totp: TOTP }
+    end
+
+    def test_the_app_confirms
+        secret = enrolled
+        call(:get, "/session")
+        assert_equal %w[password totp], reply.dig("data", "confirm")
+        assert_equal 200, call(:post, "/confirm", { totp: code(secret, 1) })
+        assert_equal 403, call(:post, "/confirm", { totp: code(secret, 1) })
+        assert_equal "second_refused", reply["code"]
+    end
+
+    # Wrong codes where a session or a key confirms count by name and
+    # address only: whoever holds a session left open, or a key, locks
+    # no one out elsewhere.
+    def test_wrong_confirmations_lock_no_one_out_elsewhere
+        secret = enrolled
+        5.times { call(:post, "/confirm", { totp: "000000" }) }
+        assert_equal 429, call(:post, "/confirm", { totp: "000000" })
+        clear_cookies
+        call(:post, "/session/password",
+             { name: "alice", password: PASSWORD }, peer: ELSEWHERE)
+        pending = reply.dig("data", "pending")
+        assert_equal 200, call(:post, "/session/second",
+                               { pending:, totp: code(secret, 1) },
+                               peer: ELSEWHERE)
+    end
+
+    # A second app refused spends no proof on the way.
+    def test_a_second_app_refused_spends_no_proof
+        secret = enrolled
+        assert_equal 409, call(:post, "/totp/secret",
+                               { totp: code(secret, 1) })
+        assert_equal 200, call(:post, "/confirm", { totp: code(secret, 1) })
+    end
+
+    private
+
+    def code(secret, ahead = 0) = TOTP.code(secret, TOTP.step + ahead)
+
+    # alice signed in and enrolled, this step spent: her secret.
+    def enrolled
+        signed_in_as_alice
+        call(:post, "/totp/secret", { current: PASSWORD })
+        secret, pending = reply["data"].values_at("secret", "pending")
+        call(:post, "/totp", { pending:, totp: code(secret) })
+        secret
+    end
+end

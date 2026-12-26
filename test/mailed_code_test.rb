@@ -73,6 +73,15 @@ class MailedCodeTest < Minitest::Test
         assert_equal 429, request_code(pending)
     end
 
+    # A sign-in's codes and a confirmation's are counted apart: who
+    # holds the password spends none of the owner's confirmations.
+    def test_sign_in_codes_spend_no_confirmation_s
+        pending = first_proof
+        3.times { request_code(pending) }
+        signed_in_without_a_second
+        assert_equal 202, call(:post, "/session/confirm/code")
+    end
+
     def test_a_code_not_sent_is_said
         app.define_method(:sesam_send_code) { |*| nil }
         assert_equal 422, request_code(first_proof)

@@ -54,15 +54,6 @@ class TotpRoutesTest < Minitest::Test
         assert_equal 403, second(first_proof, code(secret, 1))
     end
 
-    def test_the_app_confirms
-        secret = enrolled
-        call(:get, "/session")
-        assert_equal %w[password totp], reply.dig("data", "confirm")
-        assert_equal 200, call(:post, "/confirm", { totp: code(secret, 1) })
-        assert_equal 403, call(:post, "/confirm", { totp: code(secret, 1) })
-        assert_equal "second_refused", reply["code"]
-    end
-
     def test_an_app_is_removed_confirmed
         enrolled
         assert_equal 403, call(:delete, "/totp", {})

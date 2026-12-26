@@ -149,7 +149,7 @@ module Sesam
                 field = CONFIRM_FIELDS[kind]
                 return sesam_second_forgotten!(name) if
                     proof_holds?(name, kind, given, field, "confirm")
-                sesam_second_failed!(name)
+                sesam_second_failed!(name, by_name: false)
             end
 
             def confirmed_by_password!(users, name, given)

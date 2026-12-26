@@ -25,6 +25,16 @@ class ConfirmTest < Minitest::Test
                      reply.values_at("code", "field", "values")
     end
 
+    # A new password refused is said before the current one is
+    # checked: a change that cannot be made spends no proof.
+    def test_a_new_password_refused_spends_no_proof
+        signed_in_as_alice
+        assert_equal 422, call(:put, "/session/password",
+                               { current: "not the password",
+                                 password: "short" })
+        assert_equal "password_too_short", reply["code"]
+    end
+
     # A password not given is no guess: never counted, so a page that
     # forgot it spends no try.
     def test_no_password_given_is_not_counted

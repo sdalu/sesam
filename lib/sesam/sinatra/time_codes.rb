@@ -35,8 +35,8 @@ module Sesam
                 # until a first code proves the app holds it: nothing is
                 # kept before.
                 def totp_secret
+                    sesam_totp_none!(named!)
                     name = sesam_confirm!(session_body)
-                    sesam_totp_none!(name)
                     totp = sesam_totp!
                     secret = totp.generate
                     pending = sesam.session.tokens.issue(

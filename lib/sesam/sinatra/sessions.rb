@@ -94,6 +94,12 @@ module Sesam
 
                 def token = session_body["token"].to_s
 
+                # 422 for a password Password.refusal refuses.
+                def password_acceptable!(password)
+                    refusal = Password.refusal(password)
+                    refuse(422, refusal, "password") if refusal
+                end
+
                 # The password the body gives, text; 422 else.
                 def new_password
                     password = session_body["password"]
@@ -135,8 +141,10 @@ module Sesam
                 end
 
                 # Set after the current one is checked; one refused is a
-                # 422 saying why.
+                # 422 saying why, said first: a change that cannot be made
+                # spends no proof.
                 def changed_password(name, password)
+                    password_acceptable!(password)
                     sesam.store do |store|
                         users = sesam.users_in(store)
                         confirmed!(users, name, session_body)
