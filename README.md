@@ -451,7 +451,12 @@ secret leaves them be); `code`, a code the application sends
 (`sesam_send_code`), asked only where it names it. A proof wants a
 session. `reset_second`: what
 a spent invitation does to a user's app, `drop` (the default: a lost
-phone never locks its user out) or `keep`.
+phone never locks its user out) or `keep`. With `drop`, a recovered
+account signs in with its password alone until the user sets up
+their app again (where the app was its only second proof); with
+`keep`, a user who lost their phone, and has no other second proof,
+needs an administrator to remove the app (`Sesam::Totps#remove`) to
+sign in again.
 
 A sign-in can ask a second proof after the first, where the
 application says (`sesam_second`, below): by default, after a
