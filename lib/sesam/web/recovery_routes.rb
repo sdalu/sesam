@@ -9,26 +9,27 @@ module Sesam
         # application knows a user by (sesam_named: an email address),
         # answered the same whether or not it names anyone, so that
         # asking tells nobody who exists. For a user the application
-        # can reach (sesam_reached?, which mails the link), an invitation
-        # lasting recovery_for; for anyone else, nothing, and their open
-        # invitation stays theirs. Open to all; counted by
-        # address (429 past BY_PEER) and, silently, by name (BY_NAME a
-        # throttle's window, BY_DAY a day, the day's count the
-        # application's own, DAILY), so that nobody is mailed without
-        # end, not even by someone waiting out each window.
+        # can reach (sesam_reachable?), an invitation lasting
+        # recovery_for, kept, then handed over (sesam_reach, which
+        # mails the link); for anyone else, nothing, and their open
+        # invitation stays theirs. Open to all; counted by address
+        # (429 past BY_PEER) and, silently, by name (BY_NAME the
+        # throttle's window, BY_DAY a day: Settings#recovery_daily),
+        # so that nobody is mailed without end, not even by someone
+        # waiting out each window.
         #
-        # Answered before the link is handed over, which runs on a
-        # thread of its own: a mail takes its time only for a user who
-        # exists, and an answer that waited for it would tell who does.
-        # The hooks it calls (sesam_reached?, sesam_asked) run there,
-        # off the request's thread, its thread-locals unset; the thread
-        # is the env's HANDOVER, for whoever must wait for it.
+        # The request does the same work whoever is named: the shape
+        # checked, the address counted, a Recover event delivered to
+        # the outbox (Settings#outbox), 202. The lookups, the bounds by
+        # name and the hooks (sesam_named, sesam_reachable?,
+        # sesam_asked, sesam_reach) run there, off the request's
+        # thread, its thread-locals unset: a mail takes its time only
+        # for a user who exists, and an answer that waited for it
+        # would tell who does.
         class RecoveryRoutes < Part
             BY_PEER = 20
             BY_NAME = 3
             BY_DAY = 10
-            HANDOVER = "sesam.handover"
-            DAILY = :sesam_recovery_daily
 
             ROUTES = [Route.open_to_all(:post, "/session/recover",
                                         :recover)].freeze
@@ -36,8 +37,8 @@ module Sesam
             def recover
                 recovery!
                 asked!
-                name = recovered(sesam_request.body["who"].to_s.strip)
-                handed_over(name) if name
+                who = sesam_request.body["who"].to_s.strip
+                recovering(who) if shaped?(who)
                 status(202)
                 answer({ asked: true })
             end
@@ -57,15 +58,31 @@ module Sesam
                 sesam_request.refuse(404, :recovery_off)
             end
 
-            # The user `who` names: a login, else whom the
-            # application knows by it, both asked whichever answers;
-            # nil for none, or for one asked for too often.
+            # Whether `who` may name anyone at all.
+            def shaped?(who) = !who.empty? && who.length <= 254
+
+            # What `who` names handed a link by the outbox's workers.
+            def recovering(who)
+                work = -> { recovered(who) }
+                sesam.outbox.deliver(Outbox::Event.new(kind: :recover, work:))
+            end
+
+            # The user `who` names, reachable and not asked for too
+            # often, handed a link: the invitation kept first, then
+            # handed over.
             def recovered(who)
-                return nil if who.empty? || who.length > 254
+                name = named(who)
+                return unless name && name_counted?(name)
+                return unless sesam_reachable?(name)
+                handed_over(name, invited(name))
+            end
+
+            # The user `who` names: a login, else whom the application
+            # knows by it, both asked whichever answers; nil for none.
+            def named(who)
                 login = sesam.with_users { it.named(who) }
                 named = sesam_named(who)
-                name = login || named
-                name if name && name_counted?(name)
+                login || named
             end
 
             # Whether `name` may be mailed once more, by the window
@@ -73,7 +90,7 @@ module Sesam
             def name_counted?(name)
                 key = "recover-name:#{name}"
                 counts = { sesam.throttle => BY_NAME,
-                           sesam_request.setting(DAILY) => BY_DAY }
+                           sesam.recovery_daily => BY_DAY }
                 counted_by_all?(key, counts)
             end
 
@@ -93,30 +110,27 @@ module Sesam
                 true
             end
 
-            # The link handed over after the answer; a failure said on
-            # the server's output, the only one left to tell: by its
-            # class and a random id to find it by, never its message,
-            # which may hold an address or the link itself.
-            def handed_over(name)
-                sesam_request.env[HANDOVER] = Thread.new do
-                    invited(name)
-                rescue StandardError => e
-                    warn "sesam: no link for #{name}: #{e.class} " \
-                         "(id #{SecureRandom.hex(8)})"
-                end
-            end
-
-            # An invitation for `name`, kept only if the application
-            # handed it over, and then told it (sesam_asked) in the
-            # same transaction.
+            # An invitation for `name`, kept in a short transaction that
+            # tells it (sesam_asked); its token.
             def invited(name)
                 sesam.store do |store|
                     seconds = sesam.recovery_for
-                    sesam.users_in(store).invite(name, seconds:) do |token|
-                        store.rollback! unless sesam_reached?(name, token)
+                    sesam.users_in(store).invite(name, seconds:) do
                         sesam_asked(name, store)
                     end
                 end
+            end
+
+            # `token` handed to `name` once kept; a failure said on the
+            # server's output, the only one left to tell: by its class
+            # and a random id to find it by, never its message, which
+            # may hold an address or the link itself. The invitation
+            # stays, unused, to lapse.
+            def handed_over(name, token)
+                sesam_reach(name, token)
+            rescue StandardError => e
+                warn "sesam: no link for #{name}: #{e.class} " \
+                     "(id #{SecureRandom.hex(8)})"
             end
         end
     end

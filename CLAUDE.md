@@ -24,7 +24,8 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
   outbox_test.rb): the Outbox Settings makes is the core's
   (`Sesam::Outbox`), and what a test asks of the web layer needs
   `require "sesam/web"`. A test reading what a hook was told off the
-  request (sesam_notify) drains the outbox first (WebSupport#call).
+  request (sesam_notify, the recovery hooks) drains the outbox first
+  (WebSupport#call).
 - Sequel is optional: `require "sesam"` must not load it (test/
   sequel_test.rb); SequelStore and `Sesam.migrate` come with
   `require "sesam/sequel"`.

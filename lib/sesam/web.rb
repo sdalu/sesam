@@ -59,7 +59,6 @@ module Sesam
             app.helpers Api
             app.error(Refused) { refusal(env["sinatra.error"]) }
             SETS.each { draw(app, it) }
-            app.set(RecoveryRoutes::DAILY, Throttle.new(window: 86_400))
         end
 
         # Whether `verb` and `path` are one of sesam's routes open to all

@@ -437,14 +437,19 @@ the application gives one (sesam has no mail): asking from the
 sign-in screen (`recovery`) is off, since a route that takes a name or
 an address is one more door, and answering it differently for a name
 that exists would tell who does. It answers the same in every case,
-in the same time too: the link is handed over after the answer, on a
-thread, since mailing it takes long and happens only for a user who
-exists, and the hooks it calls then run off the request's thread. It
-makes an invitation only for a user the application can reach (an
-invitation withdraws the one still open, which asking for nobody must
-not do), and is counted by address and, silently, by name: a few a
-window, and ten a day, so that waiting out each window still does
-not mail someone without end.
+in the same time too, by the same work: the request checks the shape
+and counts the address, and the outbox's workers do the rest after
+the answer, since looking a name up and mailing it take long and
+happen only for a user who exists; the hooks it calls then run off
+the request's thread. It makes an invitation only for a user the
+application can reach (an invitation withdraws the one still open,
+which asking for nobody must not do), and is counted by address and,
+silently, by name: a few a window, and ten a day (both counts
+sesam's own, the Settings'), so that waiting out each window still
+does not mail someone without end. The invitation is kept in a short
+transaction and handed over after it commits: no mail waits inside a
+transaction, and one that fails leaves an unused invitation, which
+lapses, rather than a link mailed for an invitation never kept.
 
 A reset ends the user's other sessions; whether it also drops the
 passkeys they had is the application's call (`reset_passkeys`): kept,

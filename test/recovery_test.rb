@@ -75,46 +75,79 @@ class RecoveryTest < Minitest::Test
     end
 
     # A link handed over is told, in the invitation's transaction; one
-    # for nobody, not.
+    # for nobody, or for the unreachable, not.
     def test_a_link_handed_over_is_told
         ask("carol")
+        ask("bruno")
         ask("alice")
         asked = @told.select { it.first == :asked }
         assert_equal [[:asked, "alice", true]], asked
+    end
+
+    # Nobody is handed a link the application cannot reach them by.
+    def test_the_unreachable_are_handed_nothing
+        ask("bruno")
+        assert_empty invited, "a link was handed to a user with no address"
+    end
+
+    # The link is handed over once its invitation is kept: after the
+    # transaction that told sesam_asked.
+    def test_the_link_is_handed_over_after_the_invitation_is_kept
+        ask("alice")
+        order = @told.map(&:first) & %i[asked invited]
+        assert_equal %i[asked invited], order, "handed over before kept"
+    end
+
+    # Who is named is looked up off the request, so that its answer
+    # costs the same work whoever is named.
+    def test_who_is_named_is_looked_up_off_the_request
+        threads = []
+        app.define_method(:sesam_named) do |*|
+            threads << Thread.current
+            nil
+        end
+        ask("alice@example.org")
+        refute_empty threads, "sesam_named was not asked"
+        refute_includes threads, Thread.current, "looked up on the request"
     end
 
     # The answer does not wait for the link: a mail takes its time only
     # for a user who exists.
     def test_the_answer_does_not_wait_for_the_link
         mailed = Thread::Queue.new
-        app.define_method(:sesam_reached?) { |*| mailed.pop(timeout: 5) }
-        assert_equal 202, call(:post, "/session/recover", { who: "alice" })
-        handover = last_request.env[Sesam::Web::RecoveryRoutes::HANDOVER]
-        assert_instance_of Thread, handover
-        assert_predicate handover, :alive?
+        reached = []
+        app.define_method(:sesam_reach) do |*|
+            reached << mailed.pop(timeout: 5)
+        end
+        assert_equal 202, unwaited("alice")
+        assert_empty reached, "the answer waited for the link"
         mailed << true
-        handover.join
-        assert_equal 1, @store.count(:invites)
+        app.settings.sesam.outbox.drain
+        assert_equal [true], reached
     end
 
-    # A hand-over that fails is said on the server's output, no link
-    # kept; the answer was given already.
+    # A hand-over that fails is said on the server's output, its
+    # invitation kept, unused, to lapse; the answer was given already.
     def test_a_hand_over_that_fails_is_said
-        app.define_method(:sesam_reached?) { |*| raise IOError, "no mail" }
+        app.define_method(:sesam_reach) { |*| raise IOError, "no mail" }
         assert_output(nil, /no link for alice: IOError/) do
             assert_equal 202, ask("alice")
         end
-        assert_equal 0, @store.count(:invites)
+        assert_equal 1, @store.count(:invites),
+                     "a failed hand-over took its invitation back"
     end
 
     private
 
-    # Asked, and the link handed over, if one is: what the tests read
-    # is written then.
-    def ask(who, peer: WAN)
-        status = call(:post, "/session/recover", { who: }, peer:)
-        last_request.env[Sesam::Web::RecoveryRoutes::HANDOVER]&.join
-        status
+    # Asked; what the tests read is written once the outbox ran
+    # (WebSupport#call).
+    def ask(who, peer: WAN) = call(:post, "/session/recover", { who: }, peer:)
+
+    # Asked, the status read as soon as it is answered.
+    def unwaited(who)
+        post("https://#{HOST}/session/recover", JSON.generate(who:),
+             from(WAN, "CONTENT_TYPE" => "application/json"))
+        last_response.status
     end
 
     def invited = @told.select { it.first == :invited }.map { it.drop(1) }

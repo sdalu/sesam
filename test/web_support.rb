@@ -184,8 +184,8 @@ module WebSupport
             recovery(app, told, profiles)
         end
 
-        # A user by their email (a profile's :email), and a link mailed
-        # to whoever has one.
+        # A user by their email (a profile's :email), and a link asked
+        # for told, in its transaction.
         def self.recovery(app, told, profiles)
             app.define_method(:sesam_named) do |text|
                 profiles.find { |_, profile| profile[:email] == text }&.first
@@ -193,9 +193,17 @@ module WebSupport
             app.define_method(:sesam_asked) do |name, store|
                 told << [:asked, name, store.in_transaction?]
             end
-            app.define_method(:sesam_reached?) do |name, token|
-                told << [:invited, name, token]
+            reaching(app, told, profiles)
+        end
+
+        # Reachable where a profile has an email, and a link mailed to
+        # them told.
+        def self.reaching(app, told, profiles)
+            app.define_method(:sesam_reachable?) do |name|
                 !profiles.dig(name, :email).nil?
+            end
+            app.define_method(:sesam_reach) do |name, token|
+                told << [:invited, name, token]
             end
         end
     end

@@ -14,7 +14,9 @@ module Sesam
     # names the realm of a 401, its sign-in header, and the requests it
     # makes to itself. It makes the application's `outbox`
     # (Outbox), which runs what follows an answer off the
-    # request's thread: one for each Settings, so one an application.
+    # request's thread: one for each Settings, so one an application;
+    # and the day's count of links asked for a name (`recovery_daily`,
+    # a Throttle over a day), in memory as the throttle is.
     class Settings
         include Checks
 
@@ -38,7 +40,8 @@ module Sesam
         attr_reader :accept, :mount, :session, :passkey, :throttle,
                     :reset_passkeys, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
-                    :proofs, :totp, :reset_second, :reset_keys, :outbox
+                    :proofs, :totp, :reset_second, :reset_keys, :outbox,
+                    :recovery_daily
 
         # given: DEFAULTS' keys; another is refused. throttle: a
         # quarter of an hour's unless given. passkey: kept only where
@@ -53,6 +56,7 @@ module Sesam
             fresh!(set)
             @access = Access.new(self)
             @outbox = Outbox.new
+            @recovery_daily = Throttle.new(window: 86_400)
             freeze
         end
 

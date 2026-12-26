@@ -35,15 +35,19 @@ class RecoveryDailyTest < Minitest::Test
         assert_equal 11, mailed, "a name is not mailed the next day"
     end
 
+    # The day's count is sesam's own: the application's settings hold
+    # none of it.
+    def test_the_day_s_count_is_not_the_application_s
+        refute_respond_to app, :sesam_recovery_daily,
+                          "the day's count is kept in the application"
+    end
+
     private
 
     # Asked from an address of its own each time, so that the count by
-    # address plays no part; the hand-over waited for.
+    # address plays no part; the hand-over waited for (WebSupport#call).
     def ask(who, round)
-        status = call(:post, "/session/recover", { who: },
-                      peer: "198.51.100.#{round}")
-        last_request.env[Sesam::Web::RecoveryRoutes::HANDOVER]&.join
-        status
+        call(:post, "/session/recover", { who: }, peer: "198.51.100.#{round}")
     end
 
     def mailed = @told.count { it.first == :invited }

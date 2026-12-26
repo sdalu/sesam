@@ -164,12 +164,18 @@ module Sesam
             # for a link asked for (recovery); nil for none.
             def sesam_named(_text) = nil
 
-            # A link asked for: hand `token`'s invitation to `name`;
-            # whether it reached them (false: no invitation is kept).
+            # A link asked for: whether `name` can be handed one at all
+            # (an address known); false keeps no invitation for them.
             # Called after the answer, off the request's thread
-            # (RecoveryRoutes), as sesam_asked is: what they need of the
-            # request is read from it, never from a thread-local.
-            def sesam_reached?(_name, _token) = false
+            # (RecoveryRoutes), as sesam_named, sesam_asked and
+            # sesam_reach are: what they need of the request is read
+            # from it, never from a thread-local.
+            def sesam_reachable?(_name) = false
+
+            # A link asked for: hand `token`'s invitation to `name`
+            # (mail it), once it is kept. A failure raised here is said
+            # by its class, never its message; the invitation lapses.
+            def sesam_reach(_name, _token) = nil
 
             # A link asked for and handed to `name`, in the invitation's
             # transaction in `store` (an audit row, the caller's).

@@ -31,10 +31,9 @@ class RecoveryFailureLogTest < Minitest::Test
     # What the server's output says of a hand-over failing with
     # `message`.
     def failed_with(message)
-        app.define_method(:sesam_reached?) { |*| raise IOError, message }
+        app.define_method(:sesam_reach) { |*| raise IOError, message }
         _, said = capture_io do
             call(:post, "/session/recover", { who: "alice" })
-            last_request.env[Sesam::Web::RecoveryRoutes::HANDOVER].join
         end
         said
     end
