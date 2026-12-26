@@ -43,11 +43,20 @@ rollback never takes a marked session for a proved one; a cookie made
 without it is the same bytes as before. A marked session is short (an
 hour unless told), since it cannot be ended alone.
 
+A user's mail address is the application's, as their names are, and
+so is the mail: sesam gives the pieces a change of it needs (a recent
+proof, a single-use token for the application's purpose) rather than a
+table of addresses and a mailer of its own, which would make it hold
+personal data and choose how a household is written to. An
+application's purposes are kept apart from sesam's ("app." before
+them), so no token it makes is a one-shot link.
+
 A one-shot link is a token signed, not stored, as a ceremony's
 challenge is: no table, no migration, no meeting with invitations,
 whose newest withdraws the others and whose spending sets a way in.
-It is signed under a key derived from the secret, so that a token
-never passes for a session cookie nor a cookie for a token. It is
+It is signed under a key derived from the secret and its purpose, so
+that a token never passes for a session cookie, nor a cookie or
+another purpose's token for it. It is
 spent once (Spent, in memory: a restart within its minutes reopens
 it, hence minutes), and counts as given at its moment, so ending the
 user's sessions withdraws it. Only the application's code makes one:

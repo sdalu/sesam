@@ -28,10 +28,11 @@ module Sesam
         # What an application's name may be (#app_of).
         APP = /\A[a-z][a-z0-9-]*\z/i
 
-        # ceremonies, links: the challenges and the one-shot links
-        # spent (Spent), each until it would have lapsed.
+        # ceremonies, tokens: the challenges and the tokens (a one-shot
+        # link, an application's) spent (Spent), each until it would
+        # have lapsed.
         attr_reader :accept, :mount, :session, :passkey, :throttle,
-                    :ceremonies, :links, :reset_passkeys, :recovery,
+                    :ceremonies, :tokens, :reset_passkeys, :recovery,
                     :recovery_for, :reserved, :app, :access
 
         # given: DEFAULTS' keys; another is refused. throttle: a
@@ -93,7 +94,7 @@ module Sesam
             @throttle = set[:throttle] || Throttle.new(window: 900)
             @passkey  = passkey_of(set[:passkey])
             @ceremonies = Spent.new(window: Session::CEREMONY)
-            @links = Spent.new(window: Session::LINK_FOR)
+            @tokens = Spent.new(window: Tokens::LONGEST)
         end
 
         # A reset's effect (RESETS), and whether a link may be asked for

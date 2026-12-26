@@ -64,6 +64,9 @@ are optional.
 - `Sesam::Session`: a session as a signed cookie holding a name and the
   moment it was given, no secret; a passkey ceremony's challenge carried
   the same way, for five minutes
+- `Sesam::Tokens`: single-use tokens, each for one purpose (a one-shot
+  link, an application's confirmation), signed with the secret, not
+  stored
 - `Sesam::Forwarded`: the `for` of each hop of a Forwarded header (RFC
   7239), as an address
 - `Sesam::Throttle`: failures counted per key over a window, in memory
@@ -488,6 +491,47 @@ post("/admin/link/:name") do
     answer({ link: "https://app.example.org/welcome##{token}" })
 end
 ```
+
+A token of the application's own purpose confirms what the
+application keeps itself, a user's new mail address above all: an
+address is a way in, since a link mailed to it resets the password,
+so a change of it wants the user's own recent proof and a link mailed
+to the new address before it counts. sesam keeps no address and sends
+no mail; it gives the pieces:
+
+- `sesam_proof!(within: seconds)`: the caller's name, by their own
+  proof (no LAN, no marked session) given at most that long ago; 403
+  `proof_required` else, which the page answers by asking them to sign
+  in again. A key gives no moment, so it is never fresh.
+- `sesam_token(purpose, name, data:, seconds: 3600)`: a token for the
+  application's `purpose` (a word, no dot), naming a user and carrying
+  `data` (any text), lasting at most a day (`Tokens::LONGEST`).
+- `sesam_spend!(purpose, token)`: the token spent once, as
+  `Tokens::Token` (`name`, `issued`, `data`); 404 `link_closed` for one
+  used, lapsed, another purpose's, or withdrawn by the user's sessions
+  ended (a password reset withdraws a change asked for before it).
+  Failed spends are counted by address.
+
+```ruby
+put("/me/email") do
+    name = sesam_proof!(within: 600)
+    address = parsed_body["email"].to_s
+    token = sesam_token("email", name, data: address)
+    mail(address, "https://app.example.org/email##{token}")  # the app's
+    status 202
+end
+
+post("/email/confirm") do
+    found = sesam_spend!("email", parsed_body["token"])
+    old = addresses[found.name]                      # the application's store
+    addresses[found.name] = found.data
+    mail(old, "your address changed") if old         # the notice
+    answer({ email: found.data })
+end
+```
+
+Asking for a change is the application's to throttle, by name and
+address, as recovery is (`sesam.throttle`).
 
 - `GET /session`: who is calling: name, via, how and by (as
   `sesam_caller` says), the profile, password set,

@@ -5,6 +5,9 @@ require "openssl"
 
 require "rack"
 
+require "sesam/signed"
+require "sesam/tokens"
+
 module Sesam
     # A browser's proof of who it is, once signed in: a cookie carrying
     # a name and an expiry signed together, and no secret at all. A
@@ -56,8 +59,9 @@ module Sesam
         end
 
         # The names of the cookie holding a session and of the one
-        # holding a ceremony's challenge.
-        attr_reader :cookie, :ceremony
+        # holding a ceremony's challenge; the tokens signed with the same
+        # secret (Tokens).
+        attr_reader :cookie, :ceremony, :tokens
 
         # lifetime: in seconds; marked_for: a marked session's, at most
         # lifetime. cookie, ceremony: the cookies' names, the
@@ -65,7 +69,7 @@ module Sesam
         def initialize(secret, lifetime:, marked_for: MARKED_FOR,
                        cookie: "sesam_session", ceremony: "sesam_ceremony")
             @secret   = secret
-            @links    = OpenSSL::HMAC.digest("SHA256", secret, "sesam link")
+            @tokens   = Tokens.new(secret)
             @lifetime = lifetime
             @marked_for = [marked_for, lifetime].min
             @cookie   = cookie
@@ -107,24 +111,20 @@ module Sesam
         end
 
         # A one-shot link's token for `name`, given by `by`, lasting
-        # LINK_FOR: signed under a key of its own, derived from the
-        # secret, so that no token passes for a session and no session
-        # for a token. Spending it once is the caller's to see to
-        # (Spent), and so is checking that `name` exists.
+        # LINK_FOR (Tokens, for the purpose "link"). Spending it once is
+        # the caller's to see to (Spent), and so is checking that `name`
+        # exists.
         def link_for(name, by:, now: Time.now)
             mark("link", by)
-            stamp("#{name}:#{Stamp.ms(now)}:#{by}", now + LINK_FOR, @links)
+            @tokens.issue("link", name, data: by, seconds: LINK_FOR, now:)
         end
 
         # The session a link's token gives (Held, how "link"), or nil:
         # forged, lapsed or not a link alike.
         def link_from(token, now: Time.now)
-            name, issued, by = unstamp(token.to_s, now, @links)
-                               &.split(":", 3)
-            return nil unless name && by
-            Held.new(name:, issued: Integer(issued), how: "link", by:)
-        rescue ArgumentError, TypeError
-            nil
+            found = @tokens.redeem("link", token, now:) or return nil
+            Held.new(name: found.name, issued: found.issued, how: "link",
+                     by: found.data)
         end
 
         # The cookie carrying a ceremony's challenge.
@@ -165,34 +165,8 @@ module Sesam
 
         def cookie_in(env, name) = Rack::Request.new(env).cookies[name].to_s
 
-        def stamp(value, expiry, key = @secret)
-            payload = Base64.urlsafe_encode64("#{value} #{expiry.to_i}",
-                                              padding: false)
-            "#{payload}.#{sign(payload, key)}"
-        end
+        def stamp(value, expiry) = Signed.stamp(value, expiry, @secret)
 
-        def unstamp(offered, now, key = @secret)
-            payload, mac = offered.split(".", 2)
-            return nil unless payload && mac && signed?(payload, mac, key)
-            value, expiry = decode(payload)
-            value if value && expiry > now.to_i
-        end
-
-        def sign(payload, key)
-            Base64.urlsafe_encode64(
-                OpenSSL::HMAC.digest("SHA256", key, payload), padding: false
-            )
-        end
-
-        def signed?(payload, mac, key)
-            OpenSSL.secure_compare(sign(payload, key), mac)
-        end
-
-        def decode(payload)
-            value, expiry = Base64.urlsafe_decode64(payload).split(" ", 2)
-            [value, expiry.to_i]
-        rescue ArgumentError
-            [nil, 0]
-        end
+        def unstamp(offered, now) = Signed.unstamp(offered, now, @secret)
     end
 end
