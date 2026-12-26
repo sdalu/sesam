@@ -12,6 +12,7 @@ require "sesam/web/replies"
 require "sesam/web/request"
 require "sesam/web/api"
 require "sesam/web/part"
+require "sesam/web/gate"
 require "sesam/web/limits"
 require "sesam/web/ceremony"
 require "sesam/web/confirm"
@@ -45,17 +46,6 @@ module Sesam
     # What it calls of sesam is Api's, which it may not define itself
     # (#clashes!): sesam's routes call the request's Request directly.
     module Web
-        # What a caller reaches without being admitted: signing in is
-        # what a browser with no session does, and one whose session
-        # lapsed must still be able to drop it.
-        OPEN = [%w[POST /session/challenge], %w[POST /session],
-                %w[POST /session/password], %w[POST /session/invite/check],
-                %w[POST /session/invite], %w[POST /session/invite/challenge],
-                %w[POST /session/invite/passkey], %w[POST /session/recover],
-                %w[POST /session/link], %w[POST /session/second/challenge],
-                %w[POST /session/second], %w[POST /session/second/code],
-                %w[DELETE /session]].freeze
-
         # The route sets, each a Part answering its ROUTES.
         SETS = [SessionRoutes, PasskeyRoutes, SecondRoutes, TotpRoutes,
                 CodeRoutes, InviteRoutes, RecoveryRoutes, LinkRoutes].freeze
@@ -70,12 +60,25 @@ module Sesam
             app.set(RecoveryRoutes::DAILY, Throttle.new(window: 86_400))
         end
 
+        # Whether `verb` and `path` are one of sesam's routes open to all
+        # (Route#open): signing in is what a browser with no session
+        # does, and one whose session lapsed must still be able to drop
+        # it.
+        def self.open?(verb, path)
+            SETS.any? do |set|
+                set::ROUTES.any? do |route|
+                    route.open && route.path == path &&
+                        route.verb.to_s.upcase == verb
+                end
+            end
+        end
+
         # The routes of `set` (a Part's ROUTES) on `app`, each answered
         # by the request's `set` (Request#run).
         def self.draw(app, set)
             set::ROUTES.each do |route|
                 app.public_send(route.verb, route.path) do
-                    Request.of(self).run(set, route.action)
+                    Request.of(self).run(set, route.action, open: route.open)
                 end
             end
         end

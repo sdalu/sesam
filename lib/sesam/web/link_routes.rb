@@ -14,12 +14,13 @@ module Sesam
         # withdrawn when the user's sessions are ended. Failed spends are
         # counted by address, as invitations' lookups are.
         #
-        # A one-shot link, spent at POST /session/link (open: OPEN),
+        # A one-shot link, spent at POST /session/link (open to all),
         # gives a session marked "link" and by whom (Session::MARKED),
         # which changes no way in; the user is told (sesam_notify,
         # :link).
         class LinkRoutes < Part
-            ROUTES = [Route.new(:post, "/session/link", :link_spend)].freeze
+            ROUTES = [Route.open_to_all(:post, "/session/link",
+                                        :link_spend)].freeze
 
             def link_spend
                 held = part(InviteRoutes).lookup_counted { linked } or

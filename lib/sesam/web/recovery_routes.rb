@@ -11,7 +11,7 @@ module Sesam
         # asking tells nobody who exists. For a user the application
         # can reach (sesam_reached?, which mails the link), an invitation
         # lasting recovery_for; for anyone else, nothing, and their open
-        # invitation stays theirs. Open to all (OPEN); counted by
+        # invitation stays theirs. Open to all; counted by
         # address (429 past BY_PEER) and, silently, by name (BY_NAME a
         # throttle's window, BY_DAY a day, the day's count the
         # application's own, DAILY), so that nobody is mailed without
@@ -30,7 +30,8 @@ module Sesam
             HANDOVER = "sesam.handover"
             DAILY = :sesam_recovery_daily
 
-            ROUTES = [Route.new(:post, "/session/recover", :recover)].freeze
+            ROUTES = [Route.open_to_all(:post, "/session/recover",
+                                        :recover)].freeze
 
             def recover
                 recovery!

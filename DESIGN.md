@@ -313,6 +313,15 @@ method of the application's named as one of Api's changes no route
 of sesam's. One defined before registering is refused at once
 (`Sesam::Error`): the name would mean two things in its own routes.
 
+sesam's routes run the gate themselves (`Request#run`): the check of
+the page's origin, then the caller admitted unless the route is open
+to all, each once a request (`Web::Gate` does the checking). An
+application that forgets its before filter, or orders it after one
+of its own, leaves no route of sesam's ungated, and one that keeps
+it has the caller read once. The route sets and the request's
+collaborators are plain objects (`Web::Part`), so that what they
+name is never a method of the application's.
+
 The application's name (`app`) names what a client sees of it: the
 realm of a 401, the header listing the ways in, the env key of its
 own requests; the cookies' names are the Session's.

@@ -2,9 +2,17 @@
 
 module Sesam
     module Web
-        # A route of a Part's (its ROUTES): the verb and path, and the
-        # method of the Part that answers it.
-        Route = Data.define(:verb, :path, :action)
+        # A route of a Part's (its ROUTES): the verb and path, the
+        # method of the Part that answers it, and whether it is open to
+        # all (reached unadmitted: Request#run).
+        Route = Data.define(:verb, :path, :action, :open) do
+            def initialize(verb:, path:, action:, open: false) = super
+
+            # A route reached unadmitted.
+            def self.open_to_all(verb, path, action)
+                new(verb, path, action, true)
+            end
+        end
 
         # What a route set and the request's collaborators (Limits,
         # Ceremony, Confirm) are made of: a plain object taking the

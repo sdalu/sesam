@@ -6,19 +6,20 @@ module Sesam
         # it is, then spends it on a password or a passkey, the token
         # standing for the session there is not yet. It signs no one in:
         # its user then signs in with what they set, their other sessions
-        # ended. Open to all (OPEN); lookups that fail are counted by
+        # ended. Open to all; lookups that fail are counted by
         # address.
         class InviteRoutes < Part
             # Lookups failed from one address a window.
             BY_LOOKUP = 20
 
-            ROUTES = [Route.new(:post, "/session/invite/check",
-                                :invitation_read),
-                      Route.new(:post, "/session/invite", :invitation_accept),
-                      Route.new(:post, "/session/invite/challenge",
-                                :invited_options),
-                      Route.new(:post, "/session/invite/passkey",
-                                :invited_passkey)].freeze
+            ROUTES = [Route.open_to_all(:post, "/session/invite/check",
+                                        :invitation_read),
+                      Route.open_to_all(:post, "/session/invite",
+                                        :invitation_accept),
+                      Route.open_to_all(:post, "/session/invite/challenge",
+                                        :invited_options),
+                      Route.open_to_all(:post, "/session/invite/passkey",
+                                        :invited_passkey)].freeze
 
             # Whose invitation this is, without spending it: the page
             # greets them before they choose a password or a passkey.

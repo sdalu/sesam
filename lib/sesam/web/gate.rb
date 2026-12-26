@@ -1,0 +1,95 @@
+# frozen_string_literal: true
+
+require "uri"
+
+module Sesam
+    module Web
+        # The gate, as the request's Request runs it (Request#admit!,
+        # Request#same_origin!, each once a request): who is calling,
+        # and whether a write was asked by a page of this application's.
+        class Gate < Part
+            # What a browser's Sec-Fetch-Site says of a request made for
+            # this application: by its own page, or by the person (an
+            # address typed, a bookmark). same-site is another origin:
+            # a sibling under the same domain is not this application.
+            OWN_FETCH = %w[same-origin none].freeze
+
+            # The caller, or a refusal of them (401): WWW-Authenticate,
+            # and the browser's ways in for a sign-in screen to offer
+            # (empty for none), `recover` among them where a link may be
+            # asked for (Settings#recovery).
+            def caller!
+                found = sesam.access.caller_for(env)
+                return found unless found.refused?
+                headers("WWW-Authenticate" => sesam.realm,
+                        sesam.sign_in_header => ways_in.join(" "))
+                sesam_request.refuse(401, :sign_in_required)
+            end
+
+            # A write a browser makes for a page of another origin is
+            # refused (403), open route or not: a page elsewhere must not
+            # drive a LAN browser into acting, nor sign it in as someone
+            # else. The browser says where the page is in Sec-Fetch-Site,
+            # which it sends over https only, and in Origin, which it
+            # sends over plain http too; no page can set either. A
+            # program sends neither and passes.
+            def same_origin!
+                return if http.get? || http.head? || http.options?
+                return if own_origin?
+                sesam_request.refuse(403, :cross_origin)
+            end
+
+            private
+
+            def http = sesam_request.http
+
+            def env = sesam_request.env
+
+            # Whether the page asking is this application's: by
+            # Sec-Fetch-Site where the browser sends it, its own verdict;
+            # else by Origin, absent for no page at all (a program, a
+            # link followed), "null" for one that hides where it is.
+            def own_origin?
+                fetch = env["HTTP_SEC_FETCH_SITE"]
+                return OWN_FETCH.include?(fetch) if fetch
+                origin = env["HTTP_ORIGIN"] or return true
+                own_origins.include?(origin_of(origin))
+            end
+
+            # The origins this request was asked by, whole: another port
+            # or scheme of the same host is another application, as
+            # same-site is. Its Host, which only the application's host
+            # authorization vouches for, and the host a proxy says it
+            # forwarded, each at the scheme the request came by (a proxy
+            # ending TLS says https), and the origin passkeys are bound
+            # to, which a proxy renaming the Host still leaves. A page
+            # can set none of these headers without a preflight, so none
+            # needs a proxy trusted. The port is the one each authority
+            # writes, never Rack's #port, which reads the client's own
+            # out of a Forwarded `for`.
+            def own_origins
+                scheme = http.scheme
+                [http.host_authority, http.forwarded_authority]
+                    .filter_map { origin_of("#{scheme}://#{it}") if it } +
+                    [origin_of(sesam.passkey&.origin.to_s)].compact
+            end
+
+            # An origin as compared: its scheme, its host in lower case,
+            # its port (the scheme's own where none is written); nil for
+            # none ("null"), an empty host, or one unreadable.
+            def origin_of(uri)
+                parsed = URI(uri)
+                host = parsed.host&.downcase
+                return if parsed.scheme.nil? || host.nil? || host.empty?
+                [parsed.scheme.downcase, host, parsed.port]
+            rescue URI::InvalidURIError
+                nil
+            end
+
+            def ways_in
+                sesam.accept.sign_in +
+                    (sesam.recovery ? ["recover"] : [])
+            end
+        end
+    end
+end

@@ -14,7 +14,7 @@ module Sesam
             # A write asked by a page of another origin refused, 403.
             def same_origin! = sesam_request.same_origin!
 
-            # Whether the route is one a caller reaches unadmitted (OPEN).
+            # Whether the route is one a caller reaches unadmitted (Web.open?).
             def sesam_open? = sesam_request.open?
 
             # Who is calling: a user's name, lan:ADDR, or nil before the

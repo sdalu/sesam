@@ -12,9 +12,10 @@ module Sesam
             # How long a first proof waits for its second, in seconds.
             PENDING = 600
 
-            ROUTES = [Route.new(:post, "/session/second/challenge",
-                                :second_challenge),
-                      Route.new(:post, "/session/second", :second_given)].freeze
+            ROUTES = [Route.open_to_all(:post, "/session/second/challenge",
+                                        :second_challenge),
+                      Route.open_to_all(:post, "/session/second",
+                                        :second_given)].freeze
 
             # What a first proof of `name`'s (`first`) answers: the
             # browser signed in, or, where the application asks a

@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "uri"
-
 module Sesam
     module Web
         # One request as sesam sees it, kept in its env (KEY), never in
@@ -14,12 +12,6 @@ module Sesam
         class Request
             # Where a request keeps its Request.
             KEY = "sesam.request"
-
-            # What a browser's Sec-Fetch-Site says of a request made for
-            # this application: by its own page, or by the person (an
-            # address typed, a bookmark). same-site is another origin:
-            # a sibling under the same domain is not this application.
-            OWN_FETCH = %w[same-origin none].freeze
 
             # The Request of `app`'s current request, made at its first
             # call.
@@ -43,16 +35,22 @@ module Sesam
             # gate.
             def who = @caller&.name
 
-            # Admits the caller, kept for the route (#caller), or refuses
-            # it: WWW-Authenticate, and the browser's ways in for a
-            # sign-in screen to offer (empty for none), `recover` among
-            # them where a link may be asked for (Settings#recovery).
+            # The caller admitted (Gate#caller!), kept for the route
+            # (#caller); once a request, whoever asks it first (the
+            # application's before filter, sesam's route).
             def admit!
-                @caller = settings.access.caller_for(env)
-                return unless @caller.refused?
-                reach(:headers, "WWW-Authenticate" => settings.realm,
-                                settings.sign_in_header => ways_in.join(" "))
-                refuse(401, :sign_in_required)
+                return if @admitted
+                @caller = part(Gate).caller!
+                @admitted = true
+                nil
+            end
+
+            # A write a browser makes for a page of another origin
+            # refused (Gate#same_origin!), once a request.
+            def same_origin!
+                return if @same_origin
+                part(Gate).same_origin!
+                @same_origin = true
             end
 
             # The caller as their credential says, nil for one refused,
@@ -64,20 +62,9 @@ module Sesam
                 @caller
             end
 
-            # A write a browser makes for a page of another origin is
-            # refused (403), open route or not: a page elsewhere must not
-            # drive a LAN browser into acting, nor sign it in as someone
-            # else. The browser says where the page is in Sec-Fetch-Site,
-            # which it sends over https only, and in Origin, which it
-            # sends over plain http too; no page can set either. A
-            # program sends neither and passes.
-            def same_origin!
-                return if http.get? || http.head? || http.options?
-                return if own_origin?
-                refuse(403, :cross_origin)
-            end
-
-            def open? = OPEN.include?([http.request_method, http.path_info])
+            # Whether the route asked is one of sesam's open to all
+            # (Web.open?).
+            def open? = Web.open?(http.request_method, http.path_info)
 
             # The browser signed in as `name`: a session (the name, signed;
             # no secret in it) scoped to the mount; 404 where there is no
@@ -94,6 +81,13 @@ module Sesam
                 @caller = Access::Caller.new(verdict: :credential, name:,
                                              user: name, how:, by:,
                                              issued: Stamp.ms(now))
+            end
+
+            # Who the caller is and how they came, as GET /session says
+            # it.
+            def came
+                { name: who, via: @caller.verdict.to_s, how: @caller.how,
+                  by: @caller.by }
             end
 
             # Whether the caller came by a credential (a key, a session).
@@ -148,9 +142,14 @@ module Sesam
                 reach(:refuse, status, Message.new(code:, values:), field)
             end
 
-            # A route of sesam's answered: `action` of the request's `set`
-            # (a Part's ROUTES, Web.draw).
-            def run(set, action) = part(set).public_send(action)
+            # A route of sesam's answered: the gate run (#same_origin!,
+            # then #admit! unless the route is `open`), then `action` of
+            # the request's `set` (a Part's ROUTES, Web.draw).
+            def run(set, action, open: false)
+                same_origin!
+                admit! unless open
+                part(set).public_send(action)
+            end
 
             # The request's collaborator of `kind` (a Part: Limits,
             # Ceremony, Confirm, a route set), made once.
@@ -179,6 +178,9 @@ module Sesam
                 reach(name, ...)
             end
 
+            # The application's Rack request, and its env.
+            def http = @app.request
+
             def env = http.env
 
             private
@@ -187,54 +189,6 @@ module Sesam
             # called as a Method: __send__ hands a splatted argument whole
             # to a method defined from a block naming `it` (Ruby 3.4).
             def reach(name, ...) = @app.method(name).call(...)
-
-            def http = @app.request
-
-            # Whether the page asking is this application's: by
-            # Sec-Fetch-Site where the browser sends it, its own verdict;
-            # else by Origin, absent for no page at all (a program, a
-            # link followed), "null" for one that hides where it is.
-            def own_origin?
-                fetch = env["HTTP_SEC_FETCH_SITE"]
-                return OWN_FETCH.include?(fetch) if fetch
-                origin = env["HTTP_ORIGIN"] or return true
-                own_origins.include?(origin_of(origin))
-            end
-
-            # The origins this request was asked by, whole: another port
-            # or scheme of the same host is another application, as
-            # same-site is. Its Host, which only the application's host
-            # authorization vouches for, and the host a proxy says it
-            # forwarded, each at the scheme the request came by (a proxy
-            # ending TLS says https), and the origin passkeys are bound
-            # to, which a proxy renaming the Host still leaves. A page
-            # can set none of these headers without a preflight, so none
-            # needs a proxy trusted. The port is the one each authority
-            # writes, never Rack's #port, which reads the client's own
-            # out of a Forwarded `for`.
-            def own_origins
-                scheme = http.scheme
-                [http.host_authority, http.forwarded_authority]
-                    .filter_map { origin_of("#{scheme}://#{it}") if it } +
-                    [origin_of(settings.passkey&.origin.to_s)].compact
-            end
-
-            # An origin as compared: its scheme, its host in lower case,
-            # its port (the scheme's own where none is written); nil for
-            # none ("null"), an empty host, or one unreadable.
-            def origin_of(uri)
-                parsed = URI(uri)
-                host = parsed.host&.downcase
-                return if parsed.scheme.nil? || host.nil? || host.empty?
-                [parsed.scheme.downcase, host, parsed.port]
-            rescue URI::InvalidURIError
-                nil
-            end
-
-            def ways_in
-                settings.accept.sign_in +
-                    (settings.recovery ? ["recover"] : [])
-            end
         end
     end
 end

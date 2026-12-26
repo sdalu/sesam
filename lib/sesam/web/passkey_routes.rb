@@ -6,14 +6,15 @@ module Sesam
         # the ones a user keeps. Each ceremony is two calls: this side says
         # what to sign, the authenticator signs, this side checks; the
         # challenge between them rides in a signed cookie
-        # (Session#challenge_cookie). Signing in is open (OPEN);
+        # (Session#challenge_cookie). Signing in is open to all;
         # registering with an invitation is InviteRoutes'. The rest is a
         # user's, signed in. A passkey as a proof is PasskeyProof's.
         class PasskeyRoutes < Part
             include PasskeyProof
 
-            ROUTES = [Route.new(:post, "/session/challenge", :sign_in_options),
-                      Route.new(:post, "/session", :sign_in),
+            ROUTES = [Route.open_to_all(:post, "/session/challenge",
+                                        :sign_in_options),
+                      Route.open_to_all(:post, "/session", :sign_in),
                       Route.new(:get, "/passkeys", :passkeys_read),
                       Route.new(:post, "/passkeys/challenge",
                                 :registration_options),

@@ -578,6 +578,12 @@ an application that already defines one raises `Sesam::Error`, and
 sesam's own routes never call the application's methods by them, so
 one defined later changes the application's routes alone.
 
+sesam's own routes run the gate themselves: `same_origin!`, then
+`admit!` unless the route is open to all (signing in, an invitation,
+a link, recovery, signing out; `sesam_open?` says which). Each runs
+once a request, whoever asks first, so the before filter above, which
+gates the application's own routes, costs sesam's nothing.
+
 `same_origin!` refuses (403) a write a browser makes for a page of
 another origin, on every route, open or not: a page elsewhere must not
 drive a LAN browser into acting, nor sign it in as someone else. Over

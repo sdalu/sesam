@@ -23,7 +23,8 @@ module Sesam
 
             DIGITS = 6
 
-            ROUTES = [Route.new(:post, "/session/second/code", :second_code),
+            ROUTES = [Route.open_to_all(:post, "/session/second/code",
+                                        :second_code),
                       Route.new(:post, "/session/confirm/code",
                                 :confirm_code)].freeze
 

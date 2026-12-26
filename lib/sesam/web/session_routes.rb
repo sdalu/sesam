@@ -12,9 +12,10 @@ module Sesam
         # (Users#end_sessions!).
         class SessionRoutes < Part
             ROUTES = [Route.new(:get, "/session", :whoami),
-                      Route.new(:post, "/session/password", :password_sign_in),
+                      Route.open_to_all(:post, "/session/password",
+                                        :password_sign_in),
                       Route.new(:put, "/session/password", :password_change),
-                      Route.new(:delete, "/session", :sign_out)].freeze
+                      Route.open_to_all(:delete, "/session", :sign_out)].freeze
 
             # Who the gate admitted, whether they have a password, what
             # confirming them takes (Confirm#confirmation: [] for
@@ -23,7 +24,7 @@ module Sesam
             # the browser's ways in.
             def whoami
                 asking = sesam_request
-                said = came.merge(
+                said = asking.came.merge(
                     password: password_set?, confirm: confirm_by,
                     origin: sesam.passkey&.origin,
                     sign_in: sesam.accept.sign_in
@@ -126,14 +127,6 @@ module Sesam
             end
 
             private
-
-            # Who the caller is and how they came, as GET /session says
-            # it.
-            def came
-                admitted = sesam_request.caller
-                { name: admitted.name, via: admitted.verdict.to_s,
-                  how: admitted.how, by: admitted.by }
-            end
 
             # `name`'s password, as the body gives it, or 403, counted;
             # their failures forgotten once it matches.
