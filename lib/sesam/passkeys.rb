@@ -47,16 +47,18 @@ module Sesam
         # Error for one another user holds (WebAuthn: a credential id is
         # refused when already registered), which would take theirs.
         # kept: what the record holds besides (Registered: public_key,
-        # sign_count, label, discoverable, true unless said).
+        # sign_count, label, discoverable, true unless said). Claimed
+        # through the store's key on the id, else updated where it is
+        # the owner's: never deleted and inserted again, which would
+        # leave the id free between the two.
         def add(name, id:, **kept)
             @store.transaction do
-                name = user!(name)
-                held = owner_of(id)
-                if held && held != name.to_s
-                    raise Error, "credential #{id} is another user's"
-                end
-                @store.delete(TABLE, id:)
-                @store.insert(TABLE, row(name, id, kept))
+                record = row(user!(name), id, kept)
+                next if @store.claim(TABLE, record)
+                mine = @store.update(TABLE, record.except(:id, :user),
+                                     id:, user: record[:user])
+                raise Error, "credential #{id} is another user's" unless
+                    mine == 1
             end
         end
 
