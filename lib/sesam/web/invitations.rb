@@ -50,8 +50,9 @@ module Sesam
                 # user; the invitation stays open.
                 def invited_options
                     name = invited!.user
-                    options = passkey_keys do |keys|
-                        passkey_sign_in!.registration_for(name, keys)
+                    passkeys = part(PasskeyRoutes)
+                    options = passkeys.passkey_keys do |keys|
+                        passkeys.passkey_sign_in!.registration_for(name, keys)
                     end
                     ceremony.remember(options.challenge, "invited", name)
                     answer(options.as_json)
@@ -77,10 +78,10 @@ module Sesam
                 def invited_registration(credential, label)
                     accepted do |store, user|
                         keys = sesam.passkeys_in(store)
-                        passkey_sign_in!.register!(user, credential,
-                                                   ceremony.recalled!("invited",
-                                                                      user),
-                                                   keys, label:)
+                        passkey = part(PasskeyRoutes).passkey_sign_in!
+                        passkey.register!(user, credential,
+                                          ceremony.recalled!("invited", user),
+                                          keys, label:)
                     end
                 end
 

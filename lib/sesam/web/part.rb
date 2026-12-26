@@ -29,6 +29,8 @@ module Sesam
 
             def sesam = @request.settings
 
+            def part(kind) = @request.part(kind)
+
             def limits = @request.part(Limits)
 
             def ceremony = @request.part(Ceremony)

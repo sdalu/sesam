@@ -28,7 +28,7 @@ module Sesam
             def proof_usable?(kind, name, store = nil)
                 case kind
                 when "passkey"
-                    helper(:passkey_keys, store) { it.of(name).any? }
+                    part(PasskeyRoutes).passkey_keys(store) { it.of(name).any? }
                 when "totp"
                     !helper(:sesam_totps, store) { it.of(name) }.nil?
                 else kind == "code"
@@ -45,7 +45,7 @@ module Sesam
                 value = given[proof_field(kind, purpose)]
                 case kind
                 when "passkey"
-                    helper(:sesam_passkey_holds?, name, value, purpose, store)
+                    part(PasskeyRoutes).holds?(name, value, purpose, store)
                 when "totp" then helper(:sesam_totp_holds?, name, value, store)
                 when "code"
                     helper(:sesam_code_holds?, name, value, given["sent"],

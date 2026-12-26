@@ -1,0 +1,166 @@
+# frozen_string_literal: true
+
+module Sesam
+    module Web
+        # Passkeys (Sesam::Passkey) as requests: signing in with one, and
+        # the ones a user keeps. Each ceremony is two calls: this side says
+        # what to sign, the authenticator signs, this side checks; the
+        # challenge between them rides in a signed cookie
+        # (Session#challenge_cookie). Signing in is open (OPEN);
+        # registering with an invitation is Invitations'. The rest is a
+        # user's, signed in. A passkey as a proof is PasskeyProof's.
+        class PasskeyRoutes < Part
+            include PasskeyProof
+
+            ROUTES = [Route.new(:post, "/session/challenge", :sign_in_options),
+                      Route.new(:post, "/session", :sign_in),
+                      Route.new(:get, "/passkeys", :passkeys_read),
+                      Route.new(:post, "/passkeys/challenge",
+                                :registration_options),
+                      Route.new(:post, "/passkeys", :passkey_add),
+                      Route.new(:delete, "/passkeys/:id", :passkey_remove),
+                      Route.new(:post, "/session/confirm/challenge",
+                                :confirm_challenge)].freeze
+
+            # A registration's ceremony, by whether the authenticator
+            # stores the credential (Passkey#registration_for).
+            REGISTER = { true => "register", false => "register_key" }.freeze
+
+            # A passkey alone signs in only where its authenticator
+            # verifies its user (a PIN, a finger): a device merely
+            # touched proves who holds it, not who they are.
+            def sign_in_options
+                options = passkey_sign_in!.authentication(
+                    user_verification: "required"
+                )
+                ceremony.remember(options.challenge, "sign_in")
+                answer(options.as_json)
+            end
+
+            # The assertion: a user back means the signature verified,
+            # for a credential registered here, over the challenge set,
+            # its user verified. Which of those failed is not said: it
+            # would tell a caller what to change.
+            def sign_in
+                credential = ceremony.credential
+                name = passkey_keys do |keys|
+                    passkey_sign_in!.authenticate!(
+                        credential, ceremony.recalled!("sign_in"), keys,
+                        user_verification: true, stored: true
+                    )
+                end
+                sesam_request.refuse(403, :passkey_refused) unless name
+                limits.tries_forgotten!(name)
+                helper(:sesam_signed_in_or_second!, name, "passkey")
+            end
+
+            def passkeys_read
+                name = sesam_request.user!(proof: false)
+                answer(passkey_keys { it.of(name) }.map do |key|
+                    { id: key.id, label: key.label,
+                      discoverable: key.discoverable,
+                      created_at: key.created_at.xmlschema(3) }
+                end)
+            end
+
+            # A passkey is a way in: confirmed as a password change
+            # is (sesam_confirm!), here, before the authenticator
+            # makes one that could not be registered. The ceremony is
+            # this caller's alone. `discoverable` false in the body
+            # registers a security key, offered by its id.
+            def registration_options
+                name = sesam_request.confirm!(sesam_request.body)
+                discoverable = sesam_request.body["discoverable"] != false
+                options = passkey_keys do |keys|
+                    passkey!.registration_for(name, keys, discoverable:)
+                end
+                ceremony.remember(options.challenge, REGISTER[discoverable],
+                                  name)
+                answer(options.as_json)
+            end
+
+            def passkey_add
+                name = sesam_request.user!
+                id = registered(name, ceremony.credential,
+                                sesam_request.body["label"])
+                sesam_notify(name, :passkey)
+                status(201)
+                answer({ id: })
+            end
+
+            # Confirmed as an addition is (the body's current), once
+            # the passkey is found: a change that cannot be made spends
+            # no proof. The last one may go too: an invitation still
+            # brings its user back.
+            def passkey_remove
+                id = params["id"].to_s
+                asking = sesam_request
+                passkey_keys { passkey_known!(it, asking.user!, id) }
+                name = asking.confirm!(asking.body)
+                kept = passkey_written(name) do |keys|
+                    passkey_known!(keys, name, id)
+                    keys.remove(name, id)
+                end
+                sesam_notify(name, :passkey_removed)
+                answer({ remaining: kept.size })
+            end
+
+            # The passkeys, in `store` where the caller holds one open
+            # (a confirmation's: a store that is a lock is taken
+            # once), else in one opened for them.
+            def passkey_keys(store = nil)
+                return yield sesam.passkeys_in(store) if store
+                sesam.store { yield sesam.passkeys_in(it) }
+            end
+
+            # 404 where passkeys are not offered: to a caller, a
+            # feature not offered is a route that is not there.
+            def passkey!
+                sesam.passkey || sesam_request.refuse(404, :passkeys_off)
+            end
+
+            # The Passkey, where passkeys are a way in: kept only as
+            # a proof (Settings#proofs), they sign no one in, nor
+            # spend an invitation.
+            def passkey_sign_in!
+                return passkey! if sesam.accept.include?("passkey")
+                sesam_request.refuse(404, :passkeys_off)
+            end
+
+            private
+
+            # 404 passkey_unknown where `name` has no passkey `id`
+            # among `keys`.
+            def passkey_known!(keys, name, id)
+                return if keys.find(name, id)
+                sesam_request.refuse(404, :passkey_unknown, "id")
+            end
+
+            # The id the authenticator's answer registers, told the
+            # application; 422 for an answer that does not verify.
+            def registered(name, credential, label)
+                kind, challenge = ceremony.recalled_as!(REGISTER.values,
+                                                        name)
+                discoverable = REGISTER.key(kind)
+                passkey_written(name) do |keys|
+                    passkey!.register!(name, credential, challenge, keys,
+                                       label:, discoverable:)
+                end
+            rescue *Web.unverified
+                sesam_request.refuse(422, :passkey_not_registered,
+                                     "credential")
+            end
+
+            # The block's change to `name`'s passkeys, told the
+            # application in its transaction (SessionRoutes#
+            # sesam_changed_in: 409 where it rolled it back).
+            def passkey_written(name)
+                sesam.store do |store|
+                    part(SessionRoutes).sesam_changed_in(store, name) do
+                        yield sesam.passkeys_in(store)
+                    end
+                end
+            end
+        end
+    end
+end

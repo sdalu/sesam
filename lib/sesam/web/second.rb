@@ -42,8 +42,9 @@ module Sesam
                 def second_challenge
                     name, _first, kinds = sesam_pending!
                     sesam_second_kind!(kinds, "passkey")
-                    ids = passkey_keys { it.of(name).map(&:id) }
-                    options = passkey!.authentication(
+                    passkeys = part(PasskeyRoutes)
+                    ids = passkeys.passkey_keys { it.of(name).map(&:id) }
+                    options = passkeys.passkey!.authentication(
                         allow: ids, user_verification: "discouraged"
                     )
                     ceremony.remember(options.challenge, "second", name)

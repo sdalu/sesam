@@ -16,8 +16,8 @@ require "sesam/web/limits"
 require "sesam/web/ceremony"
 require "sesam/web/confirm"
 require "sesam/web/session_routes"
-require "sesam/web/passkeys"
-require "sesam/web/passkey_proofs"
+require "sesam/web/passkey_proof"
+require "sesam/web/passkey_routes"
 require "sesam/web/second"
 require "sesam/web/time_codes"
 require "sesam/web/mailed_codes"
@@ -62,8 +62,8 @@ module Sesam
             clashes!(app)
             app.helpers Api
             app.error(Refused) { refusal(env["sinatra.error"]) }
-            draw(app, SessionRoutes)
-            [Passkeys, PasskeyProofs, Second, TimeCodes, MailedCodes,
+            [SessionRoutes, PasskeyRoutes].each { draw(app, it) }
+            [Second, TimeCodes, MailedCodes,
              Invitations, Recovery, Tokens].each do |part|
                 app.register part
             end
