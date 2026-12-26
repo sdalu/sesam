@@ -46,8 +46,9 @@ module Sesam
 
             # Whether `code` is the one `sent` names, for `name` and
             # `why`, still open: spent if so. Each wrong one counts
-            # against the token, closed past GUESSES.
-            def holds?(name, code, sent, why)
+            # against the token, closed past GUESSES. Spent in `store`
+            # where one is held open.
+            def holds?(name, code, sent, why, store = nil)
                 found = sesam_code_open(name, sent.to_s, why) or
                     return false
                 nonce, digest = found
@@ -56,7 +57,7 @@ module Sesam
                 return false if sesam.throttle.attempt!(key, GUESSES, now:)
                 return false unless sesam_code_is?(code, nonce, digest)
                 sesam.throttle.release!(key, now)
-                sesam.tokens.spend!(key)
+                spend_once!(key, Tokens::LONGEST, store)
             end
 
             private
@@ -118,7 +119,7 @@ module Sesam
 
             # Spent, or guessed at past GUESSES.
             def sesam_code_closed?(sent)
-                sesam.tokens.spent?("code:#{sent}") ||
+                spent?("code:#{sent}") ||
                     !sesam.throttle.retry_in("code:#{sent}", GUESSES).nil?
             end
         end

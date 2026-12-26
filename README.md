@@ -88,8 +88,8 @@ are optional.
   and made again takes no step of the old
 - `Sesam::Factors`: what may be asked besides the ways in (`proofs`),
   and what each wants
-- `Sesam::Spent`: challenges and tokens spent, remembered in memory
-  until they would have lapsed
+- `Sesam::Spent`: challenges and tokens spent, kept in the store
+  (table `spent`, their SHA-256) until they would have lapsed
 - `Sesam::Settings`: what the application tells sesam: its store,
   networks, what it accepts, its Session and Passkey
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
@@ -649,8 +649,8 @@ which posts it to `POST /session/link`. Spent, it gives a session
 marked `link`, by whom, and tells the application
 (`sesam_notify(name, :link)`). It lasts 15 minutes
 (`Session::LINK_FOR`), is spent once, and is withdrawn when the user's
-sessions are ended. What is spent is remembered in memory, so a
-restart within those minutes would open a spent link again.
+sessions are ended. What is spent is kept in the store until it
+lapses, so neither another process nor a restart opens it again.
 
 ```ruby
 post("/admin/link/:name") do

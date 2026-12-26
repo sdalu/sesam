@@ -106,7 +106,7 @@ module Sesam
             def sesam_totp_pending!(name)
                 found = sesam.session&.tokens&.redeem("totp", totp_token)
                 if found&.name == name &&
-                   !sesam.tokens.spent?(totp_token_key)
+                   !spent?(totp_token_key)
                     return found.data
                 end
                 sesam_request.refuse(404, :pending_closed, "pending")
@@ -115,7 +115,7 @@ module Sesam
             # The pending enrolment spent, once its code was right: a
             # code mistyped leaves it open.
             def sesam_totp_pending_spent!
-                return if sesam.tokens.spend!(totp_token_key)
+                return if spend_once!(totp_token_key, Tokens::LONGEST)
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 

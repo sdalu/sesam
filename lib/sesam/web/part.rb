@@ -54,6 +54,20 @@ module Sesam
             def response = @request.response
 
             def params = @request.params
+
+            # `value` spent once (Spent), kept spent for `seconds`: the
+            # longest what it is may last. false where it was already.
+            # In `store` where the caller holds one open (a store that
+            # is a lock is taken once), so that the spend is kept with
+            # what it guards.
+            def spend_once!(value, seconds, store = nil)
+                expires = Time.now + seconds
+                return sesam.spent_in(store).spend!(value, expires:) if store
+                sesam.store { sesam.spent_in(it).spend!(value, expires:) }
+            end
+
+            # Whether `value` was spent (#spend_once!), spending nothing.
+            def spent?(value) = sesam.store { sesam.spent_in(it).spent?(value) }
         end
     end
 end

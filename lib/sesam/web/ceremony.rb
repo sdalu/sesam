@@ -31,22 +31,23 @@ module Sesam
             # The challenge kept for `purpose` and `name` (#remember),
             # spent: dropped whatever the answer, and remembered as
             # spent, so that the same cookie sent again finds none. A
-            # name has no colon (Users::NAME), nor a purpose.
-            def recalled!(purpose, name = "")
-                recalled_as!([purpose], name).last
+            # name has no colon (Users::NAME), nor a purpose. Spent in
+            # `store` where the caller holds one open.
+            def recalled!(purpose, name = "", store = nil)
+                recalled_as!([purpose], name, store).last
             end
 
             # The ceremony kept for one of `purposes` and for `name`, spent as
             # #recalled! says: its purpose and its challenge.
-            def recalled_as!(purposes, name)
+            def recalled_as!(purposes, name, store = nil)
                 session = sesam.session
                 kept = session.challenge_from(sesam_request.env)
                 response.set_cookie(session.ceremony,
                                     session.forget(sesam.mount))
                 kind, challenge = kept_for(kept, purposes, name)
-                return [kind, challenge] if challenge &&
-                                            sesam.ceremonies.spend!(challenge)
-                ceremony_expired!
+                ceremony_expired! unless challenge &&
+                                         spent_now?(challenge, store)
+                [kind, challenge]
             end
 
             def ceremony_expired!
@@ -54,6 +55,10 @@ module Sesam
             end
 
             private
+
+            def spent_now?(challenge, store)
+                spend_once!("ceremony:#{challenge}", Session::CEREMONY, store)
+            end
 
             # The purpose and challenge `kept` holds, where it was kept
             # for one of `purposes` and for `name`; nil else.

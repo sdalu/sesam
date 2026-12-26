@@ -103,10 +103,11 @@ whose newest withdraws the others and whose spending sets a way in.
 It is signed under a key derived from the secret and its purpose, so
 that a token never passes for a session cookie, nor a cookie or
 another purpose's token for it. It is
-spent once (Spent, in memory: a restart within its minutes reopens
-it, hence minutes), and counts as given at its moment, so ending the
-user's sessions withdraws it. Only the application's code makes one:
-sesam has no notion of who may, and recovery never does, since a
+spent once (Spent, kept in the store until it lapses, so that every
+process sees it and a restart reopens none), and counts as given at
+its moment, so ending the user's sessions withdraws it. Only the
+application's code makes one: sesam has no notion of who may, and
+recovery never does, since a
 link mailed on request would make the mailbox a silent credential,
 where an invitation spent is loud (a password replaced, sessions
 ended, the application told).
@@ -135,8 +136,8 @@ second before any session exists: it rides in a cookie signed the same
 way, for five minutes. A challenge nobody can forge is as safe held
 by the client, but not spent by it: dropping the cookie spends it
 for an honest browser only, so the server also remembers each
-challenge spent (Spent, in memory as Throttle) until it would have
-lapsed. A synced passkey's counter stays at 0 and cannot tell a
+challenge spent (Spent, in the store, as tokens are) until it would
+have lapsed. A synced passkey's counter stays at 0 and cannot tell a
 replay.
 
 The format is the one sesam's first application signed its sessions

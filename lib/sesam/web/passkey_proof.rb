@@ -30,7 +30,7 @@ module Sesam
             # In `store` where one is held open.
             def holds?(name, credential, purpose, store = nil)
                 return false unless credential.is_a?(Hash)
-                challenge = ceremony.recalled!(purpose, name)
+                challenge = ceremony.recalled!(purpose, name, store)
                 passkey_keys(store) do |keys|
                     passkey!.authenticate!(
                         credential, challenge, keys,

@@ -43,13 +43,7 @@ module Sesam
             # its user verified. Which of those failed is not said: it
             # would tell a caller what to change.
             def sign_in
-                credential = ceremony.credential
-                name = passkey_keys do |keys|
-                    passkey_sign_in!.authenticate!(
-                        credential, ceremony.recalled!("sign_in"), keys,
-                        user_verification: true, stored: true
-                    )
-                end
+                name = signed_in_as(ceremony.credential)
                 sesam_request.refuse(403, :passkey_refused) unless name
                 limits.tries_forgotten!(name)
                 part(SecondRoutes).signed_in_or_second!(name, "passkey")
@@ -129,6 +123,19 @@ module Sesam
             end
 
             private
+
+            # The user `credential` signs in, nil for none; the
+            # ceremony's challenge spent in the store its passkeys are
+            # read from.
+            def signed_in_as(credential)
+                sesam.store do |store|
+                    passkey_sign_in!.authenticate!(
+                        credential, ceremony.recalled!("sign_in", "", store),
+                        sesam.passkeys_in(store),
+                        user_verification: true, stored: true
+                    )
+                end
+            end
 
             # 404 passkey_unknown where `name` has no passkey `id`
             # among `keys`.

@@ -32,11 +32,8 @@ module Sesam
         # What an application's name may be (#app_of).
         APP = /\A[a-z][a-z0-9-]*\z/i
 
-        # ceremonies, tokens: the challenges and the tokens (a one-shot
-        # link, an application's) spent (Spent), each until it would
-        # have lapsed.
         attr_reader :accept, :mount, :session, :passkey, :throttle,
-                    :ceremonies, :tokens, :reset_passkeys, :recovery,
+                    :reset_passkeys, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
                     :proofs, :totp, :reset_second, :reset_keys
 
@@ -58,10 +55,13 @@ module Sesam
         # The store, given to the block.
         def store(&) = @store.call(&)
 
-        # Users and Passkeys in `store`.
+        # Users, Passkeys and Totps in `store`.
         def users_in(store) = Users.new(store, reserved: @reserved)
         def passkeys_in(store) = Passkeys.new(store)
         def totps_in(store) = Totps.new(store)
+
+        # What was spent once (a challenge, a token: Spent) in `store`.
+        def spent_in(store) = Spent.new(store)
 
         # Users, given to the block, in the store.
         def with_users = store { yield users_in(it) }
@@ -100,8 +100,6 @@ module Sesam
             @mount    = mount_of(set[:mount])
             @throttle = set[:throttle] || Throttle.new(window: 900)
             proofs!(set)
-            @ceremonies = Spent.new(window: Session::CEREMONY)
-            @tokens = Spent.new(window: Tokens::LONGEST)
         end
 
         # A reset's effect on passkeys (RESETS) and on API keys

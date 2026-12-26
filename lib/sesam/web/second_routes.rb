@@ -110,7 +110,7 @@ module Sesam
 
             # Not spent, nor outlived by the user's sessions ended.
             def sesam_pending_open?(token, found)
-                return false if sesam.tokens.spent?(pending_key(token))
+                return false if spent?(pending_key(token))
                 sesam.with_users do |users|
                     users.session_valid?(found.name, found.issued)
                 end
@@ -125,7 +125,7 @@ module Sesam
 
             def sesam_pending_spent!
                 key = pending_key(sesam_request.body["pending"].to_s)
-                return if sesam.tokens.spend!(key)
+                return if spend_once!(key, Tokens::LONGEST)
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 

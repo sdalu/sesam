@@ -9,8 +9,8 @@ module Sesam
         # the application's code makes one, never a route of sesam's and
         # never recovery, which mails only invitations: a sign-in mailed
         # on request would make a mailbox a silent credential. Spent
-        # once (Spent, in memory: a restart within a token's lifetime
-        # opens a spent one again, which is why they are short), and
+        # once (Spent, in the store until it lapses: every process
+        # sees it, and a restart reopens none), and
         # withdrawn when the user's sessions are ended. Failed spends are
         # counted by address, as invitations' lookups are.
         #
@@ -93,7 +93,7 @@ module Sesam
             def spendable(purpose, token)
                 found = sesam.session&.tokens&.redeem(purpose, token)
                 found if found && open?(found) &&
-                         sesam.tokens.spend!("#{purpose}:#{token}")
+                         spend_once!("#{purpose}:#{token}", Tokens::LONGEST)
             end
 
             # The link the body's token is, if open and not spent
@@ -101,7 +101,9 @@ module Sesam
             def linked
                 token = part(InviteRoutes).token
                 held = sesam.session&.link_from(token) or return nil
-                held if open?(held) && sesam.tokens.spend!("link:#{token}")
+                spent = open?(held) &&
+                        spend_once!("link:#{token}", Tokens::LONGEST)
+                held if spent
             end
 
             def token_closed!

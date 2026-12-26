@@ -49,7 +49,7 @@ module Sesam
                 when "totp" then part(TotpRoutes).holds?(name, value, store)
                 when "code"
                     part(CodeRoutes).holds?(name, value, given["sent"],
-                                            CODE_WHY.fetch(purpose))
+                                            CODE_WHY.fetch(purpose), store)
                 else false
                 end
             end

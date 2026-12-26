@@ -83,9 +83,9 @@ module Sesam
                 accepted do |store, user|
                     keys = sesam.passkeys_in(store)
                     passkey = part(PasskeyRoutes).passkey_sign_in!
-                    passkey.register!(user, credential,
-                                      ceremony.recalled!("invited", user),
-                                      keys, label:)
+                    challenge = ceremony.recalled!("invited", user, store)
+                    passkey.register!(user, credential, challenge, keys,
+                                      label:)
                 end
             end
 
