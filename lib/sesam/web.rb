@@ -23,7 +23,7 @@ require "sesam/web/totp_routes"
 require "sesam/web/code_routes"
 require "sesam/web/invite_routes"
 require "sesam/web/recovery_routes"
-require "sesam/web/tokens"
+require "sesam/web/link_routes"
 
 module Sesam
     # The sign-in routes and the gate's helpers, as a Sinatra extension:
@@ -58,7 +58,7 @@ module Sesam
 
         # The route sets, each a Part answering its ROUTES.
         SETS = [SessionRoutes, PasskeyRoutes, SecondRoutes, TotpRoutes,
-                CodeRoutes, InviteRoutes, RecoveryRoutes].freeze
+                CodeRoutes, InviteRoutes, RecoveryRoutes, LinkRoutes].freeze
 
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
@@ -68,7 +68,6 @@ module Sesam
             app.error(Refused) { refusal(env["sinatra.error"]) }
             SETS.each { draw(app, it) }
             app.set(RecoveryRoutes::DAILY, Throttle.new(window: 86_400))
-            app.register Tokens
         end
 
         # The routes of `set` (a Part's ROUTES) on `app`, each answered

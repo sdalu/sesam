@@ -131,14 +131,16 @@ module Sesam
             end
 
             # A one-shot link's token, an application's token, and one
-            # spent, as Tokens::Helpers make and spend them.
-            def link(name, by: who) = reach(:link_issued, name, by:)
+            # spent, as LinkRoutes make and spend them.
+            def link(name, by: who) = part(LinkRoutes).link_issued(name, by:)
 
             def token(purpose, name, data: "", seconds: 3600)
-                reach(:token_issued, purpose, name, data:, seconds:)
+                part(LinkRoutes).token_issued(purpose, name, data:, seconds:)
             end
 
-            def spend!(purpose, token) = reach(:token_spent!, purpose, token)
+            def spend!(purpose, token)
+                part(LinkRoutes).token_spent!(purpose, token)
+            end
 
             # A refusal sesam makes, the Message made here, checked
             # against MESSAGES, then handed to the application's refuse.

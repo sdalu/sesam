@@ -44,14 +44,14 @@ module Sesam
             # (Confirm#caller!).
             def sesam_confirm!(...) = sesam_request.confirm!(...)
 
-            # A one-shot link's token (Tokens::Helpers#link_issued).
+            # A one-shot link's token (LinkRoutes#link_issued).
             def sesam_link(...) = sesam_request.link(...)
 
-            # A token of the application's (Tokens::Helpers#token_issued).
+            # A token of the application's (LinkRoutes#token_issued).
             def sesam_token(...) = sesam_request.token(...)
 
             # A token of the application's spent
-            # (Tokens::Helpers#token_spent!).
+            # (LinkRoutes#token_spent!).
             def sesam_spend!(...) = sesam_request.spend!(...)
 
             # A refusal of sesam's Messages (Request#refuse).
@@ -65,16 +65,6 @@ module Sesam
             def sesam_request = Request.of(self)
 
             def sesam = sesam_request.settings
-
-            # The request's collaborators, for the helpers not yet a
-            # Part's.
-            def limits = sesam_request.part(Limits)
-
-            def ceremony = sesam_request.part(Ceremony)
-
-            def confirm = sesam_request.part(Confirm)
-
-            def part(kind) = sesam_request.part(kind)
         end
     end
 end
