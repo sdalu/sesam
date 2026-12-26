@@ -589,6 +589,13 @@ in English.
   a database's by its collation, so names differing in case may come
   in another order on each.
 
+- `same_origin!` takes the request's `Host` for the application's own,
+  which only Sinatra's host authorization vouches for, and outside
+  development Sinatra permits every host unless told
+  (`set :host_authorization, permitted_hosts: [...]`). Without it, a
+  page served under a name that resolves to the application (DNS
+  rebinding) passes as the application's own; nothing in the request
+  can tell it apart, and such a page could read the answers anyway.
 - A browser that sends neither `Sec-Fetch-Site` nor `Origin` on a
   write (none current does) passes `same_origin!` as a program does.
   The port of an `Origin` is not compared: another service on the same

@@ -75,12 +75,12 @@ module Sesam
                 own_hosts.include?(host_of(origin))
             end
 
-            # The names this request was asked by: its Host, which the
-            # host authorization has let in, the host a proxy says it
-            # forwarded, and the origin passkeys are bound to, which a
-            # proxy renaming the Host still leaves. Neither header can be
-            # set by a page, so neither needs a proxy trusted. A port is
-            # not compared: a proxy changes it.
+            # The names this request was asked by: its Host, which only
+            # the application's host authorization vouches for, the host
+            # a proxy says it forwarded, and the origin passkeys are
+            # bound to, which a proxy renaming the Host still leaves.
+            # Neither header can be set by a page, so neither needs a
+            # proxy trusted. A port is not compared: a proxy changes it.
             def own_hosts
                 [request.host_authority, request.forwarded_authority]
                     .filter_map { host_of("//#{it}") if it } +
