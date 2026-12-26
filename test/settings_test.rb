@@ -81,6 +81,21 @@ class SettingsTest < Minitest::Test
                             accept: %w[key password]).passkey
     end
 
+    # A passkey kept as a proof alone is kept, and wants one given; a
+    # proof not offered, or without a session, is refused.
+    def test_proofs_are_checked
+        assert_empty settings.proofs
+        passkey = Object.new
+        session = Sesam::Session.new("s" * 40, lifetime: 60)
+        kept = settings(passkey:, session:, accept: %w[password],
+                        proofs: %w[passkey])
+        assert_same passkey, kept.passkey
+        [{ proofs: %w[sms], session: }, { proofs: %w[passkey], session: },
+         { proofs: %w[passkey], passkey: }].each do |given|
+            assert_raises(Sesam::Settings::Error) { settings(**given) }
+        end
+    end
+
     def test_a_reset_s_effect_and_recovery_are_checked
         assert_equal "keep", settings.reset_passkeys
         assert_raises(Sesam::Settings::Error) { settings(reset_passkeys: "all") }

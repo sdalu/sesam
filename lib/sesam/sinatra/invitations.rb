@@ -53,7 +53,7 @@ module Sesam
                 def invited_options
                     name = invited!.user
                     options = passkey_keys do |keys|
-                        passkey!.registration_for(name, keys)
+                        passkey_sign_in!.registration_for(name, keys)
                     end
                     remember(options.challenge, "invited", name)
                     answer(options.as_json)
@@ -77,9 +77,10 @@ module Sesam
                 # its user.
                 def invited_registration(credential, label)
                     redeemed do |store, user|
-                        passkey!.register!(user, credential,
-                                           recalled!("invited", user),
-                                           sesam.passkeys_in(store), label:)
+                        keys = sesam.passkeys_in(store)
+                        passkey_sign_in!.register!(user, credential,
+                                                   recalled!("invited", user),
+                                                   keys, label:)
                     end
                 end
 

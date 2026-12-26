@@ -19,12 +19,17 @@ module Sesam
                      session: nil, passkey: nil, throttle: nil,
                      reserved: [], app: "sesam", reset_passkeys: "keep",
                      recovery: false, recovery_for: 3600,
-                     fresh_for: 600 }.freeze
+                     fresh_for: 600, proofs: [] }.freeze
 
         # What a reset by invitation does to the passkeys a user had and
         # their other sessions: keep (passkeys kept, sessions ended),
         # drop (both gone), drop_keep_sessions (the passkeys alone).
         RESETS = %w[keep drop drop_keep_sessions].freeze
+
+        # What may be asked besides the ways in (`proofs`): as a
+        # second factor after a sign-in, or to confirm a change, where
+        # the application says (Sinatra::Hooks).
+        PROOFS = %w[passkey].freeze
 
         # What an application's name may be (#app_of).
         APP = /\A[a-z][a-z0-9-]*\z/i
@@ -34,7 +39,8 @@ module Sesam
         # have lapsed.
         attr_reader :accept, :mount, :session, :passkey, :throttle,
                     :ceremonies, :tokens, :reset_passkeys, :recovery,
-                    :recovery_for, :reserved, :app, :access, :fresh_for
+                    :recovery_for, :reserved, :app, :access, :fresh_for,
+                    :proofs
 
         # given: DEFAULTS' keys; another is refused. throttle: a
         # quarter of an hour's unless given. passkey: kept only where
@@ -94,6 +100,7 @@ module Sesam
             @mount    = set[:mount].to_s
             @session  = set[:session]
             @throttle = set[:throttle] || Throttle.new(window: 900)
+            @proofs   = proofs_of(set[:proofs])
             @passkey  = passkey_of(set[:passkey])
             @ceremonies = Spent.new(window: Session::CEREMONY)
             @tokens = Spent.new(window: Tokens::LONGEST)
@@ -156,8 +163,27 @@ module Sesam
                          "from sesam/sequel"
         end
 
+        # The proofs offered (PROOFS), each ending in a session.
+        def proofs_of(given)
+            proofs = Array(given).map(&:to_s)
+            unknown = proofs - PROOFS
+            unless unknown.empty?
+                raise Error, "proofs: among #{PROOFS.join(", ")}, not " \
+                             "#{unknown.join(", ")}"
+            end
+            return proofs.uniq.freeze if proofs.empty? || @session
+            raise Error, "proofs: a proof ends in a session, and there is " \
+                         "no session"
+        end
+
+        # The Passkey, kept where passkeys sign in (accept) or prove
+        # (proofs).
         def passkey_of(passkey)
-            return nil unless passkey && @accept.include?("passkey")
+            wanted = @accept.include?("passkey") || @proofs.include?("passkey")
+            if @proofs.include?("passkey") && !passkey
+                raise Error, "proofs: passkey, and no passkey given"
+            end
+            return nil unless passkey && wanted
             return passkey if @session
             raise Error, "passkey: passkeys end in a session, and there " \
                          "is no session"

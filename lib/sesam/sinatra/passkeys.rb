@@ -23,7 +23,7 @@ module Sesam
             # What the routes above call.
             module Helpers
                 def sign_in_options
-                    options = passkey!.authentication
+                    options = passkey_sign_in!.authentication
                     remember(options.challenge, "sign_in")
                     answer(options.as_json)
                 end
@@ -35,8 +35,9 @@ module Sesam
                 def sign_in
                     credential = ceremony
                     name = passkey_keys do |keys|
-                        passkey!.authenticate!(credential, recalled!("sign_in"),
-                                               keys)
+                        passkey_sign_in!.authenticate!(credential,
+                                                       recalled!("sign_in"),
+                                                       keys)
                     end
                     sesam_refuse(403, :passkey_refused) unless name
                     tries_forgotten!(name)
@@ -95,6 +96,14 @@ module Sesam
                 # feature not offered is a route that is not there.
                 def passkey!
                     sesam.passkey || sesam_refuse(404, :passkeys_off)
+                end
+
+                # The Passkey, where passkeys are a way in: kept only as
+                # a proof (Settings#proofs), they sign no one in, nor
+                # spend an invitation.
+                def passkey_sign_in!
+                    return passkey! if sesam.accept.include?("passkey")
+                    sesam_refuse(404, :passkeys_off)
                 end
 
                 # The id the authenticator's answer registers, told the

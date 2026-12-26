@@ -408,6 +408,13 @@ must be where there is no password to give: setting a first password
 or removed and any other sensitive change (`sesam_confirm!`) by a
 user without one, and what the application asks `sesam_proof!` for.
 
+`proofs` (none by default) is what may be asked besides the ways in,
+as a second factor after a sign-in or to confirm a change, where the
+application says: `passkey`, a passkey kept as a proof alone where
+`accept` does not list it, which then registers but signs no one in
+(`POST /session/challenge` is 404) and spends no invitation. A proof
+wants a session, and `passkey` a `passkey:`.
+
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
 do not parse, a passkey without a session, a `store` that is neither a
 store nor a callable yielding one (a database given bare among them),
