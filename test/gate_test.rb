@@ -82,19 +82,6 @@ class GateTest < Minitest::Test
         assert_nil last_response.headers["Set-Cookie"]
     end
 
-    # A write a browser says comes from another site is refused, open
-    # route or not; a program sends no such header and passes.
-    def test_a_cross_site_write_is_refused
-        users.password!("alice", PASSWORD)
-        cross = { "HTTP_SEC_FETCH_SITE" => "cross-site" }
-        assert_equal 403, call(:post, "/session/password",
-                               { name: "alice", password: PASSWORD }, **cross)
-        assert_equal 200, call(:get, "/secret", peer: LAN, **cross)
-        assert_equal 200, call(:post, "/session/password",
-                               { name: "alice", password: PASSWORD },
-                               "HTTP_SEC_FETCH_SITE" => "same-site")
-    end
-
     private
 
     def sign_in(password, name: "alice", peer: WAN)

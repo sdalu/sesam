@@ -191,10 +191,21 @@ application's own `refuse` must raise as well.
 A browser posts `text/plain` to any site without asking, and can make
 it a JSON text: so a body is JSON only when it says so (415 else), the
 kind a foreign page can send only after a preflight it does not pass;
-and a write a browser marks `Sec-Fetch-Site: cross-site` is refused
-before anything else. The header is the browser's, not the page's, and
-needs no list of the application's own names, which behind proxies the
-request itself cannot give.
+and a write a browser makes for another origin's page is refused
+before anything else. Cookies are no defence for the LAN, which shows
+no credential for SameSite to withhold, nor JSON for an application's
+own HTML forms: what decides is where the browser says the page is.
+Its headers are the browser's, not the page's. `Sec-Fetch-Site` is
+its own verdict, trusted where given, but it comes over https only,
+and the LAN is mostly plain http; there `Origin` is weighed against
+the names the request itself carries (Host, the host a proxy
+forwarded) and the passkeys' origin, which stays right when a proxy
+renames the Host. No list of the application's names is kept, and no
+form token: one bound to the peer address is a constant behind a
+proxy or a socket, and a page that hands it out hands it to anyone.
+`same-site` is refused too: a sibling under the same domain is
+another application. A browser that sends neither header (none
+current) passes, as a program does.
 
 ## Recovery: an invitation, asked for or given
 

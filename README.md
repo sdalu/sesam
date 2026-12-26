@@ -382,19 +382,27 @@ class App < Sinatra::Base
     register Sesam::Sinatra
     set :sesam, SESAM
     before do
-        same_site!
+        same_origin!
         admit! unless sesam_open?
     end
     get("/secret") { answer({ who: }) }
 end
 ```
 
-`same_site!` refuses (403) a write the browser says comes from another
-site (`Sec-Fetch-Site: cross-site`, which no page can set), on every
-route, open or not: a page elsewhere must not drive a LAN browser into
-acting, nor sign it in as someone else. A program sends no such header
-and passes. `admit!` refuses an unknown caller with a 401, `WWW-Authenticate:
-Bearer realm="app"` and `X-App-Sign-In` listing the browser's ways in
+`same_origin!` refuses (403) a write a browser makes for a page of
+another origin, on every route, open or not: a page elsewhere must not
+drive a LAN browser into acting, nor sign it in as someone else. Over
+https the browser says so in `Sec-Fetch-Site`, and only `same-origin`
+and `none` pass (`same-site` is a sibling application, not this one).
+Over plain http it sends no `Sec-Fetch-Site`, and its `Origin` must
+name the request's own host: its `Host`, the host a proxy says it
+forwarded, or the passkeys' origin, on any port; `null` does not pass.
+No page can set either header, and a program sends neither and
+passes. This holds for the application's own routes too, HTML forms
+among them, so a LAN-trusting application needs no form token of its
+own against current browsers. `admit!` refuses an unknown caller
+with a 401, `WWW-Authenticate: Bearer realm="app"` and
+`X-App-Sign-In` listing the browser's ways in
 (`password passkey`, empty for none, with `recover` where a link may
 be asked for); `who` is the caller's name.
 
@@ -489,7 +497,8 @@ registering sesam; sesam's own fills only what is missing:
   application's own must raise too, never `halt`, or a refusal inside a
   transaction commits it.
 - `parsed_body`: reading a body; by default the JSON object; 415 for a
-  body not said `application/json`, 422 for one that is no object.
+  body said to be anything but `application/json`, an empty one too
+  (one said to be nothing passes), 422 for one that is no object.
 - `sesam_changed(name, store)`: in the store's transaction where a
   user's way in changed; on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing.
@@ -511,6 +520,11 @@ audit) is not there, so they take what they need from the request
 itself. A failure there is said on the server's output.
 
 ## Known shortfalls
+
+- A browser that sends neither `Sec-Fetch-Site` nor `Origin` on a
+  write (none current does) passes `same_origin!` as a program does.
+  The port of an `Origin` is not compared: another service on the same
+  host, over plain http, counts as this application.
 - A link asked for is mailed inside its invitation's transaction (kept
   only if it reached its user), so on SQLite other writers wait for the
   mail, and fail past the busy timeout (Sequel's 5 s by default); on a

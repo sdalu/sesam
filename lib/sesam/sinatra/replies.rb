@@ -24,6 +24,10 @@ module Sesam
         # { data } on success, { error, field } on a refusal, both sent
         # as application/json rather than Sinatra's text/html default.
         module Replies
+            # What a body may be said to be: JSON, or nothing said (curl
+            # -X POST, a body left empty).
+            JSON_SAID = [nil, "application/json"].freeze
+
             def answer(data)
                 content_type :json
                 JSON.generate({ data: })
@@ -43,13 +47,15 @@ module Sesam
             # The request's JSON object, {} for none; a body is JSON, said
             # so (415 else): a page elsewhere can make a browser post
             # text/plain without a preflight, application/json only after
-            # one no foreign origin passes.
+            # one no foreign origin passes. An empty body said to be
+            # something else is refused too: a form posted empty is still
+            # a form.
             def parsed_body
-                text = request.body.read.to_s
-                return {} if text.strip.empty?
-                unless request.media_type == "application/json"
+                unless JSON_SAID.include?(request.media_type)
                     refuse(415, "body: Content-Type application/json", "body")
                 end
+                text = request.body.read.to_s
+                return {} if text.strip.empty?
                 body = JSON.parse(text)
                 return body if body.is_a?(Hash)
                 refuse(422, "body: a JSON object", "body")

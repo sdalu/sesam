@@ -19,7 +19,7 @@ require "sesam/sinatra/recovery"
 module Sesam
     # The sign-in routes and the gate's helpers, as a Sinatra extension:
     # `register Sesam::Sinatra` in the application, `set :sesam,` its
-    # Settings, and `same_site!` then `admit! unless sesam_open?` in a
+    # Settings, and `same_origin!` then `admit! unless sesam_open?` in a
     # before filter.
     #
     # What the application may define, else sesam's default is used

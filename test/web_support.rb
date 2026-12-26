@@ -120,7 +120,7 @@ module WebSupport
         # who is calling, but on the routes open to all.
         def self.gate(app)
             app.before do
-                same_site!
+                same_origin!
                 admit! unless sesam_open?
             end
         end
