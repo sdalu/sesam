@@ -150,7 +150,7 @@ module Sesam
                 proved.empty? ? asked : proved
             end
 
-            # A code for `name` (`why`: :sign_in, :confirm) handed over
+            # A code for `name` (`why`: :second, :confirm) handed over
             # (mailed, as the application keeps their address): true
             # once it is. By default none is (nil): a code is offered
             # only where the application sends it.

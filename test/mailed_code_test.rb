@@ -19,7 +19,7 @@ class MailedCodeTest < Minitest::Test
         pending = first_proof
         assert_equal %w[code], reply.dig("data", "second")
         sent = code_for(pending)
-        assert_equal ["alice", :sign_in], @sent.last.values_at(0, 2)
+        assert_equal ["alice", :second], @sent.last.values_at(0, 2)
         assert_equal 200, call(:post, "/session/second",
                                { pending:, sent:, code: @sent.last[1] })
         call(:get, "/session")

@@ -30,7 +30,7 @@ module Sesam
                 seconds = part(SecondRoutes)
                 name, _first, kinds = seconds.pending!
                 seconds.second_kind!(kinds, "code")
-                sesam_code_sent!(name, :sign_in)
+                sesam_code_sent!(name, :second)
             end
 
             # A code to confirm the caller (sesam_confirm!), sent.
@@ -64,7 +64,7 @@ module Sesam
                 !tokens.spend!("code.#{why}", sent, store:).nil?
             end
 
-            # A new code for `name`, `why` (:sign_in, :confirm),
+            # A new code for `name`, `why` (:second, :confirm),
             # handed to the application; 202 with its `sent` token.
             # 429 past SENDS a window; 422 code_not_sent where the
             # application could not.

@@ -33,7 +33,7 @@ module Sesam
 
         PURPOSES = [
             ["link", 900, :given],
-            *%w[second totp code.sign_in code.confirm]
+            *%w[second totp code.second code.confirm]
                 .map { [it, 600, :sessions] },
             ["ceremony.sign_in", 300, :none],
             *%w[register register_key confirm second invited]

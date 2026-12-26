@@ -9,10 +9,6 @@ module Sesam
             KIND = "code"
             ROLES = %i[second confirm].freeze
 
-            # What a code is made for, by role: a sign-in's confirms
-            # nothing.
-            WHY = { second: :sign_in, confirm: :confirm }.freeze
-
             def field(_role) = "code"
 
             # The token the code was sent with (`sent`).
@@ -22,7 +18,7 @@ module Sesam
 
             def holds?(user, body, role, context)
                 proved if context.code_holds?(user, body[field(role)],
-                                              body["sent"], WHY.fetch(role))
+                                              body["sent"], role)
             end
         end
     end

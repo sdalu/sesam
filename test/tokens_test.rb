@@ -50,7 +50,7 @@ class TokensTest < Minitest::Test
     end
 
     def test_a_token_is_its_purpose_s_alone
-        token = issue("code.sign_in")
+        token = issue("code.second")
         assert_nil read("code.confirm", token)
         assert_nil read("app.email", issue("app.phone"))
     end

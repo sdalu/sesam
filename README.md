@@ -955,7 +955,7 @@ registering sesam; sesam's own fills only what is missing:
   mailed code, and but `totp` where `password` is among them, and
   `fresh` only where nothing else.
 - `sesam_send_code(name, code, why)`: hands a code over (mailed, to
-  the address the application keeps), `why` `:sign_in` or `:confirm`;
+  the address the application keeps), `why` `:second` or `:confirm`;
   true once it is. By default nil: no code is sent.
 - `sesam_profile(name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
