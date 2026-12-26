@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # How a browser becomes a user: who it is now (GET /session), a
         # password, a passkey (Passkeys), and signing out; an invitation
         # (Invitations) sets a password or registers a passkey and signs

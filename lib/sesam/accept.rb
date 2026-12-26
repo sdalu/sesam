@@ -4,7 +4,7 @@ module Sesam
     # What a caller may present: a program's key, a browser's passkey or
     # password, each accepted unless left out. The key is the gate's
     # (Access, Credential), a passkey's and a password's their routes'
-    # (sesam/sinatra), and the browser's ways (SIGN_IN) what a sign-in
+    # (sesam/web), and the browser's ways (SIGN_IN) what a sign-in
     # screen offers, told it in a 401.
     class Accept
         # None, or a word not in ALL.

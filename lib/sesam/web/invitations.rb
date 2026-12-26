@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # What an invitation link does (Users#invite): the page reads whose
         # it is, then spends it on a password or a passkey, the token
         # standing for the session there is not yet. It signs no one in:
@@ -67,7 +67,7 @@ module Sesam
                     sesam_notify(name, :passkey)
                     status(201)
                     answer({ name: })
-                rescue *Sinatra.unverified
+                rescue *Web.unverified
                     sesam_refuse(422, :passkey_not_registered, "credential")
                 end
 

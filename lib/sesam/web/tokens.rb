@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
-        # Single-use tokens (Sesam::Tokens: inside Sinatra, Tokens is
+    module Web
+        # Single-use tokens (Sesam::Tokens: inside Web, Tokens is
         # this module) as the application uses them: a
         # one-shot link, which signs its user in once, and a token of
         # the application's own purpose (a new mail address confirmed by

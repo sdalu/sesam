@@ -3,7 +3,7 @@
 require "uri"
 
 module Sesam
-    module Sinatra
+    module Web
         # The application's door, run before every route but those open to
         # all (#sesam_open?): who is calling (Access), refused with a 401
         # and the ways past it; and the session a browser is given once it

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # The proofs a user gives beside a password (Settings#proofs: a
         # passkey, an app, a mailed code), asked alike as a sign-in's
         # second (Second) and at a confirmation (Proofs): whether one can

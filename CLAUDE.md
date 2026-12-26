@@ -16,10 +16,9 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
   are a deployed user's stored password hashes and live session
   cookies, which must keep checking: never regenerated to make a test
   pass.
-- Inside `module Sesam`, `Sinatra` is `Sesam::Sinatra`: Sinatra's own
-  is `::Sinatra`. Sequel is written `::Sequel` there too, so that a
+- Inside `module Sesam`, Sequel is written `::Sequel`, so that a
   `Sesam::Sequel` would never capture it; none is defined.
-- Inside `Sesam::Sinatra`, `Tokens` is `Sesam::Sinatra::Tokens` (the
+- Inside `Sesam::Web`, `Tokens` is `Sesam::Web::Tokens` (the
   routes and helpers): the core class is written `Sesam::Tokens` there.
 - Sequel is optional: `require "sesam"` must not load it (test/
   sequel_test.rb); SequelStore and `Sesam.migrate` come with

@@ -1,14 +1,14 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # A user's authenticator app (TOTP, Sesam::Totp), where the
         # application offers it (Settings#proofs): enrolled by a code of
         # its own before anything is kept, removed, and checked as a
         # second proof or a confirmation (#sesam_totp_holds?). Enrolling
         # and removing are changes of a way in: confirmed
-        # (sesam_confirm!). Named so that Sinatra::Totp never hides the
-        # core class inside Sesam::Sinatra.
+        # (sesam_confirm!). Named so that Web::Totp never hides the
+        # core class inside Sesam::Web.
         module TimeCodes
             # How long a secret shown waits for its first code, seconds.
             ENROLLING = 600

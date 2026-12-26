@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # Passkeys (Sesam::Passkey) as requests: signing in with one, and
         # the ones a user keeps. Each ceremony is two calls: this side says
         # what to sign, the authenticator signs, this side checks; the
@@ -134,7 +134,7 @@ module Sesam
                         passkey!.register!(name, credential, challenge, keys,
                                            label:, discoverable:)
                     end
-                rescue *Sinatra.unverified
+                rescue *Web.unverified
                     sesam_refuse(422, :passkey_not_registered, "credential")
                 end
 

@@ -55,7 +55,7 @@ class NameCaseTest < Minitest::Test
         @given = { recovery: true }
         @profiles["alice"] = { email: "alice@example.org" }
         assert_equal 202, call(:post, "/session/recover", { who: "ALICE" })
-        request = last_request.env[Sesam::Sinatra::Recovery::HANDOVER]
+        request = last_request.env[Sesam::Web::Recovery::HANDOVER]
         request.join
         invited = @told.select { it.first == :invited }.map { it[0, 2] }
         assert_equal [[:invited, "alice"]], invited

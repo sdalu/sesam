@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # Failures counted (Settings#throttle) by name and address
         # together and by address, never by name alone: a name alone
         # would let anyone knowing it keep its owner out from elsewhere.

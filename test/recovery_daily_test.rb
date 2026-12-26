@@ -42,7 +42,7 @@ class RecoveryDailyTest < Minitest::Test
     def ask(who, round)
         status = call(:post, "/session/recover", { who: },
                       peer: "198.51.100.#{round}")
-        last_request.env[Sesam::Sinatra::Recovery::HANDOVER]&.join
+        last_request.env[Sesam::Web::Recovery::HANDOVER]&.join
         status
     end
 

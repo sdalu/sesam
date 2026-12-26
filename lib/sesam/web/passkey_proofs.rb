@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # Passkeys as a proof (Settings#proofs) besides a way in: an
         # assertion of the caller's own confirming a change
         # (sesam_confirm!), its user verified, or completing a sign-in

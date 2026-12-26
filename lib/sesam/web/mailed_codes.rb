@@ -3,7 +3,7 @@
 require "securerandom"
 
 module Sesam
-    module Sinatra
+    module Web
         # A code sent by mail (or any way the application has), where
         # it offers one (Settings#proofs "code") and names it
         # (sesam_second, sesam_confirm_by): sesam makes it, the

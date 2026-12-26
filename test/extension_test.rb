@@ -13,7 +13,7 @@ class ExtensionTest < Minitest::Test
     def build
         Class.new(Sinatra::Base) do
             helpers(Module.new { def answer(data) = "mine:#{data.to_json}" })
-            register Sesam::Sinatra
+            register Sesam::Web
         end
     end
 
@@ -37,7 +37,7 @@ class ExtensionTest < Minitest::Test
 
     def test_one_defined_after_registering_wins
         later = Class.new(Sinatra::Base) do
-            register Sesam::Sinatra
+            register Sesam::Web
             helpers(Module.new { def sesam_profile(_name) = { mine: true } })
         end
         assert_equal({ mine: true }, later.new!.sesam_profile("x"))
@@ -49,7 +49,7 @@ class ExtensionTest < Minitest::Test
                 alias_method :was, :require
                 def require(n) = n == "sinatra/base" ? raise(LoadError, n) : was(n)
             end
-            require "sesam/sinatra"
+            require "sesam/web"
         RUBY
         _, err, = Open3.capture3(RbConfig.ruby, "-Ilib", "-e", hide)
         assert_match(/needs the sinatra gem/, err)

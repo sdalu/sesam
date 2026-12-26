@@ -3,7 +3,7 @@
 require "json"
 
 module Sesam
-    module Sinatra
+    module Web
         # A refusal decided by a route, raised rather than halted: an
         # exception rolls back the transaction it crosses (an invitation
         # stays open), where Sinatra's halt, a throw, would commit it.
@@ -62,7 +62,7 @@ module Sesam
                 raise Refused.new(status, said, field)
             end
 
-            # What a Refused answers (Sesam::Sinatra.registered): the
+            # What a Refused answers (Sesam::Web.registered): the
             # English, the field, and the code and values ({} for none) a
             # page translates by.
             def refusal(failed)
@@ -90,7 +90,7 @@ module Sesam
 
             # The request's body as parsed_body takes it: [object], or
             # [nil, status, Message] for its refusal. A module function, not
-            # a helper: Sesam::Sinatra.missing hands over the public
+            # a helper: Sesam::Web.missing hands over the public
             # helpers alone.
             def self.body_of(request)
                 text = request.body.read.to_s

@@ -6,7 +6,7 @@ require "rack/test"
 
 require "test_helper"
 require "sesam/passkey"
-require "sesam/sinatra"
+require "sesam/web"
 # fake_client reaches for Forwardable without requiring it.
 require "forwardable"
 require "webauthn/fake_client"
@@ -98,7 +98,7 @@ module WebSupport
     module TestApp
         def self.build(sesam, told, profiles)
             Class.new(Sinatra::Base) do
-                register Sesam::Sinatra
+                register Sesam::Web
                 set :sesam, sesam
                 TestApp.settings(self)
                 TestApp.gate(self)

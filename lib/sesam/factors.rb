@@ -3,7 +3,7 @@
 module Sesam
     # What may be asked besides the ways in (Settings `proofs`): as a
     # second factor after a sign-in, or to confirm a change, where the
-    # application says (Sinatra::Hooks); and what each wants, checked
+    # application says (Web::Hooks); and what each wants, checked
     # once: a Passkey for passkeys, a Totp for an authenticator app,
     # and a session for any, since each ends in one. A Passkey is given
     # only where passkeys sign in (`accept`) or prove.

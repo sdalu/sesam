@@ -28,7 +28,7 @@ class GateTest < Minitest::Test
     def test_an_open_route_asking_for_a_user_refuses
         sesam = settings
         @app = Class.new(Sinatra::Base) do
-            register Sesam::Sinatra
+            register Sesam::Web
             set :sesam, sesam
             TestApp.settings(self)
             post("/open") { answer({ name: sesam_proof! }) }

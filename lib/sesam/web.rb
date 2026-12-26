@@ -3,29 +3,29 @@
 begin
     require "sinatra/base"
 rescue LoadError
-    raise LoadError, "sesam/sinatra needs the sinatra gem: add it to the " \
+    raise LoadError, "sesam/web needs the sinatra gem: add it to the " \
                      "application's Gemfile"
 end
 
 require "sesam"
-require "sesam/sinatra/replies"
-require "sesam/sinatra/gate"
-require "sesam/sinatra/proofs"
-require "sesam/sinatra/throttled"
-require "sesam/sinatra/sessions"
-require "sesam/sinatra/ceremonies"
-require "sesam/sinatra/passkeys"
-require "sesam/sinatra/passkey_proofs"
-require "sesam/sinatra/second"
-require "sesam/sinatra/time_codes"
-require "sesam/sinatra/mailed_codes"
-require "sesam/sinatra/invitations"
-require "sesam/sinatra/recovery"
-require "sesam/sinatra/tokens"
+require "sesam/web/replies"
+require "sesam/web/gate"
+require "sesam/web/proofs"
+require "sesam/web/throttled"
+require "sesam/web/sessions"
+require "sesam/web/ceremonies"
+require "sesam/web/passkeys"
+require "sesam/web/passkey_proofs"
+require "sesam/web/second"
+require "sesam/web/time_codes"
+require "sesam/web/mailed_codes"
+require "sesam/web/invitations"
+require "sesam/web/recovery"
+require "sesam/web/tokens"
 
 module Sesam
     # The sign-in routes and the gate's helpers, as a Sinatra extension:
-    # `register Sesam::Sinatra` in the application, `set :sesam,` its
+    # `register Sesam::Web` in the application, `set :sesam,` its
     # Settings, and `same_origin!` then `admit! unless sesam_open?` in a
     # before filter.
     #
@@ -40,7 +40,7 @@ module Sesam
     # `sesam_profile(name)` (a Hash merged into what
     # GET /session and an invitation's check answer). A method the
     # application already has is never replaced, whichever comes first.
-    module Sinatra
+    module Web
         # What a caller reaches without being admitted: signing in is
         # what a browser with no session does, and one whose session
         # lapsed must still be able to drop it.

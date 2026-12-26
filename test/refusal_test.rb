@@ -51,7 +51,7 @@ class RefusalTest < Minitest::Test
     # sesam's own refuse says a Message, nothing else.
     def test_the_default_refuse_takes_a_message_only
         assert_raises(TypeError) do
-            Sesam::Sinatra::Refused.new(403, "a sentence")
+            Sesam::Web::Refused.new(403, "a sentence")
         end
     end
 
@@ -71,7 +71,7 @@ class RefusalTest < Minitest::Test
         own = own_refuse(heard)
         Class.new(Sinatra::Base) do
             helpers own
-            register Sesam::Sinatra
+            register Sesam::Web
             set :sesam, sesam
             TestApp.settings(self)
             before { admit! }

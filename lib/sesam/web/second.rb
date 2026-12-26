@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # A second proof after the first, where the application asks for
         # one (Hooks#sesam_second): the first answered 202 with what may
         # follow and a pending token, no session; the second completes

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Sesam
-    module Sinatra
+    module Web
         # A passkey ceremony between its two calls (Passkeys,
         # Invitations): the challenge kept in a signed cookie
         # (Session#challenge_cookie), with what it is for and whom, and

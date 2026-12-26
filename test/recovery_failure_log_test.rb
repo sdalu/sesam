@@ -34,7 +34,7 @@ class RecoveryFailureLogTest < Minitest::Test
         app.define_method(:sesam_reached?) { |*| raise IOError, message }
         _, said = capture_io do
             call(:post, "/session/recover", { who: "alice" })
-            last_request.env[Sesam::Sinatra::Recovery::HANDOVER].join
+            last_request.env[Sesam::Web::Recovery::HANDOVER].join
         end
         said
     end

@@ -3,7 +3,7 @@
 require "securerandom"
 
 module Sesam
-    module Sinatra
+    module Web
         # A link asked for from the sign-in screen, where the settings
         # allow it (Settings#recovery): by a login name or anything the
         # application knows a user by (sesam_named: an email address),

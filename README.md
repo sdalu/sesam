@@ -4,7 +4,7 @@ Who may use a small Rack application, and how they prove it.
 
 ## At a glance
 
-The host application requires `sesam/sinatra` for the gate and the
+The host application requires `sesam/web` for the gate and the
 sign-in routes, and `sesam/passkey` beside the core for WebAuthn; both
 are optional.
 
@@ -19,7 +19,7 @@ are optional.
                         │
                         ▼
    ┌────────────────────┴───────────────────┐
-   │ sesam/sinatra (optional require)       │
+   │ sesam/web (optional require)           │
    │                                        │
    │ the gate's helpers, the sign-in routes │
    └────────────────────┬───────────────────┘
@@ -94,8 +94,8 @@ are optional.
   networks, what it accepts, its Session and Passkey
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
   the application itself, or refused
-- `Sesam::Sinatra`: the gate's helpers and the sign-in routes
-  (`require "sesam/sinatra"`, with the `sinatra` gem)
+- `Sesam::Web`: the gate's helpers and the sign-in routes
+  (`require "sesam/web"`, with the `sinatra` gem)
 
 Ruby ≥ 3.4; depends on `rack` and `base64`; a SequelStore also on
 `sequel` (5.100 or later), passkeys on `webauthn`, the routes on
@@ -555,10 +555,10 @@ whatever its case.
 ## The routes
 
 ```ruby
-require "sesam/sinatra"
+require "sesam/web"
 
 class App < Sinatra::Base
-    register Sesam::Sinatra
+    register Sesam::Web
     set :sesam, SESAM
     before do
         same_origin!
@@ -854,7 +854,7 @@ registering sesam; sesam's own fills only what is missing:
 - `answer(data)`: every answer; by default `{"data": …}`.
 - `refuse(status, said, field = nil)`: every refusal sesam makes,
   `said` a `Sesam::Message`; by default raises
-  `Sesam::Sinatra::Refused`. An application's own must raise too, never
+  `Sesam::Web::Refused`. An application's own must raise too, never
   `halt`, or a refusal inside a transaction commits it, and raise a
   `Sinatra::Error` carrying its `http_status`, or Sinatra takes it for
   a server error. Its own refusals are its own: sesam's default takes a
