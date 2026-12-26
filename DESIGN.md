@@ -397,3 +397,11 @@ score of lines against a dependency the owner would have to install.
 Each step accepted is kept, and none of it or before it counts again,
 at a sign-in or a confirmation alike: a code seen over a shoulder is
 spent once it has served.
+
+A code sent by mail is signed, not stored, as every other token is:
+its token carries the code's digest under a key of sesam's, never the
+code, so that whoever holds the token cannot find the code offline;
+it is made for one purpose, a sign-in or a confirmation, and serves
+once. sesam sends nothing and keeps no address: the application hands
+the code over, and says when one is asked at all, since a mailbox is
+the way back in for an account that recovers by mail.

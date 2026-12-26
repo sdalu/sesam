@@ -121,6 +121,12 @@ module Sesam
                 proved.empty? ? usable - ["code"] : proved
             end
 
+            # A code for `name` (`why`: :sign_in, :confirm) handed over
+            # (mailed, as the application keeps their address): true
+            # once it is. By default none is (nil): a code is offered
+            # only where the application sends it.
+            def sesam_send_code(_name, _code, _why) = nil
+
             # What GET /session and an invitation's check say of `name`
             # besides (nil for no user).
             def sesam_profile(_name) = {}

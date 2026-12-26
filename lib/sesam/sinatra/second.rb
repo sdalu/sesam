@@ -14,7 +14,8 @@ module Sesam
 
             # Where a second proof is read in the body.
             SECOND_FIELDS = { "passkey" => "credential",
-                              "totp" => "totp" }.freeze
+                              "totp" => "totp",
+                              "code" => "code" }.freeze
 
             def self.registered(app)
                 app.helpers Helpers
@@ -131,8 +132,9 @@ module Sesam
                 def sesam_second_proved!(name, kinds)
                     kind = kinds.find { !session_body[SECOND_FIELDS[it]].nil? }
                     sesam_second_kind!(kinds, kind)
-                    held = session_body[SECOND_FIELDS[kind]]
-                    return kind if proof_holds?(name, kind, held, "second")
+                    field = SECOND_FIELDS[kind]
+                    return kind if
+                        proof_holds?(name, kind, session_body, field, "second")
                     sesam_second_failed!(name)
                 end
 

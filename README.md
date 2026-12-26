@@ -416,7 +416,9 @@ application says: `passkey`, a passkey kept as a proof alone where
 an authenticator app, wanting `totp:` (a `Sesam::Totp.new(secret,
 issuer:)`, its secret 32 bytes or more kept as a session's is, and its
 own: the apps' secrets are sealed under it, and rotating a session's
-secret leaves them be). A proof wants a session. `reset_second`: what
+secret leaves them be); `code`, a code the application sends
+(`sesam_send_code`), asked only where it names it. A proof wants a
+session. `reset_second`: what
 a spent invitation does to a user's app, `drop` (the default: a lost
 phone never locks its user out) or `keep`.
 
@@ -429,7 +431,8 @@ and no session: `second` the kinds any one of which completes it,
 the user's sessions. `POST /session/second/challenge` `{ pending }`
 answers a passkey's options, offering the user's own credentials;
 `POST /session/second` `{ pending, credential }` (or `totp`, the
-app's code) gives the session,
+app's code, or `code` with `sent`, a mailed one's token from `POST
+/session/second/code` `{ pending }`) gives the session,
 its `how` the pair (`password+passkey`), and spends the token. A body
 giving none of `second` is 403 `confirmation_required` (`by`: the
 kinds), not counted; a wrong one 403 `second_refused`, counted by name
@@ -551,7 +554,8 @@ and sends no mail; it gives the pieces:
   one of the proofs `by` names (`sesam_confirm_by` unless told), among
   those they can give: `password` (theirs, where passwords are
   accepted), `passkey` (an assertion of theirs, where `proofs` offers
-  passkeys), `totp` (their app's code), `fresh` (their own sign-in within `within` seconds; a key
+  passkeys), `totp` (their app's code), `code` (a code sent, from
+  `POST /session/confirm/code`, given with its `sent` token), `fresh` (their own sign-in within `within` seconds; a key
   gives no moment). `body` is the request's (a Hash: a `TypeError`
   else), read under sesam's names: `current` for the password,
   `totp` for the code, `passkey` for the assertion (its options from `POST
@@ -635,6 +639,12 @@ one's other sessions only takes access away: a user is enough.
   `discoverable: false` in the challenge's body registers a security
   key (not stored by the authenticator, offered by its id: a second
   factor, not a way in alone); `GET /passkeys` lists `discoverable`
+- `POST /session/second/code` (open), `POST /session/confirm/code`: a
+  code made and handed to `sesam_send_code`, 202 `{ sent }`, the token
+  to give back with it: ten minutes, once, for its own purpose (a
+  confirmation's signs no one in), closed after five wrong guesses,
+  three sent a name a window; it carries a keyed digest, never the
+  code. 422 `code_not_sent` where the application could not send it
 - `GET /totp`: whether one's app is set up; `POST /totp/secret`
   (confirmed): a new secret, `{ secret, uri, pending }`, shown once,
   nothing kept; `POST /totp` `{ pending, totp }`: kept once its first
@@ -710,7 +720,7 @@ an address asks 20 times a window (429 after), a name is mailed 3
 times a window (silently after).
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
-`label`, `pending`, `totp`). Failed sign-ins are counted by name and address (5) and by
+`label`, `pending`, `totp`, `code`, `sent`). Failed sign-ins are counted by name and address (5) and by
 address (20), failed invitation lookups by address (20), an IPv6
 address counted by its /64, over the Throttle's window. Past them,
 429, saying in `Retry-After` and in `values.seconds` how long until
@@ -755,6 +765,9 @@ registering sesam; sesam's own fills only what is missing:
 - `sesam_confirm_by(name, usable)`: what confirms a change where
   `sesam_confirm!` is not told, among `usable`; by default all but a
   mailed code, and `fresh` only where nothing else.
+- `sesam_send_code(name, code, why)`: hands a code over (mailed, to
+  the address the application keeps), `why` `:sign_in` or `:confirm`;
+  true once it is. By default nil: no code is sent.
 - `sesam_profile(name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
   `how`, `password`…) raises `Sesam::Error` rather than replace it.

@@ -63,11 +63,14 @@ class SecondTest < Minitest::Test
         assert_equal 429, second(first_proof)
     end
 
-    # The application decides: asking nothing signs in at once; asking
-    # what the user cannot give is refused.
-    def test_the_application_decides
+    # The application decides: asking nothing signs in at once.
+    def test_the_application_asks_nothing
         app.define_method(:sesam_second) { |*| [] }
         assert_equal 200, sign_in_by_password
+    end
+
+    # Asking what the user cannot give is refused.
+    def test_the_application_asks_what_cannot_be_given
         app.define_method(:sesam_second) { |*| %w[totp] }
         assert_equal 403, sign_in_by_password
         assert_equal "second_unavailable", reply["code"]

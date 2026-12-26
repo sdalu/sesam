@@ -8,7 +8,7 @@ module Sesam
     # and a session for any, since each ends in one. A Passkey is kept
     # where passkeys sign in (`accept`) or prove.
     class Factors
-        PROOFS = %w[passkey totp].freeze
+        PROOFS = %w[passkey totp code].freeze
 
         # What a reset by invitation does to a second factor kept apart
         # from the ways in (a TOTP enrolment): drop it (a lost phone

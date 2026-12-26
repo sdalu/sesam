@@ -57,6 +57,13 @@ module Sesam
             nil
         end
 
+        # A keyed digest of `text` for `purpose` (hex), for what a token
+        # carries that its holder must not read back (a mailed code):
+        # under a key of its own, never a stamp's.
+        def digest(purpose, text)
+            OpenSSL::HMAC.hexdigest("SHA256", key("#{purpose}.digest"), text)
+        end
+
         private
 
         def key(purpose)

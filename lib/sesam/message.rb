@@ -32,6 +32,7 @@ module Sesam
         passwords_off: "passwords are not offered here",
         passkeys_off: "passkeys are not configured here",
         totp_off: "authenticator apps are not offered here",
+        code_off: "codes by mail are not offered here",
         recovery_off: "links are not asked for here",
 
         # Signing in, and what it is refused for.
@@ -42,6 +43,7 @@ module Sesam
         passkey_not_registered: "this passkey could not be registered",
         totp_enrolled: "an authenticator app is set up already",
         totp_none: "no authenticator app is set up",
+        code_not_sent: "the code could not be sent: try again later",
         ceremony_expired: "the ceremony expired: start again",
         invitation_closed: "this invitation is not open: used, lapsed " \
                            "or replaced by a newer one",
