@@ -19,7 +19,7 @@ require "sesam/web/session_routes"
 require "sesam/web/passkey_proof"
 require "sesam/web/passkey_routes"
 require "sesam/web/second_routes"
-require "sesam/web/time_codes"
+require "sesam/web/totp_routes"
 require "sesam/web/mailed_codes"
 require "sesam/web/invitations"
 require "sesam/web/recovery"
@@ -56,14 +56,17 @@ module Sesam
                 %w[POST /session/second], %w[POST /session/second/code],
                 %w[DELETE /session]].freeze
 
+        # The route sets, each a Part answering its ROUTES.
+        SETS = [SessionRoutes, PasskeyRoutes, SecondRoutes, TotpRoutes].freeze
+
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
             app.helpers(missing(app, Replies), missing(app, Hooks))
             clashes!(app)
             app.helpers Api
             app.error(Refused) { refusal(env["sinatra.error"]) }
-            [SessionRoutes, PasskeyRoutes, SecondRoutes].each { draw(app, it) }
-            [TimeCodes, MailedCodes,
+            SETS.each { draw(app, it) }
+            [MailedCodes,
              Invitations, Recovery, Tokens].each do |part|
                 app.register part
             end

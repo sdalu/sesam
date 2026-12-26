@@ -30,7 +30,7 @@ module Sesam
                 when "passkey"
                     part(PasskeyRoutes).passkey_keys(store) { it.of(name).any? }
                 when "totp"
-                    !helper(:sesam_totps, store) { it.of(name) }.nil?
+                    !part(TotpRoutes).totps(store) { it.of(name) }.nil?
                 else kind == "code"
                 end
             end
@@ -46,7 +46,7 @@ module Sesam
                 case kind
                 when "passkey"
                     part(PasskeyRoutes).holds?(name, value, purpose, store)
-                when "totp" then helper(:sesam_totp_holds?, name, value, store)
+                when "totp" then part(TotpRoutes).holds?(name, value, store)
                 when "code"
                     helper(:sesam_code_holds?, name, value, given["sent"],
                            CODE_WHY.fetch(purpose))
