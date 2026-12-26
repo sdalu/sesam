@@ -695,11 +695,13 @@ and sends no mail; it gives the pieces:
   those they can give: `password` (theirs, where passwords are
   accepted), `passkey` (an assertion of theirs, where `proofs` offers
   passkeys), `totp` (their app's code), `code` (a code sent, from
-  `POST /session/confirm/code`, given with its `sent` token), `fresh` (their own sign-in within `within` seconds; a key
-  gives no moment). `body` is the request's (a Hash: a `TypeError`
-  else), read under sesam's names: `current` for the password,
-  `totp` for the code, `passkey` for the assertion (its options from `POST
-  /session/confirm/challenge`, the authenticator verifying its user).
+  `POST /session/confirm/code`, given with its `sent` token), `fresh`
+  (their own sign-in within `within` seconds; a key gives no moment).
+  `body` is the request's (a Hash: a `TypeError` else), read under
+  sesam's names: `current` for the password, `totp` for the code,
+  `credential` for the assertion (its options from
+  `POST /session/confirm/challenge`, the authenticator verifying its
+  user).
   The first named that `body` holds is checked. A wrong password is 403
   `current_password_refused`, counted as a failed sign-in, by the same
   keys: five wrong ones lock that name's password sign-in from that

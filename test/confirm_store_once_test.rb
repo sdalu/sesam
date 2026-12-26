@@ -38,7 +38,7 @@ class ConfirmStoreOnceTest < Minitest::Test
         call(:post, "/session/confirm/challenge")
         assertion = @client.get(challenge: reply.dig("data", "challenge"),
                                 user_verified: true)
-        assert_equal 200, call(:post, "/confirm", { passkey: assertion })
+        assert_equal 200, call(:post, "/confirm", { credential: assertion })
     end
 
     def test_a_password_changes

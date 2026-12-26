@@ -13,7 +13,7 @@ class ProofKindsTest < Minitest::Test
             [kind, [proof(kind).field(:second), proof(kind).field(:confirm)]]
         end
         assert_equal({ "password" => [nil, "current"],
-                       "passkey" => %w[credential passkey],
+                       "passkey" => %w[credential credential],
                        "totp" => %w[totp totp], "code" => %w[code code],
                        "fresh" => [nil, nil] }, fields, "a kind's fields")
         assert_equal ["sent"], proof("code").extras(:confirm)

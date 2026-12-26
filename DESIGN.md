@@ -85,7 +85,7 @@ every confirmation with it. Asking the authenticator to verify its
 user would not close that: a software authenticator claims it.
 
 The rule takes its proof from the body under sesam's names
-(`current`, `passkey`, `totp`, `code`), so that each proof (a
+(`current`, `credential`, `totp`, `code`), so that each proof (a
 password, a passkey assertion verified with its user, an app's code,
 a mailed one) is one word in `confirm`, not a new signature for every
 application. Each is a kind of the proof registry (Sesam::Proofs, one

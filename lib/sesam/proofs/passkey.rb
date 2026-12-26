@@ -15,10 +15,9 @@ module Sesam
                     settings.passkey
             end
 
-            # An assertion, from its ceremony's second call: a second
-            # proof's the authenticator's answer, a confirmation's
-            # beside its other fields.
-            def field(role) = role == :second ? "credential" : "passkey"
+            # An assertion, from its ceremony's second call: the
+            # authenticator's answer, under one name in every role.
+            def field(_role) = "credential"
 
             def usable?(user, store) = Passkeys.new(store).of(user).any?
 

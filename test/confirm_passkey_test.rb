@@ -52,7 +52,7 @@ class ConfirmPasskeyTest < Minitest::Test
     def test_a_passkey_confirms_another
         assertion = asserted(verified: true)
         assert_equal 200, call(:post, "/passkeys/challenge",
-                               { passkey: assertion })
+                               { credential: assertion })
         other = WebAuthn::FakeClient.new(ORIGIN)
         made = other.create(challenge: reply.dig("data", "challenge"))
         assert_equal 201, call(:post, "/passkeys", { credential: made })
@@ -73,6 +73,6 @@ class ConfirmPasskeyTest < Minitest::Test
     end
 
     def confirm_by_passkey(verified:)
-        call(:post, "/confirm", { passkey: asserted(verified:) })
+        call(:post, "/confirm", { credential: asserted(verified:) })
     end
 end
