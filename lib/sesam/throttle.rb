@@ -41,6 +41,14 @@ module Sesam
 
         def clear!(key) = @lock.synchronize { @hits.delete(key) }
 
+        # Every key starting with `prefix` forgotten: one name tried
+        # from anywhere ("try:alice@").
+        def clear_prefix!(prefix)
+            @lock.synchronize do
+                @hits.delete_if { |key, _| key.start_with?(prefix) }
+            end
+        end
+
         # How many keys are kept.
         def size = @lock.synchronize { @hits.size }
 

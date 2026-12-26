@@ -176,6 +176,7 @@ throttle = Sesam::Throttle.new(window: 900)
 throttle.failed!("try:alice@192.0.2.7")
 throttle.blocked?("try:alice@192.0.2.7", 5)  # => false until 5
 throttle.clear!("try:alice@192.0.2.7")
+throttle.clear_prefix!("try:alice@")         # alice, from everywhere
 ```
 
 ## Users
@@ -513,7 +514,12 @@ Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 address (20), failed invitation lookups by address (20), an IPv6
 address counted by its /64, over the
 Throttle's window: past them, 429, with `Retry-After` the window in
-seconds, the longest a failure is counted. A way not accepted answers
+seconds, the longest a failure is counted. A proof of who the caller
+is forgets their name's failures: their password matched (at sign-in,
+or as the current one in a change) or a passkey of theirs, from that
+address; an invitation or a link spent, from every address, since it
+is often opened on another device. An address's own count (20) is
+never forgotten: a reset does not lift it. A way not accepted answers
 404 on its routes.
 
 What the application may define, as helper modules, before or after

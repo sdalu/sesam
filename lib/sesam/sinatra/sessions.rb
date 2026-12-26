@@ -79,7 +79,7 @@ module Sesam
                     unless sesam.with_users { it.password_match?(name, given) }
                         sign_in_failed!(name, :sign_in_refused)
                     end
-                    sesam.throttle.clear!(try_key(name))
+                    tries_forgotten!(name)
                 end
 
                 # 404 where passwords are not accepted.
@@ -145,8 +145,9 @@ module Sesam
                 def current!(users, name)
                     return unless users.password?(name)
                     sign_in_throttled!(name)
-                    return if users.password_match?(name,
-                                                    session_body["current"])
+                    if users.password_match?(name, session_body["current"])
+                        return tries_forgotten!(name)
+                    end
                     sign_in_failed!(name, :current_password_refused)
                 end
 

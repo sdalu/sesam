@@ -280,3 +280,15 @@ failures in the window are kept, so a flood of lookups costs nothing;
 the stale ones are swept when there are many, and the next sweep waits
 for twice the keys left, so that keys still counting cost each failure
 a few steps, not a walk of them all.
+
+A proof of who the caller is forgets their name's failures, so that
+the person who fumbled a password and then reset it is not refused
+with the new one. A password or a passkey forgets them from that
+address only: a user signing in often would otherwise lift a guesser
+elsewhere past the limit. A spent invitation forgets them from every
+address, since the link is mailed and often opened on another device,
+and it is forgotten after the spend is kept, the throttle not being
+part of the transaction. The name forgotten is always the server's
+(the invitation's user, the passkey's owner, the session's), never
+one the body gives. A guesser blocked on a name then sees 403 again
+once its owner resets, and learns that much.

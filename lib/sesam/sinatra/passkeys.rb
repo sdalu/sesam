@@ -38,6 +38,7 @@ module Sesam
                         passkey!.authenticate!(credential, recalled!, keys)
                     end
                     sesam_refuse(403, :passkey_refused) unless name
+                    tries_forgotten!(name)
                     signed_in!(name)
                     answer({ name: })
                 end

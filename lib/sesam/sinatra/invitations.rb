@@ -95,18 +95,27 @@ module Sesam
                 # they had are dropped where reset_passkeys says: their
                 # other sessions end (but drop_keep_sessions), and the
                 # application is told. The user; a refusal of the block's
-                # (a password too short), a 422.
-                def redeemed
+                # (a password too short), a 422. Their failed sign-ins are
+                # forgotten once the spend is kept, not inside it: a
+                # transaction rolled back leaves the throttle as it was.
+                def redeemed(&)
                     lookup_throttled!
-                    name = sesam.store do |store|
+                    name = spent(&) || closed!
+                    tries_forgotten_everywhere!(name)
+                    name
+                rescue Users::Error => e
+                    refuse(422, e.said, "password")
+                end
+
+                # The invitation spent, in one transaction; its user, nil
+                # for none open.
+                def spent
+                    sesam.store do |store|
                         users = sesam.users_in(store)
                         users.redeem(token) do |user|
                             spend(store, users, user) { yield store, user }
                         end
                     end
-                    name || closed!
-                rescue Users::Error => e
-                    refuse(422, e.said, "password")
                 end
 
                 def spend(store, users, user, &)

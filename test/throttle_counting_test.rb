@@ -9,6 +9,7 @@ class ThrottleCountingTest < Minitest::Test
     HOME   = "2001:db8:0:1::10"
     SAME   = "2001:db8:0:1:ffff::77"
     OTHER  = "2001:db8:0:2::10"
+    NEW    = "a new password, long enough"
 
     # One subscriber holds a whole /64: a new address in it is the same
     # guesser, another /64 is someone else.
@@ -19,7 +20,65 @@ class ThrottleCountingTest < Minitest::Test
         assert_equal 200, sign_in(PASSWORD, peer: OTHER)
     end
 
+    # A link spent is proof of who opened it: the name's failures are
+    # forgotten from every address, wherever the link was opened; the
+    # address's own count stays.
+    def test_an_invitation_spent_lifts_the_name_everywhere
+        users.password!("alice", PASSWORD)
+        5.times { sign_in("wrong password!!") }
+        token = users.invite("alice")
+        assert_equal 200, call(:post, "/session/invite",
+                               { token:, password: NEW }, peer: OTHER)
+        assert_equal 200, sign_in(NEW)
+    end
+
+    # A spend refused (a password too short) is rolled back, and so is
+    # its proof: the lock stays.
+    def test_an_invitation_refused_lifts_nothing
+        users.password!("alice", PASSWORD)
+        5.times { sign_in("wrong password!!") }
+        token = users.invite("alice")
+        assert_equal 422, call(:post, "/session/invite",
+                               { token:, password: "short" })
+        assert_equal 429, sign_in(PASSWORD)
+    end
+
+    # The current password matched in a change is proof, as at sign-in.
+    def test_the_current_password_matched_lifts_the_name
+        signed_in_as_alice
+        4.times { change("not the password") }
+        assert_equal 200, change(PASSWORD)
+        sign_in("wrong password!!")
+        assert_equal 200, sign_in(NEW)
+    end
+
+    # A passkey is proof: its owner's failures from here are forgotten.
+    def test_a_passkey_sign_in_lifts_the_name_here
+        signed_in_as_alice
+        client = WebAuthn::FakeClient.new(ORIGIN)
+        enrol(client)
+        5.times { sign_in("wrong password!!") }
+        assert_equal 200, passkey_sign_in(client)
+        assert_equal 200, sign_in(PASSWORD)
+    end
+
     private
+
+    def enrol(client)
+        call(:post, "/passkeys/challenge")
+        made = client.create(challenge: reply.dig("data", "challenge"))
+        call(:post, "/passkeys", { credential: made, label: "phone" })
+    end
+
+    def passkey_sign_in(client)
+        call(:post, "/session/challenge")
+        got = client.get(challenge: reply.dig("data", "challenge"))
+        call(:post, "/session", { credential: got })
+    end
+
+    def change(current)
+        call(:put, "/session/password", { current:, password: NEW })
+    end
 
     def sign_in(password, name: "alice", peer: WAN)
         call(:post, "/session/password", { name:, password: }, peer:)
