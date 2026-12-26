@@ -26,8 +26,8 @@ module Sesam
             # before the gate.
             def sesam_caller = sesam_request.caller
 
-            # The browser signed in as `name` (Request#signed_in!).
-            def signed_in!(...) = sesam_request.signed_in!(...)
+            # The browser signed in as `name` (Request#sesam_sign_in).
+            def sesam_sign_in(...) = sesam_request.sesam_sign_in(...)
 
             # The caller's user name by a credential of their own, a key
             # or a session, for an application's rule of who may (an
@@ -37,8 +37,8 @@ module Sesam
             # the user (403 proof_required).
             def sesam_user! = sesam_request.user!
 
-            # The caller by a recent proof of their own (Request#proof!).
-            def sesam_proof!(...) = sesam_request.proof!(...)
+            # The caller by a recent proof of their own (Request#fresh!).
+            def sesam_fresh!(...) = sesam_request.fresh!(...)
 
             # The caller confirmed for a sensitive change
             # (Confirm#caller!).

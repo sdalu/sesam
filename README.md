@@ -508,7 +508,7 @@ seconds (an hour; a whole number more than 0).
 must be where there is no password to give: setting a first password
 (a passkey-only user sets it soon after signing in), a passkey added
 or removed and any other sensitive change (`sesam_confirm!`) by a
-user without one, and what the application asks `sesam_proof!` for.
+user without one, and what the application asks `sesam_fresh!` for.
 
 `proofs` (none by default) is what may be asked besides the ways in,
 as a second factor after a sign-in or to confirm a change, where the
@@ -590,8 +590,8 @@ end
 ```
 
 What the application calls of sesam is `Sesam::Web::Api`: `admit!`,
-`same_origin!`, `sesam_open?`, `who`, `sesam_caller`, `signed_in!`,
-`sesam_user!`, `sesam_proof!`, `sesam_confirm!`, `sesam_link`,
+`same_origin!`, `sesam_open?`, `who`, `sesam_caller`, `sesam_sign_in`,
+`sesam_user!`, `sesam_fresh!`, `sesam_confirm!`, `sesam_link`,
 `sesam_token`, `sesam_spend!`, `sesam_refuse` (a refusal by one of
 sesam's codes) and `sesam_body` (the request's body, read once: the
 object `parsed_body` gives), with one private name, `sesam_request`.
@@ -639,7 +639,7 @@ caller whole (`Access::Caller`): `how` it came (`key`, a session's
 `how`, `lan`, `app`; nil for a session older than that), `by` whom for
 a marked session, and the session's `issued` moment, for an
 application's own rules (a change of a way in asks `sesam_confirm!`).
-`signed_in!(name, how:, by: nil)` gives the browser a session; an
+`sesam_sign_in(name, how:, by: nil)` gives the browser a session; an
 application giving one on a user's behalf marks it (`how: "as"` or
 `"link"`).
 
@@ -652,7 +652,7 @@ are left alone, and `DELETE /session` ends it:
 post("/admin/as/:name") do
     halt 403 unless admin?(sesam_user!) # the application's rule
     audit("#{who} as #{params["name"]}")
-    signed_in!(params["name"], how: "as", by: who)
+    sesam_sign_in(params["name"], how: "as", by: who)
     answer({ name: params["name"] })
 end
 ```
@@ -734,7 +734,7 @@ and sends no mail; it gives the pieces:
   administrator's routes); 403 `user_required` for the LAN, a caller
   known at an address by a user's name among it, and 403
   `proof_required` for a marked session (someone acting as them).
-- `sesam_proof!(within: seconds)`: the caller's name, by their own
+- `sesam_fresh!(within: seconds)`: the caller's name, by their own
   recent proof alone (no LAN, no marked session) given at most that
   long ago (`fresh_for` unless said); 403 `proof_required` else,
   which the page answers by asking them to sign in again. A key gives

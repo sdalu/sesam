@@ -38,7 +38,7 @@ module Sesam
 
         # Who the caller is by their own proof, for what only they may
         # do: a user (Request#user!), recently signed in
-        # (Request#proof!), or confirmed for a change of a way in
+        # (Request#fresh!), or confirmed for a change of a way in
         # (#caller!), which a password change and a passkey's
         # are too. One rule, so that a session or a key left somewhere
         # is never enough to move the account's way back in elsewhere.
@@ -54,7 +54,7 @@ module Sesam
             # counted as a second's; either counted by the caller's
             # credential too (Limits#confirm_limit). None held: a
             # proof of the last `within` seconds where a fresh sign-in is
-            # among them (Request#proof!, `within` bounding nothing
+            # among them (Request#fresh!, `within` bounding nothing
             # else), else 403
             # confirmation_required, saying by what, uncounted. The LAN
             # and a marked session are refused (Request#user!), as is a
@@ -153,10 +153,10 @@ module Sesam
                 fresh!(within) unless proofs.all? { it.field(:confirm) }
             end
 
-            # A fresh sign-in of the caller's (Request#proof!), as a
+            # A fresh sign-in of the caller's (Request#fresh!), as a
             # proof held.
             def fresh!(within)
-                sesam_request.proof!(within:)
+                sesam_request.fresh!(within:)
                 Proof::Proved.new(kind: Proofs::Fresh.kind,
                                   at: Stamp.time(sesam_request.caller.issued))
             end

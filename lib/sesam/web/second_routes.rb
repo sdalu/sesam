@@ -22,7 +22,7 @@ module Sesam
             def signed_in_or_second!(name, first)
                 kinds = sesam_second_asked(name, first)
                 if kinds.empty?
-                    sesam_request.signed_in!(name, how: first)
+                    sesam_request.sesam_sign_in(name, how: first)
                     return answer({ name: })
                 end
                 status(202)
@@ -56,7 +56,7 @@ module Sesam
                 sesam_request.refuse(403, bound.refusal) unless kind
                 pending_closed! unless sesam_pending_spent
                 limits.bound_forgotten!(name, bound)
-                sesam_request.signed_in!(name, how: "#{first}+#{kind}")
+                sesam_request.sesam_sign_in(name, how: "#{first}+#{kind}")
                 answer({ name: })
             end
 

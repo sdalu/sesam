@@ -144,7 +144,7 @@ module Sesam
         # How recent a proof must be where there is no password to
         # give (fresh_for, in seconds): setting a first password, a
         # sensitive change (sesam_confirm!), or what an application
-        # asks sesam_proof! for.
+        # asks sesam_fresh! for.
         def fresh!(set)
             @fresh_for = Integer(set[:fresh_for])
             raise Error, "fresh_for: seconds, more than 0" unless

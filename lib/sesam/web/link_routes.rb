@@ -28,8 +28,8 @@ module Sesam
                     spent("link", part(InviteRoutes).token)
                 end
                 token_closed! unless found
-                sesam_request.signed_in!(found.user, how: "link",
-                                                     by: found.data)
+                sesam_request.sesam_sign_in(found.user, how: "link",
+                                                        by: found.data)
                 sesam_notify(found.user, :link)
                 answer({ name: found.user })
             end

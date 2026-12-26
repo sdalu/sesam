@@ -71,7 +71,7 @@ module Sesam
             # session to give. `how` says how (Session::HOWS): an
             # application giving one on a user's behalf says "link" or
             # "as", and `by` whom, which marks it (Session::MARKED).
-            def signed_in!(name, how:, by: nil)
+            def sesam_sign_in(name, how:, by: nil)
                 session = settings.session or refuse(404, :sign_in_off)
                 now = Time.now
                 @app.response.set_cookie(
@@ -109,7 +109,7 @@ module Sesam
             # proof_required else; a key gives no moment, so it is
             # never fresh. Not enough for a change of a way in, where
             # a password is asked of whoever has one (#confirm!).
-            def proof!(within: settings.fresh_for)
+            def fresh!(within: settings.fresh_for)
                 name = user!
                 issued = @caller.issued
                 fresh = issued && issued >= Stamp.ms(Time.now - within)

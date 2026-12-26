@@ -54,7 +54,7 @@ module Sesam
                 changed_password(new_password)
                 admitted = sesam_request.caller
                 if admitted.how != "key"
-                    sesam_request.signed_in!(name, how: admitted.renewed)
+                    sesam_request.sesam_sign_in(name, how: admitted.renewed)
                 end
                 sesam_notify(name, :password)
                 answer({ name: })

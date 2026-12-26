@@ -85,8 +85,8 @@ class WebApiTest < Minitest::Test
     # What registering adds to the application's instances, public or
     # private: Api's, Replies', Hooks', and nothing else.
     SURFACE = %i[
-        admit! same_origin! sesam_open? who sesam_caller signed_in!
-        sesam_user! sesam_proof! sesam_confirm! sesam_link sesam_token
+        admit! same_origin! sesam_open? who sesam_caller sesam_sign_in
+        sesam_user! sesam_fresh! sesam_confirm! sesam_link sesam_token
         sesam_spend! sesam_refuse sesam_body sesam_request
         answer refuse refusal parsed_body
         sesam_changed sesam_notify sesam_second sesam_confirm_by

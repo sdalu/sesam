@@ -135,7 +135,7 @@ module WebSupport
         # and confirming their caller (POST /confirm, the body's
         # current).
         def self.proof_routes(app)
-            app.post("/proof") { answer({ name: sesam_proof!(within: 60) }) }
+            app.post("/proof") { answer({ name: sesam_fresh!(within: 60) }) }
             app.post("/confirm") do
                 answer({ name: sesam_confirm!(sesam_body,
                                               within: 60) })
@@ -145,7 +145,7 @@ module WebSupport
         def self.routes(app)
             app.get("/secret") { answer({ who: }) }
             app.post("/as/:name") do
-                signed_in!(params["name"], how: "as", by: who)
+                sesam_sign_in(params["name"], how: "as", by: who)
                 answer({ name: params["name"] })
             end
             app.post("/link/:name") do
