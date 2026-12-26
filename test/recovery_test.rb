@@ -91,7 +91,7 @@ class RecoveryTest < Minitest::Test
     end
 
     # The link is handed over once its invitation is kept: after the
-    # transaction that told sesam_asked.
+    # transaction that told sesam_recovery_asked.
     def test_the_link_is_handed_over_after_the_invitation_is_kept
         ask("alice")
         order = @told.map(&:first) & %i[asked invited]
@@ -116,7 +116,7 @@ class RecoveryTest < Minitest::Test
     def test_the_answer_does_not_wait_for_the_link
         mailed = Thread::Queue.new
         reached = []
-        app.define_method(:sesam_reach) do |*|
+        app.define_method(:sesam_send_invitation) do |*|
             reached << mailed.pop(timeout: 5)
         end
         assert_equal 202, unwaited("alice")
@@ -129,7 +129,9 @@ class RecoveryTest < Minitest::Test
     # A hand-over that fails is said on the server's output, its
     # invitation kept, unused, to lapse; the answer was given already.
     def test_a_hand_over_that_fails_is_said
-        app.define_method(:sesam_reach) { |*| raise IOError, "no mail" }
+        app.define_method(:sesam_send_invitation) do |*|
+            raise IOError, "no mail"
+        end
         assert_output(nil, /no link for alice: IOError/) do
             assert_equal 202, ask("alice")
         end

@@ -101,7 +101,7 @@ class MailedCodeTest < Minitest::Test
             true
         end
         @asks = asks = [true]
-        app.define_method(:sesam_second) do |_name, _first, usable|
+        app.define_method(:sesam_second_by) do |_name, _first, usable|
             asks.first ? usable : []
         end
     end

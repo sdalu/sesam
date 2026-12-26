@@ -14,7 +14,8 @@ are optional.
 │                                              │
 │ answer · refuse · refusal · parsed_body      │
 │ sesam_changed · sesam_notify · sesam_profile │
-│ sesam_named · sesam_reachable? · sesam_reach │
+│ sesam_named · sesam_reachable?               │
+│ sesam_send_invitation                        │
 └───────────────────────┬──────────────────────┘
                         │
                         ▼
@@ -530,7 +531,7 @@ needs an administrator to remove the app (`Sesam::Totps#remove`) to
 sign in again.
 
 A sign-in can ask a second proof after the first, where the
-application says (`sesam_second`, below): by default, after a
+application says (`sesam_second_by`, below): by default, after a
 password, any proof offered that the user can give (a passkey they
 registered). The first then answers 202, `{ name, second, pending }`,
 and no session: `second` the kinds any one of which completes it,
@@ -890,10 +891,10 @@ hand the link over after the answer, since a mail sent only for
 someone who exists would otherwise show in the time it takes. It is
 made only for a user the application can reach (`sesam_reachable?`),
 so that an open invitation of someone else's is never withdrawn in
-vain, kept first, then handed over (`sesam_reach`): a mail failing
-leaves an unused invitation, which lapses. An address asks 20 times
-a window (429 after), a name is mailed 3 times a window and 10 times
-a day (silently after).
+vain, kept first, then handed over (`sesam_send_invitation`): a mail
+failing leaves an unused invitation, which lapses. An address asks 20
+times a window (429 after), a name is mailed 3 times a window and 10
+times a day (silently after).
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`, `pending`, `totp`, `code`, `sent`). Failed sign-ins are counted by name and address (5) and by
@@ -949,7 +950,7 @@ registering sesam; sesam's own fills only what is missing:
   change, kept, is answered as made. `outbox.drain` waits for what
   was delivered: a test reads what it was told after it, a server
   shutting down calls it.
-- `sesam_second(name, first, usable)`: what a sign-in by `first`
+- `sesam_second_by(name, first, usable)`: what a sign-in by `first`
   (`password`, `passkey`) asks besides, among `usable` (the proofs
   offered the user can give); `[]` signs in at once. By default, after
   a password, `usable` but a mailed code; after a passkey, nothing.
@@ -968,19 +969,21 @@ registering sesam; sesam's own fills only what is missing:
 - `sesam_reachable?(name)`: a link asked for: whether `name` can be
   handed one at all (an address known); false keeps no invitation;
   by default `false`.
-- `sesam_asked(name, store)`: a link about to be handed to `name`, in
-  the invitation's transaction in `store`; by default nothing.
-- `sesam_reach(name, token)`: hand the invitation over (mail it),
-  once it is kept; by default nothing.
+- `sesam_recovery_asked(name, store)`: a link about to be handed to
+  `name`, in the invitation's transaction in `store`; by default
+  nothing.
+- `sesam_send_invitation(name, token)`: hand the invitation over (mail
+  it), once it is kept; by default nothing.
 
 These four run after the answer, on the outbox's workers: a
 thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
-itself. A failure of `sesam_reach` is said on the server's output by
-the exception's class and a random id (`sesam: no link for alice:
-IOError (id 9f2c41d07a6b3e85)`), never by its message, which may hold
-an address or the link itself: the application logs more in its own
-hooks. A test waits for them with `settings.sesam.outbox.drain`.
+itself. A failure of `sesam_send_invitation` is said on the server's
+output by the exception's class and a random id
+(`sesam: no link for alice: IOError (id 9f2c41d07a6b3e85)`), never by
+its message, which may hold an address or the link itself: the
+application logs more in its own hooks. A test waits for them with
+`settings.sesam.outbox.drain`.
 
 ## What sesam says
 

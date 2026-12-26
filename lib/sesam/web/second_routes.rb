@@ -3,7 +3,7 @@
 module Sesam
     module Web
         # A second proof after the first, where the application asks for
-        # one (Hooks#sesam_second): the first answered 202 with what may
+        # one (Hooks#sesam_second_by): the first answered 202 with what may
         # follow and a pending token, no session; the second completes
         # it, giving the session its pair ("password+passkey"). The
         # pending state is a token (the purpose "second", lasting ten
@@ -89,7 +89,7 @@ module Sesam
             # can be given (an invitation is the way back).
             def sesam_second_asked(name, first)
                 usable = sesam_second_usable(name, first)
-                asked = Array(sesam_second(name, first, usable))
+                asked = Array(sesam_second_by(name, first, usable))
                         .map(&:to_s)
                 return [] if asked.empty?
                 kinds = asked & usable

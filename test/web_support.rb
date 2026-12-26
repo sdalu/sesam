@@ -190,7 +190,7 @@ module WebSupport
             app.define_method(:sesam_named) do |text|
                 profiles.find { |_, profile| profile[:email] == text }&.first
             end
-            app.define_method(:sesam_asked) do |name, store|
+            app.define_method(:sesam_recovery_asked) do |name, store|
                 told << [:asked, name, store.in_transaction?]
             end
             reaching(app, told, profiles)
@@ -202,7 +202,7 @@ module WebSupport
             app.define_method(:sesam_reachable?) do |name|
                 !profiles.dig(name, :email).nil?
             end
-            app.define_method(:sesam_reach) do |name, token|
+            app.define_method(:sesam_send_invitation) do |name, token|
                 told << [:invited, name, token]
             end
         end

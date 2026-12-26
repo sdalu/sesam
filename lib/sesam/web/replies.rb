@@ -128,7 +128,7 @@ module Sesam
             # default, after a password, whatever they can give that is
             # asked by default (Proof#default?, not a mailed code): what
             # a user set up is asked for.
-            def sesam_second(_name, first, usable)
+            def sesam_second_by(_name, first, usable)
                 return [] unless first == Proofs::Password.kind
                 usable.select { Proofs[it].default?(:second) }
             end
@@ -167,19 +167,19 @@ module Sesam
             # A link asked for: whether `name` can be handed one at all
             # (an address known); false keeps no invitation for them.
             # Called after the answer, off the request's thread
-            # (RecoveryRoutes), as sesam_named, sesam_asked and
-            # sesam_reach are: what they need of the request is read
-            # from it, never from a thread-local.
+            # (RecoveryRoutes), as sesam_named, sesam_recovery_asked
+            # and sesam_send_invitation are: what they need of the
+            # request is read from it, never from a thread-local.
             def sesam_reachable?(_name) = false
 
             # A link asked for: hand `token`'s invitation to `name`
             # (mail it), once it is kept. A failure raised here is said
             # by its class, never its message; the invitation lapses.
-            def sesam_reach(_name, _token) = nil
+            def sesam_send_invitation(_name, _token) = nil
 
             # A link asked for and handed to `name`, in the invitation's
             # transaction in `store` (an audit row, the caller's).
-            def sesam_asked(_name, _store) = nil
+            def sesam_recovery_asked(_name, _store) = nil
         end
     end
 end

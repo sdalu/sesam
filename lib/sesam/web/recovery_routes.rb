@@ -10,9 +10,9 @@ module Sesam
         # answered the same whether or not it names anyone, so that
         # asking tells nobody who exists. For a user the application
         # can reach (sesam_reachable?), an invitation lasting
-        # recovery_for, kept, then handed over (sesam_reach, which
-        # mails the link); for anyone else, nothing, and their open
-        # invitation stays theirs. Open to all; counted by address
+        # recovery_for, kept, then handed over (sesam_send_invitation,
+        # which mails the link); for anyone else, nothing, and their
+        # open invitation stays theirs. Open to all; counted by address
         # (429 past BY_PEER) and, silently, by name (BY_NAME the
         # throttle's window, BY_DAY a day: Settings#recovery_daily),
         # so that nobody is mailed without end, not even by someone
@@ -22,10 +22,10 @@ module Sesam
         # checked, the address counted, a Recover event delivered to
         # the outbox (Settings#outbox), 202. The lookups, the bounds by
         # name and the hooks (sesam_named, sesam_reachable?,
-        # sesam_asked, sesam_reach) run there, off the request's
-        # thread, its thread-locals unset: a mail takes its time only
-        # for a user who exists, and an answer that waited for it
-        # would tell who does.
+        # sesam_recovery_asked, sesam_send_invitation) run there, off
+        # the request's thread, its thread-locals unset: a mail takes
+        # its time only for a user who exists, and an answer that
+        # waited for it would tell who does.
         class RecoveryRoutes < Part
             BY_PEER = 20
             BY_NAME = 3
@@ -111,12 +111,12 @@ module Sesam
             end
 
             # An invitation for `name`, kept in a short transaction that
-            # tells it (sesam_asked); its token.
+            # tells it (sesam_recovery_asked); its token.
             def invited(name)
                 sesam.store do |store|
                     seconds = sesam.recovery_for
                     sesam.users_in(store).invite(name, seconds:) do
-                        sesam_asked(name, store)
+                        sesam_recovery_asked(name, store)
                     end
                 end
             end
@@ -127,7 +127,7 @@ module Sesam
             # may hold an address or the link itself. The invitation
             # stays, unused, to lapse.
             def handed_over(name, token)
-                sesam_reach(name, token)
+                sesam_send_invitation(name, token)
             rescue StandardError => e
                 warn "sesam: no link for #{name}: #{e.class} " \
                      "(id #{SecureRandom.hex(8)})"

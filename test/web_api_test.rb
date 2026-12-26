@@ -89,9 +89,9 @@ class WebApiTest < Minitest::Test
         sesam_user! sesam_fresh! sesam_confirm! sesam_link sesam_token
         sesam_spend! sesam_refuse sesam_body sesam_request
         answer refuse refusal parsed_body
-        sesam_changed sesam_notify sesam_second sesam_confirm_by
+        sesam_changed sesam_notify sesam_second_by sesam_confirm_by
         sesam_send_code sesam_profile sesam_named sesam_reachable?
-        sesam_reach sesam_asked
+        sesam_send_invitation sesam_recovery_asked
     ].freeze
 
     def test_register_adds_exactly_sesam_s_methods

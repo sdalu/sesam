@@ -3,7 +3,7 @@
 require "web_support"
 
 # A second proof after the password, where the application asks one
-# (sesam_second): a passkey of the user's own, possession enough. The
+# (sesam_second_by): a passkey of the user's own, possession enough. The
 # first answers 202 with a pending token and no session; the second
 # gives the session, its pair said.
 class SecondTest < Minitest::Test
@@ -65,13 +65,13 @@ class SecondTest < Minitest::Test
 
     # The application decides: asking nothing signs in at once.
     def test_the_application_asks_nothing
-        app.define_method(:sesam_second) { |*| [] }
+        app.define_method(:sesam_second_by) { |*| [] }
         assert_equal 200, sign_in_by_password
     end
 
     # Asking what the user cannot give is refused.
     def test_the_application_asks_what_cannot_be_given
-        app.define_method(:sesam_second) { |*| %w[totp] }
+        app.define_method(:sesam_second_by) { |*| %w[totp] }
         assert_equal 403, sign_in_by_password
         assert_equal "second_unavailable", reply["code"]
     end
