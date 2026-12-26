@@ -793,7 +793,9 @@ one's other sessions only takes access away: a user is enough.
 - `DELETE /session` (open): signs out
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls; the authenticator must verify its user (asked
-  `required`), or the answer is 403 `passkey_refused`
+  `required`), or the answer is 403 `passkey_refused`. An answer
+  altered in any field is that refusal too, never an error, as it is
+  422 `passkey_not_registered` wherever a passkey is registered
 - `GET /passkeys`, `POST /passkeys/challenge`, `POST /passkeys`,
   `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
   the challenge, removing one on the DELETE, each by its body's

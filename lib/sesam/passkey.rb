@@ -35,17 +35,29 @@ module Sesam
         # An origin no browser would sign at.
         class Error < Sesam::Error; end
 
-        # An origin: https and a host, else http on localhost, which
-        # browsers count as secure; no path.
-        # What an answer the gem cannot read raises.
-        UNREADABLE = [ArgumentError, TypeError, NoMethodError, KeyError,
-                      JSON::ParserError].freeze
+        # What reading or verifying an answer the gem cannot read
+        # raises: Ruby's own errors on a field of the wrong shape, the
+        # gem's checks raised as plain RuntimeError ("invalid type",
+        # "invalid id"), truncated binary data (IOError, EOFError among
+        # them), and the families of the libraries it decodes and
+        # verifies with (CBOR, COSE, BinData, OpenSSL, the attestation
+        # formats). StoreFailed is none of them.
+        UNREADABLE = [
+            ArgumentError, TypeError, NoMethodError, KeyError, IOError,
+            RuntimeError, JSON::ParserError, CBOR::UnpackError,
+            CBOR::TypeError, COSE::Error, BinData::ValidityError,
+            OpenSSL::OpenSSLError, OpenSSL::SignatureAlgorithm::Error,
+            TPM::KeyAttestation::Error, AndroidKeyAttestation::Error,
+            SafetyNetAttestation::Error
+        ].freeze
 
         # A store's failure inside the gem's verification (the lookup
         # it calls back for), carried past the rescue of what the gem
         # raises, and raised again as it was (its cause).
         class StoreFailed < StandardError; end
 
+        # An origin: https and a host, else http on localhost, which
+        # browsers count as secure; no path.
         ORIGIN = %r{\A(?:https://[^/\s:]+|http://localhost)(?::\d+)?\z}
 
         # `given` as an origin, a trailing slash taken off; Error for
