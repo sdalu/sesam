@@ -4,6 +4,8 @@ require "base64"
 require "openssl"
 require "securerandom"
 
+require "sesam/message"
+
 module Sesam
     # A password as it is kept: scrypt from OpenSSL (no gem), its cost
     # and salt written beside the hash so that a later cost still
@@ -39,13 +41,16 @@ module Sesam
             false
         end
 
-        # What is wrong with `password` as a new one, or nil.
+        # What is wrong with `password` as a new one (a Message), or nil.
+        # Its length is counted in code points.
         def refusal(password)
             text = password.to_s
-            return "a password is #{SHORTEST} characters at least" if
-                text.length < SHORTEST
-            "a password has no control characters" if
-                text.match?(/[[:cntrl:]]/)
+            if text.length < SHORTEST
+                return Message.new(code: :password_too_short,
+                                   values: { shortest: SHORTEST })
+            end
+            return nil unless text.match?(/[[:cntrl:]]/)
+            Message.new(code: :password_control_characters)
         end
 
         def derive(password, salt, cost)

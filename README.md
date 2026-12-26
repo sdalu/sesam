@@ -12,7 +12,7 @@ are optional.
 ┌──────────────────────────────────────────────┐
 │ the host application                         │
 │                                              │
-│ answer · refuse · parsed_body                │
+│ answer · refuse · refusal · parsed_body      │
 │ sesam_changed · sesam_notify · sesam_profile │
 │ sesam_named · sesam_reached?                 │
 └───────────────────────┬──────────────────────┘
@@ -55,6 +55,7 @@ are optional.
 - [Passkeys](#passkeys)
 - [Who is calling](#who-is-calling)
 - [The routes](#the-routes)
+- [What sesam says](#what-sesam-says)
 - [Known shortfalls](#known-shortfalls)
 
 - `Sesam::Password`: a password kept as an scrypt hash, its cost and
@@ -102,7 +103,7 @@ kept = Sesam::Password.digest("a long enough password")
 # => "scrypt$16384$8$1$SALT$HASH"
 Sesam::Password.match?("a long enough password", kept)  # => true
 Sesam::Password.refusal("short")
-# => "a password is 12 characters at least"
+# => #<data Sesam::Message code=:password_too_short, values={shortest: 12}>
 ```
 
 `match?` reads the cost from the hash, so a hash made at another cost
@@ -243,7 +244,10 @@ migrating process does: run it with the Sequel timezone they were
 written with, and on SQLite 3.35 or later.
 
 A name is refused when a user's differs from it by case alone, and a
-`reserved` one (strings or symbols) whatever its case.
+`reserved` one (strings or symbols) whatever its case. A name is ASCII
+letters, digits and `_ . -`, which is what makes its case one rule in
+every language. What `Users` refuses is a `Users::Error`, whose
+`said` is the Message ([What sesam says](#what-sesam-says)).
 
 An invitation lasts a week unless told, and the newest withdraws
 those still open. `redeem` runs its block in the same transaction:
@@ -485,18 +489,25 @@ times a window (silently after).
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`). Failed sign-ins are counted by name and address (5) and by
 address (20), failed invitation lookups by address (20), over the
-Throttle's window: past them, 429. A way not accepted answers 404 on
-its routes.
+Throttle's window: past them, 429, with `Retry-After` the window in
+seconds, the longest a failure is counted. A way not accepted answers
+404 on its routes.
 
 What the application may define, as helper modules, before or after
 registering sesam; sesam's own fills only what is missing:
 
 - `answer(data)`: every answer; by default `{"data": …}`.
-- `refuse(status, message, field = nil)`: every refusal; by default
-  raises `Sesam::Sinatra::Refused`, answered `{"error", "field"}`; an
-  application's own must raise too, never `halt`, or a refusal inside a
-  transaction commits it, and raise a `Sinatra::Error` carrying its
-  `http_status`, or Sinatra takes it for a server error.
+- `refuse(status, said, field = nil)`: every refusal sesam makes,
+  `said` a `Sesam::Message`; by default raises
+  `Sesam::Sinatra::Refused`. An application's own must raise too, never
+  `halt`, or a refusal inside a transaction commits it, and raise a
+  `Sinatra::Error` carrying its `http_status`, or Sinatra takes it for
+  a server error. Its own refusals are its own: sesam's default takes a
+  Message and nothing else (`TypeError`).
+- `refusal(failed)`: what a `Refused` answers; by default
+  `{"error", "field", "code", "values"}`, the English beside the code
+  and values (`{}` for none); the one place to translate when the
+  application keeps sesam's `refuse`.
 - `parsed_body`: reading a body; by default the JSON object; 415 for a
   body said to be anything but `application/json`, an empty one too
   (one said to be nothing passes), 422 for one that is no object.
@@ -520,7 +531,51 @@ thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
 itself. A failure there is said on the server's output.
 
+## What sesam says
+
+Every refusal a person may read is a code of `Sesam::MESSAGES`, with
+its English there and its values named (`%{shortest}`): a
+`Sesam::Message`, `code` and `values`, its `to_s` the English. The
+routes answer the code and values beside the English, and hand the
+application's `refuse` the Message itself, so a page in another
+language translates by code and places the values where its own words
+want them; it never matches on the English, which may be reworded. A
+`Users::Error` carries one too (`said`), for what an administrator
+names (a user, a key, an address) and the rules of a new password.
+
+```ruby
+said = Sesam::Message.new(code: :password_too_short,
+                          values: { shortest: 12 })
+said.to_s                                 # "a password is 12 ..."
+Sesam::Message.values_of(:key_unknown)    # [:name, :id]
+```
+
+A Message is made only for a code in `MESSAGES` with exactly the values
+its English names, and the table is frozen: an application's test can
+assert that its own table has every key of `MESSAGES`, each with the
+values `values_of` gives. The codes and their value names are part of
+sesam's interface; one added, renamed or dropped is a change to it.
+
+What is not translated, being vocabulary a page turns into words of its
+own: the JSON keys and the `field` named, `via` (`credential`, `lan`),
+the caller's name (`lan:ADDR`, `APP:NAME`), the ways in of
+`X-App-Sign-In` (`password passkey recover`), the headers and the
+cookies' names. Moments are ISO 8601 with their offset, numbers are
+numbers: formatting either is the page's. The passkeys' `name` (by
+default `Sesam`) is what the browser's own dialog shows, and the
+application gives it in its language. What is said on the server's
+output (a link that could not be handed over) is for whoever runs it,
+in English.
+
 ## Known shortfalls
+
+- A password's length is counted in code points, not in what a person
+  counts as characters, and a password is hashed as typed: the same
+  word spelled in two Unicode forms (an accent composed or not) is two
+  passwords. Normalising it would make every kept hash a stranger.
+- Users are listed in the store's order: a JsonStore's by code point,
+  a database's by its collation, so names differing in case may come
+  in another order on each.
 
 - A browser that sends neither `Sec-Fetch-Site` nor `Origin` on a
   write (none current does) passes `same_origin!` as a program does.

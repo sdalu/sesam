@@ -1,0 +1,87 @@
+# frozen_string_literal: true
+
+module Sesam
+    # What sesam says to a person, by code: the English for each, its
+    # values named (%{name}) and given beside it, so that an application
+    # speaking another language translates by code, places the values
+    # where its own words want them, and never matches on the English.
+    # Every code sesam says is here and only those; the codes and their
+    # value names are part of sesam's interface.
+    # The values are named as other languages' catalogues name them
+    # (%{name}), not as Ruby's format would type them (%<name>s).
+    # rubocop:disable-next Style/FormatStringToken
+    MESSAGES = {
+        # Who may call (Sinatra::Gate, Sessions).
+        sign_in_required: "sign in, or send a key from this network: " \
+                          "Authorization: Bearer KEY",
+        user_required: "this needs a user signed in: open your " \
+                       "invitation link",
+        cross_origin: "a write from another origin is refused",
+        too_many_tries: "too many tries: wait, at most %{seconds} " \
+                        "seconds, and try again",
+
+        # What is not offered here.
+        sign_in_off: "signing in is not configured here",
+        passwords_off: "passwords are not offered here",
+        passkeys_off: "passkeys are not configured here",
+        recovery_off: "links are not asked for here",
+
+        # Signing in, and what it is refused for.
+        sign_in_refused: "name or password refused",
+        current_password_refused: "the current password is refused",
+        passkey_refused: "passkey refused",
+        passkey_unknown: "no such passkey",
+        passkey_not_registered: "this passkey could not be registered",
+        ceremony_expired: "the ceremony expired: start again",
+        invitation_closed: "this invitation is not open: used, lapsed " \
+                           "or replaced by a newer one",
+
+        # A body, and what it lacks.
+        body_not_said_json: "body: Content-Type application/json",
+        body_not_json: "body: not JSON",
+        body_not_object: "body: a JSON object",
+        password_missing: "password: needed",
+        credential_missing: "credential: the authenticator's answer, " \
+                            "an object",
+
+        # A new password (Password.refusal).
+        password_too_short: "a password is %{shortest} characters at least",
+        password_control_characters: "a password has no control characters",
+
+        # Users, as an administrator names them (Users).
+        user_name_malformed: "bad user name \"%{name}\": ASCII letters, " \
+                             "digits, _ . - (32 at most)",
+        user_name_reserved: "%{name} is reserved",
+        user_exists: "user %{name} exists already",
+        user_unknown: "no user %{name}",
+        key_unknown: "%{name} has no key %{id}",
+        key_id_malformed: "a key's id is a number: %{id}",
+        address_unknown: "%{name} is not known at %{address}",
+        address_loopback: "%{address} is every caller through a socket " \
+                          "or a proxy here: not one person's",
+        address_network: "one address, not a network: %{address}",
+        address_malformed: "not an IP address: \"%{address}\""
+    }.freeze
+
+    # One thing said: a code of MESSAGES and its values, exactly those its
+    # English names; anything else is a mistake of sesam's, raised where
+    # it is made (KeyError for a code unknown, ArgumentError for values
+    # missing or extra).
+    Message = Data.define(:code, :values) do
+        def self.values_of(code)
+            MESSAGES.fetch(code).scan(/%\{(\w+)\}/).flatten.map(&:to_sym)
+        end
+
+        def initialize(code:, values: {})
+            named = Message.values_of(code)
+            unless named.sort == values.keys.sort
+                raise ArgumentError, "#{code}: values #{named.inspect}, " \
+                                     "given #{values.keys.inspect}"
+            end
+            super(code:, values: values.dup.freeze)
+        end
+
+        # The English, its values in place.
+        def to_s = format(MESSAGES.fetch(code), **values)
+    end
+end

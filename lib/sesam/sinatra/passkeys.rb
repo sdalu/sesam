@@ -37,7 +37,7 @@ module Sesam
                     name = passkey_keys do |keys|
                         passkey!.authenticate!(credential, recalled!, keys)
                     end
-                    refuse(403, "passkey refused") unless name
+                    sesam_refuse(403, :passkey_refused) unless name
                     signed_in!(name)
                     answer({ name: })
                 end
@@ -72,8 +72,9 @@ module Sesam
                     name = named!
                     id = params["id"].to_s
                     kept = passkey_written(name) do |keys|
-                        refuse(404, "no passkey #{id}", "id") unless
-                            keys.find(name, id)
+                        unless keys.find(name, id)
+                            sesam_refuse(404, :passkey_unknown, "id")
+                        end
                         keys.remove(name, id)
                     end
                     answer({ remaining: kept.size })
@@ -84,8 +85,7 @@ module Sesam
                 # 404 where passkeys are not offered: to a caller, a
                 # feature not offered is a route that is not there.
                 def passkey!
-                    sesam.passkey ||
-                        refuse(404, "passkeys are not configured here")
+                    sesam.passkey || sesam_refuse(404, :passkeys_off)
                 end
 
                 # The id the authenticator's answer registers, told the
@@ -96,8 +96,7 @@ module Sesam
                                            label:)
                     end
                 rescue *Sinatra.unverified
-                    refuse(422, "this passkey could not be registered",
-                           "credential")
+                    sesam_refuse(422, :passkey_not_registered, "credential")
                 end
 
                 def passkey_keys
@@ -120,13 +119,11 @@ module Sesam
                 def ceremony
                     credential = session_body["credential"]
                     return credential if credential.is_a?(Hash)
-                    refuse(422, "credential: the authenticator's answer, " \
-                                "an object", "credential")
+                    sesam_refuse(422, :credential_missing, "credential")
                 end
 
                 def remember(challenge)
-                    session = sesam.session or
-                        refuse(404, "signing in is not configured here")
+                    session = sesam.session or sesam_refuse(404, :sign_in_off)
                     response.set_cookie(
                         session.ceremony,
                         session.challenge_cookie(challenge, sesam.mount)
@@ -143,7 +140,7 @@ module Sesam
                                         session.forget(sesam.mount))
                     return challenge if challenge &&
                                         sesam.ceremonies.spend!(challenge)
-                    refuse(422, "the ceremony expired: start again")
+                    sesam_refuse(422, :ceremony_expired)
                 end
             end
         end

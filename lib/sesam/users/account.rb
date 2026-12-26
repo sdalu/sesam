@@ -27,7 +27,9 @@ module Sesam
                 gone = @store.delete(:user_addresses,
                                      user: name.to_s,
                                      address: ip_of(address).to_s)
-                raise Error, "#{name} is not known at #{address}" if gone.zero?
+                return unless gone.zero?
+                raise Error.new(:address_unknown, name: name.to_s,
+                                                  address: address.to_s)
             end
 
             def addresses_of(name)
@@ -65,19 +67,19 @@ module Sesam
             # every caller through a socket or a proxy here.
             def person_ip(address)
                 ip_of(address).tap do |ip|
-                    next unless ip.loopback?
-                    raise Error, "#{ip} is every caller through a socket " \
-                                 "or a proxy here: not one person's"
+                    raise Error.new(:address_loopback, address: ip.to_s) if
+                        ip.loopback?
                 end
             end
 
             def ip_of(address)
                 IPAddr.new(address.to_s).tap do |ip|
-                    raise Error, "one address, not a network: #{address}" unless
-                        Networks.one?(ip)
+                    unless Networks.one?(ip)
+                        raise Error.new(:address_network, address: address.to_s)
+                    end
                 end
             rescue IPAddr::Error
-                raise Error, "not an IP address: #{address.inspect}"
+                raise Error.new(:address_malformed, address: address.to_s)
             end
         end
     end

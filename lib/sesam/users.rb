@@ -3,6 +3,7 @@
 require "openssl"
 require "securerandom"
 
+require "sesam/message"
 require "sesam/password"
 require "sesam/users/passwords"
 require "sesam/users/invitations"
@@ -22,7 +23,17 @@ module Sesam
     # its own keyed by the user; names it keeps for itself (an audit's
     # `root`) are refused (`reserved`).
     class Users
-        class Error < Sesam::Error; end
+        # What a user cannot be given, said to a person (Message): an
+        # administrator naming a user, an address, a key, or the person
+        # choosing a password. Its message is the English.
+        class Error < Sesam::Error
+            attr_reader :said
+
+            def initialize(code, **values)
+                @said = Message.new(code:, values:)
+                super(@said.to_s)
+            end
+        end
 
         NAME = /\A[a-z0-9][a-z0-9_.-]{0,31}\z/i
 
@@ -48,11 +59,11 @@ module Sesam
         def self.name!(name, reserved: [])
             text = name.to_s
             unless NAME.match?(text)
-                raise Error, "bad user name #{text.inspect}: letters, " \
-                             "digits, _ . - (32 at most)"
+                raise Error.new(:user_name_malformed, name: text)
             end
-            raise Error, "#{text} is reserved" if
-                reserved.include?(text.downcase)
+            if reserved.include?(text.downcase)
+                raise Error.new(:user_name_reserved, name: text)
+            end
             text
         end
 
@@ -115,9 +126,10 @@ module Sesam
 
         def unkey(name, id)
             gone = @store.delete(:user_keys, user: name.to_s, id: Integer(id))
-            raise Error, "#{name} has no key #{id}" if gone.zero?
+            return unless gone.zero?
+            raise Error.new(:key_unknown, name: name.to_s, id: id.to_s)
         rescue ArgumentError
-            raise Error, "a key's id is a number: #{id}"
+            raise Error.new(:key_id_malformed, id: id.to_s)
         end
 
         # Whose key `secret` is, or nil.
@@ -145,14 +157,14 @@ module Sesam
         def free!(name)
             taken = @store.all(:users).map { it[:name] }
                           .find { it.downcase == name.downcase }
-            raise Error, "user #{taken} exists already" if taken
+            raise Error.new(:user_exists, name: taken) if taken
         end
 
         # `name` as the String it is kept as; Error for no such user. A
         # Symbol written as it is would match nothing in a file, and name
         # a column in SQL.
         def found!(name)
-            raise Error, "no user #{name}" unless exists?(name)
+            raise Error.new(:user_unknown, name: name.to_s) unless exists?(name)
             name.to_s
         end
 

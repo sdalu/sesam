@@ -43,8 +43,12 @@ class PasswordTest < Minitest::Test
     end
 
     def test_a_short_or_controlled_password_is_refused
-        assert_match(/12 characters/, Password.refusal("short"))
-        assert_match(/control/, Password.refusal("#{GIVEN}\n"))
+        short = Password.refusal("short")
+        assert_equal :password_too_short, short.code
+        assert_equal({ shortest: 12 }, short.values)
+        assert_match(/12 characters/, short.to_s)
+        assert_equal :password_control_characters,
+                     Password.refusal("#{GIVEN}\n").code
         assert_nil Password.refusal(GIVEN)
     end
 end

@@ -11,21 +11,40 @@ module Sesam
         # answer's: any other exception is a server error to it, dumped
         # on the server's output and, in development, answered with its
         # exception page instead of the refusal.
+        # What it says is a Message: its code and values for a page that
+        # translates, its message the English.
         class Refused < ::Sinatra::Error
-            attr_reader :status, :field
+            attr_reader :status, :said, :field
 
-            def initialize(status, message, field = nil)
-                super(message)
+            def initialize(status, said, field = nil)
+                unless said.is_a?(Message)
+                    raise TypeError, "a refusal says a Sesam::Message, " \
+                                     "not a #{said.class}"
+                end
+                super(said.to_s)
                 @status = status
+                @said   = said
                 @field  = field&.to_s
             end
 
             def http_status = @status
+            def code = @said.code
+            def values = @said.values
+        end
+
+        # How sesam's routes refuse, whatever the application's `refuse`
+        # is: the Message made here, checked against MESSAGES, then handed
+        # to it. Not an application's to replace.
+        module Refusing
+            def sesam_refuse(status, code, field = nil, **values)
+                refuse(status, Message.new(code:, values:), field)
+            end
         end
 
         # How the routes answer where the application says nothing: JSON,
-        # { data } on success, { error, field } on a refusal, both sent
-        # as application/json rather than Sinatra's text/html default.
+        # { data } on success, { error, field, code, values } on a
+        # refusal, both sent as application/json rather than Sinatra's
+        # text/html default.
         module Replies
             # What a body may be said to be: JSON, or nothing said (curl
             # -X POST, a body left empty).
@@ -36,15 +55,20 @@ module Sesam
                 JSON.generate({ data: })
             end
 
-            def refuse(status, message, field = nil)
-                raise Refused.new(status, message, field)
+            # Every refusal sesam makes: `said`, a Message. Raises, so that
+            # the transaction it crosses rolls back.
+            def refuse(status, said, field = nil)
+                raise Refused.new(status, said, field)
             end
 
-            # What a Refused answers (Sesam::Sinatra.registered).
+            # What a Refused answers (Sesam::Sinatra.registered): the
+            # English, the field, and the code and values ({} for none) a
+            # page translates by.
             def refusal(failed)
                 content_type :json
                 status failed.status
-                JSON.generate({ error: failed.message, field: failed.field })
+                JSON.generate({ error: failed.message, field: failed.field,
+                                code: failed.code, values: failed.values })
             end
 
             # The request's JSON object, {} for none; a body is JSON, said
@@ -55,15 +79,15 @@ module Sesam
             # a form.
             def parsed_body
                 unless JSON_SAID.include?(request.media_type)
-                    refuse(415, "body: Content-Type application/json", "body")
+                    sesam_refuse(415, :body_not_said_json, "body")
                 end
                 text = request.body.read.to_s
                 return {} if text.strip.empty?
                 body = JSON.parse(text)
                 return body if body.is_a?(Hash)
-                refuse(422, "body: a JSON object", "body")
+                sesam_refuse(422, :body_not_object, "body")
             rescue JSON::ParserError
-                refuse(422, "body: not JSON", "body")
+                sesam_refuse(422, :body_not_json, "body")
             end
         end
 

@@ -52,7 +52,7 @@ module Sesam
                 # 404 where links are not asked for here.
                 def recovery!
                     return if sesam.recovery
-                    refuse(404, "links are not asked for here")
+                    sesam_refuse(404, :recovery_off)
                 end
 
                 # The user `who` names: a login, else whom the

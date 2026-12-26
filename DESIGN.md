@@ -211,6 +211,29 @@ proxy or a socket, and a page that hands it out hands it to anyone.
 another application. A browser that sends neither header (none
 current) passes, as a program does.
 
+## What is said: a code, the English beside it
+
+A page reading sesam's refusals in another language must not match on
+the English: a sentence reworded upstream turns its translation back
+into English, silently, and a value set in the sentence cannot move to
+where another language puts it. So every refusal a person may read is
+a code with named values, and the English only its default rendering.
+The codes are one frozen table, `MESSAGES`, in the core rather than in
+the routes, since the core says some of them (a password's rules, an
+administrator's mistakes): an application tests its own table against
+it, and sesam's suite checks that every code said is in it and every
+one in it is said. A Message is checked where it is made, so a code
+mistyped or a value forgotten is sesam's bug at once, not a blank in
+someone's translation later.
+
+sesam keeps no other language and no locale: a table per language
+would be sesam choosing the application's words, and a gem for it a
+dependency for a household's few sentences. The application's `refuse`
+is handed the Message, never a String, because both known applications
+replace `refuse` with their own, and a check that lived only in
+sesam's default would never run for them; the routes make the Message
+first (`sesam_refuse`), which no application replaces.
+
 ## Recovery: an invitation, asked for or given
 
 A forgotten password or a lost device is answered by an invitation,

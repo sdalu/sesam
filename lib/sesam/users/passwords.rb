@@ -11,7 +11,7 @@ module Sesam
             def password!(name, password)
                 name = found!(name)
                 refusal = Password.refusal(password)
-                raise Error, refusal if refusal
+                raise Error.new(refusal.code, **refusal.values) if refusal
                 @store.update(:users, { password: Password.digest(password) },
                               name:)
             end

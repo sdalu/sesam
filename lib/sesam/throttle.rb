@@ -15,6 +15,9 @@ module Sesam
         # Keys past which a failure sweeps out every stale one.
         SWEEP = 1000
 
+        # The seconds a failure is counted for.
+        attr_reader :window
+
         def initialize(window:)
             @window = window
             @hits   = {}

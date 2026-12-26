@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "sesam/version"
+require "sesam/message"
 require "sesam/password"
 require "sesam/stamp"
 require "sesam/session"

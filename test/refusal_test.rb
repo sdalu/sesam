@@ -1,0 +1,82 @@
+# frozen_string_literal: true
+
+require "web_support"
+
+# A refusal as a page meets it: the English, the field, and the code and
+# values it translates by; and an application's own `refuse` handed
+# sesam's Message, never a sentence to match.
+class RefusalTest < Minitest::Test
+    include WebSupport
+
+    def test_a_refusal_carries_its_code_and_values
+        assert_equal 401, call(:get, "/secret")
+        assert_equal({ "error" => Sesam::MESSAGES[:sign_in_required],
+                       "field" => nil, "code" => "sign_in_required",
+                       "values" => {} }, reply)
+    end
+
+    # A password refused by the rules says which rule, with its value,
+    # and that the password is what was refused.
+    def test_a_new_password_refused_says_the_rule
+        token = users.invite("alice")
+        assert_equal 422, call(:post, "/session/invite",
+                               { token:, password: "short" })
+        assert_equal "password_too_short", reply["code"]
+        assert_equal({ "shortest" => 12 }, reply["values"])
+        assert_equal "password", reply["field"]
+    end
+
+    # Too many tries: how long, at most, in the body and in Retry-After.
+    def test_too_many_tries_says_how_long
+        users.password!("alice", PASSWORD)
+        5.times do
+            call(:post, "/session/password",
+                 { name: "alice", password: "wrong password!!" })
+        end
+        assert_equal 429, call(:post, "/session/password",
+                               { name: "alice", password: PASSWORD })
+        assert_equal({ "seconds" => 900 }, reply["values"])
+        assert_equal "900", last_response.headers["Retry-After"]
+    end
+
+    def test_an_application_s_refuse_is_handed_the_message
+        heard = []
+        @app = listening(heard)
+        assert_equal 401, call(:get, "/secret")
+        assert_equal "sign_in_required", last_response.body
+        status, said, field = heard.first
+        assert_equal [401, :sign_in_required, nil], [status, said.code, field]
+    end
+
+    # sesam's own refuse says a Message, nothing else.
+    def test_the_default_refuse_takes_a_message_only
+        assert_raises(TypeError) do
+            Sesam::Sinatra::Refused.new(403, "a sentence")
+        end
+    end
+
+    private
+
+    # An application whose own refuse writes down what it is handed.
+    def listening(heard)
+        sesam = settings
+        own = own_refuse(heard)
+        Class.new(Sinatra::Base) do
+            helpers own
+            register Sesam::Sinatra
+            set :sesam, sesam
+            TestApp.settings(self)
+            before { admit! }
+            get("/secret") { "secret" }
+        end
+    end
+
+    def own_refuse(heard)
+        Module.new do
+            define_method(:refuse) do |status, said, field = nil|
+                heard << [status, said, field]
+                halt status, said.code.to_s
+            end
+        end
+    end
+end

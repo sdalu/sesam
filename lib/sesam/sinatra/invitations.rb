@@ -9,9 +9,6 @@ module Sesam
         # ended. Open to all (OPEN); lookups that fail are counted by
         # address.
         module Invitations
-            CLOSED = "this invitation is not open: used, lapsed or " \
-                     "replaced by a newer one"
-
             # Lookups failed from one address a window.
             BY_LOOKUP = 20
 
@@ -71,8 +68,7 @@ module Sesam
                     status(201)
                     answer({ name: })
                 rescue *Sinatra.unverified
-                    refuse(422, "this passkey could not be registered",
-                           "credential")
+                    sesam_refuse(422, :passkey_not_registered, "credential")
                 end
 
                 private
@@ -110,7 +106,7 @@ module Sesam
                     end
                     name || closed!
                 rescue Users::Error => e
-                    refuse(422, e.message)
+                    refuse(422, e.said, "password")
                 end
 
                 def spend(store, users, user, &)
@@ -122,7 +118,7 @@ module Sesam
 
                 def closed!
                     sesam.throttle.failed!(lookup_key)
-                    refuse(404, CLOSED, "token")
+                    sesam_refuse(404, :invitation_closed, "token")
                 end
 
                 def lookup_throttled!

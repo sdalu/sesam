@@ -74,7 +74,7 @@ module Sesam
                     sign_in_throttled!(name)
                     given = session_body["password"]
                     unless sesam.with_users { it.password_match?(name, given) }
-                        sign_in_failed!(name, "name or password refused")
+                        sign_in_failed!(name, :sign_in_refused)
                     end
                     sesam.throttle.clear!(try_key(name))
                 end
@@ -82,7 +82,7 @@ module Sesam
                 # 404 where passwords are not accepted.
                 def passwords!
                     return if sesam.accept.include?("password")
-                    refuse(404, "passwords are not offered here")
+                    sesam_refuse(404, :passwords_off)
                 end
 
                 def token = session_body["token"].to_s
@@ -91,7 +91,7 @@ module Sesam
                 def new_password
                     password = session_body["password"]
                     return password if password.is_a?(String)
-                    refuse(422, "password: needed", "password")
+                    sesam_refuse(422, :password_missing, "password")
                 end
 
                 # What sesam says (`ours`), the application's profile of
@@ -136,7 +136,7 @@ module Sesam
                         end
                     end
                 rescue Users::Error => e
-                    refuse(422, e.message)
+                    refuse(422, e.said, "password")
                 end
 
                 def current!(users, name)
@@ -144,15 +144,14 @@ module Sesam
                     sign_in_throttled!(name)
                     return if users.password_match?(name,
                                                     session_body["current"])
-                    sign_in_failed!(name, "the current password is refused")
+                    sign_in_failed!(name, :current_password_refused)
                 end
 
                 # A user, not the LAN: a password and a passkey belong to
                 # one.
                 def named!
                     return who if @caller.verdict == :credential
-                    refuse(403, "this needs a user signed in: open your " \
-                                "invitation link")
+                    sesam_refuse(403, :user_required)
                 end
             end
         end

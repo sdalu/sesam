@@ -23,8 +23,9 @@ module Sesam
     # before filter.
     #
     # What the application may define, else sesam's default is used
-    # (Replies, Hooks): `answer`, `refuse` (raising: a refusal must roll
-    # back the transaction it crosses), `parsed_body`, and the hooks
+    # (Replies, Hooks): `answer`, `refuse` (handed a Message, raising: a
+    # refusal must roll back the transaction it crosses), `refusal` (what
+    # a Refused answers), `parsed_body`, and the hooks
     # `sesam_changed(name, store)` (in the transaction where a user changed
     # their way in), `sesam_notify(name, kind)` (after it, :password or
     # :passkey) and `sesam_profile(name)` (a Hash merged into what
@@ -43,7 +44,7 @@ module Sesam
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
             app.helpers(missing(app, Replies), missing(app, Hooks))
-            app.helpers Gate
+            app.helpers Gate, Refusing
             app.error(Refused) { refusal(env["sinatra.error"]) }
             [Sessions, Passkeys, Invitations, Recovery].each do |part|
                 app.register part

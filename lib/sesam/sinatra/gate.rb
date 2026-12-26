@@ -25,8 +25,7 @@ module Sesam
                 return unless @caller.refused?
                 headers("WWW-Authenticate" => sesam.realm,
                         sesam.sign_in_header => ways_in.join(" "))
-                refuse(401, "sign in, or send a key from this network: " \
-                            "Authorization: Bearer KEY")
+                sesam_refuse(401, :sign_in_required)
             end
 
             # A write a browser makes for a page of another origin is
@@ -39,7 +38,7 @@ module Sesam
             def same_origin!
                 return if request.get? || request.head? || request.options?
                 return if own_origin?
-                refuse(403, "a write from another origin is refused")
+                sesam_refuse(403, :cross_origin)
             end
 
             def sesam_open?
@@ -54,8 +53,7 @@ module Sesam
             # no secret in it) scoped to the mount; 404 where there is no
             # session to give.
             def signed_in!(name)
-                session = sesam.session or
-                    refuse(404, "signing in is not configured here")
+                session = sesam.session or sesam_refuse(404, :sign_in_off)
                 @caller = Access::Caller.new(verdict: :credential, name:,
                                              user: name)
                 response.set_cookie(session.cookie,

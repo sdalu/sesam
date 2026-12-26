@@ -20,14 +20,18 @@ module Sesam
                 too_many! if tried || from
             end
 
+            # 429, and when to try again: within the throttle's window,
+            # the longest a failure is counted.
             def too_many!
-                refuse(429, "too many tries: wait a quarter of an hour")
+                seconds = sesam.throttle.window
+                headers("Retry-After" => seconds.to_s)
+                sesam_refuse(429, :too_many_tries, seconds:)
             end
 
-            def sign_in_failed!(name, message)
+            def sign_in_failed!(name, code)
                 sesam.throttle.failed!(try_key(name))
                 sesam.throttle.failed!(peer_key)
-                refuse(403, message)
+                sesam_refuse(403, code)
             end
 
             # A name that is no user's name is counted as one, so that
