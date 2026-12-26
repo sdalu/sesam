@@ -239,7 +239,7 @@ whole, which answers nil. A user removed takes their keys,
 invitations, addresses and passkeys along in Users itself, as a file
 has no foreign keys.
 
-`Sesam::JsonStore.new(path)` keeps the five tables as one JSON
+`Sesam::JsonStore.new(path)` keeps the six tables as one JSON
 document, made at the first write (mode 0600; a rewrite keeps the
 file's mode, and its owner when written by root), its lock file
 `PATH.lock` at the first use. A symlinked path is resolved once, so

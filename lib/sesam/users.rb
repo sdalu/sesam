@@ -43,7 +43,7 @@ module Sesam
         include Account
 
         # What is a user's, gone with them (#remove).
-        OWNED = %i[user_keys user_addresses invites passkeys].freeze
+        OWNED = %i[user_keys user_addresses invites passkeys totps].freeze
 
         Row = Data.define(:name, :password, :created_at, :keys, :passkeys,
                           :invite, :addresses)

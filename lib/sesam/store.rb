@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module Sesam
-    # A store holds sesam's five tables (users, user_keys,
-    # user_addresses, invites, passkeys) as rows, Hashes with Symbol
+    # A store holds sesam's six tables (users, user_keys,
+    # user_addresses, invites, passkeys, totps) as rows, Hashes with Symbol
     # keys; a column not set reads as nil. Two answer to it alike:
     # SequelStore (the application's database) and JsonStore (a file).
     #
@@ -24,7 +24,7 @@ module Sesam
     #   nil; an Error outside one
     # - in_transaction?
     #
-    # A table not among the five is an Error. A store holds no keys and
+    # A table not among the six is an Error. A store holds no keys and
     # does not cascade: Users and Passkeys check a name free or a user
     # there in the transaction that writes, and Users#remove takes what
     # was a user's itself.

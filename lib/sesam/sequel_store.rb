@@ -9,7 +9,8 @@ module Sesam
     # transaction opened inside another joins it, as Sequel's do.
     class SequelStore
         # sesam's tables, the only ones a store reads or writes.
-        TABLES = %i[users user_keys user_addresses invites passkeys].freeze
+        TABLES = %i[users user_keys user_addresses invites passkeys
+                    totps].freeze
 
         # The tables whose rows the store numbers (`insert` returns it).
         NUMBERED = %i[user_keys invites].freeze

@@ -385,3 +385,15 @@ A first proof waiting for its second is a token, not a session nor a
 cookie: it signs nothing in, it lasts minutes, it is spent once, and
 the user's sessions ended end it; the passkey ceremony of the second
 keeps the cookie for its own challenge. Nothing is stored for it.
+
+A TOTP secret is the one secret sesam keeps that it must read back:
+the code is computed from it, so it cannot be a digest as a password
+or a key is. It is sealed (AES-256-GCM) under a key derived from one
+the application gives TOTP alone, with the user's name bound in, so
+that a copy of the store opens nothing and a row moved to another
+user opens for no one; rotating the session's secret leaves every
+enrolment as it was. It is written on OpenSSL rather than a gem: a
+score of lines against a dependency the owner would have to install.
+Each step accepted is kept, and none of it or before it counts again,
+at a sign-in or a confirmation alike: a code seen over a shoulder is
+spent once it has served.

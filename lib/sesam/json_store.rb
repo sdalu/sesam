@@ -6,14 +6,15 @@ require "sesam/store"
 require "sesam/json_store/disk"
 
 module Sesam
-    # sesam's five tables as one JSON document at a path (a store:
+    # sesam's six tables as one JSON document at a path (a store:
     # lib/sesam/store.rb). Every call runs in a
     # transaction that reads the document fresh from disk, under an
     # exclusive flock on the sidecar PATH.lock (the data file is replaced
     # by rename, so it cannot carry the lock), and writes it back only if
     # something changed.
     class JsonStore
-        TABLES = %i[users user_keys user_addresses invites passkeys].freeze
+        TABLES = %i[users user_keys user_addresses invites passkeys
+                    totps].freeze
         IDS = %i[user_keys invites].freeze
 
         def initialize(path)
