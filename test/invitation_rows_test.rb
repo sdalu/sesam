@@ -4,14 +4,14 @@ require "delegate"
 
 require "test_helper"
 
-# An invitation's row is gone once the invitation is: redeemed,
+# An invitation's row is gone once the invitation is: accepted,
 # withdrawn by a newer one, or withdrawn by Users#uninvite. Single use
 # is the row deleted in the transaction that spends it: of two
-# redeeming at once, the one that deletes no row spends nothing.
+# accepting at once, the one that deletes no row spends nothing.
 class InvitationRowsTest < Minitest::Test
     NOW = Time.new(2026, 11, 15, 10, 0)
 
-    # A store on which another redeemer deletes an invitation's row just
+    # A store on which another acceptance deletes an invitation's row just
     # before this one does, as two at once would on a database.
     class Raced < SimpleDelegator
         def delete(table, **equal)
@@ -26,10 +26,10 @@ class InvitationRowsTest < Minitest::Test
         @users.add("alice", now: NOW)
     end
 
-    def test_redeemed_its_row_is_gone
+    def test_accepted_its_row_is_gone
         token = @users.invite("alice", now: NOW)
-        assert_equal "alice", @users.redeem(token, now: NOW)
-        assert_equal 0, @store.count(:invites), "a redeemed row is kept"
+        assert_equal "alice", @users.accept_invitation(token, now: NOW)
+        assert_equal 0, @store.count(:invites), "an accepted row is kept"
     end
 
     def test_withdrawn_by_a_newer_one_its_row_is_gone
@@ -50,7 +50,7 @@ class InvitationRowsTest < Minitest::Test
         token = @users.invite("alice", now: NOW)
         ran = false
         raced = Sesam::Users.new(Raced.new(@store))
-        assert_nil raced.redeem(token, now: NOW) { ran = true },
+        assert_nil raced.accept_invitation(token, now: NOW) { ran = true },
                    "a row another deleted is spent twice"
         refute ran, "the loser's block ran"
     end
@@ -61,6 +61,6 @@ class InvitationRowsTest < Minitest::Test
         @store.update(:invites, { used_at: Sesam::Stamp.ms(NOW) },
                       user: "alice")
         assert_nil @users.invitation(token, now: NOW + 1)
-        assert_nil @users.redeem(token, now: NOW + 1)
+        assert_nil @users.accept_invitation(token, now: NOW + 1)
     end
 end

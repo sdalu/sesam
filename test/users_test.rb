@@ -31,14 +31,14 @@ class UsersTest < Minitest::Test
     def test_an_invitation_is_spent_once
         token = @users.invite("alice", now: NOW)
         assert_equal "alice", @users.invitation(token, now: NOW).user
-        assert_equal "alice", @users.redeem(token, now: NOW)
-        assert_nil @users.redeem(token, now: NOW)
+        assert_equal "alice", @users.accept_invitation(token, now: NOW)
+        assert_nil @users.accept_invitation(token, now: NOW)
         assert_nil @users.invitation(token, now: NOW)
     end
 
     def test_an_invitation_lapses
         token = @users.invite("alice", seconds: 60, now: NOW)
-        assert_nil @users.redeem(token, now: NOW + 61)
+        assert_nil @users.accept_invitation(token, now: NOW + 61)
     end
 
     # Only the newest link works.
@@ -56,15 +56,17 @@ class UsersTest < Minitest::Test
     def test_invitations_are_withdrawn
         token = @users.invite("alice", now: NOW)
         assert_equal 1, @users.uninvite("alice", now: NOW + 1)
-        assert_nil @users.redeem(token, now: NOW + 2)
+        assert_nil @users.accept_invitation(token, now: NOW + 2)
         assert_equal 0, @users.uninvite("alice", now: NOW + 3)
         assert_raises(Sesam::Users::Error) { @users.uninvite("nobody") }
     end
 
-    def test_a_refusal_in_the_redemption_keeps_the_invitation
+    def test_a_refusal_in_the_acceptance_keeps_the_invitation
         token = @users.invite("alice", now: NOW)
         assert_raises(Users::Error) do
-            @users.redeem(token, now: NOW) { @users.password!(it, "short") }
+            @users.accept_invitation(token, now: NOW) do |name|
+                @users.password!(name, "short")
+            end
         end
         refute @users.password?("alice")
         refute_nil @users.invitation(token, now: NOW)

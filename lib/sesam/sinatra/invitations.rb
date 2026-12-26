@@ -15,7 +15,7 @@ module Sesam
             def self.registered(app)
                 app.helpers Helpers
                 app.post("/session/invite/check") { invitation_read }
-                app.post("/session/invite") { invitation_redeem }
+                app.post("/session/invite") { invitation_accept }
                 app.post("/session/invite/challenge") { invited_options }
                 app.post("/session/invite/passkey") { invited_passkey }
             end
@@ -38,10 +38,10 @@ module Sesam
 
                 # Spends the invitation on a password (refused, it stays
                 # open); signs no one in.
-                def invitation_redeem
+                def invitation_accept
                     passwords!
                     password = new_password
-                    name = redeemed do |store, user|
+                    name = accepted do |store, user|
                         sesam.users_in(store).password!(user, password)
                     end
                     sesam_notify(name, :password)
@@ -76,7 +76,7 @@ module Sesam
                 # The invitation spent on the passkey the answer registers;
                 # its user.
                 def invited_registration(credential, label)
-                    redeemed do |store, user|
+                    accepted do |store, user|
                         keys = sesam.passkeys_in(store)
                         passkey_sign_in!.register!(user, credential,
                                                    recalled!("invited", user),
@@ -105,7 +105,7 @@ module Sesam
                 # the invitation still open. Their failed sign-ins are
                 # forgotten once the spend is kept, not inside it: a
                 # transaction rolled back leaves the throttle as it was.
-                def redeemed(&)
+                def accepted(&)
                     name = lookup_counted { spent(&) } || closed!
                     tries_forgotten_everywhere!(name)
                     sesam_second_forgotten_everywhere!(name)
@@ -122,7 +122,7 @@ module Sesam
                     found = nil
                     name = sesam.store do |store|
                         users = sesam.users_in(store)
-                        users.redeem(token) do |user|
+                        users.accept_invitation(token) do |user|
                             found = user
                             spend(store, users, user) { yield store, user }
                         end

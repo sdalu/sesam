@@ -257,7 +257,9 @@ users = Sesam::Users.new(store, reserved: %w[root])
 
 users.add("alice")
 token = users.invite("alice")          # shown once; its digest kept
-users.redeem(token) { users.password!(it, "a long enough password") }
+users.accept_invitation(token) do |name|  # spent once, the block in it
+    users.password!(name, "a long enough password")
+end
 users.uninvite("alice")                # their open links, withdrawn
 users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
@@ -346,10 +348,13 @@ in any case are counted as one. What `Users` refuses is a
 `said` is the Message ([What sesam says](#what-sesam-says)).
 
 An invitation lasts a week unless told, and the newest withdraws
-those still open. `invite` gives its block the token in the
+those still open: one per user, a key of the store, so of two issued
+at once the one that meets the other is issued again, once, over it
+(not inside a transaction of the caller's: a `Sesam::Conflict`
+there). `invite` gives its block the token in the
 transaction that issues it, and answers nil where the block rolls it
-back (`store.rollback!`: a mail that could not be sent). `redeem`
-runs its block in the same transaction:
+back (`store.rollback!`: a mail that could not be sent).
+`accept_invitation` runs its block in the same transaction:
 what the block refuses leaves the invitation open. An invitation
 spent or withdrawn is deleted, its row with it: two spending one at
 once, the one that deletes no row spends nothing. A wrong password
