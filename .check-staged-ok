@@ -4,3 +4,4 @@ lib/sesam/tokens.rb
 lib/sesam/web/tokens.rb
 test/token_test.rb
 test/tokens_test.rb
+test/settings_tokens_test.rb

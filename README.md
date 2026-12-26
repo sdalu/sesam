@@ -143,7 +143,9 @@ session.forget("/app")  # the attributes that drop it
 
 The secret (32 bytes or more of randomness: a String any shorter is
 an ArgumentError, from `Session.new` as from `Tokens.new`) must
-outlive the process.
+outlive the process. The token service is the session's, made from
+that secret under a key of its own (`Settings#tokens`, nil where no
+session is given).
 
 A session says how it was given (`how`, one of `Session::HOWS`): by
 its user's own proof, `password` or `passkey` (`Session::FIRST`),

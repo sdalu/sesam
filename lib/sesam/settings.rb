@@ -52,6 +52,11 @@ module Sesam
             freeze
         end
 
+        # The token service (Tokens): the Session's, made from its secret
+        # (one secret signs cookies and tokens, each under a key of its
+        # own); nil where there is no session.
+        def tokens = @session&.tokens
+
         # The store, given to the block.
         def store(&) = @store.call(&)
 

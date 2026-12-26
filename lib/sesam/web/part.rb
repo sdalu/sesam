@@ -71,7 +71,7 @@ module Sesam
             def in_store(store, &) = store ? yield(store) : sesam.store(&)
 
             # The token service (Tokens), nil where no session is given.
-            def tokens = sesam.session&.tokens
+            def tokens = sesam.tokens
         end
     end
 end
