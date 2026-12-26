@@ -568,6 +568,16 @@ class App < Sinatra::Base
 end
 ```
 
+What the application calls of sesam is `Sesam::Web::Api`: `admit!`,
+`same_origin!`, `sesam_open?`, `who`, `sesam_caller`, `signed_in!`,
+`sesam_user!`, `sesam_proof!`, `sesam_confirm!`, `sesam_link`,
+`sesam_token`, `sesam_spend!`, `sesam_refuse` (a refusal by one of
+sesam's codes) and `sesam_body` (the request's body, read once: the
+object `parsed_body` gives). These names are sesam's: registering over
+an application that already defines one raises `Sesam::Error`, and
+sesam's own routes never call the application's methods by them, so
+one defined later changes the application's routes alone.
+
 `same_origin!` refuses (403) a write a browser makes for a page of
 another origin, on every route, open or not: a page elsewhere must not
 drive a LAN browser into acting, nor sign it in as someone else. Over

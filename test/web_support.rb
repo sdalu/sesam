@@ -117,7 +117,7 @@ module WebSupport
                                             data: params["data"].to_s) })
             end
             app.post("/email/confirm") do
-                answer(sesam_spend!("email", session_body["token"]).to_h)
+                answer(sesam_spend!("email", sesam_body["token"]).to_h)
             end
         end
 
@@ -127,7 +127,7 @@ module WebSupport
         def self.proof_routes(app)
             app.post("/proof") { answer({ name: sesam_proof!(within: 60) }) }
             app.post("/confirm") do
-                answer({ name: sesam_confirm!(session_body,
+                answer({ name: sesam_confirm!(sesam_body,
                                               within: 60) })
             end
         end

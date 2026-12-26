@@ -41,7 +41,7 @@ module Sesam
                 def recover
                     recovery!
                     asked!
-                    name = recovered(session_body["who"].to_s.strip)
+                    name = recovered(sesam_request.body["who"].to_s.strip)
                     handed_over(name) if name
                     status(202)
                     answer({ asked: true })
@@ -59,7 +59,7 @@ module Sesam
                 # 404 where links are not asked for here.
                 def recovery!
                     return if sesam.recovery
-                    sesam_refuse(404, :recovery_off)
+                    sesam_request.refuse(404, :recovery_off)
                 end
 
                 # The user `who` names: a login, else whom the

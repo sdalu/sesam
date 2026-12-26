@@ -27,7 +27,7 @@ module Sesam
                 def sesam_signed_in_or_second!(name, first)
                     kinds = sesam_second_asked(name, first)
                     if kinds.empty?
-                        signed_in!(name, how: first)
+                        sesam_request.signed_in!(name, how: first)
                         return answer({ name: })
                     end
                     status(202)
@@ -56,10 +56,10 @@ module Sesam
                     kind = second_counted(name) do
                         sesam_second_proved(name, kinds)
                     end
-                    sesam_refuse(403, :second_refused) unless kind
+                    sesam_request.refuse(403, :second_refused) unless kind
                     sesam_pending_spent!
                     sesam_second_forgotten!(name)
-                    signed_in!(name, how: "#{first}+#{kind}")
+                    sesam_request.signed_in!(name, how: "#{first}+#{kind}")
                     answer({ name: })
                 end
 
@@ -76,7 +76,7 @@ module Sesam
                     return [] if asked.empty?
                     kinds = asked & usable
                     return kinds unless kinds.empty?
-                    sesam_refuse(403, :second_unavailable)
+                    sesam_request.refuse(403, :second_unavailable)
                 end
 
                 # The second proofs `name` can give after `first`: those
@@ -91,10 +91,10 @@ module Sesam
                 # forged, lapsed, spent, or outlived by the user's
                 # sessions ended.
                 def sesam_pending!
-                    token = session_body["pending"].to_s
+                    token = sesam_request.body["pending"].to_s
                     found = sesam.session&.tokens&.redeem("second", token)
                     unless found && sesam_pending_open?(token, found)
-                        sesam_refuse(404, :pending_closed, "pending")
+                        sesam_request.refuse(404, :pending_closed, "pending")
                     end
                     first, kinds = found.data.split(":", 2)
                     [found.name, first, kinds.split]
@@ -116,9 +116,9 @@ module Sesam
                 end
 
                 def sesam_pending_spent!
-                    key = pending_key(session_body["pending"].to_s)
+                    key = pending_key(sesam_request.body["pending"].to_s)
                     return if sesam.tokens.spend!(key)
-                    sesam_refuse(404, :pending_closed, "pending")
+                    sesam_request.refuse(404, :pending_closed, "pending")
                 end
 
                 def pending_key(token) = "second:#{token}"
@@ -128,17 +128,18 @@ module Sesam
                 # is said, not counted.
                 def sesam_second_proved(name, kinds)
                     fields = ProofKinds::SECOND_FIELDS
-                    kind = kinds.find { !session_body[fields[it]].nil? }
+                    body = sesam_request.body
+                    kind = kinds.find { !body[fields[it]].nil? }
                     sesam_second_kind!(kinds, kind)
-                    kind if proof_holds?(name, kind, session_body, "second")
+                    kind if proof_holds?(name, kind, body, "second")
                 end
 
                 # 403 confirmation_required, saying `kinds` (what the
                 # pending sign-in takes), where `kind` is not among them.
                 def sesam_second_kind!(kinds, kind)
                     return if kinds.include?(kind)
-                    sesam_refuse(403, :confirmation_required, "pending",
-                                 by: kinds.join(" "))
+                    sesam_request.refuse(403, :confirmation_required,
+                                         "pending", by: kinds.join(" "))
                 end
             end
         end

@@ -49,13 +49,13 @@ module Sesam
                             user_verification: true, stored: true
                         )
                     end
-                    sesam_refuse(403, :passkey_refused) unless name
+                    sesam_request.refuse(403, :passkey_refused) unless name
                     tries_forgotten!(name)
                     sesam_signed_in_or_second!(name, "passkey")
                 end
 
                 def passkeys_read
-                    name = named!(proof: false)
+                    name = sesam_request.user!(proof: false)
                     answer(passkey_keys { it.of(name) }.map do |key|
                         { id: key.id, label: key.label,
                           discoverable: key.discoverable,
@@ -69,8 +69,8 @@ module Sesam
                 # this caller's alone. `discoverable` false in the body
                 # registers a security key, offered by its id.
                 def registration_options
-                    name = sesam_confirm!(session_body)
-                    discoverable = session_body["discoverable"] != false
+                    name = sesam_request.confirm!(sesam_request.body)
+                    discoverable = sesam_request.body["discoverable"] != false
                     options = passkey_keys do |keys|
                         passkey!.registration_for(name, keys, discoverable:)
                     end
@@ -79,8 +79,8 @@ module Sesam
                 end
 
                 def passkey_add
-                    name = named!
-                    id = registered(name, ceremony, session_body["label"])
+                    name = sesam_request.user!
+                    id = registered(name, ceremony, sesam_request.body["label"])
                     sesam_notify(name, :passkey)
                     status(201)
                     answer({ id: })
@@ -92,8 +92,9 @@ module Sesam
                 # brings its user back.
                 def passkey_remove
                     id = params["id"].to_s
-                    passkey_keys { passkey_known!(it, named!, id) }
-                    name = sesam_confirm!(session_body)
+                    asking = sesam_request
+                    passkey_keys { passkey_known!(it, asking.user!, id) }
+                    name = asking.confirm!(asking.body)
                     kept = passkey_written(name) do |keys|
                         passkey_known!(keys, name, id)
                         keys.remove(name, id)
@@ -108,13 +109,13 @@ module Sesam
                 # among `keys`.
                 def passkey_known!(keys, name, id)
                     return if keys.find(name, id)
-                    sesam_refuse(404, :passkey_unknown, "id")
+                    sesam_request.refuse(404, :passkey_unknown, "id")
                 end
 
                 # 404 where passkeys are not offered: to a caller, a
                 # feature not offered is a route that is not there.
                 def passkey!
-                    sesam.passkey || sesam_refuse(404, :passkeys_off)
+                    sesam.passkey || sesam_request.refuse(404, :passkeys_off)
                 end
 
                 # The Passkey, where passkeys are a way in: kept only as
@@ -122,7 +123,7 @@ module Sesam
                 # spend an invitation.
                 def passkey_sign_in!
                     return passkey! if sesam.accept.include?("passkey")
-                    sesam_refuse(404, :passkeys_off)
+                    sesam_request.refuse(404, :passkeys_off)
                 end
 
                 # The id the authenticator's answer registers, told the
@@ -135,7 +136,8 @@ module Sesam
                                            label:, discoverable:)
                     end
                 rescue *Web.unverified
-                    sesam_refuse(422, :passkey_not_registered, "credential")
+                    sesam_request.refuse(422, :passkey_not_registered,
+                                         "credential")
                 end
 
                 # The passkeys, in `store` where the caller holds one open

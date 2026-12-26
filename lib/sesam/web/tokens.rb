@@ -25,14 +25,25 @@ module Sesam
                 app.post("/session/link") { link_spend }
             end
 
-            # What the route above calls, and what the application calls.
+            # What the route above calls, and what the application's
+            # calls reach (Api: sesam_link, sesam_token, sesam_spend!).
             module Helpers
+                def link_spend
+                    held = lookup_counted { linked } or token_closed!
+                    sesam_request.signed_in!(held.name, how: "link",
+                                                        by: held.by)
+                    sesam_notify(held.name, :link)
+                    answer({ name: held.name })
+                end
+
+                private
+
                 # A one-shot link's token for `name`, given by `by` (the
                 # application's name for who gives it, by default the
                 # caller): the application carries it after the # of a
                 # link to its page, which posts it. Users::Error for no
                 # such user; Sesam::Error where sessions are not given.
-                def sesam_link(name, by: who)
+                def link_issued(name, by:)
                     tokens_given!.link_for(user_named!(name), by:)
                 end
 
@@ -40,7 +51,7 @@ module Sesam
                 # "email"), naming `name` and carrying `data` (the
                 # address to confirm), lasting `seconds` (at most
                 # Sesam::Tokens::LONGEST, a day).
-                def sesam_token(purpose, name, data: "", seconds: 3600)
+                def token_issued(purpose, name, data:, seconds:)
                     tokens_given!.tokens.issue(own(purpose), user_named!(name),
                                                data:, seconds:)
                 end
@@ -48,19 +59,10 @@ module Sesam
                 # The token for `purpose` spent (Sesam::Tokens::Token: name,
                 # issued, data), once; 404 token_closed for one used,
                 # lapsed, withdrawn or another purpose's.
-                def sesam_spend!(purpose, token)
+                def token_spent!(purpose, token)
                     found = lookup_counted { spendable(own(purpose), token) }
                     found || token_closed!
                 end
-
-                def link_spend
-                    held = lookup_counted { linked } or token_closed!
-                    signed_in!(held.name, how: "link", by: held.by)
-                    sesam_notify(held.name, :link)
-                    answer({ name: held.name })
-                end
-
-                private
 
                 # An application's purpose, apart from sesam's own ("link").
                 def own(purpose)
@@ -104,7 +106,9 @@ module Sesam
                     held if open?(held) && sesam.tokens.spend!("link:#{token}")
                 end
 
-                def token_closed! = sesam_refuse(404, :token_closed, "token")
+                def token_closed!
+                    sesam_request.refuse(404, :token_closed, "token")
+                end
             end
         end
     end

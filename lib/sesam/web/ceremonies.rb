@@ -11,9 +11,9 @@ module Sesam
 
             # The authenticator's answer, from the body.
             def ceremony
-                credential = session_body["credential"]
+                credential = sesam_request.body["credential"]
                 return credential if credential.is_a?(Hash)
-                sesam_refuse(422, :credential_missing, "credential")
+                sesam_request.refuse(422, :credential_missing, "credential")
             end
 
             # The challenge kept for the ceremony's second call, with
@@ -21,7 +21,8 @@ module Sesam
             # and whom (`name`, none to sign in), so that no other
             # ceremony's answer, nor another caller's, is taken for it.
             def remember(challenge, purpose, name = "")
-                session = sesam.session or sesam_refuse(404, :sign_in_off)
+                session = sesam.session or
+                    sesam_request.refuse(404, :sign_in_off)
                 kept = "#{purpose}:#{name}:#{challenge}"
                 response.set_cookie(
                     session.ceremony,
@@ -47,7 +48,11 @@ module Sesam
                 kind, challenge = kept_for(kept, purposes, name)
                 return [kind, challenge] if challenge &&
                                             sesam.ceremonies.spend!(challenge)
-                sesam_refuse(422, :ceremony_expired)
+                ceremony_expired!
+            end
+
+            def ceremony_expired!
+                sesam_request.refuse(422, :ceremony_expired)
             end
 
             # The purpose and challenge `kept` holds, where it was kept

@@ -40,8 +40,8 @@ module Sesam
 
                 # A code to confirm the caller (sesam_confirm!), sent.
                 def confirm_code
-                    name = named!
-                    sesam_refuse(404, :code_off) unless
+                    name = sesam_request.user!
+                    sesam_request.refuse(404, :code_off) unless
                         sesam.proofs.include?("code")
                     sesam_code_sent!(name, :confirm)
                 end
@@ -58,7 +58,7 @@ module Sesam
                                        .to_s.rjust(DIGITS, "0")
                     sent = sesam_code_token(name, why, code)
                     unless sesam_send_code(name, code, why)
-                        sesam_refuse(422, :code_not_sent)
+                        sesam_request.refuse(422, :code_not_sent)
                     end
                     status(202)
                     answer({ sent: })

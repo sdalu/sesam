@@ -304,6 +304,15 @@ envelope (`answer`, `refuse`) keeps it on sesam's routes. The route
 paths are fixed: a front and a schema describe them, and a prefix is
 where the application mounts its API.
 
+What sesam keeps of a request (the caller the gate admitted, the
+body read once) is a `Web::Request` in its env, never an instance
+variable of the application's, whose instance variables are its own.
+The application calls sesam through `Web::Api`, each method handed to
+that Request; sesam's routes call the Request directly, so that a
+method of the application's named as one of Api's changes no route
+of sesam's. One defined before registering is refused at once
+(`Sesam::Error`): the name would mean two things in its own routes.
+
 The application's name (`app`) names what a client sees of it: the
 realm of a 401, the header listing the ways in, the env key of its
 own requests; the cookies' names are the Session's.
@@ -369,7 +378,8 @@ dependency for a household's few sentences. The application's `refuse`
 is handed the Message, never a String, because both known applications
 replace `refuse` with their own, and a check that lived only in
 sesam's default would never run for them; the routes make the Message
-first (`sesam_refuse`), which no application replaces.
+first (`Web::Request#refuse`, which the application's `sesam_refuse`
+hands its calls to), which no application replaces.
 
 ## Recovery: an invitation, asked for or given
 

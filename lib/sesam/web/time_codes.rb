@@ -24,7 +24,7 @@ module Sesam
             # What the routes above call.
             module Helpers
                 def totp_read
-                    name = named!(proof: false)
+                    name = sesam_request.user!(proof: false)
                     enrolled = sesam_totps { it.of(name) }
                     answer({ enrolled: !enrolled.nil?,
                              created_at: enrolled&.created_at&.xmlschema(3) })
@@ -35,8 +35,8 @@ module Sesam
                 # until a first code proves the app holds it: nothing is
                 # kept before.
                 def totp_secret
-                    sesam_totp_none!(named!)
-                    name = sesam_confirm!(session_body)
+                    sesam_totp_none!(sesam_request.user!)
+                    name = sesam_request.confirm!(sesam_request.body)
                     totp = sesam_totp!
                     secret = totp.generate
                     pending = sesam.session.tokens.issue(
@@ -49,10 +49,11 @@ module Sesam
                 # The secret `pending` carries enrolled, its first code
                 # given (`totp`), and that step spent.
                 def totp_enrol
-                    name = named!
+                    asking = sesam_request
+                    name = asking.user!
                     sealed = sesam_totp_pending!(name)
-                    step = sesam_totp_step(name, sealed, session_body["totp"])
-                    sesam_refuse(403, :second_refused, "totp") unless step
+                    step = sesam_totp_step(name, sealed, asking.body["totp"])
+                    asking.refuse(403, :second_refused, "totp") unless step
                     sesam_totp_pending_spent!
                     sesam_totp_enrolled!(name, sealed, step)
                     sesam_notify(name, :totp)
@@ -63,11 +64,12 @@ module Sesam
                 # Confirmed once an app is found to remove: a change that
                 # cannot be made spends no proof.
                 def totp_remove
-                    sesam_totp_some!(named!)
-                    name = sesam_confirm!(session_body)
+                    sesam_totp_some!(sesam_request.user!)
+                    name = sesam_request.confirm!(sesam_request.body)
                     sesam_totp_written(name) do |totps|
                         removed = totps.remove(name)
-                        sesam_refuse(404, :totp_none) unless removed.positive?
+                        next if removed.positive?
+                        sesam_request.refuse(404, :totp_none)
                     end
                     sesam_notify(name, :totp_removed)
                     answer({ enrolled: false })
@@ -104,17 +106,17 @@ module Sesam
                        !sesam.tokens.spent?(totp_token_key)
                         return found.data
                     end
-                    sesam_refuse(404, :pending_closed, "pending")
+                    sesam_request.refuse(404, :pending_closed, "pending")
                 end
 
                 # The pending enrolment spent, once its code was right: a
                 # code mistyped leaves it open.
                 def sesam_totp_pending_spent!
                     return if sesam.tokens.spend!(totp_token_key)
-                    sesam_refuse(404, :pending_closed, "pending")
+                    sesam_request.refuse(404, :pending_closed, "pending")
                 end
 
-                def totp_token = session_body["pending"].to_s
+                def totp_token = sesam_request.body["pending"].to_s
 
                 def totp_token_key = "totp:#{totp_token}"
 
@@ -125,23 +127,23 @@ module Sesam
                         totps.spend!(totps.enrol(name, sealed), step)
                     end
                 rescue Totps::Error
-                    sesam_refuse(409, :totp_enrolled)
+                    sesam_request.refuse(409, :totp_enrolled)
                 end
 
                 # 404 totp_none where `name` has no app set up.
                 def sesam_totp_some!(name)
                     return if sesam_totps { it.of(name) }
-                    sesam_refuse(404, :totp_none)
+                    sesam_request.refuse(404, :totp_none)
                 end
 
                 def sesam_totp_none!(name)
                     return unless sesam_totps { it.of(name) }
-                    sesam_refuse(409, :totp_enrolled)
+                    sesam_request.refuse(409, :totp_enrolled)
                 end
 
                 # 404 where TOTP is no proof here.
                 def sesam_totp!
-                    sesam.totp || sesam_refuse(404, :totp_off)
+                    sesam.totp || sesam_request.refuse(404, :totp_off)
                 end
 
                 # The enrolments, in `store` where the caller holds one open

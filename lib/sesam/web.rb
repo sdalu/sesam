@@ -9,7 +9,8 @@ end
 
 require "sesam"
 require "sesam/web/replies"
-require "sesam/web/gate"
+require "sesam/web/request"
+require "sesam/web/api"
 require "sesam/web/proofs"
 require "sesam/web/throttled"
 require "sesam/web/sessions"
@@ -40,6 +41,8 @@ module Sesam
     # `sesam_profile(name)` (a Hash merged into what
     # GET /session and an invitation's check answer). A method the
     # application already has is never replaced, whichever comes first.
+    # What it calls of sesam is Api's, which it may not define itself
+    # (#clashes!): sesam's routes call the request's Request directly.
     module Web
         # What a caller reaches without being admitted: signing in is
         # what a browser with no session does, and one whose session
@@ -55,7 +58,8 @@ module Sesam
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
             app.helpers(missing(app, Replies), missing(app, Hooks))
-            app.helpers Gate, Proofs, Refusing
+            clashes!(app)
+            app.helpers Api, Proofs
             app.error(Refused) { refusal(env["sinatra.error"]) }
             [Sessions, Passkeys, PasskeyProofs, Second, TimeCodes, MailedCodes,
              Invitations, Recovery, Tokens].each do |part|
@@ -67,6 +71,19 @@ module Sesam
         # error, which exists only where sesam/passkey was loaded.
         def self.unverified
             defined?(::WebAuthn::Error) ? [::WebAuthn::Error] : []
+        end
+
+        # Api's names are sesam's: an application defining one already
+        # would mean two things by it in its own routes.
+        def self.clashes!(app)
+            taken = Api.public_instance_methods(false).select do |name|
+                (app.method_defined?(name) ||
+                 app.private_method_defined?(name)) &&
+                    app.instance_method(name).owner != Api
+            end
+            return if taken.empty?
+            raise Sesam::Error, "sesam: the application already defines " \
+                                "#{taken.join(", ")}, sesam's own (Web::Api)"
         end
 
         # `defaults`' methods the app does not have yet, as a module.

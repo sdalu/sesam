@@ -63,12 +63,13 @@ module Sesam
                 # does not verify leaves it open.
                 def invited_passkey
                     name = invited_registration(ceremony,
-                                                session_body["label"])
+                                                sesam_request.body["label"])
                     sesam_notify(name, :passkey)
                     status(201)
                     answer({ name: })
                 rescue *Web.unverified
-                    sesam_refuse(422, :passkey_not_registered, "credential")
+                    sesam_request.refuse(422, :passkey_not_registered,
+                                         "credential")
                 end
 
                 private
@@ -127,8 +128,12 @@ module Sesam
                             spend(store, users, user) { yield store, user }
                         end
                     end
-                    sesam_refuse(409, :change_refused) if found && name.nil?
+                    change_refused! if found && name.nil?
                     name
+                end
+
+                def change_refused!
+                    sesam_request.refuse(409, :change_refused)
                 end
 
                 def spend(store, users, user, &)
@@ -144,7 +149,9 @@ module Sesam
                            sessions: mode != "drop_keep_sessions", &)
                 end
 
-                def closed! = sesam_refuse(404, :invitation_closed, "token")
+                def closed!
+                    sesam_request.refuse(404, :invitation_closed, "token")
+                end
 
                 # The block, a lookup by the body's token, counted by
                 # address (Throttled#sesam_counted): nil or false for none

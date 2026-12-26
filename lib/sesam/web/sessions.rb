@@ -27,20 +27,20 @@ module Sesam
                 # none here), which the page compares with its own, and
                 # the browser's ways in.
                 def whoami
-                    answer(profiled(@caller.user,
-                                    { name: who, via: @caller.verdict.to_s,
-                                      how: @caller.how, by: @caller.by,
-                                      password: password_set?,
-                                      confirm: confirm_by,
-                                      origin: sesam.passkey&.origin,
-                                      sign_in: sesam.accept.sign_in }))
+                    asking = sesam_request
+                    said = asking.came.merge(
+                        password: password_set?, confirm: confirm_by,
+                        origin: sesam.passkey&.origin,
+                        sign_in: sesam.accept.sign_in
+                    )
+                    answer(profiled(asking.caller.user, said))
                 end
 
                 # Signed in under the name as kept, whatever case it was
                 # typed in.
                 def password_sign_in
                     passwords!
-                    typed = session_body["name"].to_s
+                    typed = sesam_request.body["name"].to_s
                     password_checked!(typed)
                     name = sesam.with_users { it.named(typed) }
                     sesam_signed_in_or_second!(name, "password")
@@ -54,10 +54,12 @@ module Sesam
                 # here would skip any second proof the user set up.
                 def password_change
                     passwords!
-                    name = named!
+                    name = sesam_request.user!
                     changed_password(name, new_password)
-                    renewed = @caller.how != "key"
-                    signed_in!(name, how: @caller.renewed) if renewed
+                    admitted = sesam_request.caller
+                    if admitted.how != "key"
+                        sesam_request.signed_in!(name, how: admitted.renewed)
+                    end
                     sesam_notify(name, :password)
                     answer({ name: })
                 end
@@ -65,8 +67,7 @@ module Sesam
                 # The session dropped (HttpOnly: the page cannot). A LAN
                 # browser stays admitted, the network being its credential.
                 def sign_out
-                    @caller = sesam.access.caller_for(request.env)
-                    @caller = nil if @caller.refused?
+                    sesam_request.read_caller
                     session = sesam.session
                     if session
                         response.set_cookie(session.cookie,
@@ -80,21 +81,21 @@ module Sesam
                 # `name`'s password, as the body gives it, or 403, counted;
                 # their failures forgotten once it matches.
                 def password_checked!(name)
-                    given = session_body["password"]
+                    given = sesam_request.body["password"]
                     matched = sign_in_counted(name) do
                         sesam.with_users { it.password_match?(name, given) }
                     end
-                    sesam_refuse(403, :sign_in_refused) unless matched
+                    sesam_request.refuse(403, :sign_in_refused) unless matched
                     tries_forgotten!(name)
                 end
 
                 # 404 where passwords are not accepted.
                 def passwords!
                     return if sesam.accept.include?("password")
-                    sesam_refuse(404, :passwords_off)
+                    sesam_request.refuse(404, :passwords_off)
                 end
 
-                def token = session_body["token"].to_s
+                def token = sesam_request.body["token"].to_s
 
                 # 422 for a password Password.refusal refuses.
                 def password_acceptable!(password)
@@ -104,9 +105,9 @@ module Sesam
 
                 # The password the body gives, text; 422 else.
                 def new_password
-                    password = session_body["password"]
+                    password = sesam_request.body["password"]
                     return password if password.is_a?(String)
-                    sesam_refuse(422, :password_missing, "password")
+                    sesam_request.refuse(422, :password_missing, "password")
                 end
 
                 # What sesam says (`ours`), the application's profile of
@@ -121,14 +122,11 @@ module Sesam
                                         "is sesam's own key"
                 end
 
-                # The body, read once: a stream reads once.
-                def session_body = @session_body ||= parsed_body
-
                 def confirm_by = sesam.store { confirmation(it) }
 
                 def password_set?
-                    return false unless @caller.verdict == :credential
-                    sesam.with_users { it.password?(who) }
+                    return false unless sesam_request.credential?
+                    sesam.with_users { it.password?(sesam_request.who) }
                 end
 
                 # The block's change to `name`'s way in, their sessions
@@ -151,7 +149,7 @@ module Sesam
                         sesam_changed(name, store)
                         [result]
                     end
-                    sesam_refuse(409, :change_refused) unless kept
+                    sesam_request.refuse(409, :change_refused) unless kept
                     kept.first
                 end
 
@@ -162,7 +160,7 @@ module Sesam
                     password_acceptable!(password)
                     sesam.store do |store|
                         users = sesam.users_in(store)
-                        confirmed!(store, name, session_body)
+                        confirmed!(store, name, sesam_request.body)
                         reset!(store, users, name) do
                             users.password!(name, password)
                         end

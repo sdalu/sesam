@@ -58,7 +58,7 @@ module Sesam
             # may (Throttle#retry_in), the throttle's window at the most.
             def too_many!(seconds)
                 headers("Retry-After" => seconds.to_s)
-                sesam_refuse(429, :too_many_tries, seconds:)
+                sesam_request.refuse(429, :too_many_tries, seconds:)
             end
 
             # Proof that the caller is `name` (their password, current or
@@ -105,7 +105,8 @@ module Sesam
             # times a window, however many addresses it is sent from,
             # and the owner's other sessions are not held up by it.
             def confirm_limit(name)
-                held = @caller.how == "key" ? "key" : @caller.issued
+                admitted = sesam_request.caller
+                held = admitted.how == "key" ? "key" : admitted.issued
                 { "confirm:#{name.downcase}:#{held}" => CONFIRM_BY_CREDENTIAL }
             end
 

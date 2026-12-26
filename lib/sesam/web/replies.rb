@@ -32,15 +32,6 @@ module Sesam
             def values = @said.values
         end
 
-        # How sesam's routes refuse, whatever the application's `refuse`
-        # is: the Message made here, checked against MESSAGES, then handed
-        # to it. Not an application's to replace.
-        module Refusing
-            def sesam_refuse(status, code, field = nil, **values)
-                refuse(status, Message.new(code:, values:), field)
-            end
-        end
-
         # How the routes answer where the application says nothing: JSON,
         # { data } on success, { error, field, code, values } on a
         # refusal, both sent as application/json rather than Sinatra's

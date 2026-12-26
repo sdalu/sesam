@@ -19,7 +19,7 @@ module Sesam
                 # their ids, a ceremony of theirs alone. 404 where a
                 # passkey is no proof here (Settings#proofs).
                 def confirm_challenge
-                    name = named!
+                    name = sesam_request.user!
                     passkey_proof!
                     ids = passkey_keys { it.of(name).map(&:id) }
                     options = passkey!.authentication(
@@ -50,7 +50,7 @@ module Sesam
                 # 404 where a passkey is no proof here.
                 def passkey_proof!
                     return passkey! if sesam.proofs.include?("passkey")
-                    sesam_refuse(404, :passkeys_off)
+                    sesam_request.refuse(404, :passkeys_off)
                 end
             end
         end
