@@ -411,8 +411,15 @@ drive a LAN browser into acting, nor sign it in as someone else. Over
 https the browser says so in `Sec-Fetch-Site`, and only `same-origin`
 and `none` pass (`same-site` is a sibling application, not this one).
 Over plain http it sends no `Sec-Fetch-Site`, and its `Origin` must
-name the request's own host: its `Host`, the host a proxy says it
-forwarded, or the passkeys' origin, on any port; `null` does not pass.
+be the request's own, scheme, host and port together (another port of
+the same host is another application): its `Host`, or the host a proxy
+says it forwarded (`Forwarded` or `X-Forwarded-Host`), each at the
+scheme the request came by (a proxy ending TLS says `https`), or the
+passkeys' origin exactly; `null` does not pass. A proxy must therefore
+pass on the port the browser used, inside the name (`Host`,
+`X-Forwarded-Host` or `Forwarded: host=`): nginx's `$host` drops it,
+`$http_host` keeps it, and a port sent apart in `X-Forwarded-Port` is
+not read.
 No page can set either header, and a program sends neither and
 passes. This holds for the application's own routes too, HTML forms
 among them, so a LAN-trusting application needs no form token of its
@@ -598,8 +605,8 @@ in English.
   can tell it apart, and such a page could read the answers anyway.
 - A browser that sends neither `Sec-Fetch-Site` nor `Origin` on a
   write (none current does) passes `same_origin!` as a program does.
-  The port of an `Origin` is not compared: another service on the same
-  host, over plain http, counts as this application.
+  A server on the same host whose address is on the LAN needs no
+  browser at all: it calls as a program, as any LAN address may.
 - A link asked for is mailed inside its invitation's transaction (kept
   only if it reached its user), so on SQLite other writers wait for the
   mail, and fail past the busy timeout (Sequel's 5 s by default); on a

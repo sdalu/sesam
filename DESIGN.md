@@ -201,10 +201,16 @@ no credential for SameSite to withhold, nor JSON for an application's
 own HTML forms: what decides is where the browser says the page is.
 Its headers are the browser's, not the page's. `Sec-Fetch-Site` is
 its own verdict, trusted where given, but it comes over https only,
-and the LAN is mostly plain http; there `Origin` is weighed against
-the names the request itself carries (Host, the host a proxy
-forwarded) and the passkeys' origin, which stays right when a proxy
-renames the Host. No list of the application's names is kept, and no
+and the LAN is mostly plain http; there `Origin` is weighed, whole
+(scheme, host, port), against the origins the request itself carries
+(Host, the host a proxy forwarded, at the scheme it came by) and the
+passkeys' origin, which stays right when a proxy renames the Host.
+Whole, because another port of the same host is same-site, which the
+browser's verdict refuses: the fallback is no laxer than the header.
+The forwarded names are read from any peer, not only a trusted proxy,
+since a page cannot write them without a preflight; the port is the
+one each name writes, never Rack's, which reads a client's port out
+of a Forwarded `for`. No list of the application's names is kept, and no
 form token: one bound to the peer address is a constant behind a
 proxy or a socket, and a page that hands it out hands it to anyone.
 `same-site` is refused too: a sibling under the same domain is

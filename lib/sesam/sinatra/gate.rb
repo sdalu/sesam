@@ -72,25 +72,35 @@ module Sesam
                 fetch = request.env["HTTP_SEC_FETCH_SITE"]
                 return OWN_FETCH.include?(fetch) if fetch
                 origin = request.env["HTTP_ORIGIN"] or return true
-                own_hosts.include?(host_of(origin))
+                own_origins.include?(origin_of(origin))
             end
 
-            # The names this request was asked by: its Host, which only
-            # the application's host authorization vouches for, the host
-            # a proxy says it forwarded, and the origin passkeys are
-            # bound to, which a proxy renaming the Host still leaves.
-            # Neither header can be set by a page, so neither needs a
-            # proxy trusted. A port is not compared: a proxy changes it.
-            def own_hosts
+            # The origins this request was asked by, whole: another port
+            # or scheme of the same host is another application, as
+            # same-site is. Its Host, which only the application's host
+            # authorization vouches for, and the host a proxy says it
+            # forwarded, each at the scheme the request came by (a proxy
+            # ending TLS says https), and the origin passkeys are bound
+            # to, which a proxy renaming the Host still leaves. A page
+            # can set none of these headers without a preflight, so none
+            # needs a proxy trusted. The port is the one each authority
+            # writes, never Rack's #port, which reads the client's own
+            # out of a Forwarded `for`.
+            def own_origins
+                scheme = request.scheme
                 [request.host_authority, request.forwarded_authority]
-                    .filter_map { host_of("//#{it}") if it } +
-                    [host_of(sesam.passkey&.origin.to_s)].compact
+                    .filter_map { origin_of("#{scheme}://#{it}") if it } +
+                    [origin_of(sesam.passkey&.origin.to_s)].compact
             end
 
-            # The host `uri` names, in lower case; nil for none ("null")
-            # or one unreadable.
-            def host_of(uri)
-                URI(uri).host&.downcase
+            # An origin as compared: its scheme, its host in lower case,
+            # its port (the scheme's own where none is written); nil for
+            # none ("null"), an empty host, or one unreadable.
+            def origin_of(uri)
+                parsed = URI(uri)
+                host = parsed.host&.downcase
+                return if parsed.scheme.nil? || host.nil? || host.empty?
+                [parsed.scheme.downcase, host, parsed.port]
             rescue URI::InvalidURIError
                 nil
             end
