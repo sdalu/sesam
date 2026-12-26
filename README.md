@@ -193,6 +193,20 @@ trusts. Failures are counted by that hop as it is written, so every
 client a proxy writes as `unknown` shares one count, while an
 obfuscated name, kept by the proxy for one client, has its own.
 
+A trusted proxy writes Forwarded itself: the one the client reaches
+replaces any the client sent, and one behind it appends to what that
+one wrote. In nginx, at the proxy the client reaches:
+
+```nginx
+proxy_set_header Forwarded "for=$remote_addr;proto=$scheme";
+```
+
+A proxy that passes the client's header through makes that header
+trusted: its rightmost `for`, the caller, is then the client's to
+write (a LAN address, to be admitted as the LAN), and so are its
+`proto` and `host`, which say the scheme and the host the request
+came by.
+
 ## Counting failures
 
 ```ruby
@@ -470,7 +484,10 @@ accepted, a query string never); a LAN caller, named for the user
 known at that address if any (a name, not a proof); a request carrying
 `app.internal` in its env, which no HTTP request can set; else
 refused. Behind `proxies` the caller is the rightmost Forwarded hop
-that is no proxy; X-Forwarded-For is never read. An IPv4 address a
+that is no proxy, each proxy listed writing Forwarded itself, never
+passing the client's on ([The caller behind
+proxies](#the-caller-behind-proxies)); X-Forwarded-For is never
+read. An IPv4 address a
 dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address,
 for the networks and the throttle alike. The Bearer scheme is read
 whatever its case.
