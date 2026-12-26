@@ -45,10 +45,35 @@ class SignInHowTest < Minitest::Test
         assert_equal 200, call(:get, "/passkeys")
     end
 
+    # A session proved twice says both, first then second; a pair of
+    # the same proof, or an unknown second, is no session.
+    def test_a_second_proof_is_said_with_the_first
+        held = session.held_from(paired("password+totp"))
+        assert_equal %w[password totp], held.proofs
+        assert_nil session.held_from(paired("passkey+passkey", raw: true))
+    end
+
+    def test_an_unknown_second_and_a_link_say_no_proof
+        assert_raises(ArgumentError) do
+            session.cookie_for("alice", "/", how: "password+sms")
+        end
+        link = session.link_for("alice", by: "root")
+        assert_empty session.link_from(link).proofs
+    end
+
     private
 
     def whoami(peer: WAN, **headers)
         call(:get, "/session", peer:, **headers)
         reply.dig("data", "how")
+    end
+
+    def paired(how, raw: false)
+        value = if raw
+                    Sesam::Signed.stamp("alice:1:#{how}", Time.now + 60, SECRET)
+                else
+                    session.cookie_for("alice", "/", how:)[:value]
+                end
+        { "HTTP_COOKIE" => "sesam_session=#{value}" }
     end
 end

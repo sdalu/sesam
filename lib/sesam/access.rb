@@ -41,8 +41,12 @@ module Sesam
             def refused? = verdict == :refused
             def marked? = Session::MARKED.include?(how)
 
+            # The proofs the caller's session says were given (Held#proofs).
+            def proofs = Session.proofs_of(how)
+
             # How a session given again to this caller says it came: as
-            # theirs did, a key's or an older session's as a password's.
+            # theirs did (a pair stays one), a key's or an older
+            # session's as a password's.
             def renewed = Session::HOWS.include?(how) ? how : "password"
         end
 

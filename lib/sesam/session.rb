@@ -33,12 +33,19 @@ module Sesam
         # between asking the authenticator and its answer.
         CEREMONY = 300
 
-        # How a session was given: by its user's own proof (a password,
-        # a passkey), or by the application on their behalf (MARKED: a
-        # one-shot link, someone acting as them), which no change of a
-        # way in accepts.
-        HOWS = %w[password passkey link as].freeze
+        # How a session was given: by its user's own proof (FIRST: a
+        # password, a passkey), followed by a second one where the
+        # application asks for it (SECOND, the pair written "F+S":
+        # password+totp), or by the application on their behalf
+        # (MARKED: a one-shot link, someone acting as them), which no
+        # change of a way in accepts. A how not in HOWS is refused, so a
+        # pair read by an older sesam is no session at all.
+        FIRST = %w[password passkey].freeze
+        SECOND = %w[passkey totp code].freeze
         MARKED = %w[link as].freeze
+        HOWS = (FIRST + FIRST.product(SECOND).filter_map do |first, second|
+            "#{first}+#{second}" unless first == second
+        end + MARKED).freeze
 
         # How long a marked session lasts at most unless told, in
         # seconds.
@@ -56,6 +63,16 @@ module Sesam
         Held = Data.define(:name, :issued, :how, :by) do
             def initialize(name:, issued:, how: nil, by: nil) = super
             def marked? = MARKED.include?(how)
+
+            # The proofs given, first then second: [] for none said.
+            def proofs = Session.proofs_of(how)
+        end
+
+        # The proofs a session's `how` says were given ("password+totp":
+        # both), none for a marked one or one given before sesam said.
+        def self.proofs_of(how)
+            return [] if how.nil? || MARKED.include?(how)
+            how.split("+")
         end
 
         # The names of the cookie holding a session and of the one

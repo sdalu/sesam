@@ -129,9 +129,12 @@ The secret (32 bytes or more of randomness; nothing here checks it)
 must outlive the process.
 
 A session says how it was given (`how`, one of `Session::HOWS`): by
-its user's own proof, `password` or `passkey`, or on their behalf by
-the application, `link` or `as`, with `by` naming who gave it. Those two
-are marked (`Held#marked?`): they last `marked_for` (an hour unless
+its user's own proof, `password` or `passkey` (`Session::FIRST`),
+followed by a second one where the application asks for it, the pair
+written `F+S` (`password+totp`; `Session::SECOND` is `passkey`, `totp`
+and `code`; `Held#proofs` and `Caller#proofs` split it), or on their
+behalf by the application, `link` or `as`, with `by` naming who gave
+it. Those two are marked (`Held#marked?`): they last `marked_for` (an hour unless
 `Session.new` is told, never more than `lifetime`), and sesam's routes
 that change a way in refuse them. A cookie made before sesam said how
 reads with `how` nil, and one made without a `how` is the same bytes
@@ -739,7 +742,8 @@ sesam's interface; one added, renamed or dropped is a change to it.
 
 What is not translated, being vocabulary a page turns into words of its
 own: the JSON keys and the `field` named, `via` (`credential`, `lan`),
-`how` (`password`, `passkey`, `link`, `as`, `key`, `lan`, `app`),
+`how` (`password`, `passkey`, a pair such as `password+totp`, `link`,
+`as`, `key`, `lan`, `app`),
 the caller's name (`lan:ADDR`, `APP:NAME`), the ways in of
 `X-App-Sign-In` (`password passkey recover`), the headers and the
 cookies' names. Moments are ISO 8601 with their offset, numbers are
