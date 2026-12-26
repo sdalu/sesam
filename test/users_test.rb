@@ -51,6 +51,16 @@ class UsersTest < Minitest::Test
 
     # What the block refuses (a password too short) leaves the
     # invitation open and no password set.
+    # Withdrawn by the administrator, no link works; a user unknown is
+    # an error, as everywhere in Users.
+    def test_invitations_are_withdrawn
+        token = @users.invite("alice", now: NOW)
+        assert_equal 1, @users.uninvite("alice", now: NOW + 1)
+        assert_nil @users.redeem(token, now: NOW + 2)
+        assert_equal 0, @users.uninvite("alice", now: NOW + 3)
+        assert_raises(Sesam::Users::Error) { @users.uninvite("nobody") }
+    end
+
     def test_a_refusal_in_the_redemption_keeps_the_invitation
         token = @users.invite("alice", now: NOW)
         assert_raises(Users::Error) do

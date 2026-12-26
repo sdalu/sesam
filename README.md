@@ -207,6 +207,7 @@ users = Sesam::Users.new(store, reserved: %w[root])
 users.add("alice")
 token = users.invite("alice")          # shown once; its digest kept
 users.redeem(token) { users.password!(it, "a long enough password") }
+users.uninvite("alice")                # their open links, withdrawn
 users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once

@@ -60,6 +60,13 @@ module Sesam
                 end
             end
 
+            # Withdraws `name`'s open invitations, a mailed recovery link
+            # among them: none of their links works any more. How many
+            # were open.
+            def uninvite(name, now: Time.now)
+                @store.transaction { withdraw(found!(name), now) }
+            end
+
             private
 
             def open_invites(name, now)
@@ -75,12 +82,13 @@ module Sesam
                   expires_at: Stamp.ms(now + seconds) }
             end
 
-            # The invitations still open for `name`, marked used.
+            # The invitations still open for `name`, marked used; how
+            # many.
             def withdraw(name, now)
                 open_invites(name, now).each do |row|
                     @store.update(:invites, { used_at: Stamp.ms(now) },
                                   id: row[:id])
-                end
+                end.size
             end
         end
     end
