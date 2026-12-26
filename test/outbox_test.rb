@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
+require "open3"
+
 require "web_support"
 
-# What follows a kept change runs off the request (Web::Outbox,
+# What follows a kept change runs off the request (Sesam::Outbox,
 # Settings#outbox): sesam_notify told by a worker once the change is
 # kept, a failure there said on the server's output by its class and an
 # id, never its message, and never a 500 for a change that was kept.
@@ -34,28 +36,40 @@ class OutboxTest < Minitest::Test
     end
 
     def test_past_the_bound_an_event_is_dropped_said_by_its_kind
-        outbox = Sesam::Web::Outbox.new
+        outbox = Sesam::Outbox.new
         gate = Queue.new
         _, said = capture_io do
-            (Sesam::Web::Outbox::LIMIT + 1).times do
+            (Sesam::Outbox::LIMIT + 1).times do
                 outbox.deliver(event(:held) { gate.pop })
             end
         end
         assert_match(/sesam: outbox full, held dropped/, said)
-        Sesam::Web::Outbox::LIMIT.times { gate << true }
+        Sesam::Outbox::LIMIT.times { gate << true }
         outbox.drain
     end
 
     def test_drain_waits_for_every_event
-        outbox = Sesam::Web::Outbox.new
+        outbox = Sesam::Outbox.new
         done = Queue.new
         5.times { outbox.deliver(event(:slow) { sleep(0.01) && (done << 1) }) }
         outbox.drain
         assert_equal 5, done.size, "drain returned before the events ran"
     end
 
+    # The outbox is the core's: sesam alone loads nothing of the web
+    # layer, a Settings making its outbox among it.
+    def test_sesam_alone_loads_no_web_layer
+        alone = <<~RUBY
+            require "sesam"
+            Sesam::Settings.new(store: Sesam::JsonStore.new("/nonexistent"))
+            print defined?(Sesam::Web).inspect
+        RUBY
+        out, err, = Open3.capture3(RbConfig.ruby, "-Ilib", "-e", alone)
+        assert_equal "nil", out, "sesam alone loads the web layer: #{err}"
+    end
+
     def test_a_setting_s_outbox_is_one
-        assert_kind_of Sesam::Web::Outbox, settings.outbox
+        assert_kind_of Sesam::Outbox, settings.outbox
     end
 
     private
@@ -65,5 +79,5 @@ class OutboxTest < Minitest::Test
         call(:put, "/session/password", { current: PASSWORD, password: NEW })
     end
 
-    def event(kind, &work) = Sesam::Web::Outbox::Event.new(kind:, work:)
+    def event(kind, &work) = Sesam::Outbox::Event.new(kind:, work:)
 end

@@ -324,12 +324,14 @@ over the first. The proof confirming it is checked and spent in
 that transaction too, so a proof is spent only with the change it
 confirmed; `sesam_confirm!`'s block puts the application's own
 change there. What follows a kept change (`sesam_notify`, a mail)
-runs off the request, in the Settings' `Web::Outbox`: a notice that
+runs off the request, in the Settings' `Sesam::Outbox`: a notice that
 fails after the change was kept must not answer it as failed, nor
 hold the answer while a mail goes out; its queue is bounded, so a
 flood of requests drops notices (said by their kind) rather than
-growing without end. It uses nothing of Sinatra, so the core's
-Settings makes it. A profile (`sesam_profile`) is merged beside sesam's answer and
+growing without end. It is the core's, using the standard library
+alone, and the core's Settings makes it: `require "sesam"` loads
+nothing of the web layer.
+A profile (`sesam_profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
 name answered as `name` would pass for the login.
 
