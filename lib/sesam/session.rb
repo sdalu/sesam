@@ -81,15 +81,18 @@ module Sesam
         attr_reader :cookie, :ceremony, :tokens
 
         # secret: a String of 32 bytes or more (ArgumentError else);
-        # lifetime: in seconds; marked_for: a marked session's, at most
-        # lifetime. cookie, ceremony: the cookies' names, the
-        # application's own (a name changed signs everyone out).
-        def initialize(secret, lifetime:, marked_for: MARKED_FOR,
+        # lifetime: in seconds; marked_for: a marked session's, MARKED_FOR
+        # or lifetime unless given, the shorter (ArgumentError for one
+        # given longer than lifetime: a marked session outliving any
+        # other is a mistake, not a wish to shorten). cookie, ceremony:
+        # the cookies' names, the application's own (a name changed signs
+        # everyone out).
+        def initialize(secret, lifetime:, marked_for: nil,
                        cookie: "sesam_session", ceremony: "sesam_ceremony")
             @secret   = Signed.secret(secret)
             @tokens   = Tokens.new(secret)
             @lifetime = lifetime
-            @marked_for = [marked_for, lifetime].min
+            @marked_for = marked_for_of(marked_for, lifetime)
             @cookie   = cookie
             @ceremony = ceremony
             freeze
@@ -161,6 +164,12 @@ module Sesam
         def forget(mount) = attributes("", mount, 0)
 
         private
+
+        def marked_for_of(given, lifetime)
+            return [MARKED_FOR, lifetime].min if given.nil?
+            return given if given <= lifetime
+            raise ArgumentError, "marked_for: at most lifetime (#{lifetime})"
+        end
 
         # The fields after the moment: none, how, or how and by, which a
         # marked one must say.

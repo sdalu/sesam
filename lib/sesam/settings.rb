@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "sesam/settings/checks"
+
 module Sesam
     # What an application tells sesam, in one place: where its users are
     # (`store`, a store or a callable yielding one to its block),
@@ -11,11 +13,10 @@ module Sesam
     # names the realm of a 401, its sign-in header, and the requests it
     # makes to itself.
     class Settings
-        # A setting no gate could work with.
-        class Error < Sesam::Error; end
+        include Checks
 
         # Each setting but `store`, as it is unless given.
-        DEFAULTS = { lan: [], proxies: [], accept: Accept::ALL, mount: "",
+        DEFAULTS = { lan: [], proxies: [], accept: nil, mount: "",
                      session: nil, passkey: nil, throttle: nil,
                      reserved: [], app: "sesam", reset_passkeys: "keep",
                      reset_keys: "drop",
@@ -94,9 +95,9 @@ module Sesam
 
         # The ways in, and what keeps a browser's.
         def ways!(set)
-            @accept   = accept_of(set[:accept])
-            @mount    = mount_of(set[:mount])
             @session  = set[:session]
+            @accept   = accept_of(set[:accept], @session)
+            @mount    = mount_of(set[:mount])
             @throttle = set[:throttle] || Throttle.new(window: 900)
             proofs!(set)
             @ceremonies = Spent.new(window: Session::CEREMONY)
@@ -127,14 +128,6 @@ module Sesam
             @reset_second = one_of!(set, :reset_second, Factors::RESETS)
         end
 
-        # set[key], one of `allowed` (compared as text where they are).
-        def one_of!(set, key, allowed)
-            given = set[key]
-            given = given.to_s if allowed.all?(String)
-            return given if allowed.include?(given)
-            raise Error, "#{key}: one of #{allowed.join(", ")}"
-        end
-
         # How recent a proof must be where there is no password to
         # give (fresh_for, in seconds): setting a first password, a
         # sensitive change (sesam_confirm!), or what an application
@@ -149,50 +142,6 @@ module Sesam
             unknown = given.keys - DEFAULTS.keys
             return DEFAULTS.merge(given) if unknown.empty?
             raise Error, "not a setting: #{unknown.join(", ")}"
-        end
-
-        def accept_of(given) = given.is_a?(Accept) ? given : Accept.new(given)
-
-        # The names no user may take: a list of names, which a single
-        # name or symbols would silently reserve nothing of.
-        def reserved_of(given)
-            if given.is_a?(Array) && given.all?(String)
-                return given.map { it.dup.freeze }.freeze
-            end
-            raise Error, "reserved: an Array of Strings, not #{given.inspect}"
-        end
-
-        # The cookie path: none (the whole site), or a path from "/";
-        # any other would be a cookie no browser sends back.
-        def mount_of(given)
-            mount = given.to_s
-            return mount if mount.empty? || mount.start_with?("/")
-            raise Error, "mount: empty or a path from /, not #{mount.inspect}"
-        end
-
-        # The application's name, which names a header, a realm and an
-        # env key: ASCII letters, digits and -, from a letter. An
-        # underscore would make a header some proxies drop.
-        def app_of(given)
-            name = given.to_s
-            return name if APP.match?(name)
-            raise Error, "app: ASCII letters, digits and -, from a " \
-                         "letter, not #{name.inspect}"
-        end
-
-        # A store, as a callable yielding it, the same each time. A
-        # database given bare is refused here, not at the first request
-        # (it answers `call`, though not as a store's callable).
-        def store_of(store)
-            if STORE.all? { store.respond_to?(it) }
-                return ->(&block) { block.call(store) }
-            end
-            if store.respond_to?(:call) && !store.respond_to?(:transaction)
-                return store
-            end
-            raise Error, "store: a store, or a callable yielding one; a " \
-                         "Sequel database is given as SequelStore.new(db), " \
-                         "from sesam/sequel"
         end
     end
 end

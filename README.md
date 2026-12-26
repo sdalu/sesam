@@ -119,7 +119,9 @@ Sesam::Password.refusal("short")
 `match?` reads the cost from the hash, so a hash made at another cost
 still checks. Anything not an scrypt hash as `digest` writes it (six
 fields, the cost in plain decimal) matches nothing, and so does one
-whose cost the KDF refuses: `match?` never raises over what is kept.
+whose cost is out of bounds (`Password::BOUNDS`: N a power of two
+from 2^10 to 2^22, r and p from 1 to 16; `digest` refuses the same)
+or the KDF refuses: `match?` never raises over what is kept.
 
 ## Sessions
 
@@ -144,8 +146,9 @@ followed by a second one where the application asks for it, the pair
 written `F+S` (`password+totp`; `Session::SECOND` is `passkey`, `totp`
 and `code`; `Held#proofs` and `Caller#proofs` split it), or on their
 behalf by the application, `link` or `as`, with `by` naming who gave
-it. Those two are marked (`Held#marked?`): they last `marked_for` (an hour unless
-`Session.new` is told, never more than `lifetime`), and sesam's routes
+it. Those two are marked (`Held#marked?`): they last `marked_for`
+(an hour, or `lifetime` where shorter, unless `Session.new` is told;
+one told longer than `lifetime` raises), and sesam's routes
 that change a way in refuse them. A cookie made before sesam said how
 reads with `how` nil, and one made without a `how` is the same bytes
 as before. A marked cookie is refused by an older sesam, which cannot
@@ -511,7 +514,9 @@ a callable is entered once at a time by a confirmation, which reads
 everything it checks in the one store it yields), an `app` that is
 not ASCII letters, digits and `-` from a letter (it names a header, a
 realm and an env key), `accept` empty or naming anything but `key`,
-`passkey` and `password`, `reserved` that is not an Array of Strings,
+`passkey` and `password` (every way in unless given where there is a
+session, keys alone where there is none; a password or a passkey
+named with no session is refused), `reserved` that is not an Array of Strings,
 a `mount` neither empty nor a path from `/`, and a passkey given that
 neither `accept` nor `proofs` names. The caller is, in order:
 the user a Bearer key or a session names (a key only where `key` is

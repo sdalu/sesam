@@ -20,10 +20,20 @@ module Sesam
         # A cost parameter as #digest writes it.
         DECIMAL = /\A[1-9]\d*\z/
 
+        # The costs sesam writes and reads: N a power of two, from a cost
+        # no check should be cheaper than to one no small board can
+        # afford (1 GiB at r 8), r and p small. A stored cost outside
+        # them is no hash of sesam's, and costs no work to refuse.
+        BOUNDS = { N: ((2**10)..(2**22)), r: (1..16), p: (1..16) }.freeze
+
         module_function
 
         # The hash to keep: scrypt$N$r$p$SALT$HASH.
         def digest(password, cost: COST)
+            unless bounded?(cost)
+                raise ArgumentError, "cost: N a power of two in " \
+                                     "#{BOUNDS[:N]}, r and p in 1..16"
+            end
             salt = SecureRandom.bytes(16)
             hash = derive(password, salt, cost)
             ["scrypt", cost[:N], cost[:r], cost[:p], encode(salt),
@@ -49,7 +59,15 @@ module Sesam
             kind, *cost, salt, hash = kept.to_s.split("$", -1)
             return nil unless kind == "scrypt" && cost.size == 3 &&
                               cost.all?(DECIMAL)
-            [salt, hash, %i[N r p].zip(cost.map(&:to_i)).to_h]
+            cost = %i[N r p].zip(cost.map(&:to_i)).to_h
+            [salt, hash, cost] if bounded?(cost)
+        end
+
+        # Whether `cost` is within BOUNDS, N a power of two.
+        def bounded?(cost)
+            n = cost[:N].to_i
+            n.positive? && n.nobits?(n - 1) &&
+                BOUNDS.all? { |key, range| range.cover?(cost[key].to_i) }
         end
 
         # What is wrong with `password` as a new one (a Message), or nil.
