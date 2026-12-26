@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "passkey_answers"
 require "web_support"
 
 # A passkey signs in only when its authenticator verified its user (a
@@ -60,7 +61,8 @@ class PasskeyUserVerifiedTest < Minitest::Test
     def sign_in(user_verified:)
         call(:post, "/session/challenge")
         got = @client.get(challenge: reply.dig("data", "challenge"),
-                          user_verified:)
+                          user_verified:,
+                          user_handle: PasskeyAnswers.handle("alice"))
         call(:post, "/session", { credential: got })
     end
 end

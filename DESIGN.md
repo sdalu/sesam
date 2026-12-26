@@ -233,7 +233,11 @@ credential to the origin the browser sees, and behind a proxy the
 request says what the proxy wrote. Signing in names no credential
 (no allow-list), since listing the accepted credentials would tell
 anybody which users exist; the credential's id says whose it is, and
-only one registered here counts, whatever its signature proves.
+only one registered here counts, whatever its signature proves. The
+user handle the authenticator returns must name that owner too, and
+to sign in it must be returned: a discoverable credential always
+returns the handle it was made for, so one naming someone else, or
+none, is not the credential registered for that user.
 
 A passkey that names no credential must be discoverable, kept by the
 authenticator, so registration requires a resident key. It also asks

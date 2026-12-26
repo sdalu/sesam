@@ -2,6 +2,7 @@
 
 require "base64"
 
+require "passkey_answers"
 require "web_support"
 
 # The passkey ceremonies' refusals, each leaving everything as it was:
@@ -88,7 +89,8 @@ class PasskeyRefusalsTest < Minitest::Test
         call(:post, "/session/challenge")
         ceremony = last_response.headers["set-cookie"][/sesam_ceremony=[^;]+/]
         [ceremony, @client.get(challenge: reply.dig("data", "challenge"),
-                               sign_count: 0, user_verified: true)]
+                               sign_count: 0, user_verified: true,
+                               user_handle: PasskeyAnswers.handle("alice"))]
     end
 
     def register(client)

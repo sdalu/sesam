@@ -128,9 +128,11 @@ module Sesam
         # not verify, a credential nobody here registered, a challenge
         # not ours, are all one ordinary refusal; so is one the
         # authenticator did not verify its user for, where
-        # `user_verification` asks it; and, to sign in (`stored`), a
-        # security key, which is a second factor and no way in alone,
-        # whatever its authenticator kept.
+        # `user_verification` asks it; one whose user handle names
+        # another user than the credential's owner; and, to sign in
+        # (`stored`), one returning no user handle, or a security key,
+        # which is a second factor and no way in alone, whatever its
+        # authenticator kept.
         def authenticate!(credential, challenge, keys,
                           user_verification: false, stored: false)
             name, verified = verify(credential, challenge, keys,
@@ -179,7 +181,7 @@ module Sesam
             verified, = @party.verify_authentication(
                 credential, challenge, user_verification:
             ) do |offered|
-                name, record = registered!(offered.id, keys, stored)
+                name, record = registered!(offered, keys, stored)
                 record
             end
             [name, verified]
@@ -190,23 +192,37 @@ module Sesam
         # since the authenticator keeps it and may show it; base64url,
         # because the gem writes it into JSON as given.
         def handle_for(name)
-            Base64.urlsafe_encode64(
-                OpenSSL::Digest.digest("SHA256", "#{@handle}#{name}"),
-                padding: false
-            )
+            Base64.urlsafe_encode64(raw_handle_for(name), padding: false)
         end
 
-        # Whose credential `id` is, and the record whose public key
+        # The handle's bytes, as the authenticator returns them.
+        def raw_handle_for(name)
+            OpenSSL::Digest.digest("SHA256", "#{@handle}#{name}")
+        end
+
+        # Whose credential `offered` is, and the record whose public key
         # checks the signature: the signature proves an authenticator
         # answered, not that this deployment ever agreed to trust it.
-        def registered!(id, keys, stored)
-            name = keys.owner_of(id)
-            found = name && keys.find(name, id)
+        def registered!(offered, keys, stored)
+            name = keys.owner_of(offered.id)
+            found = name && keys.find(name, offered.id)
             raise WebAuthn::Error, "unregistered credential" unless found
             if stored && !found.discoverable
                 raise WebAuthn::Error, "a security key signs no one in"
             end
+            owned!(name, offered.raw_user_handle, stored)
             [name, found]
+        end
+
+        # The user handle returned names the credential's owner; to sign
+        # in (`stored`) it is there, as a discoverable credential always
+        # returns it. A security key kept as a second proof may return
+        # none.
+        def owned!(name, handle, stored)
+            return if handle.nil? && !stored
+            return if handle && OpenSSL.secure_compare(handle,
+                                                       raw_handle_for(name))
+            raise WebAuthn::Error, "a user handle not the owner's"
         end
     end
 end

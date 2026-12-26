@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "passkey_answers"
 require "web_support"
 
 # Whom a failed sign-in is counted against, and what lifts it.
@@ -102,7 +103,8 @@ class ThrottleCountingTest < Minitest::Test
     def passkey_sign_in(client)
         call(:post, "/session/challenge")
         got = client.get(challenge: reply.dig("data", "challenge"),
-                         user_verified: true)
+                         user_verified: true,
+                         user_handle: PasskeyAnswers.handle("alice"))
         call(:post, "/session", { credential: got })
     end
 
