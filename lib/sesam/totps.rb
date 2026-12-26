@@ -33,7 +33,8 @@ module Sesam
                 user = Users.new(@store).named(name) or
                     raise Error, "no user #{name}"
                 raise Error, "#{user} is enrolled already" if of(user)
-                @store.insert(TABLE, { user:, secret: sealed, last_step: 0,
+                @store.insert(TABLE, { user:, id: Store.random_id,
+                                       secret: sealed, last_step: 0,
                                        created_at: Stamp.ms(Time.now) })
             end
         end

@@ -40,13 +40,15 @@ class CounterIndexesMigrationTest < Minitest::Test
     end
 
     # A table an application made with its own index on `user` gets no
-    # second, and keeps its own going back.
+    # second, and keeps its own going back. Up to 8 only: 9 adds a key
+    # on an invitation's user, which is not this index.
     def test_an_index_there_before_is_left_alone
         db = Sequel.sqlite
         Sequel::Migrator.run(db, Sesam::Schema::DIRECTORY,
                              target: 7, table: Sesam::Schema::TABLE)
         db.add_index(:invites, :user, name: :own_invites_user)
-        Sesam.migrate(db)
+        Sequel::Migrator.run(db, Sesam::Schema::DIRECTORY,
+                             target: 8, table: Sesam::Schema::TABLE)
         assert_equal [:own_invites_user], indexes_on_user(db, :invites)
         Sequel::Migrator.run(db, Sesam::Schema::DIRECTORY,
                              target: 7, table: Sesam::Schema::TABLE)

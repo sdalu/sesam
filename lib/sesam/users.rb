@@ -91,9 +91,7 @@ module Sesam
             name = Users.name!(name, reserved: @reserved)
             @store.transaction do
                 free!(name)
-                @store.insert(:users, { name:, created_at: Stamp.ms(now),
-                                        sessions_since: Stamp.ms(now),
-                                        given_since: Stamp.ms(now) })
+                @store.insert(:users, fresh(name, now))
             end
             name
         end
@@ -152,6 +150,15 @@ module Sesam
         end
 
         private
+
+        # The row of `name`, added `now`: the key of its name, and a
+        # generation of each kind of its own (Store.random_id).
+        def fresh(name, now)
+            { name:, name_key: name.downcase, created_at: Stamp.ms(now),
+              sessions_since: Stamp.ms(now), given_since: Stamp.ms(now),
+              sessions_gen: Store.random_id, given_gen: Store.random_id,
+              ways_gen: Store.random_id }
+        end
 
         def row_of(row, now)
             name = row[:name]

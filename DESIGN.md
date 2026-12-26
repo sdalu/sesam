@@ -216,6 +216,12 @@ wherever a transaction does not lock what it reads. `insert` raises
 inside a PostgreSQL transaction leaves the transaction aborted. A row
 with a nil among a key's values holds none, as in SQL.
 
+Keys added to data already there meet what they now forbid. A user's
+several invitations become one, the newest open one, else the newest:
+the newest withdrew the others, and a closed row opens nothing. Two
+names differing by case alone are refused instead, before anything
+changes: either may be the person, and only the application knows.
+
 JsonStore is one document rewritten whole, not a log appended to: at a
 household's size the rewrite costs nothing, while a log needs
 tombstones for what is deleted (a spent invitation, a passkey gone)

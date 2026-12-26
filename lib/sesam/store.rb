@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
+require "securerandom"
+
 module Sesam
-    # A store holds sesam's six tables (users, user_keys,
-    # user_addresses, invites, passkeys, totps) as rows, Hashes with Symbol
-    # keys; a column not set reads as nil. Two answer to it alike:
+    # A store holds sesam's seven tables (users, user_keys,
+    # user_addresses, invites, passkeys, totps, spent) as rows, Hashes
+    # with Symbol keys; a column not set reads as nil. Two answer to it alike:
     # SequelStore (the application's database) and JsonStore (a file).
     #
     # `equal` is column => value, matched by equality, a nil matching a
@@ -32,10 +34,14 @@ module Sesam
     #   nil; an Error outside one
     # - in_transaction?
     #
-    # A table not among the six is an Error. A store does not cascade:
+    # A table not among the seven is an Error. A store does not cascade:
     # Users and Passkeys check a user there in the transaction that
     # writes, and Users#remove takes what was a user's itself.
     module Store
+        # 16 random base64url characters (96 bits): a user's generation,
+        # an enrolment's id.
+        def self.random_id = SecureRandom.urlsafe_base64(12)
+
         # The keys each table holds, enforced by each store (JsonStore
         # under its lock, SequelStore by unique indexes): no two rows
         # share the values of one, a row with a nil among them holding

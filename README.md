@@ -285,7 +285,7 @@ A user removed takes their keys,
 invitations, addresses and passkeys along in Users itself, as a file
 has no foreign keys.
 
-`Sesam::JsonStore.new(path)` keeps the six tables as one JSON
+`Sesam::JsonStore.new(path)` keeps the seven tables as one JSON
 document, made at the first write (mode 0600; a rewrite keeps the
 file's mode, and its owner when written by root), its lock file
 `PATH.lock` at the first use. A symlinked path is resolved once, so
@@ -304,10 +304,18 @@ for each other forever. Its limits are in the known shortfalls.
 
 On Sequel (`require "sesam/sequel"`), `Sesam.migrate` keeps its own
 version (`sesam_schema`), apart from the application's migrations, and
-refuses a database newer than this sesam. Its six tables are `users`
-(`name`, `password`, `sessions_since`, `created_at`, `given_since`),
-`user_keys`, `invites`, `user_addresses`, `passkeys` and `totps`, the
-first five made only where missing. Anything else the application
+refuses a database newer than this sesam. Its seven tables are
+`users` (`name`, `password`, `sessions_since`, `created_at`,
+`given_since`, `name_key`, `sessions_gen`, `given_gen`, `ways_gen`),
+`user_keys`, `invites`, `user_addresses`, `passkeys`, `totps` and
+`spent`, the first five made only where missing. `name_key` is the
+name in lower case, unique; the three generations are 16 random
+base64url characters each, filled for every user when migrated, as an
+enrolment's `id` is. An invitation is one per user (unique): when
+migrated, a user's several rows become the newest open one, else the
+newest, and two users whose names differ by case alone are refused,
+an `Error` naming them, the database left as it was. A JsonStore's
+document does the same at its first read. Anything else the application
 knows of a person (names, an
 email address) goes in a
 table of its own keyed by `user`, a foreign key to `users` cascading
