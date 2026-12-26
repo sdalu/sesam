@@ -26,18 +26,17 @@ class RefusalTest < Minitest::Test
         assert_equal "password", reply["field"]
     end
 
-    # Too many tries: how long, at most, in the body and in Retry-After.
+    # Too many tries: how long, at most, in the body and in Retry-After,
+    # alike: the window less the moments the failures took (Throttle
+    # computes it exactly; its own tests pin that).
     def test_too_many_tries_says_how_long
-        users.password!("alice", PASSWORD)
-        5.times do
-            call(:post, "/session/password",
-                 { name: "alice", password: "wrong password!!" })
-        end
+        five_wrong_passwords
         assert_equal 429, call(:post, "/session/password",
                                { name: "alice", password: PASSWORD })
         assert_equal "too_many_tries", reply["code"]
-        assert_equal({ "seconds" => 900 }, reply["values"])
-        assert_equal "900", last_response.headers["Retry-After"]
+        seconds = reply.dig("values", "seconds")
+        assert_includes 890..900, seconds
+        assert_equal seconds.to_s, last_response.headers["Retry-After"]
     end
 
     def test_an_application_s_refuse_is_handed_the_message
@@ -57,6 +56,14 @@ class RefusalTest < Minitest::Test
     end
 
     private
+
+    def five_wrong_passwords
+        users.password!("alice", PASSWORD)
+        5.times do
+            call(:post, "/session/password",
+                 { name: "alice", password: "wrong password!!" })
+        end
+    end
 
     # An application whose own refuse writes down what it is handed.
     def listening(heard)
