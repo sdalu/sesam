@@ -5,12 +5,14 @@ module Sesam
     # public half of each device's key pair, by its credential id. What is
     # kept signs nothing; the private half never leaves the authenticator.
     #
-    # `sign_count` is the authenticator's own counter, kept as the
-    # specification asks: one going backwards means two authenticators
-    # answer for one credential. Synced passkeys report zero forever, so
-    # it is recorded rather than judged. `label` is the person's own name
-    # for the device, the one thing in a record they can act on ("which
-    # of these is the phone I lost").
+    # `sign_count` is the authenticator's own counter, the last one
+    # seen (#seen): the webauthn gem refuses an assertion whose counter
+    # does not grow past it (SignCountVerificationError, so
+    # Passkey#authenticate! answers nil), since one repeated or going
+    # back means two authenticators answer for one credential; unless
+    # both are zero, as a synced passkey's stay. `label` is the
+    # person's own name for the device, the one thing in a record they
+    # can act on ("which of these is the phone I lost").
     class Passkeys
         # A credential id another user holds.
         class Error < Sesam::Error; end

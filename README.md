@@ -42,7 +42,7 @@ are optional.
      │ JsonStore: a JSON file of its own       │
      │                                         │
      │ users · user_keys · user_addresses      │
-     │ invites · passkeys                      │
+     │ invites · passkeys · totps              │
      └─────────────────────────────────────────┘
 ```
 
@@ -81,6 +81,13 @@ are optional.
   pair, by credential id
 - `Sesam::Passkey`: the WebAuthn ceremonies, registering and signing in
   (`require "sesam/passkey"`, with the `webauthn` gem)
+- `Sesam::Totp`: an authenticator app's codes (RFC 6238), its shared
+  secret sealed at rest; `Sesam::Totps`: each user's enrolment, in a
+  store, its codes used once
+- `Sesam::Factors`: what may be asked besides the ways in (`proofs`),
+  and what each wants
+- `Sesam::Spent`: challenges and tokens spent, remembered in memory
+  until they would have lapsed
 - `Sesam::Settings`: what the application tells sesam: its store,
   networks, what it accepts, its Session and Passkey
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
@@ -282,10 +289,11 @@ for each other forever. Its limits are in the known shortfalls.
 
 On Sequel (`require "sesam/sequel"`), `Sesam.migrate` keeps its own
 version (`sesam_schema`), apart from the application's migrations, and
-refuses a database newer than this sesam. Its tables are `users`
-(`name`, `password`, `sessions_since`, `created_at`), `user_keys`,
-`invites`, `user_addresses` and `passkeys`, each made only where
-missing. Anything else the application knows of a person (names, an
+refuses a database newer than this sesam. Its six tables are `users`
+(`name`, `password`, `sessions_since`, `created_at`, `given_since`),
+`user_keys`, `invites`, `user_addresses`, `passkeys` and `totps`, the
+first five made only where missing. Anything else the application
+knows of a person (names, an
 email address) goes in a
 table of its own keyed by `user`, a foreign key to `users` cascading
 on delete, migrated after sesam's. A passkey's `public_key` is text
@@ -337,7 +345,8 @@ passkey.register!("alice", credential, options.challenge, keys,
 
 options = passkey.authentication                     # no name asked
 # ... navigator.credentials.get answers `credential`
-passkey.authenticate!(credential, options.challenge, keys)  # => "alice"
+passkey.authenticate!(credential, options.challenge, keys,
+                      stored: true)                  # => "alice"
 ```
 
 The ceremony, in two calls:
@@ -380,6 +389,11 @@ a second credential. The challenge between the two calls of a
 ceremony is the caller's to carry (Session#challenge_cookie).
 `authenticate!` answers nil for a signature, challenge, origin or
 credential that is not right, and `register!` raises `WebAuthn::Error`.
+`stored: true`, as `POST /session` passes it, refuses a security key
+(a second factor, no way in alone); the user's verification is asked
+for (`preferred`) and not required, as there, unless
+`authentication(user_verification: "required")` and
+`authenticate!(…, user_verification: true)` say so.
 A label is text, cut at 60 graphemes and 255 code points (one grapheme
 may be many), never inside a grapheme, spaces and invisible marks at
 either end dropped; none given, or nothing left, is none (nil), for

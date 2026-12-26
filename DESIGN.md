@@ -73,8 +73,10 @@ predicate, so that a page never works it out again.
 
 A passkey is confirmed at its challenge, before the authenticator
 makes one that could not be registered, and the challenge is kept
-with what it is for and whom (`register:NAME:…`, `sign_in::…`,
-`invited:NAME:…`): an answer counts only for the ceremony and the
+with what it is for and whom (`register:NAME:…`,
+`register_key:NAME:…`, `sign_in::…`, `invited:NAME:…`,
+`second:NAME:…`, `confirm:NAME:…`): an answer counts only for the
+ceremony and the
 caller it was asked by. Were a passkey added on a user's being
 signed in alone, any session left open, or a key, would add its own,
 sign in with it, and come out a fresh proof, the first password and
@@ -82,9 +84,10 @@ every confirmation with it. Asking the authenticator to verify its
 user would not close that: a software authenticator claims it.
 
 The rule takes its proof from the body under sesam's names
-(`current` today), so that another (a passkey assertion verified
-with its user, a one-time code) is one more branch of it and one
-more word in `confirm`, not a new signature for every application.
+(`current`, `passkey`, `totp`, `code`), so that each proof (a
+password, a passkey assertion verified with its user, an app's code,
+a mailed one) is one branch of it and one word in `confirm`, not a
+new signature for every application.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user
