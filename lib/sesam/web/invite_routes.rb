@@ -34,7 +34,7 @@ module Sesam
             def invitation_accept
                 part(SessionRoutes).passwords!
                 password = part(SessionRoutes).new_password
-                name = accepted do |store, user|
+                name = accepted(:password) do |store, user|
                     sesam.users_in(store).password!(user, password)
                 end
                 sesam_notify(name, :password)
@@ -80,7 +80,7 @@ module Sesam
             # The invitation spent on the passkey the answer registers;
             # its user.
             def invited_registration(credential, label)
-                accepted do |store, user|
+                accepted(:passkey) do |store, user|
                     keys = sesam.passkeys_in(store)
                     passkey = part(PasskeyRoutes).passkey_sign_in!
                     challenge = ceremony.recalled!("invited", user, store)
@@ -104,14 +104,15 @@ module Sesam
             # app where reset_second does, their API keys where
             # reset_keys does: their
             # other sessions end (but drop_keep_sessions), and the
-            # application is told. The user; a refusal of the block's
-            # (a password too short), a 422; a reset the application
-            # rolls back (store.rollback! in sesam_changed), a 409,
-            # the invitation still open. Their failed sign-ins are
-            # forgotten once the spend is kept, not inside it: a
-            # transaction rolled back leaves the throttle as it was.
-            def accepted(&)
-                name = lookup_counted { spent(&) } || closed!
+            # application is told, all one Change of `purpose`. The
+            # user; a refusal of the block's (a password too short), a
+            # 422; a reset the application rolls back (store.rollback!
+            # in sesam_changed), a 409, the invitation still open.
+            # Their failed sign-ins are forgotten once the spend is
+            # kept, not inside it: a transaction rolled back leaves the
+            # throttle as it was.
+            def accepted(purpose, &)
+                name = lookup_counted { spent(purpose, &) } || closed!
                 limits.tries_forgotten_everywhere!(name)
                 limits.sesam_second_forgotten_everywhere!(name)
                 name
@@ -119,21 +120,18 @@ module Sesam
                 part(SessionRoutes).password_refused!(e.said)
             end
 
-            # The invitation spent, in one transaction; its user, nil
-            # for none open. One the transaction kept nothing of,
-            # though its user was found, the application rolled back:
-            # 409, nothing told and nothing forgotten.
-            def spent
-                found = nil
-                name = sesam.store do |store|
+            # The invitation spent, in the Change of its user; its user,
+            # nil for none open. One spent meanwhile is closed, the
+            # change refused with nothing kept.
+            def spent(purpose)
+                invite = sesam.with_users { it.invitation(token) } or
+                    return nil
+                change(invite.user, purpose) do |store|
                     users = sesam.users_in(store)
                     users.accept_invitation(token) do |user|
-                        found = user
                         spend(store, users, user) { yield store, user }
-                    end
+                    end || closed!
                 end
-                change_refused! if found && name.nil?
-                name
             end
 
             # What sesam says of `invite` read: whose, until when, whether
@@ -146,15 +144,12 @@ module Sesam
                   sign_in: sesam.accept.sign_in }
             end
 
-            def change_refused!
-                sesam_request.refuse(409, :change_refused)
-            end
-
-            def spend(store, users, user, &)
+            def spend(store, users, user)
                 Proofs::ALL.each { it.new.reset(user, store, sesam) }
                 store.delete(:user_keys, user:) if sesam.reset_keys == "drop"
-                sessions = sesam.reset_passkeys != "drop_keep_sessions"
-                part(SessionRoutes).reset!(store, users, user, sessions:, &)
+                yield
+                return if sesam.reset_passkeys == "drop_keep_sessions"
+                users.end_sessions!(user)
             end
 
             def closed!

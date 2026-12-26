@@ -89,13 +89,9 @@ module Sesam
             # brings its user back.
             def passkey_remove
                 id = params["id"].to_s
-                asking = sesam_request
-                passkey_keys { passkey_known!(it, asking.user!, id) }
-                name = asking.confirm!(asking.body)
-                kept = passkey_written(name) do |keys|
-                    passkey_known!(keys, name, id)
-                    keys.remove(name, id)
-                end
+                name = sesam_request.user!
+                passkey_keys { passkey_known!(it, name, id) }
+                kept = passkey_removed(id)
                 sesam_notify(name, :passkey_removed)
                 answer({ remaining: kept.size })
             end
@@ -137,6 +133,17 @@ module Sesam
                 end
             end
 
+            # The passkeys kept once the caller's `id` is removed,
+            # confirmed in the same Change (Confirm#changed!).
+            def passkey_removed(id)
+                confirm.changed!(sesam_request.body,
+                                 :passkey_removed) do |name, store|
+                    keys = sesam.passkeys_in(store)
+                    passkey_known!(keys, name, id)
+                    keys.remove(name, id)
+                end
+            end
+
             # 404 passkey_unknown where `name` has no passkey `id`
             # among `keys`.
             def passkey_known!(keys, name, id)
@@ -159,15 +166,10 @@ module Sesam
                                      "credential")
             end
 
-            # The block's change to `name`'s passkeys, told the
-            # application in its transaction (SessionRoutes#
-            # sesam_changed_in: 409 where it rolled it back).
+            # The block's change to `name`'s passkeys, a Change
+            # (Change#commit).
             def passkey_written(name)
-                sesam.store do |store|
-                    part(SessionRoutes).sesam_changed_in(store, name) do
-                        yield sesam.passkeys_in(store)
-                    end
-                end
+                change(name, :passkey) { yield sesam.passkeys_in(it) }
             end
         end
     end

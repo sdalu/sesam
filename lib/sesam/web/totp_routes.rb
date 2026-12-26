@@ -43,7 +43,6 @@ module Sesam
                 sealed = sesam_totp_pending!(name)
                 step = sesam_totp_step(name, sealed, asking.body["totp"])
                 asking.refuse(403, :second_refused, "totp") unless step
-                sesam_totp_pending_spent!
                 sesam_totp_enrolled!(name, sealed, step)
                 sesam_notify(name, :totp)
                 status(201)
@@ -53,10 +52,11 @@ module Sesam
             # Confirmed once an app is found to remove: a change that
             # cannot be made spends no proof.
             def totp_remove
-                sesam_totp_some!(sesam_request.user!)
-                name = sesam_request.confirm!(sesam_request.body)
-                sesam_totp_written(name) do |totps|
-                    removed = totps.remove(name)
+                name = sesam_request.user!
+                sesam_totp_some!(name)
+                confirm.changed!(sesam_request.body,
+                                 :totp_removed) do |user, store|
+                    removed = sesam.totps_in(store).remove(user)
                     next if removed.positive?
                     sesam_request.refuse(404, :totp_none)
                 end
@@ -115,21 +115,22 @@ module Sesam
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 
-            # The pending enrolment spent, once its code was right: a
-            # code mistyped leaves it open.
-            def sesam_totp_pending_spent!
-                return if sesam.store do |store|
-                    tokens.spend!("totp", totp_token, store:)
-                end
+            # The pending enrolment spent in `store`, once its code was
+            # right: a code mistyped leaves it open.
+            def sesam_totp_pending_spent!(store)
+                return if tokens.spend!("totp", totp_token, store:)
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 
             def totp_token = sesam_request.body["pending"].to_s
 
-            # `sealed` kept as `name`'s, its first `step` spent; 409
-            # where they enrolled meanwhile.
+            # `sealed` kept as `name`'s, its first `step` and the
+            # pending enrolment spent with it, in one Change; 409 where
+            # they enrolled meanwhile.
             def sesam_totp_enrolled!(name, sealed, step)
-                sesam_totp_written(name) do |totps|
+                change(name, :totp) do |store|
+                    sesam_totp_pending_spent!(store)
+                    totps = sesam.totps_in(store)
                     totps.spend!(totps.enrol(name, sealed), step)
                 end
             rescue Totps::Error
@@ -150,17 +151,6 @@ module Sesam
             # 404 where TOTP is no proof here.
             def sesam_totp!
                 sesam.totp || sesam_request.refuse(404, :totp_off)
-            end
-
-            # The block's change to `name`'s enrolment, told the
-            # application in its transaction (SessionRoutes#
-            # sesam_changed_in: 409 where it rolled it back).
-            def sesam_totp_written(name)
-                sesam.store do |store|
-                    part(SessionRoutes).sesam_changed_in(store, name) do
-                        yield sesam.totps_in(store)
-                    end
-                end
             end
         end
     end

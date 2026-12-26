@@ -314,7 +314,16 @@ that a store which is a lock no request may take twice serves. The
 application's part of a change (an audit row) needs the request, so it
 is a helper (`sesam_changed`), not a callable in the settings, and it
 runs inside the change's transaction so that one is kept only with the
-other; one it rolls back is refused, never answered as made. A profile (`sesam_profile`) is merged beside sesam's answer and
+other; one it rolls back is refused, never answered as made.
+Every change of a way in is a `Web::Change`, one transaction that
+first renews the user's ways generation where it is still the one
+the request read: that write takes the user's row on every store,
+so two changes of one user run in turn, and the later one, its
+generation gone, is refused (409 `change_conflict`) rather than kept
+over the first. The proof confirming it is checked and spent in
+that transaction too, so a proof is spent only with the change it
+confirmed; `sesam_confirm!`'s block puts the application's own
+change there. A profile (`sesam_profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
 name answered as `name` would pass for the login.
 

@@ -51,7 +51,7 @@ module Sesam
             def password_change
                 passwords!
                 name = sesam_request.user!
-                changed_password(name, new_password)
+                changed_password(new_password)
                 admitted = sesam_request.caller
                 if admitted.how != "key"
                     sesam_request.signed_in!(name, how: admitted.renewed)
@@ -97,30 +97,6 @@ module Sesam
                                     "is sesam's own key"
             end
 
-            # The block's change to `name`'s way in, their sessions
-            # ended unless `sessions` is false, told the application, in
-            # one transaction (#sesam_changed_in).
-            def reset!(store, users, name, sessions: true)
-                sesam_changed_in(store, name) do
-                    yield
-                    users.end_sessions!(name) if sessions
-                end
-            end
-
-            # The block's value, its change to `name`'s way in told the
-            # application (sesam_changed) in one transaction of
-            # `store`'s; 409 change_refused where the application rolled
-            # it back, so that nothing is said done that was not kept.
-            def sesam_changed_in(store, name)
-                kept = store.transaction do
-                    result = yield
-                    sesam_changed(name, store)
-                    [result]
-                end
-                sesam_request.refuse(409, :change_refused) unless kept
-                kept.first
-            end
-
             # 422 saying why a password is refused (`said`, a Message).
             def password_refused!(said)
                 sesam_request.refuse(422, said.code, "password", **said.values)
@@ -155,14 +131,14 @@ module Sesam
             # Set after the current one is checked; one refused is a
             # 422 saying why, said first: a change that cannot be made
             # spends no proof.
-            def changed_password(name, password)
+            # Confirmed and set in one Change (Confirm#changed!), the
+            # user's sessions ended with it.
+            def changed_password(password)
                 password_acceptable!(password)
-                sesam.store do |store|
+                confirm.changed!(sesam_request.body, :password) do |name, store|
                     users = sesam.users_in(store)
-                    confirm.confirmed!(store, name, sesam_request.body)
-                    reset!(store, users, name) do
-                        users.password!(name, password)
-                    end
+                    users.password!(name, password)
+                    users.end_sessions!(name)
                 end
             rescue Users::Error => e
                 password_refused!(e.said)

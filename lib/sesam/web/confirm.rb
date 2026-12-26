@@ -60,13 +60,27 @@ module Sesam
             # and a marked session are refused (Request#user!), as is a
             # caller nothing can confirm (proof_required).
             def caller!(given, by:, within:)
-                unless given.is_a?(Hash)
-                    raise TypeError, "sesam_confirm!: the request's body, " \
-                                     "a Hash, not #{given.class}"
-                end
+                body!(given)
                 name = sesam_request.user!
                 sesam.store { confirmed!(it, name, given, by:, within:) }
                 name
+            end
+
+            # The block's value, the caller confirmed as #caller! does and
+            # the block given their name and the store, both in one
+            # Change of `purpose` (Change#commit): the confirmation's
+            # spends are kept only with the change, and a change refused
+            # keeps nothing of either.
+            def changed!(given, purpose = nil, by: nil,
+                         within: sesam.fresh_for)
+                body!(given)
+                change = Change.new(sesam_request, sesam_request.user!,
+                                    purpose)
+                change.commit do |store|
+                    change.proved(confirmed!(store, change.user, given,
+                                             by:, within:))
+                    yield change.user, store
+                end
             end
 
             # What confirming the caller takes, in `store` (held open by
@@ -111,20 +125,41 @@ module Sesam
             # held by someone else must not come out of it as a fresh
             # proof. A proof not given is no guess: it is not counted, so
             # a page that forgot it spends no try.
+            # The proof held (Proof::Proved).
             def confirmed!(store, name, given, by: nil, within: sesam.fresh_for)
-                asking = sesam_request
                 kinds = confirmation(store, by)
-                asking.refuse(403, :proof_required) if kinds.empty?
+                sesam_request.refuse(403, :proof_required) if kinds.empty?
                 proofs = kinds.map { Proofs[it] }
-                proof = proofs.find { given_in?(given, it) }
-                return confirmed_by!(store, name, proof, given) if proof
-                return asking.proof!(within:) unless
-                    proofs.all? { it.field(:confirm) }
-                asking.refuse(403, :confirmation_required, sole_field(proofs),
-                              by: kinds.join(" "))
+                held = held_of(store, name, proofs, given, within) and
+                    return held
+                sesam_request.refuse(403, :confirmation_required,
+                                     sole_field(proofs), by: kinds.join(" "))
             end
 
             private
+
+            def body!(given)
+                return if given.is_a?(Hash)
+                raise TypeError, "sesam_confirm!: the request's body, " \
+                                 "a Hash, not #{given.class}"
+            end
+
+            # The proof of `proofs` held: the first `given` carries,
+            # checked; else, where one of them is none a body carries, a
+            # fresh sign-in (#fresh!); nil where none is given.
+            def held_of(store, name, proofs, given, within)
+                proof = proofs.find { given_in?(given, it) }
+                return confirmed_by!(store, name, proof, given) if proof
+                fresh!(within) unless proofs.all? { it.field(:confirm) }
+            end
+
+            # A fresh sign-in of the caller's (Request#proof!), as a
+            # proof held.
+            def fresh!(within)
+                sesam_request.proof!(within:)
+                Proof::Proved.new(kind: Proofs::Fresh.kind,
+                                  at: Stamp.time(sesam_request.caller.issued))
+            end
 
             # Whether `given` carries `proof` (its field) for a confirmation.
             def given_in?(given, proof)
@@ -150,8 +185,9 @@ module Sesam
                 held = limits.bounded(name, bound) do
                     proof.holds?(name, given, :confirm, context)
                 end
-                return limits.bound_forgotten!(name, bound) if held
-                sesam_request.refuse(403, bound.refusal)
+                sesam_request.refuse(403, bound.refusal) unless held
+                limits.bound_forgotten!(name, bound)
+                held
             end
         end
     end

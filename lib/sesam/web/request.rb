@@ -118,9 +118,19 @@ module Sesam
             end
 
             # The caller's name, confirmed for a sensitive change, as
-            # Confirm#caller! rules.
+            # Confirm#caller! rules; given a block, the change it makes
+            # (given the name and the store) in the confirmation's
+            # transaction (Confirm#changed!).
             def confirm!(given, by: nil, within: settings.fresh_for)
-                part(Confirm).caller!(given, by:, within:)
+                confirm = part(Confirm)
+                return confirm.caller!(given, by:, within:) unless
+                    block_given?
+                name = nil
+                confirm.changed!(given, by:, within:) do |user, store|
+                    name = user
+                    yield user, store
+                end
+                name
             end
 
             # A one-shot link's token, an application's token, and one

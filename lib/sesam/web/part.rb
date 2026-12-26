@@ -59,6 +59,12 @@ module Sesam
             # else the store opened for it.
             def in_store(store, &) = store ? yield(store) : sesam.store(&)
 
+            # The block, given the store, as `name`'s change of `purpose`
+            # (Change#commit).
+            def change(name, purpose, &)
+                Change.new(@request, name, purpose).commit(&)
+            end
+
             # The token service (Tokens), nil where no session is given.
             def tokens = sesam.tokens
         end

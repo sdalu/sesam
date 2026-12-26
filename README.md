@@ -719,6 +719,16 @@ and sends no mail; it gives the pieces:
   `["password"]` (send `current`), `["password", "passkey"]` (either),
   `["fresh"]` (signed in within `fresh_for`, else sign in again), or
   `[]` (nothing can).
+- `sesam_confirm!(body, by:, within:) { |name, store| ... }`: the
+  same, the block the application's change, run in the confirmation's
+  transaction in `store`, which the user's change of a way in is
+  too: the user's ways generation renewed first, then the proof
+  checked and spent, then the block, then `sesam_changed`; the name
+  is answered. A proof refused runs no block, and a refusal in the
+  block keeps neither the change nor the proof spent. Where the
+  user's ways changed after the request read them (another change
+  kept meanwhile), 409 `change_conflict` and nothing kept: of two
+  changes of one user at once, one is kept.
 - `sesam_user!`: the caller's user name by a credential of their own,
   a key or a session, for the application's rule of who may (an
   administrator's routes); 403 `user_required` for the LAN, a caller
@@ -915,7 +925,7 @@ registering sesam; sesam's own fills only what is missing:
   too, and for one said to be nothing unless it is empty; 422 for one
   that is no object.
 - `sesam_changed(name, store)`: in the store's transaction where a
-  user's way in changed; on a SequelStore, `store.db` writes in it
+  user's way in changed (or the block of `sesam_confirm!` ran); on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing. A `store.rollback!` there
   refuses the change (409 `change_refused`): nothing kept, no session
   given, no `sesam_notify`, and an invitation it was spent on still
