@@ -80,16 +80,16 @@ module Sesam
                     answer({ id: })
                 end
 
-                # Confirmed as an addition is (the body's current). The
-                # last one may go too: an invitation still brings its user
-                # back.
+                # Confirmed as an addition is (the body's current), once
+                # the passkey is found: a change that cannot be made spends
+                # no proof. The last one may go too: an invitation still
+                # brings its user back.
                 def passkey_remove
-                    name = sesam_confirm!(session_body)
                     id = params["id"].to_s
+                    passkey_keys { passkey_known!(it, named!, id) }
+                    name = sesam_confirm!(session_body)
                     kept = passkey_written(name) do |keys|
-                        unless keys.find(name, id)
-                            sesam_refuse(404, :passkey_unknown, "id")
-                        end
+                        passkey_known!(keys, name, id)
                         keys.remove(name, id)
                     end
                     sesam_notify(name, :passkey_removed)
@@ -97,6 +97,13 @@ module Sesam
                 end
 
                 private
+
+                # 404 passkey_unknown where `name` has no passkey `id`
+                # among `keys`.
+                def passkey_known!(keys, name, id)
+                    return if keys.find(name, id)
+                    sesam_refuse(404, :passkey_unknown, "id")
+                end
 
                 # 404 where passkeys are not offered: to a caller, a
                 # feature not offered is a route that is not there.

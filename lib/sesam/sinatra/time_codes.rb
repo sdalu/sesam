@@ -60,9 +60,11 @@ module Sesam
                     answer({ enrolled: true })
                 end
 
+                # Confirmed once an app is found to remove: a change that
+                # cannot be made spends no proof.
                 def totp_remove
+                    sesam_totp_some!(named!)
                     name = sesam_confirm!(session_body)
-                    sesam_totp!
                     sesam_totp_written(name) do |totps|
                         removed = totps.remove(name)
                         sesam_refuse(404, :totp_none) unless removed.positive?
@@ -124,6 +126,12 @@ module Sesam
                     end
                 rescue Totps::Error
                     sesam_refuse(409, :totp_enrolled)
+                end
+
+                # 404 totp_none where `name` has no app set up.
+                def sesam_totp_some!(name)
+                    return if sesam_totps { it.of(name) }
+                    sesam_refuse(404, :totp_none)
                 end
 
                 def sesam_totp_none!(name)

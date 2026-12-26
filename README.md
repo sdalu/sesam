@@ -652,8 +652,9 @@ one's other sessions only takes access away: a user is enough.
   `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
   the challenge, removing one on the DELETE, each by its body's
   `current` as `sesam_confirm!` says; the answer to `POST /passkeys`
-  counts only for a challenge this caller asked to register.
-  `discoverable: false` in the challenge's body registers a security
+  counts only for a challenge this caller asked to register. A passkey
+  not there is 404 `passkey_unknown` before the DELETE's confirmation,
+  which then spends no proof. `discoverable: false` in the challenge's body registers a security
   key (not stored by the authenticator, offered by its id: a second
   factor, not a way in alone); `GET /passkeys` lists `discoverable`
 - `POST /session/second/code` (open), `POST /session/confirm/code`: a
@@ -667,7 +668,8 @@ one's other sessions only takes access away: a user is enough.
   (confirmed): a new secret, `{ secret, uri, pending }`, shown once,
   nothing kept; `POST /totp` `{ pending, totp }`: kept once its first
   code is right (a wrong one leaves `pending` open; 409 `totp_enrolled`
-  for a second app); `DELETE /totp` (confirmed). A code serves once:
+  for a second app); `DELETE /totp` (confirmed, once an app is found:
+  404 `totp_none` first, no proof spent). A code serves once:
   its step is spent, at a sign-in and a confirmation alike
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it
