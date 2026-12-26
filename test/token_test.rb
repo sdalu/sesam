@@ -47,7 +47,24 @@ class TokenTest < Minitest::Test
         assert_raises(ArgumentError) do
             tokens.issue("ok", "a", seconds: Sesam::Tokens::LONGEST + 1)
         end
+        assert_raises(ArgumentError) do
+            tokens.issue("ok", "a", seconds: 9, data: "\xFF".b)
+        end
         assert_raises(Sesam::Users::Error) { minted("nobody") }
+    end
+
+    # A user with no password yet sets one only by a fresh proof: a
+    # stale session held by someone else neither sets it nor comes out
+    # of it as a fresh proof.
+    def test_a_first_password_needs_a_fresh_proof
+        @store.update(:users, { sessions_since: 0 }, name: "alice")
+        old = session.cookie_for("alice", "/", how: "passkey",
+                                               now: Time.now - 900)
+        stale = { "HTTP_COOKIE" => "sesam_session=#{old[:value]}" }
+        assert_equal 403, call(:put, "/session/password",
+                               { password: "q" * 12 }, **stale)
+        assert_equal "proof_required", reply["code"]
+        refute users.password?("alice")
     end
 
     # A grave change wants the user's own proof, given within the

@@ -38,6 +38,9 @@ module Sesam
             unless (1..LONGEST).cover?(seconds)
                 raise ArgumentError, "seconds: 1 to #{LONGEST}"
             end
+            unless data.to_s.dup.force_encoding("UTF-8").valid_encoding?
+                raise ArgumentError, "data: text, UTF-8"
+            end
             carried = Base64.urlsafe_encode64(data.to_s, padding: false)
             Signed.stamp("#{name}:#{Stamp.ms(now)}:#{carried}",
                          now + seconds, key(purpose))

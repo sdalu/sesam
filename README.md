@@ -390,6 +390,11 @@ passkeys alone). `recovery`: whether a link may be asked for from the
 sign-in screen (`POST /session/recover`, false by default), the link
 lasting `recovery_for` seconds (an hour).
 
+`fresh_for` (ten minutes by default) is how recent a user's own proof
+must be for a grave change: setting a first password, where there is
+no current one to give (a passkey-only user sets it soon after signing
+in), and what the application asks `sesam_proof!` for.
+
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
 do not parse, a passkey without a session, a `store` that is neither a
 store nor a callable yielding one (a database given bare among them),
@@ -500,7 +505,8 @@ to the new address before it counts. sesam keeps no address and sends
 no mail; it gives the pieces:
 
 - `sesam_proof!(within: seconds)`: the caller's name, by their own
-  proof (no LAN, no marked session) given at most that long ago; 403
+  proof (no LAN, no marked session) given at most that long ago
+  (`fresh_for` unless said); 403
   `proof_required` else, which the page answers by asking them to sign
   in again. A key gives no moment, so it is never fresh.
 - `sesam_token(purpose, name, data:, seconds: 3600)`: a token for the
@@ -514,7 +520,7 @@ no mail; it gives the pieces:
 
 ```ruby
 put("/me/email") do
-    name = sesam_proof!(within: 600)
+    name = sesam_proof!                    # given in the last fresh_for
     address = parsed_body["email"].to_s
     token = sesam_token("email", name, data: address)
     mail(address, "https://app.example.org/email##{token}")  # the app's

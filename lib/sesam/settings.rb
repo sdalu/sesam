@@ -18,7 +18,8 @@ module Sesam
         DEFAULTS = { lan: [], proxies: [], accept: Accept::ALL, mount: "",
                      session: nil, passkey: nil, throttle: nil,
                      reserved: [], app: "sesam", reset_passkeys: "keep",
-                     recovery: false, recovery_for: 3600 }.freeze
+                     recovery: false, recovery_for: 3600,
+                     fresh_for: 600 }.freeze
 
         # What a reset by invitation does to the passkeys a user had and
         # their other sessions: keep (passkeys kept, sessions ended),
@@ -33,7 +34,7 @@ module Sesam
         # have lapsed.
         attr_reader :accept, :mount, :session, :passkey, :throttle,
                     :ceremonies, :tokens, :reset_passkeys, :recovery,
-                    :recovery_for, :reserved, :app, :access
+                    :recovery_for, :reserved, :app, :access, :fresh_for
 
         # given: DEFAULTS' keys; another is refused. throttle: a
         # quarter of an hour's unless given. passkey: kept only where
@@ -45,6 +46,7 @@ module Sesam
             network!(set)
             ways!(set)
             recovery!(set)
+            fresh!(set)
             @access = Access.new(self)
             freeze
         end
@@ -109,6 +111,15 @@ module Sesam
             raise Error, "recovery: true or false" unless
                 [true, false].include?(@recovery)
             @recovery_for = Integer(set[:recovery_for])
+        end
+
+        # How recent a proof must be for a grave change (fresh_for, in
+        # seconds): setting a first password, or what an application
+        # asks sesam_proof! for.
+        def fresh!(set)
+            @fresh_for = Integer(set[:fresh_for])
+            raise Error, "fresh_for: seconds, more than 0" unless
+                @fresh_for.positive?
         end
 
         def settings!(given)

@@ -57,13 +57,12 @@ module Sesam
 
                 # The caller by their own proof (not the LAN, not a
                 # session given on their behalf), given at most `within`
-                # seconds ago when said: what a grave change asks for (a
-                # new mail address, which can reset a password). 403
-                # proof_required else; a key gives no moment, so it is
-                # never fresh.
-                def sesam_proof!(within: nil)
+                # seconds ago (Settings#fresh_for unless said): what a
+                # grave change asks for (a new mail address, which can
+                # reset a password). 403 proof_required else; a key gives
+                # no moment, so it is never fresh.
+                def sesam_proof!(within: sesam.fresh_for)
                     name = named!
-                    return name unless within
                     issued = @caller.issued
                     fresh = issued && issued >= Stamp.ms(Time.now - within)
                     sesam_refuse(403, :proof_required) unless fresh

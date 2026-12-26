@@ -43,6 +43,12 @@ rollback never takes a marked session for a proved one; a cookie made
 without it is the same bytes as before. A marked session is short (an
 hour unless told), since it cannot be ended alone.
 
+How recent a proof is reads from the session's moment, and setting a
+password gives the session again, newly stamped; so a first password,
+with no current one to check, wants a proof of the last `fresh_for`
+itself, or a stale session held by someone else would set one and come
+out a fresh proof, and with it the rest of the account.
+
 A user's mail address is the application's, as their names are, and
 so is the mail: sesam gives the pieces a change of it needs (a recent
 proof, a single-use token for the application's purpose) rather than a

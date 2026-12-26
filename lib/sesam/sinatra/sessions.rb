@@ -144,8 +144,12 @@ module Sesam
                     refuse(422, e.said, "password")
                 end
 
+                # With no password to give, a fresh proof instead
+                # (sesam_proof!): a password set gives the session again,
+                # newly stamped, and a stale one held by someone else
+                # must not come out of it as a fresh proof.
                 def current!(users, name)
-                    return unless users.password?(name)
+                    return sesam_proof! unless users.password?(name)
                     sign_in_throttled!(name)
                     if users.password_match?(name, session_body["current"])
                         return tries_forgotten!(name)
