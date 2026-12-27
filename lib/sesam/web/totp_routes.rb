@@ -65,24 +65,20 @@ module Sesam
             # Whether `code` is `name`'s app's, for a step not used
             # yet, which it spends: at a sign-in and a confirmation
             # alike, a code serves once. A secret under a previous key
-            # is resealed under the current one. In `store` where one is
-            # held open.
-            def holds?(name, code, store = nil)
-                enrolled = totps(store) { it.of(name) } or
+            # is resealed under the current one. In the request's store.
+            def holds?(name, code)
+                enrolled = totps { it.of(name) } or
                     return false
                 step = totp_step(name, enrolled.secret, code) or
                     return false
                 resealed = totp!.resealed(name, enrolled.secret)
-                totps(store) { it.spend!(enrolled, step, resealed:) }
+                totps { it.spend!(enrolled, step, resealed:) }
             end
 
-            # The enrolments, in `store` where the caller holds one open
-            # (a store that is a lock is taken once), else in one
-            # opened for them.
-            def totps(store = nil)
+            # The enrolments, in the request's store (Request#store).
+            def totps
                 totp!
-                return yield sesam.totps_in(store) if store
-                sesam.store { yield sesam.totps_in(it) }
+                store { yield sesam.totps_in(it) }
             end
 
             private
@@ -100,7 +96,7 @@ module Sesam
             # for `name`.
             def totp_pending(name, totp, secret)
                 data = totp.seal(name, secret)
-                sesam.store do |store|
+                store do |store|
                     tokens.issue("totp", name, store:, data:)
                 end
             end
@@ -108,7 +104,7 @@ module Sesam
             # The sealed secret the body's pending enrolment carries,
             # for `name`, not spent yet; 404 pending_closed else.
             def totp_pending!(name)
-                found = sesam.store do |store|
+                found = store do |store|
                     tokens&.read("totp", totp_token, store:)
                 end
                 return found.data if found&.user == name

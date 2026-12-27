@@ -96,11 +96,9 @@ module Sesam
                 answer({ remaining: kept.size })
             end
 
-            # The passkeys, in `store` where the caller holds one open
-            # (a confirmation's: a store that is a lock is taken
-            # once), else in one opened for them.
-            def passkey_keys(store = nil)
-                in_store(store) { yield sesam.passkeys_in(it) }
+            # The passkeys, in the request's store (Request#store).
+            def passkey_keys
+                store { yield sesam.passkeys_in(it) }
             end
 
             # 404 where passkeys are not offered: to a caller, a
@@ -125,14 +123,14 @@ module Sesam
             # are read from.
             def signed_in_as(credential)
                 passkey = passkey_sign_in!
-                sesam.store do |store|
+                store do |store|
                     store.transaction { verified(passkey, credential, store) }
                 end
             end
 
             # The identity `credential` verifies as, in `store`.
             def verified(passkey, credential, store)
-                challenge = ceremony.recalled!("sign_in", "", store)
+                challenge = ceremony.recalled!("sign_in")
                 name = passkey.authenticate!(credential, challenge,
                                              sesam.passkeys_in(store),
                                              stored: true)
@@ -165,9 +163,9 @@ module Sesam
             # transaction of its own, so that its cookie, saved, cannot
             # try again.
             def registered(name, credential, label)
-                passkey_written(name) do |keys, store|
+                passkey_written(name) do |keys|
                     kind, challenge = ceremony.recalled_as!(REGISTER.values,
-                                                            name, store)
+                                                            name)
                     passkey!.register!(name, credential, challenge, keys,
                                        label:,
                                        discoverable: REGISTER.key(kind))

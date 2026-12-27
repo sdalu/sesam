@@ -41,7 +41,7 @@ module Sesam
                 accepted(:passkey_added) do |store, user|
                     keys = sesam.passkeys_in(store)
                     passkey = part(PasskeyRoutes).passkey_sign_in!
-                    challenge = ceremony.recalled!("invited", user, store)
+                    challenge = ceremony.recalled!("invited", user)
                     passkey.register!(user, credential, challenge, keys,
                                       label:)
                 end
@@ -59,7 +59,7 @@ module Sesam
             # registration's does, so that its cookie cannot try again;
             # the invitation stays open.
             def invited_spent_alone!
-                user = sesam.with_users { it.invitation(token) }&.user
+                user = with_users { it.invitation(token) }&.user
                 ceremony.spent_alone!(["invited"], user) if user
             end
         end

@@ -13,7 +13,7 @@ module Sesam
             # second kinds; 404 pending_closed for one forged, lapsed,
             # spent, or outlived by the user's sessions ended.
             def read!
-                found, identity = sesam.store do |store|
+                found, identity = store do |store|
                     store.transaction { read(store) }
                 end
                 closed! unless found
@@ -25,7 +25,7 @@ module Sesam
             # and `kinds`, under the generations the first proof read.
             def issued(identity, kinds)
                 data = "#{identity.how}:#{kinds.join(" ")}"
-                sesam.store do |store|
+                store do |store|
                     tokens.issue("second", identity.name, store:, data:,
                                                           gens: identity.gens)
                 end

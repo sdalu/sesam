@@ -43,10 +43,10 @@ module Sesam
 
             # Whether `code` is the one `sent` names, for `name` and
             # `why`, still open: spent if so. Each wrong one counts
-            # against the token, closed past GUESSES. Spent in `store`
-            # where one is held open.
-            def holds?(name, code, sent, why, store = nil)
-                in_store(store) do |held|
+            # against the token, closed past GUESSES. Spent in the
+            # request's store (Request#store).
+            def holds?(name, code, sent, why)
+                store do |held|
                     code_holds?(name, code, sent.to_s, why, held)
                 end
             end
@@ -92,7 +92,7 @@ module Sesam
             def code_token(name, why, code)
                 nonce = SecureRandom.urlsafe_base64(12)
                 data = "#{nonce}:#{tokens.digest("code", "#{nonce}:#{code}")}"
-                sesam.store do |store|
+                store do |store|
                     tokens.issue("code.#{why}", name, store:, data:)
                 end
             end

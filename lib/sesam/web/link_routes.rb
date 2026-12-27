@@ -77,7 +77,7 @@ module Sesam
             def issued(purpose, name, **)
                 given = tokens or
                     raise Sesam::Error, "sesam: no session to give tokens"
-                sesam.store do |store|
+                store do |store|
                     user = sesam.users_in(store).named(name) or
                         raise Users::Error.new(:user_unknown, name:)
                     given.issue(purpose, user, store:, **)
@@ -88,7 +88,7 @@ module Sesam
             # the store and it, in one transaction; nil else. In a
             # transaction of the caller's it is kept or undone with it.
             def spent(purpose, token)
-                sesam.store do |store|
+                store do |store|
                     store.transaction do
                         found = tokens&.spend!(purpose, token.to_s, store:)
                         yield store, found if found && block_given?
@@ -100,7 +100,7 @@ module Sesam
             # The link's token spent, and the identity of its user as
             # read in the spend's transaction; nil where it is not open.
             def link_spent(token)
-                sesam.store do |store|
+                store do |store|
                     store.transaction do
                         found = tokens&.spend!("link", token.to_s, store:)
                         users = sesam.users_in(store)

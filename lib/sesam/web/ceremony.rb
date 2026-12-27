@@ -35,19 +35,19 @@ module Sesam
             # The challenge kept for `kind` and `name` (#remember),
             # spent: dropped whatever the answer, and spent in the
             # store, so that the same cookie sent again finds none.
-            # Spent in `store` where the caller holds one open.
-            def recalled!(kind, name = "", store = nil)
-                recalled_as!([kind], name, store).last
+            # Spent in the request's store (Request#store).
+            def recalled!(kind, name = "")
+                recalled_as!([kind], name).last
             end
 
             # The ceremony kept for one of `kinds` and for `name`, spent
             # as #recalled! says: its kind and its challenge.
-            def recalled_as!(kinds, name, store = nil)
+            def recalled_as!(kinds, name)
                 session = sesam.session
                 token = session.ceremony_in(sesam_request.env)
                 response.set_cookie(session.ceremony,
                                     session.forget(sesam.mount))
-                in_store(store) { spent(token, kinds, name.to_s, it) } ||
+                store { spent(token, kinds, name.to_s, it) } ||
                     ceremony_closed!
             end
 
@@ -56,8 +56,8 @@ module Sesam
             # Change that would have spent it, so that it is spent
             # once, whatever the answer.
             def spent_alone!(kinds, name)
-                sesam.store do |store|
-                    store.transaction { recalled_as!(kinds, name, store) }
+                store do |store|
+                    store.transaction { recalled_as!(kinds, name) }
                 end
             end
 
@@ -69,7 +69,7 @@ module Sesam
 
             # A token for `purpose` naming `name`, carrying `challenge`.
             def issued(purpose, name, challenge)
-                sesam.store do |store|
+                store do |store|
                     tokens.issue(purpose, name, store:, data: challenge)
                 end
             end

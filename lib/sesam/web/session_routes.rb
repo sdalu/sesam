@@ -102,7 +102,7 @@ module Sesam
             def password_checked!(name)
                 given = sesam_request.body["password"]
                 identity = limits.sign_in_counted(name) do
-                    sesam.with_users { it.password_identity(name, given) }
+                    with_users { it.password_identity(name, given) }
                 end
                 sesam_request.refuse(403, :sign_in_refused) unless identity
                 limits.tries_forgotten!(name)
@@ -123,11 +123,11 @@ module Sesam
                 users.identity(name, how:)
             end
 
-            def confirm_by = sesam.store { confirm.confirmation(it) }
+            def confirm_by = store { confirm.confirmation(it) }
 
             def password_set?
                 return false unless sesam_request.credential?
-                sesam.with_users { it.password?(sesam_request.who) }
+                with_users { it.password?(sesam_request.who) }
             end
 
             # Set after the current one is checked; one refused is a

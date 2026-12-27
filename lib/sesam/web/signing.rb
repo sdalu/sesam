@@ -53,7 +53,7 @@ module Sesam
             # Users::Error user_unknown for none: a session is never
             # given under a second spelling, nor to nobody.
             def kept(name, how)
-                settings.with_users { it.identity(name, how:) } or
+                with_users { it.identity(name, how:) } or
                     raise Users::Error.new(:user_unknown, name: name.to_s)
             end
         end

@@ -11,7 +11,7 @@ module Sesam
         # passes over the second proof the user set up.
         class InviteSecond < Part
             # The kinds `invite` asks, in their order; [] for none.
-            def kinds(invite) = sesam.store { asked(invite, it) }.map(&:kind)
+            def kinds(invite) = store { asked(invite, it) }.map(&:kind)
 
             # `invite` held by what it asks, in `store` (the spend's
             # transaction, which spends the proof with the invitation):
@@ -24,7 +24,7 @@ module Sesam
                 body = sesam_request.body
                 proof = proofs.find { !body[it.field(:second)].nil? } or
                     missing!(proofs)
-                proved!(invite.user, proof, store)
+                proved!(invite.user, proof)
             end
 
             private
@@ -42,9 +42,9 @@ module Sesam
                                      by: proofs.map(&:kind).join(" "))
             end
 
-            def proved!(name, proof, store)
+            def proved!(name, proof)
                 bound = proof.bound(:second)
-                context = ProofContext.new(sesam_request, store)
+                context = ProofContext.new(sesam_request)
                 held = limits.bounded(name, bound) do
                     proof.holds?(name, sesam_request.body, :second, context)
                 end

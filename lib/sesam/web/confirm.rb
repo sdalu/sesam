@@ -3,12 +3,11 @@
 module Sesam
     module Web
         # What a Proof checks through (Proof#holds?): the web's side of
-        # each kind's check, in `store` (held open by the caller, or nil
-        # for one opened for each check).
+        # each kind's check, in the request's store (Request#store: the
+        # one it holds open, if any).
         class ProofContext
-            def initialize(request, store)
+            def initialize(request)
                 @request = request
-                @store = store
             end
 
             # Whether `current` is `name`'s password; 403
@@ -18,13 +17,11 @@ module Sesam
                     @request.refuse(403, :confirmation_required, "current",
                                     by: Proofs::Password.kind)
                 end
-                users = @request.settings.users_in(@store)
-                users.password_match?(name, current)
+                @request.with_users { it.password_match?(name, current) }
             end
 
             def passkey_holds?(name, credential, role)
-                @request.part(PasskeyRoutes).holds?(name, credential, role.to_s,
-                                                    @store)
+                @request.part(PasskeyRoutes).holds?(name, credential, role.to_s)
             end
 
             def passkey_refused(name, role)
@@ -32,11 +29,11 @@ module Sesam
             end
 
             def totp_holds?(name, code)
-                @request.part(TotpRoutes).holds?(name, code, @store)
+                @request.part(TotpRoutes).holds?(name, code)
             end
 
             def code_holds?(name, code, sent, why)
-                @request.part(CodeRoutes).holds?(name, code, sent, why, @store)
+                @request.part(CodeRoutes).holds?(name, code, sent, why)
             end
         end
 
@@ -68,8 +65,7 @@ module Sesam
                 name = sesam_request.user!
                 sesam_request.changing do |store|
                     sesam_request.held!(store)
-                    confirmed!(store, name, given, confirmation(store, by),
-                               within)
+                    confirmed!(name, given, confirmation(store, by), within)
                 end
                 name
             end
@@ -94,8 +90,8 @@ module Sesam
                 change = Change.new(sesam_request, sesam_request.user!, purpose)
                 change.commit do |store|
                     kinds = confirmation(store, by, purpose)
-                    change.proved(confirmed!(store, change.name, given,
-                                             kinds, within))
+                    change.proved(confirmed!(change.name, given, kinds,
+                                             within))
                     yield change.name, store
                 end
             ensure
@@ -139,8 +135,8 @@ module Sesam
                 sesam.accept.include?(password.kind) ? [password] : []
             end
 
-            # `name` confirmed (#sesam_confirm!), in `store`, held open
-            # (a password change's, before its transaction). With no
+            # `name` confirmed (#sesam_confirm!), in the request's store
+            # (Request#store, held open by the caller). With no
             # password to give, a fresh proof instead: a password set
             # gives the session again, newly stamped, and a stale one
             # held by someone else must not come out of it as a fresh
@@ -148,10 +144,10 @@ module Sesam
             # a page that forgot it spends no try. Any one of `kinds`
             # (#confirmation) confirms; a fresh sign-in, within `within`
             # seconds. The proof held (Proof::Proved).
-            def confirmed!(store, name, given, kinds, within)
+            def confirmed!(name, given, kinds, within)
                 sesam_request.refuse(403, :proof_required) if kinds.empty?
                 proofs = kinds.map { Proofs[it] }
-                held = held_of(store, name, proofs, given, within) and
+                held = held_of(name, proofs, given, within) and
                     return held
                 sesam_request.refuse(403, :confirmation_required,
                                      sole_field(proofs), by: kinds.join(" "))
@@ -169,7 +165,7 @@ module Sesam
             # What the proof refused spends alone (Proof#refused).
             def refused_spent
                 @refused&.refused(sesam_request.who, :confirm,
-                                  ProofContext.new(sesam_request, nil))
+                                  ProofContext.new(sesam_request))
             end
 
             def body!(given)
@@ -181,9 +177,9 @@ module Sesam
             # The proof of `proofs` held: the first `given` carries,
             # checked; else, where one of them is none a body carries, a
             # fresh sign-in (#fresh!); nil where none is given.
-            def held_of(store, name, proofs, given, within)
+            def held_of(name, proofs, given, within)
                 proof = proofs.find { given_in?(given, it) }
-                return confirmed_by!(store, name, proof, given) if proof
+                return confirmed_by!(name, proof, given) if proof
                 fresh!(within) unless proofs.all? { it.field(:confirm) }
             end
 
@@ -208,14 +204,14 @@ module Sesam
                     proofs.map(&:kind) == [Proofs::Password.kind]
             end
 
-            # `name` confirmed by `proof`, as `given` holds it, in `store`,
-            # its tries bounded as it says (Proof#bound): a wrong one
-            # refused with its refusal; a right one forgets the credential's
-            # failures (only its owner gives one, so a slip before it locks
+            # `name` confirmed by `proof`, as `given` holds it, its tries
+            # bounded as it says (Proof#bound): a wrong one refused with
+            # its refusal; a right one forgets the credential's failures
+            # (only its owner gives one, so a slip before it locks
             # nothing), and the name's here, as a sign-in's are.
-            def confirmed_by!(store, name, proof, given)
+            def confirmed_by!(name, proof, given)
                 bound = proof.bound(:confirm)
-                context = ProofContext.new(sesam_request, store)
+                context = ProofContext.new(sesam_request)
                 held = limits.bounded(name, bound) do
                     proof.holds?(name, given, :confirm, context)
                 end

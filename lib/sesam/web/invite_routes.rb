@@ -57,7 +57,7 @@ module Sesam
             # counted by address, and refused alike.
             def invited!
                 invite = lookup_counted do
-                    sesam.with_users { it.invitation(token) }
+                    with_users { it.invitation(token) }
                 end
                 invite || closed!
             end
@@ -89,7 +89,7 @@ module Sesam
             # nil for none open. One spent meanwhile is closed, the
             # change refused with nothing kept.
             def spent(purpose)
-                invite = sesam.with_users { it.invitation(token) } or
+                invite = with_users { it.invitation(token) } or
                     return nil
                 change(invite.user, purpose) do |store|
                     part(InviteSecond).held!(invite, store)
@@ -103,7 +103,7 @@ module Sesam
             # What sesam says of `invite` read: whose, until when, whether
             # they have a password, and what the page compares and offers.
             def said_of(invite)
-                password = sesam.with_users { it.password?(invite.user) }
+                password = with_users { it.password?(invite.user) }
                 { name: invite.user,
                   expires_at: invite.expires_at.xmlschema(3),
                   password:, origin: sesam.passkey&.origin,

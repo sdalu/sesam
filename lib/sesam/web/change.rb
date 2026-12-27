@@ -63,7 +63,7 @@ module Sesam
 
             # `name` as kept and their generations, read now.
             def read(request, name)
-                request.settings.with_users do |users|
+                request.with_users do |users|
                     kept = users.named(name)
                     [kept || name.to_s, kept && users.gens(kept)]
                 end

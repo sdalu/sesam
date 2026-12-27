@@ -60,9 +60,12 @@ module Sesam
 
             def params = @request.params
 
-            # The block given `store` where the caller holds one open,
-            # else the store opened for it.
-            def in_store(store, &) = store ? yield(store) : sesam.store(&)
+            # The block given the request's store (Request#store): the
+            # one open already where the request holds one.
+            def store(&) = @request.store(&)
+
+            # Users, given to the block, in the request's store.
+            def with_users(&) = @request.with_users(&)
 
             # The block, given the store, as `name`'s change of `purpose`
             # (Change#commit).

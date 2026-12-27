@@ -81,7 +81,7 @@ module Sesam
             # offered (Settings#proofs), but the first again, and a
             # passkey only where they have one.
             def second_usable(name, first)
-                sesam.store do |store|
+                store do |store|
                     sesam.proofs.select do |proof|
                         proof.kind != first && proof.usable?(name, store)
                     end.map(&:kind)
@@ -117,10 +117,10 @@ module Sesam
             # by the other is 404 pending_closed and spends nothing; nil,
             # nothing spent, where the proof does not hold.
             def completed(identity, proof)
-                sesam.store do |store|
+                store do |store|
                     store.transaction do
                         part(Pending).spent!(store)
-                        held = second_proved(identity.name, proof, store)
+                        held = second_proved(identity.name, proof)
                         store.rollback! unless held
                         sesam.users_in(store).identity(
                             identity.name, how: "#{identity.how}+#{held}"
@@ -131,7 +131,7 @@ module Sesam
 
             def second_refused!(name, proof, bound)
                 proof.refused(name, :second,
-                              ProofContext.new(sesam_request, nil))
+                              ProofContext.new(sesam_request))
                 sesam_request.refuse(403, bound.refusal)
             end
 
@@ -145,10 +145,10 @@ module Sesam
                 [proof, (proof || proofs.first).bound(:second)]
             end
 
-            # The kind of `proof` where it holds, checked and spent in
-            # `store`; nil for a wrong one.
-            def second_proved(name, proof, store)
-                context = ProofContext.new(sesam_request, store)
+            # The kind of `proof` where it holds, checked and spent in the
+            # request's store; nil for a wrong one.
+            def second_proved(name, proof)
+                context = ProofContext.new(sesam_request)
                 proof.kind if proof.holds?(name, sesam_request.body, :second,
                                            context)
             end

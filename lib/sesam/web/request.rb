@@ -14,6 +14,7 @@ module Sesam
         # headers, settings, the Replies it declares and its Hooks.
         class Request
             include CallerRules
+            include Holding
             include Signing
 
             # Where a request keeps its Requests, one an application
@@ -41,27 +42,6 @@ module Sesam
                 return given if given.is_a?(Settings)
                 raise Sesam::Error, "sesam: set :sesam to a Sesam::Settings " \
                                     "(it is a #{given.class})"
-            end
-
-            def store(&) = settings.store(&)
-
-            # The block given the store, for a confirmation's spends and
-            # a Change: never in a transaction the caller opened,
-            # Sesam::Error there. What they give beyond the store (a
-            # cookie, a notice) waits for the commit (Store#after_commit),
-            # but a refused proof spends what it spends alone
-            # (Proof#refused) as the refusal leaves, which the caller's
-            # rollback would undo, and a change the application rolls
-            # back is told only by the outermost transaction (409
-            # change_refused).
-            def changing
-                store do |opened|
-                    if opened.in_transaction?
-                        raise Sesam::Error, "sesam: a change inside a " \
-                                            "caller's transaction"
-                    end
-                    yield opened
-                end
             end
 
             # The request's body (Body.of), read once a request and

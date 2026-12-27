@@ -81,7 +81,7 @@ module Sesam
             # The user `who` names: a login, else whom the application
             # knows by it, both asked whichever answers; nil for none.
             def named(who)
-                login = sesam.with_users { it.named(who) }
+                login = with_users { it.named(who) }
                 named = sesam_named(who)
                 login || named
             end
@@ -116,7 +116,7 @@ module Sesam
             # it (sesam_recovery_asked); its token, nil where that rolled
             # it back: nothing to hand over.
             def invited(name)
-                sesam.store do |store|
+                store do |store|
                     seconds = sesam.recovery_for
                     users = sesam.users_in(store)
                     users.invite(name, seconds:, recovery: true) do
