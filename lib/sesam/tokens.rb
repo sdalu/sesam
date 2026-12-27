@@ -84,12 +84,15 @@ module Sesam
         end
 
         # The token for `purpose` (Token), or nil: forged, lapsed,
-        # another purpose's, its user gone, its generations ended, or
-        # spent, alike. Spends nothing.
+        # another purpose's, its user gone, its generations ended,
+        # spent, or issued more than Spent::SKEW ahead of `now` (its
+        # expiry further than its purpose's longest and the skew),
+        # alike. Spends nothing.
         def read(purpose, token, store:, now: Time.now)
             kind = Tokens.purpose(purpose)
             opened = Signed.opened(token, now, keys(kind)) or return nil
             value, expires = opened
+            return nil if expires > now + kind.longest + Spent::SKEW
             user, gens, _nonce, carried = value.split(":", 4)
             return nil if carried.nil? || bound(kind, user, store) != gens
             return nil if Spent.new(store).spent?(token, now:)

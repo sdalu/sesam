@@ -94,7 +94,9 @@ are optional.
   and what an application offers besides the ways in (`proofs`,
   `Settings#proofs`), each wanting what it says
 - `Sesam::Spent`: challenges and tokens spent, kept in the store
-  (table `spent`, their SHA-256) until they would have lapsed
+  (table `spent`, their SHA-256) until they would have lapsed, and a
+  skew (`Spent::SKEW`, 5 minutes) past it, so that a process whose
+  clock is behind finds them spent too
 - `Sesam::Settings`: what the application tells sesam: its store,
   networks, what it accepts, its Session and Passkey
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
@@ -703,8 +705,10 @@ marked `link`, by whom, and tells the application
 (`sesam_notify(name, :link_spent)`). It lasts 15 minutes
 (`Tokens::PURPOSES`, `link`), is spent once, and is withdrawn when the
 user's sessions are ended, or what was given on their behalf. What is
-spent is kept in the store until it lapses, so neither another
-process nor a restart opens it again.
+spent is kept in the store until it lapses and a skew past it, so
+neither another process (its clock a little behind) nor a restart
+opens it again. A token issued more than the skew ahead of a
+process's clock is refused by it.
 
 ```ruby
 post("/admin/link/:name") do

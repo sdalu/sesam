@@ -35,14 +35,16 @@ class SpentTest < Minitest::Test
 
     def test_what_lapsed_spends_again
         spent.spend!("abc", expires: NOW + 300, now: NOW)
-        refute spent.spent?("abc", now: NOW + 301), "a lapsed one counts"
-        assert spent.spend!("abc", expires: NOW + 600, now: NOW + 301)
+        lapsed = NOW + 301 + Sesam::Spent::SKEW
+        refute spent.spent?("abc", now: lapsed), "a lapsed one counts"
+        assert spent.spend!("abc", expires: lapsed + 300, now: lapsed)
     end
 
     def test_a_spend_removes_the_lapsed
         spent.spend!("old", expires: NOW + 100, now: NOW)
         spent.spend!("new", expires: NOW + 300, now: NOW)
-        spent.spend!("later", expires: NOW + 900, now: NOW + 200)
+        spent.spend!("later", expires: NOW + 900,
+                              now: NOW + 200 + Sesam::Spent::SKEW)
         assert_equal 2, @store.count(:spent), "a lapsed row was kept"
     end
 

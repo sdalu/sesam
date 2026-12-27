@@ -18,6 +18,12 @@ module Sesam
     # A value is kept as its SHA-256, never as it is: a row read back
     # is no token to present.
     class Spent
+        # How far apart the clocks of the processes serving one store
+        # may be, in seconds: a value stays spent this long past its
+        # expiry, since a process whose clock is behind still takes the
+        # token until its own clock reaches the expiry.
+        SKEW = 300
+
         def initialize(store)
             @store = store
         end
@@ -25,20 +31,21 @@ module Sesam
         # Whether `value` was not spent yet; spent from now on, until
         # `expires` (a Time). Of two spending one value at once, one
         # wins (Store#claim). Each spend removes the rows lapsed by
-        # `now`, so the table holds what is live alone.
+        # `now` a SKEW ago, so the table holds what is live alone.
         def spend!(value, expires:, now: Time.now)
             @store.transaction do
-                @store.delete_before(:spent, :expires_at, Stamp.ms(now))
+                @store.delete_before(:spent, :expires_at,
+                                     Stamp.ms(now - SKEW))
                 @store.claim(:spent, { digest: digest(value),
                                        expires_at: Stamp.ms(expires) })
             end
         end
 
-        # Whether `value` was spent and has not lapsed by `now`, spending
-        # nothing.
+        # Whether `value` was spent and had not lapsed a SKEW before
+        # `now`, spending nothing.
         def spent?(value, now: Time.now)
             row = @store.first(:spent, digest: digest(value))
-            !row.nil? && row[:expires_at] >= Stamp.ms(now)
+            !row.nil? && row[:expires_at] >= Stamp.ms(now - SKEW)
         end
 
         private
