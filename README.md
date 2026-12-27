@@ -980,7 +980,12 @@ and sends no mail; it gives the pieces:
   never confirms against an account it did not prove. Without a
   block, the confirmation is refused alike. A second change in the
   same request is guarded against what the first left: the request
-  holds the caller's generations as the first renewed them.
+  holds the caller's generations as read back from their row once the
+  first is kept, whatever its block renewed (`Users#password!`). A
+  first that ended the caller's own sessions (`end_sessions!`), or
+  removed them, ended the credential the request came by: the caller
+  is then who the gate finds without it, so a second change answers 401
+  `sign_in_required`, or 403 `user_required` on the LAN.
 - `sesam_user!`: the caller's user name by a credential of their own,
   a key or a session, for the application's rule of who may (an
   administrator's routes); 403 `user_required` for the LAN, a caller

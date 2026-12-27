@@ -25,8 +25,11 @@ module Sesam
         # over the first; so is a change of an account replaced or reset
         # since the caller proved it, its generations no longer theirs.
         # A change of the caller's own kept, the request holds their
-        # renewed generations (Request#renewed!), so that a second
-        # change in it is guarded against the first.
+        # generations as read back from their row at its end
+        # (Request#renewed!), so that a second change in it is guarded
+        # against what the first left, whatever its block renewed; one
+        # that ended the caller's credential (their sessions ended, the
+        # user removed) leaves them as the gate now finds them.
         class Change
             # The kinds sesam itself tells sesam_notify: its routes'
             # changes and a one-shot link spent.
@@ -93,10 +96,10 @@ module Sesam
             # that was not kept.
             def commit(&)
                 kept = @request.changing do |store|
-                    store.transaction { [run(store, &)] }
+                    store.transaction { [run(store, &), left(store)] }
                 end
                 @request.refuse(409, :change_refused) unless kept
-                @request.renewed!(@name, @gens.with(ways: @ways))
+                @request.renewed!(@name, kept.last)
                 kept.first
             end
 
@@ -129,6 +132,11 @@ module Sesam
                 notice(store) if @purpose
                 result
             end
+
+            # The user's generations as the change left them, read from
+            # their row at its end (nil for a user it removed): a block
+            # may renew one itself (Users#password!, #end_sessions!).
+            def left(store) = @request.settings.users_in(store).gens(@name)
 
             # The user's recovery links withdrawn (Users#recovery_withdrawn!):
             # one mailed before must not undo what was just set. A block

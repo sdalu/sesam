@@ -14,8 +14,11 @@ module Sesam
             # one. To change one (`proof`), by their own proof: a
             # session given on their behalf (a link, someone acting as
             # them) reads them but changes neither. A route the gate
-            # was not run for has no caller: no user either.
+            # was not run for has no caller: no user either. A caller a
+            # change of their own left with no credential (#renewed!)
+            # is answered as the gate answers one with none.
             def user!(proof: true)
+                part(Gate).refused! if @caller&.refused?
                 refuse(403, :user_required) unless credential?
                 refuse(403, :proof_required) if proof && @caller.marked?
                 who
@@ -38,14 +41,34 @@ module Sesam
                 refuse(409, :change_conflict)
             end
 
-            # The caller's generations, `gens`, where a change of their
-            # own was kept (Change#commit) after their credential was
-            # checked: renewed by that change, so a later change of the
-            # same request is guarded against what it left, never
-            # refused as a conflict with it.
+            # The caller's generations, `gens` (nil for a user gone),
+            # where a change of their own was kept (Change#commit) after
+            # their credential was checked: as that change left them, so
+            # a later change of the same request is guarded against what
+            # it left, never refused as a conflict with it. Where the
+            # change ended the credential itself (their sessions ended,
+            # the user removed), the caller is who the gate finds now
+            # (Access#caller_for): on the LAN, admitted as it; else
+            # refused, which a later rule answers as the gate's 401
+            # (#user!).
             def renewed!(name, gens)
                 return unless @caller&.gens && @caller.user == name
-                @caller = @caller.with(gens:)
+                @caller = if holds?(gens) then @caller.with(gens:)
+                          else settings.access.caller_for(env)
+                          end
+            end
+
+            # Whether the caller's credential holds under their user's
+            # generations `gens`, as Credential#valid rules: a key while
+            # its user is, a session while it was given under their
+            # sessions generation, and their given one for a session
+            # given on their behalf.
+            def holds?(gens)
+                return false unless gens
+                return true if key?
+                held = @caller.gens
+                gens.sessions == held.sessions &&
+                    (!@caller.marked? || gens.given == held.given)
             end
 
             # Whether the caller came by a key.
