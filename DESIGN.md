@@ -697,8 +697,8 @@ counts, by the credential and by name and address: only the owner
 gives one, so a slip before it locks them out of nothing. It forgets
 no other kind's: a right password proves nothing of the app's code,
 which guards what the password alone must not reach, nor a right code
-anything of the password. Only a password forgets the name's failures from that
-address too, as a sign-in by it does.
+anything of the password. Only a password forgets the name's failures
+from that address too, as a sign-in by it does.
 
 By default a confirmation asks a user who has a password for it, or
 a passkey of theirs, not their app's code; the app confirms a user
