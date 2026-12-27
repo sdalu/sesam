@@ -1028,7 +1028,8 @@ registering sesam; sesam's own fills only what is missing:
   by default `false`.
 - `sesam_recovery_asked(name, store)`: a link about to be handed to
   `name`, in the invitation's transaction in `store`; by default
-  nothing.
+  nothing. One it rolls back (`store.rollback!`) keeps no invitation,
+  and nothing is handed over.
 - `sesam_send_invitation(name, token)`: hand the invitation over (mail
   it), once it is kept; by default nothing.
 

@@ -77,7 +77,7 @@ module Sesam
                 return unless name && name_counted?(name)
                 return unless sesam_reachable?(name)
                 return if sesam.with_users { it.invited?(name) }
-                handed_over(name, invited(name))
+                token = invited(name) and handed_over(name, token)
             end
 
             # The user `who` names: a login, else whom the application
@@ -115,7 +115,8 @@ module Sesam
 
             # An invitation for `name`, issued by recovery
             # (Invite#recovery), kept in a short transaction that tells
-            # it (sesam_recovery_asked); its token.
+            # it (sesam_recovery_asked); its token, nil where that rolled
+            # it back: nothing to hand over.
             def invited(name)
                 sesam.store do |store|
                     seconds = sesam.recovery_for
