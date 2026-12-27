@@ -338,7 +338,7 @@ users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once
 users.key_owner(key)                                      # => "alice"
-users.key_identity(key)  # her Identity, key and row read together
+users.key_identity(key)  # her Identity: key, row, key again, unlocked
 users.address!("alice", "192.0.2.7")   # a LAN caller named, not proved
 users.gens("alice")                    # => Gens(sessions, given, ways)
 users.end_sessions!("alice")           # her sessions and tokens end
@@ -1317,11 +1317,14 @@ in English.
 - Users are listed in the store's order: a JsonStore's by code point,
   a database's by its collation, so names differing in case may come
   in another order on each.
-- A read a later write depends on (a user's generations, an
-  identity, an invitation's check, a key's owner) locks the user's
-  row (`Store#locked`, `SELECT ... FOR UPDATE`), but the suite runs on
-  SQLite and JsonStore alone, which serialize every write: the
-  locking on PostgreSQL and MySQL is not exercised by it.
+- A read a later write depends on (a user's generations in a
+  transaction, an identity, an invitation's check) locks the user's
+  row (`Store#locked`: `SELECT ... FOR NO KEY UPDATE` on PostgreSQL,
+  `FOR UPDATE` on MySQL), while the gate's reads (a key's owner, a
+  session's generations) take no lock and open no transaction. The
+  suite runs on SQLite and JsonStore alone, which serialize every
+  write: the locking on PostgreSQL and MySQL is not exercised by it,
+  only the statement asked for.
 
 - `sesam_same_origin!` takes the request's `Host` for the
   application's own, which only Sinatra's host authorization vouches

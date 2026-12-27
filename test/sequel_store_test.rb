@@ -19,6 +19,19 @@ class SequelStoreTest < Minitest::Test
         assert_raises(Sesam::Error) { Sesam::SequelStore.new(Object.new) }
     end
 
+    # A locked read takes the weakest lock that still makes a writer
+    # wait: FOR NO KEY UPDATE on PostgreSQL, which leaves a row
+    # referencing the user free to be inserted; FOR UPDATE elsewhere.
+    def test_a_locked_read_takes_the_database_s_lock
+        { "postgres" => "FOR NO KEY UPDATE", "mysql" => "FOR UPDATE" }
+            .each do |host, lock|
+                db = Sequel.mock(host:)
+                Sesam::SequelStore.new(db).locked(:users, name: "alice")
+                read = db.sqls.last
+                assert read.end_with?(lock), "#{host}: #{read}, not #{lock}"
+            end
+    end
+
     def test_rows_are_numbered_where_the_table_says
         assert_nil @store.insert(:users, { name: "bruno", created_at: NOW })
         first = key("one")

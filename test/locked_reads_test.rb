@@ -6,29 +6,38 @@ require "web_support"
 
 # Where a check reads a user's row and a later write of the same
 # transaction depends on it, the read locks the row (Store#locked: a
-# SELECT ... FOR UPDATE on a database that has it; SQLite and JsonStore
-# serialize every write already, so the suite sees the ask, not the
-# lock). A key's identity is its key and its owner's row read in one
-# transaction: a key whose owner was removed and added again is
-# refused, never given the new account's generations.
+# SELECT ... FOR NO KEY UPDATE on PostgreSQL, FOR UPDATE on another
+# database that has it; SQLite and JsonStore serialize every write
+# already, so the suite sees the ask, not the lock). The gate's reads
+# write nothing after them, and take no lock and open no transaction
+# (on SQLite one takes the write lock as it begins): a key's identity
+# is its key, its owner's row and its key again, read plainly, so that
+# a key whose owner was removed and added again is still refused,
+# never given the new account's generations.
 class LockedReadsTest < Minitest::Test
     include WebSupport
 
     # A store that writes down each locked read (table, and whether in
-    # a transaction), and runs `race` (once) as it reads the users
-    # table.
+    # a transaction) and each transaction opened, and runs `race`
+    # (once) as it reads the users table.
     class Spy < SimpleDelegator
-        attr_reader :locks
+        attr_reader :locks, :opened
         attr_accessor :race
 
         def initialize(store)
             super
             @locks = []
+            @opened = []
         end
 
         def locked(table, **)
             @locks << [table, in_transaction?]
             raced(table)
+            super
+        end
+
+        def transaction(&)
+            @opened << in_transaction?
             super
         end
 
@@ -61,7 +70,6 @@ class LockedReadsTest < Minitest::Test
         },
         gens: ->(t) { t.transaction { t.users.gens("alice") } },
         invite: ->(t) { t.users.invite("alice", recovery: true) },
-        key: ->(t) { t.key_found(ALICE) },
         token: lambda(&:token_spent)
     }.freeze
 
@@ -72,6 +80,24 @@ class LockedReadsTest < Minitest::Test
             @store.locks.include?([:users, true])
         end
         assert_empty unlocked.keys, "read without the user's row locked"
+    end
+
+    # The gate's reads, a key's and a session's: no lock taken, no
+    # transaction opened.
+    GATE = {
+        key: ->(t) { t.key_found(ALICE) },
+        session: ->(t) { t.session_found("alice") }
+    }.freeze
+
+    def test_the_gate_s_reads_take_no_write_lock
+        locking = GATE.select do |_read, made|
+            @store.locks.clear
+            @store.opened.clear
+            refute_nil made.call(self), "the gate admitted no one"
+            @store.locks.any? || @store.opened.any?
+        end
+        assert_empty locking.keys, "a gate's read locked or opened a " \
+                                   "transaction"
     end
 
     def test_a_confirmation_locks_the_caller_s_row_as_it_spends
@@ -101,6 +127,10 @@ class LockedReadsTest < Minitest::Test
         Sesam::Credential.new(settings)
                          .found_for(from(WAN, "HTTP_AUTHORIZATION" =>
                                                   "Bearer #{key}"))
+    end
+
+    def session_found(name)
+        Sesam::Credential.new(settings).found_for(from(WAN, **cookie_env(name)))
     end
 
     # A pending token for alice, spent: its generations checked.

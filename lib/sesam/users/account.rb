@@ -55,11 +55,14 @@ module Sesam
 
             # `name`'s generations (Gens), whatever its case, nil for no
             # such user: a session's or a token's check reads them for a
-            # user who may be gone, and refuses it. Their row locked
-            # (Store#locked): what is checked against them is written in
-            # the same transaction.
+            # user who may be gone, and refuses it. Inside a transaction
+            # their row is locked (Store#locked), what is checked against
+            # them being written in it; outside one (the gate reading a
+            # session's) a plain read, which takes no write lock.
             def gens(name)
-                row = row_locked(name) or return nil
+                locked = @store.in_transaction?
+                row = (locked ? row_locked(name) : row_named(name)) or
+                    return nil
                 Gens.new(sessions: row[:sessions_gen], given: row[:given_gen],
                          ways: row[:ways_gen])
             end

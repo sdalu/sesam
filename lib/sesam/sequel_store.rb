@@ -26,6 +26,10 @@ module Sesam
             # while another holds it, where it should have waited (two
             # adding a name at once).
             @begin = db.database_type == :sqlite ? { mode: :immediate } : {}
+            # The weakest lock that makes another writer of the row wait:
+            # PostgreSQL's FOR NO KEY UPDATE leaves a row referencing it
+            # (a key, a passkey of the user's) free to be inserted.
+            @lock = db.database_type == :postgres ? :no_key_update : :update
         end
 
         # A nil sorts first, whichever database orders it.
@@ -37,9 +41,10 @@ module Sesam
         def first(table, **equal) = rows(table, equal).first
         def count(table, **equal) = rows(table, equal).count
 
-        # FOR UPDATE, which Sequel leaves out on SQLite: a transaction
-        # there holds the write lock from its start (#initialize).
-        def locked(table, **equal) = rows(table, equal).for_update.first
+        # FOR NO KEY UPDATE on PostgreSQL, FOR UPDATE elsewhere, which
+        # Sequel leaves out on SQLite: a transaction there holds the
+        # write lock from its start (#initialize).
+        def locked(table, **equal) = rows(table, equal).lock_style(@lock).first
 
         def insert(table, row)
             id = keyed(table) { rows(table, {}).insert(row) }
