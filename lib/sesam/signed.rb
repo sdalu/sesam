@@ -14,6 +14,11 @@ module Sesam
         # The shortest secret a stamp is signed under, in bytes.
         SHORTEST = 32
 
+        # A stamp on the wire: base64url, a dot, base64url. Matched on
+        # the bytes, so that what is not even valid text is refused
+        # before any split could raise on it.
+        WIRE = /\A[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\z/n
+
         # `secret`, or ArgumentError unless it is a String of SHORTEST
         # bytes or more: a short one is guessed offline from a single
         # cookie.
@@ -35,10 +40,13 @@ module Sesam
         # not text alike.
         def unstamp(offered, now, key) = opened(offered, now, key)&.first
 
-        # The value (as #unstamp) and its expiry (a Time), or nil.
+        # The value (as #unstamp) and its expiry (a Time), or nil, for
+        # an offer not of the WIRE alphabet too.
         def opened(offered, now, key)
-            payload, mac = offered.to_s.split(".", 2)
-            return nil unless payload && mac && signed?(payload, mac, key)
+            wire = offered.to_s.b
+            return nil unless WIRE.match?(wire)
+            payload, mac = wire.split(".", 2)
+            return nil unless signed?(payload, mac, key)
             value, expiry = decode(payload)
             [value, Time.at(expiry)] if value && expiry > now.to_i
         end
