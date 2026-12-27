@@ -21,6 +21,18 @@ module Sesam
                 answer(options.as_json)
             end
 
+            # The options to sign the second proof (SecondRoutes) with a
+            # passkey of the pending user's own: their ids offered, so a
+            # key that stores none answers; possession is the proof, a
+            # key verifying no user among them.
+            def second_challenge
+                identity, kinds = part(Pending).read!
+                part(SecondRoutes).second_kind!(kinds, own_proof.kind)
+                options = possession_of(identity.name)
+                ceremony.remember(options.challenge, "second", identity.name)
+                answer(options.as_json)
+            end
+
             # Whether `credential` is an assertion of a passkey of `name`'s,
             # over the challenge their `purpose` ceremony was given; for a
             # confirmation, the authenticator having verified its user:
@@ -74,8 +86,14 @@ module Sesam
 
             # 404 where a passkey is no proof here.
             def passkey_proof!
-                return passkey! if sesam.proofs.offers?("passkey")
-                sesam_request.refuse(404, :passkey_off)
+                offered!
+                passkey!
+            end
+
+            # The options asking possession of one of `name`'s passkeys.
+            def possession_of(name)
+                ids = passkey_keys { it.of(name).map(&:id) }
+                passkey!.possession(allow: ids)
             end
         end
     end

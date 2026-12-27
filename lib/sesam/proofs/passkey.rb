@@ -21,25 +21,30 @@ module Sesam
 
             def usable?(user, store) = Passkeys.new(store).of(user).any?
 
+            def prover = :PasskeyRoutes
+
+            def off = :passkey_off
+
             def holds?(user, body, role, context)
-                proved if context.passkey_holds?(user, body[field(role)], role)
+                proved if prover_in(context).holds?(user, body[field(role)],
+                                                    role.to_s)
             end
 
             # The assertion verified before the change's transaction
             # against the record and challenge as read; the ceremony and
             # the counter spent in it, refused where either moved.
             def checked(user, body, role, context)
-                context.passkey_checked(user, body[field(role)], role)
+                prover_in(context).checked(user, body[field(role)], role.to_s)
             end
 
             def spent!(checked, _store, context)
-                proved if context.passkey_spent!(checked)
+                proved if prover_in(context).spent_held!(checked)
             end
 
             # A refused answer's ceremony, spent alone: its cookie,
             # saved, cannot try again.
             def refused(user, role, context)
-                context.passkey_refused(user, role)
+                prover_in(context).refused_spent!(user, role.to_s)
             end
 
             # The passkeys a user had, dropped by a reset where

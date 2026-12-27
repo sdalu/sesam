@@ -12,14 +12,24 @@ module Sesam
 
             def usable?(user, store) = Users.new(store).password?(user)
 
+            def prover = :SessionRoutes
+
+            def off = :password_off
+
+            def way_in? = true
+
+            # A password guessed must not be enough: what a user set up
+            # besides is asked after it.
+            def asks_second? = true
+
             def holds?(user, body, role, context)
-                proved if context.password_holds?(user, body[field(role)])
+                proved if prover_in(context).holds?(user, body[field(role)])
             end
 
             # The scrypt run before the change's transaction; nothing to
             # spend in it.
             def checked(user, body, role, context)
-                proved if context.password_holds?(user, body[field(role)])
+                proved if prover_in(context).holds?(user, body[field(role)])
             end
 
             def spent!(checked, _store, _context) = checked

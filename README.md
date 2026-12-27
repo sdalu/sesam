@@ -124,7 +124,8 @@ kept = Sesam::Password.digest("a long enough password")
 # => "scrypt$16384$8$1$SALT$HASH"
 Sesam::Password.match?("a long enough password", kept)  # => true
 Sesam::Password.refusal("short")
-# => #<data Sesam::Message code=:password_too_short, values={shortest: 12}>
+# => #<data Sesam::Message code=:password_too_short,
+#           values={shortest: 12}>
 ```
 
 `match?` reads the cost from the hash, so a hash made at another cost
@@ -174,10 +175,10 @@ application asks for it, the pair written `F+S` (`password+totp`;
 those playing `second` are `passkey`, `totp` and `code`; every one is
 in `Proofs.hows`; `Held#proofs` and `Caller#proofs` split it), or
 on their behalf by the application, `link` or `as`, with `by` naming
-who gave it. Those two are marked (`Held#marked?`): they last `marked_for`
-(an hour, or `lifetime` where shorter, unless `Session.new` is told;
-one told longer than `lifetime` raises), and sesam's routes
-that change a way in refuse them.
+who gave it. Those two are marked (`Held#marked?`): they last
+`marked_for` (an hour, or `lifetime` where shorter, unless
+`Session.new` is told; one told longer than `lifetime` raises), and
+sesam's routes that change a way in refuse them.
 
 A session is given under its user's generations (`Users#gens`: 16
 random base64url characters each, `sessions`, `given` and `ways`),
@@ -205,9 +206,10 @@ A cookie is Secure, HttpOnly, SameSite=Lax, its path the mount given.
 A forged, tampered or expired cookie reads as nil. Nothing on the
 server holds a session: its holder decides whether the name still
 counts, its `sessions` generation (and a marked one's `given`) against
-the user's; `issued` serves `fresh_for` alone. The cookies' names
-default to `sesam_session` and
-`sesam_ceremony`; changing one signs everybody out.
+the user's; `issued` serves `fresh_for`, and names the session a
+confirmation's failures are counted by (`confirm_by_credential`).
+The cookies' names default to `sesam_session` and `sesam_ceremony`;
+changing one signs everybody out.
 
 ## The caller behind proxies
 
@@ -747,7 +749,7 @@ it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
 `sesam_user!` instead. `sesam_caller` is the
 caller whole (`Access::Caller`): `how` it came (`key`, a session's
-`how`, `lan`, `app`; nil for a session older than that), `by` whom for
+`how`, `lan`, `app`; never nil for a caller admitted), `by` whom for
 a marked session, and the session's `issued` moment, for an
 application's own rules (a change of a way in asks `sesam_confirm!`).
 `sesam_sign_in(name, how:, by: nil)` gives the browser a session; an
@@ -894,7 +896,7 @@ unspent, and an address is set only with the spend.
 ```ruby
 put("/me/email") do
     body = sesam_body
-    name = sesam_confirm!(body)            # its current, or a fresh proof
+    name = sesam_confirm!(body)            # as sesam_confirm_by asks
     address = body["email"].to_s
     revision = SecureRandom.hex(8)         # the newest asked wins
     emails.where(user: name).update(pending: revision)  # the app's
@@ -952,8 +954,9 @@ one's other sessions only takes access away: a user is enough.
   `current` as `sesam_confirm!` says; the answer to `POST /passkeys`
   counts only for a challenge this caller asked to register. A passkey
   not there is 404 `passkey_unknown` before the DELETE's confirmation,
-  which then spends no proof. `discoverable: false` in the challenge's body registers a security
-  key (not stored by the authenticator, offered by its id: a second
+  which then spends no proof. `discoverable: false` in the
+  challenge's body registers a security key (not stored by the
+  authenticator, offered by its id: a second
   factor, not a way in alone); `GET /passkeys` lists `discoverable`
 - `POST /session/second/code` (open), `POST /session/confirm/code`: a
   code made and handed to `sesam_send_code`, 202 `{ sent }`, the token
@@ -1012,7 +1015,7 @@ An invitation's life:
 │ spent on a password  │    │ spent on a passkey              │
 └───────────┬──────────┘    └────────────────┬────────────────┘
             │                                │
-            └──────────────────┬─────────────┴──► refused: leaves it open
+            └──────────────────┬─────────────┴──► refused: stays open
                                │
                                ▼
          ┌─────────────────────┴────────────────────┐
@@ -1073,8 +1076,9 @@ the failures lapse.
 
 A proof of who the caller is forgets their name's failures: their
 password matched (at sign-in, or as the current one in a change) or a
-passkey of theirs, from that address; an invitation or a link spent,
-from every address, since it is often opened on another device. An
+passkey of theirs, from that address; an invitation spent, from
+every address, since it is often opened on another device (a one-shot
+link spent forgets nothing). An
 address's own count (20) is never forgotten: a reset does not lift
 it. A way not accepted answers 404 on its routes; every passkey
 route, the listing and the deletion among them, answers 404
@@ -1255,7 +1259,3 @@ in English.
   network filesystem's locks are not to be trusted. An application's
   own tables are not in its transactions, so a hook's audit row is
   kept apart from the change.
-- On a database other than SQLite, two adding names that differ by
-  case alone at the same moment may both be let in: the check reads
-  before it writes, and only SQLite and a JsonStore run one
-  transaction at a time.

@@ -23,7 +23,9 @@ module Sesam
                       Route.new(:post, "/passkeys", :passkey_add),
                       Route.new(:delete, "/passkeys/:id", :passkey_remove),
                       Route.new(:post, "/session/confirm/challenge",
-                                :confirm_challenge)].freeze
+                                :confirm_challenge),
+                      Route.open_to_all(:post, "/session/second/challenge",
+                                        :second_challenge)].freeze
 
             # A registration's ceremony, by whether the authenticator
             # stores the credential (Passkey#registration_for).

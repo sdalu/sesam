@@ -18,8 +18,24 @@ module Sesam
 
             def usable?(user, store) = !Totps.new(store).of(user).nil?
 
+            def prover = :TotpRoutes
+
+            # An enrolment's secret, waiting for its first code.
+            def purposes = [["totp", 600, :ways]]
+
+            def off = :totp_off
+
+            # A password, which a guesser may hold, is asked instead where
+            # it can be: an app is what it must not pass over.
+            def behind_way_in? = true
+
+            # An app's removal asks the app alone: the password must not
+            # take off the second proof (a lost device is an
+            # administrator's invitation).
+            def confirms_alone?(purpose) = purpose == :totp_removed
+
             def holds?(user, body, role, context)
-                proved if context.totp_holds?(user, body[field(role)])
+                proved if prover_in(context).holds?(user, body[field(role)])
             end
 
             # An enrolment the reset keeps guards the invitation: a

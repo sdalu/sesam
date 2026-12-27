@@ -53,8 +53,42 @@ module Sesam
         # Whether `user` can give it, read in `store`.
         def usable?(_user, _store) = true
 
+        # The web's side of it (the prover): the name of the Web Part
+        # (Web::ProofContext#prover) whose routes ask it (a challenge,
+        # a code sent) and that checks and spends what proves it; nil
+        # for a kind with none (a fresh sign-in is the session's).
+        def prover = nil
+
+        # The token purposes it waits on between two calls (Tokens::
+        # PURPOSES): rows of the name, the longest a token lasts and the
+        # generations bound; none unless said.
+        def purposes = []
+
+        # The Message code a route of its prover is refused with (404)
+        # where it is not offered; nil for none.
+        def off = nil
+
+        # Whether it confirms as a way in does (Settings#accept), not as
+        # a proof offered (Settings#proofs): asked where accepted, and
+        # the field a refusal names where it alone is asked.
+        def way_in? = false
+
+        # Whether a sign-in by it asks a second proof by default
+        # (Hooks#sesam_second_by).
+        def asks_second? = false
+
+        # Whether, at a confirmation by default (Hooks#sesam_confirm_by),
+        # it gives way to a way in that can be asked instead (#way_in?).
+        def behind_way_in? = false
+
+        # Whether a change of `purpose` (one taking it off) is confirmed
+        # by default by it alone where it can be given
+        # (Hooks#sesam_confirm_by).
+        def confirms_alone?(_purpose) = false
+
         # The proof `body` gives of `user` in `role` (Proved), checked
-        # through `context` (the web's side of it: Web::ProofContext),
+        # through `context` (the web's side of it: Web::ProofContext,
+        # which gives the prover),
         # spending what it holds once in the store `context` holds;
         # false for none.
         def holds?(_user, _body, _role, _context) = false
@@ -109,5 +143,9 @@ module Sesam
         private
 
         def proved = Proved.new(kind:, at: Time.now)
+
+        # The prover of this kind (#prover), the request's, through
+        # `context`.
+        def prover_in(context) = context.prover(self)
     end
 end

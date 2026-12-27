@@ -8,11 +8,12 @@ module Sesam
         # it, giving the session its pair ("password+passkey"). The
         # pending state is a token (Pending: the purpose "second", lasting ten
         # minutes and ended with the user's sessions), not a cookie: no
-        # ceremony cookie is taken by it, and it is spent once.
+        # ceremony cookie is taken by it, and it is spent once. What a
+        # kind asks before its second call (a passkey's challenge, a
+        # code sent) is its prover's (Proof#prover), told the pending
+        # kinds by #second_kind!.
         class SecondRoutes < Part
-            ROUTES = [Route.open_to_all(:post, "/session/second/challenge",
-                                        :second_challenge),
-                      Route.open_to_all(:post, "/session/second",
+            ROUTES = [Route.open_to_all(:post, "/session/second",
                                         :second_given)].freeze
 
             # What a first proof (`identity`, its how the first kind)
@@ -30,18 +31,6 @@ module Sesam
                 status(202)
                 answer({ name:, second: kinds,
                          pending: part(Pending).issued(identity, kinds) })
-            end
-
-            # The options to sign the second proof with a passkey of
-            # the pending user's own: their ids offered, so a key
-            # that stores none answers; possession is the proof, a
-            # key verifying no user among them.
-            def second_challenge
-                identity, kinds = part(Pending).read!
-                second_kind!(kinds, Proofs::Passkey.kind)
-                options = possession_of(identity.name)
-                ceremony.remember(options.challenge, "second", identity.name)
-                answer(options.as_json)
             end
 
             # The second proof given: the session, its pair said, under
@@ -86,13 +75,6 @@ module Sesam
                         proof.kind != first && proof.usable?(name, store)
                     end.map(&:kind)
                 end
-            end
-
-            # The options asking possession of one of `name`'s passkeys.
-            def possession_of(name)
-                passkeys = part(PasskeyRoutes)
-                ids = passkeys.passkey_keys { it.of(name).map(&:id) }
-                passkeys.passkey!.possession(allow: ids)
             end
 
             # The identity the second proof the body gives completes,

@@ -5,7 +5,7 @@ require "securerandom"
 module Sesam
     module Web
         # A code sent by mail (or any way the application has), where
-        # it offers one (Settings#proofs "code") and names it
+        # it offers one (Settings#proofs) and names it
         # (sesam_second_by, sesam_confirm_by): sesam makes it, the
         # application hands it over (Hooks#sesam_send_code), and the
         # caller gives it back with the `sent` token that names it.
@@ -24,15 +24,14 @@ module Sesam
             def second_code
                 seconds = part(SecondRoutes)
                 identity, kinds = part(Pending).read!
-                seconds.second_kind!(kinds, "code")
+                seconds.second_kind!(kinds, own_proof.kind)
                 code_sent!(identity.name, :second)
             end
 
             # A code to confirm the caller (sesam_confirm!), sent.
             def confirm_code
                 name = sesam_request.user!
-                sesam_request.refuse(404, :code_off) unless
-                    sesam.proofs.offers?("code")
+                offered!
                 code_sent!(name, :confirm)
             end
 
@@ -56,9 +55,9 @@ module Sesam
                 sent = sesam_request.body["sent"].to_s
                 return unless guessed_out?(sent)
                 store do |store|
-                    found = tokens.read("code.#{why}", sent, store:, held:)
+                    found = tokens.read(purpose(why), sent, store:, held:)
                     next unless found&.user == name
-                    tokens.spend!("code.#{why}", sent, store:, held:)
+                    tokens.spend!(purpose(why), sent, store:, held:)
                 end
             end
 
@@ -68,7 +67,7 @@ module Sesam
                 found = code_open(name, sent, why, store) or
                     return false
                 guessed(sent) { code_is?(code, *found) } or return false
-                !tokens.spend!("code.#{why}", sent, store:, held:).nil?
+                !tokens.spend!(purpose(why), sent, store:, held:).nil?
             end
 
             # The block, a guess at the code `sent` names, counted
@@ -115,19 +114,29 @@ module Sesam
                 !sesam.throttle.retry_in(key, guesses).nil?
             end
 
-            # The token of the purpose "code.WHY" naming the code.
+            # The token of the purpose a code for `why` waits on
+            # (Proofs::Code#purpose) naming the code.
             def code_token(name, why, code)
                 nonce = SecureRandom.urlsafe_base64(12)
-                data = "#{nonce}:#{tokens.digest("code", "#{nonce}:#{code}")}"
+                data = "#{nonce}:#{digest(nonce, code)}"
                 store do |store|
-                    tokens.issue("code.#{why}", name, store:, data:)
+                    tokens.issue(purpose(why), name, store:, data:)
                 end
+            end
+
+            # The token purpose of a code sent for `why`.
+            def purpose(why) = own_proof.purpose(why)
+
+            # The keyed digest of `code` with `nonce`, under the kind's
+            # name.
+            def digest(nonce, code)
+                tokens.digest(own_proof.kind, "#{nonce}:#{code}")
             end
 
             # Whether `code` is the one whose keyed digest, with
             # `nonce`, is `digest`: compared in constant time.
             def code_is?(code, nonce, digest)
-                given = tokens.digest("code", "#{nonce}:#{code}")
+                given = digest(nonce, code)
                 OpenSSL.fixed_length_secure_compare(given, digest)
             end
 
@@ -136,7 +145,7 @@ module Sesam
             # past code_guesses; nil else.
             def code_open(name, sent, why, store)
                 return if guessed_out?(sent)
-                found = tokens&.read("code.#{why}", sent, store:, held:)
+                found = tokens&.read(purpose(why), sent, store:, held:)
                 nonce, digest = found&.data&.split(":", 2)
                 [nonce, digest] if found&.user == name && digest
             end

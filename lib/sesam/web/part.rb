@@ -78,6 +78,19 @@ module Sesam
 
             # The token service (Tokens), nil where no session is given.
             def tokens = sesam.tokens
+
+            # The proof kind this Part is the prover of (Proof#prover).
+            def own_proof
+                Proofs.proved_by(self.class.name.split("::").last.to_sym)
+            end
+
+            # 404 as the kind this Part proves says (Proof#off) where it
+            # is no proof here (Settings#proofs).
+            def offered!
+                proof = own_proof
+                return if sesam.proofs.offers?(proof.kind)
+                sesam_request.refuse(404, proof.off)
+            end
         end
     end
 end
