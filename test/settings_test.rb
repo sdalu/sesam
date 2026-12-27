@@ -104,12 +104,13 @@ class SettingsTest < Minitest::Test
         end
     end
 
-    # An app offered wants a Totp; a reset does one of two things to it.
+    # An app offered wants a Totp; a reset does one of three things to
+    # it.
     def test_an_app_wants_its_totp
         session = Sesam::Session.new("s" * 40, lifetime: 60)
         totp = Sesam::Totp.new("t" * 32, issuer: "app")
         assert_same totp, settings(session:, proofs: %w[totp], totp:).totp
-        assert_equal "drop", settings.reset_totp
+        assert_equal "drop_unless_recovery", settings.reset_totp
         [{ proofs: %w[totp], session: }, { reset_totp: "wipe" }].each do |bad|
             assert_raises(Sesam::Settings::Error) { settings(**bad) }
         end

@@ -25,11 +25,11 @@ module Sesam
                 proved if context.passkey_holds?(user, body[field(role)], role)
             end
 
-            # The passkeys a user had, dropped by a reset unless kept
-            # (Settings#reset_passkeys).
-            def reset(user, store, settings)
-                return if settings.reset_passkeys == "keep"
-                Passkeys.new(store).clear(user)
+            # The passkeys a user had, dropped by a reset where
+            # Settings#reset_passkeys says for the invitation's kind.
+            def reset(invite, store, settings)
+                return unless settings.drops?(:reset_passkeys, invite)
+                Passkeys.new(store).clear(invite.user)
             end
         end
     end

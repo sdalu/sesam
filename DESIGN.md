@@ -451,13 +451,23 @@ transaction and handed over after it commits: no mail waits inside a
 transaction, and one that fails leaves an unused invitation, which
 lapses, rather than a link mailed for an invitation never kept.
 
-A reset ends the user's other sessions; whether it also drops the
-passkeys they had is the application's call (`reset_passkeys`): kept,
-a lost phone still signs in after its owner's reset; dropped, every
-device they still hold must register again. Their API keys are
-dropped unless the application says to keep them (`reset_keys`): an
-account recovered because something of its owner's leaked should not
-go on answering to a key that leaked with it.
+A reset ends the user's other sessions unless the application says
+to keep them (`reset_sessions`); whether it also drops the passkeys
+they had is the application's call (`reset_passkeys`): kept, a lost
+phone still signs in after its owner's reset; dropped, every device
+they still hold must register again. Their API keys are dropped
+unless the application says to keep them (`reset_keys`): an account
+recovered because something of its owner's leaked should not go on
+answering to a key that leaked with it.
+
+Each of these three, and `reset_totp`, may also depend on who issued
+the invitation (`drop_unless_recovery`), which the invitation records
+(`invites.recovery`). Dropping a way in on a recovery link would let
+the mailbox alone get back in, the second factor stripped with it;
+keeping it on an administrator's invitation would leave a lost phone
+to an administrator's hand. An administrator's invitation is the
+answer to a lost phone, so it drops; a recovery link is the answer to
+a forgotten password, so it strips nothing.
 
 ## Forwarded, not X-Forwarded-For
 

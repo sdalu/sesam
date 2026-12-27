@@ -70,9 +70,10 @@ module Sesam
                       refusal: :second_refused)
         end
 
-        # What a reset by invitation does to `user`'s proof of this
-        # kind in `store`, as `settings` say: nothing unless said.
-        def reset(_user, _store, _settings) = nil
+        # What `invite` (an Invite) spent does to its user's proof of
+        # this kind in `store`, as `settings` say for that invitation's
+        # kind (Settings#drops?): nothing unless said.
+        def reset(_invite, _store, _settings) = nil
 
         private
 

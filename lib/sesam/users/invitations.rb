@@ -17,10 +17,14 @@ module Sesam
             # How long an invitation lasts unless told.
             INVITE_FOR = 7 * 86_400
 
+            # An invitation: whose, when, and whether recovery issued
+            # it (a link asked for from the sign-in screen) rather than
+            # an administrator, which a reset reads (Settings).
             Invite = Data.define(:id, :user, :created_at, :expires_at,
-                                 :used_at)
+                                 :used_at, :recovery)
 
-            # A new invitation for `name`, lasting `seconds`; the ones still
+            # A new invitation for `name`, lasting `seconds`, issued by
+            # recovery where said (Invite#recovery); the ones still
             # open withdrawn, so that only the newest link works. The token,
             # shown once: given to the block too, in the transaction, so
             # that what fails there (a mail) leaves nothing issued; nil
@@ -30,17 +34,18 @@ module Sesam
             # Conflict, before the block runs) is met by issuing it
             # again, once; not inside a caller's transaction, which a
             # refused insert may have aborted (PostgreSQL).
-            def invite(name, seconds: INVITE_FOR, now: Time.now, &)
-                token = SecureRandom.urlsafe_base64(32)
+            def invite(name, seconds: INVITE_FOR, recovery: false,
+                       now: Time.now, &)
+                row = issuing(now, seconds, recovery)
                 again = !@store.in_transaction?
                 begin
-                    kept = issue(name, token, now, seconds, &)
+                    kept = issue(name, row, &)
                 rescue Conflict
                     raise unless again
                     again = false
                     retry
                 end
-                token if kept
+                row[:token] if kept
             end
 
             # The open invitation `token` is, or nil: unknown, used and
@@ -55,11 +60,11 @@ module Sesam
             end
 
             # Spends `token`, once: its row deleted, and the block, given
-            # its user, run in the same transaction, so what it sets (a
-            # password) is kept only with the invitation spent, and an
-            # invitation spent only with it. The user, or nil for a token
-            # not open; two accepting at once, one wins: the one that
-            # deletes no row spends nothing.
+            # its user and the Invite, run in the same transaction, so
+            # what it sets (a password) is kept only with the invitation
+            # spent, and an invitation spent only with it. The user, or
+            # nil for a token not open; two accepting at once, one wins:
+            # the one that deletes no row spends nothing.
             def accept_invitation(token, now: Time.now)
                 @store.transaction do
                     invite = invitation(token, now:)
@@ -67,7 +72,7 @@ module Sesam
                     spent = @store.delete(:invites, id: invite.id,
                                                     digest: digest(token))
                     next nil unless spent == 1
-                    yield invite.user if block_given?
+                    yield invite.user, invite if block_given?
                     invite.user
                 end
             end
@@ -81,14 +86,22 @@ module Sesam
 
             private
 
-            # `name`'s invitations withdrawn and the one by `token`
-            # inserted, the block given the token, in one transaction.
-            def issue(name, token, now, seconds)
+            # What #issue is given: a token drawn once, kept through a
+            # retry, and what the invitation is.
+            def issuing(now, seconds, recovery)
+                { token: SecureRandom.urlsafe_base64(32), now:, seconds:,
+                  recovery: }
+            end
+
+            # `name`'s invitations withdrawn and the one `row` says
+            # (#issued) inserted, the block given its token, in one
+            # transaction.
+            def issue(name, row)
                 @store.transaction do
                     name = found!(name)
-                    withdraw(name, now)
-                    @store.insert(:invites, issued(name, token, now, seconds))
-                    yield token if block_given?
+                    withdraw(name, row[:now])
+                    @store.insert(:invites, issued(name, **row))
+                    yield row[:token] if block_given?
                     true
                 end
             end
@@ -100,10 +113,11 @@ module Sesam
 
             def open?(row, now) = row[:expires_at] > Stamp.ms(now)
 
-            # The row of `name`'s invitation by `token`, issued `now`.
-            def issued(name, token, now, seconds)
+            # The row of `name`'s invitation by `token`, issued `now`,
+            # lasting `seconds`, by recovery or not.
+            def issued(name, token:, now:, seconds:, recovery:)
                 { user: name, digest: digest(token), created_at: Stamp.ms(now),
-                  expires_at: Stamp.ms(now + seconds) }
+                  expires_at: Stamp.ms(now + seconds), recovery: }
             end
 
             # `name`'s invitations deleted, the lapsed ones with them; how

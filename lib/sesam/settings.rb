@@ -24,21 +24,26 @@ module Sesam
         DEFAULTS = { lan: [], proxies: [], accept: nil, mount: "",
                      session: nil, passkey: nil, throttle: nil,
                      reserved: [], app: "sesam", reset_passkeys: "keep",
-                     reset_keys: "drop",
+                     reset_keys: "drop", reset_sessions: "end",
                      recovery: false, recovery_for: 3600,
                      fresh_for: 600, proofs: [], totp: nil,
-                     reset_totp: "drop" }.freeze
+                     reset_totp: "drop_unless_recovery" }.freeze
 
-        # What a reset by invitation does to the passkeys a user had and
-        # their other sessions: keep (passkeys kept, sessions ended),
-        # drop (both gone), drop_keep_sessions (the passkeys alone).
-        RESETS = %w[keep drop drop_keep_sessions].freeze
+        # What a spent invitation does to a way in its user had
+        # (reset_passkeys, reset_keys, reset_totp): keep it, drop it,
+        # or drop it for an invitation an administrator issued and keep
+        # it for a recovery link (Invite#recovery).
+        RESETS = %w[keep drop drop_unless_recovery].freeze
+
+        # What a spent invitation does to its user's other sessions
+        # (reset_sessions).
+        SESSION_RESETS = %w[end keep].freeze
 
         # What an application's name may be (#app_of).
         APP = /\A[a-z][a-z0-9-]*\z/i
 
         attr_reader :accept, :mount, :session, :passkey, :throttle,
-                    :reset_passkeys, :recovery,
+                    :reset_passkeys, :reset_sessions, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
                     :proofs, :totp, :reset_totp, :reset_keys, :outbox,
                     :recovery_daily
@@ -93,6 +98,16 @@ module Sesam
         # The env key of `app`'s own requests, for what makes them.
         def self.internal(app) = "#{app}.internal"
 
+        # Whether `invite` (an Invite) spent drops what the reset
+        # setting `key` (RESETS) is about.
+        def drops?(key, invite)
+            case public_send(key)
+            when "drop" then true
+            when "drop_unless_recovery" then !invite.recovery
+            else false
+            end
+        end
+
         private
 
         # Who is where: the LAN, the proxies, the application's name.
@@ -112,14 +127,15 @@ module Sesam
             proofs!(set)
         end
 
-        # A reset's effect on passkeys (RESETS) and on API keys
-        # (reset_keys: drop, keep), and whether a link may be asked for
+        # A reset's effect on passkeys and on API keys (RESETS) and
+        # on sessions (SESSION_RESETS), and whether a link may be asked for
         # from the sign-in screen (recovery, true or false), lasting
         # recovery_for seconds, a whole number: a link lasting no time,
         # or a fraction rounded away, would be no link at all.
         def recovery!(set)
             @reset_passkeys = one_of!(set, :reset_passkeys, RESETS)
-            @reset_keys = one_of!(set, :reset_keys, %w[drop keep])
+            @reset_keys = one_of!(set, :reset_keys, RESETS)
+            @reset_sessions = one_of!(set, :reset_sessions, SESSION_RESETS)
             @recovery = one_of!(set, :recovery, [true, false])
             @recovery_for = set[:recovery_for]
             return if @recovery_for.is_a?(Integer) && @recovery_for.positive?
@@ -129,8 +145,8 @@ module Sesam
         # What may be asked besides the ways in (Proofs, each wanting
         # what it says: Proof#wants), the Passkey and the Totp they and
         # the ways in use, and what a reset by invitation does to a
-        # second factor kept apart from the ways in (a TOTP enrolment):
-        # drop it (a lost phone never locks its user out), or keep it.
+        # second factor kept apart from the ways in (a TOTP enrolment,
+        # RESETS).
         def proofs!(set)
             @proofs = proofs_of(set[:proofs], @session)
             @passkey = passkey_of(set[:passkey], @accept, @proofs, @session)
@@ -138,7 +154,7 @@ module Sesam
             @proofs.each do |proof|
                 said = proof.wants(self) and raise Error, said
             end
-            @reset_totp = one_of!(set, :reset_totp, %w[drop keep])
+            @reset_totp = one_of!(set, :reset_totp, RESETS)
         end
 
         # How recent a proof must be where there is no password to

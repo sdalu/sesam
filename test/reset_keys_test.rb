@@ -4,7 +4,8 @@ require "web_support"
 
 # What a reset by invitation does to the API keys a user had
 # (reset_keys): drop (the default: a key that leaked stops working with
-# the account recovered) or keep. And recovery_for, the seconds a
+# the account recovered), keep, or drop_unless_recovery
+# (test/reset_kinds_test.rb). And recovery_for, the seconds a
 # link lasts: a whole number more than 0.
 class ResetKeysTest < Minitest::Test
     include WebSupport
@@ -27,7 +28,8 @@ class ResetKeysTest < Minitest::Test
         error = assert_raises(Sesam::Settings::Error) do
             settings(reset_keys: "lose")
         end
-        assert_match(/reset_keys: one of drop, keep/, error.message)
+        assert_match(/reset_keys: one of keep, drop, drop_unless_recovery/,
+                     error.message)
     end
 
     # A reset refused (a password too short) leaves the keys.

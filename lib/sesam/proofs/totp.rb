@@ -23,9 +23,11 @@ module Sesam
             end
 
             # The enrolment, kept apart from the ways in, dropped by a
-            # reset where Settings#reset_totp says.
-            def reset(user, store, settings)
-                Totps.new(store).remove(user) if settings.reset_totp == "drop"
+            # reset where Settings#reset_totp says for the invitation's
+            # kind.
+            def reset(invite, store, settings)
+                return unless settings.drops?(:reset_totp, invite)
+                Totps.new(store).remove(invite.user)
             end
         end
     end

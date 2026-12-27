@@ -100,10 +100,11 @@ module Sesam
 
             # Spends the invitation, the block (given the store and
             # its user) in the same transaction, after the passkeys
-            # they had are dropped where reset_passkeys says, their
-            # app where reset_totp does, their API keys where
-            # reset_keys does: their
-            # other sessions end (but drop_keep_sessions), and the
+            # they had are dropped where reset_passkeys says for the
+            # invitation's kind (an administrator's, a recovery link's),
+            # their app where reset_totp does, their API keys where
+            # reset_keys does: their other sessions end where
+            # reset_sessions says, and the
             # application is told, all one Change of `purpose`. The
             # user; a refusal of the block's (a password too short), a
             # 422; a reset the application rolls back (store.rollback!
@@ -128,8 +129,8 @@ module Sesam
                     return nil
                 change(invite.user, purpose) do |store|
                     users = sesam.users_in(store)
-                    users.accept_invitation(token) do |user|
-                        spend(store, users, user) { yield store, user }
+                    users.accept_invitation(token) do |user, spent|
+                        spend(store, users, spent) { yield store, user }
                     end || closed!
                 end
             end
@@ -144,12 +145,14 @@ module Sesam
                   sign_in: sesam.accept.sign_in }
             end
 
-            def spend(store, users, user)
-                Proofs::ALL.each { it.new.reset(user, store, sesam) }
-                store.delete(:user_keys, user:) if sesam.reset_keys == "drop"
+            def spend(store, users, invite)
+                user = invite.user
+                Proofs::ALL.each { it.new.reset(invite, store, sesam) }
+                if sesam.drops?(:reset_keys, invite)
+                    store.delete(:user_keys, user:)
+                end
                 yield
-                return if sesam.reset_passkeys == "drop_keep_sessions"
-                users.end_sessions!(user)
+                users.end_sessions!(user) if sesam.reset_sessions == "end"
             end
 
             def closed!

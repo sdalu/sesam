@@ -110,12 +110,14 @@ module Sesam
                 true
             end
 
-            # An invitation for `name`, kept in a short transaction that
-            # tells it (sesam_recovery_asked); its token.
+            # An invitation for `name`, issued by recovery
+            # (Invite#recovery), kept in a short transaction that tells
+            # it (sesam_recovery_asked); its token.
             def invited(name)
                 sesam.store do |store|
                     seconds = sesam.recovery_for
-                    sesam.users_in(store).invite(name, seconds:) do
+                    users = sesam.users_in(store)
+                    users.invite(name, seconds:, recovery: true) do
                         sesam_recovery_asked(name, store)
                     end
                 end

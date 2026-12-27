@@ -277,6 +277,7 @@ users = Sesam::Users.new(store, reserved: %w[root])
 
 users.add("alice")
 token = users.invite("alice")          # shown once; its digest kept
+users.invitation(token).recovery       # => false: not a recovery link
 users.accept_invitation(token) do |name|  # spent once, the block in it
     users.password!(name, "a long enough password")
 end
@@ -338,7 +339,9 @@ migrated, a user's several rows become the newest open one, else the
 newest, and two users whose names differ by case alone are refused,
 an `Error` naming them, the database left as it was. The moments a
 user's sessions once ended by (`sessions_since`, `given_since`) are
-dropped (migration 10): generations alone end them. A JsonStore's
+dropped (migration 10): generations alone end them. An invitation
+says whether recovery issued it (`recovery`, migration 11), those
+kept before an administrator's. A JsonStore's
 document does the same at its first read. Anything else the application
 knows of a person (names, an
 email address) goes in a
@@ -495,15 +498,23 @@ The order `Access#caller_for` decides in:
 └───────────────┘
 ```
 
-Three settings say what an account's recovery does. `reset_passkeys`:
-what a reset by invitation does to the passkeys a user had, `keep`
-(the default: kept, their other sessions ended), `drop` (both gone:
-a lost device signs in no more), or `drop_keep_sessions` (the
-passkeys alone). `reset_keys`: what it does to their API keys, `drop`
-(the default: a key that leaked works no more) or `keep`. `recovery`:
-whether a link may be asked for from the sign-in screen (`POST
-/session/recover`, false by default), the link lasting `recovery_for`
-seconds (an hour; a whole number more than 0).
+Four settings say what a spent invitation does to the account it
+resets. `reset_passkeys`, `reset_keys` and `reset_totp` each say it
+of one way in the user had: their passkeys, their API keys, their
+authenticator app. Each is one of three. `drop` takes it away
+whoever issued the invitation: a lost device or a leaked key works
+no more, and, where `recovery` is on, the mailbox alone then gets
+back in. `keep` leaves it: a user who lost their phone then needs an
+administrator to remove what it held (`Sesam::Passkeys#clear`,
+`Sesam::Totps#remove`). `drop_unless_recovery` takes it away for an
+invitation an administrator issued, which so handles a lost phone,
+and leaves it for a recovery link, which strips nothing. The
+defaults: `reset_passkeys` `keep`, `reset_keys` `drop`, `reset_totp`
+`drop_unless_recovery`. `reset_sessions`: whether a spent invitation
+ends the user's other sessions, `end` (the default) or `keep`.
+`recovery`: whether a link may be asked for from the sign-in screen
+(`POST /session/recover`, false by default), the link lasting
+`recovery_for` seconds (an hour; a whole number more than 0).
 
 `fresh_for` (ten minutes by default) is how recent a user's own proof
 must be where there is no password to give: setting a first password
@@ -521,14 +532,10 @@ issuer:)`, its secret 32 bytes or more kept as a session's is, and its
 own: the apps' secrets are sealed under it, and rotating a session's
 secret leaves them be); `code`, a code the application sends
 (`sesam_send_code`), asked only where it names it. A proof wants a
-session. `reset_totp`: what
-a spent invitation does to a user's app, `drop` (the default: a lost
-phone never locks its user out) or `keep`. With `drop`, a recovered
-account signs in with its password alone until the user sets up
-their app again (where the app was its only second proof); with
-`keep`, a user who lost their phone, and has no other second proof,
-needs an administrator to remove the app (`Sesam::Totps#remove`) to
-sign in again.
+session. What a spent invitation does to an app is `reset_totp`'s
+(above): an app taken away, a recovered account signs in with its
+password alone until its user sets up their app again, where the app
+was its only second proof.
 
 A sign-in can ask a second proof after the first, where the
 application says (`sesam_second_by`, below): by default, after a
@@ -866,8 +873,8 @@ An invitation's life:
                                ▼
          ┌─────────────────────┴────────────────────┐
          │ their other sessions end, their passkeys │
-         │ and API keys go, as reset_passkeys and   │
-         │ reset_keys say                           │
+         │ app and API keys go, as the reset_*      │
+         │ settings say for the invitation's kind   │
          └─────────────────────┬────────────────────┘
                                │
                                ▼

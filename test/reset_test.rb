@@ -3,10 +3,10 @@
 require "web_support"
 
 # What a reset by invitation does to the passkeys and the sessions a
-# user had (reset_passkeys): keep (the passkeys kept, the other
-# sessions ended), drop (both gone), drop_keep_sessions (the passkeys
-# gone, the sessions kept). The passkey the invitation registers is
-# kept in every case.
+# user had (reset_passkeys, reset_sessions): by default the passkeys
+# kept and the other sessions ended; drop, the passkeys gone too;
+# reset_sessions keep, the sessions kept. The passkey the invitation
+# registers is kept in every case.
 class ResetTest < Minitest::Test
     include WebSupport
 
@@ -26,8 +26,8 @@ class ResetTest < Minitest::Test
         assert_equal [false, []], reset_by_password
     end
 
-    def test_drop_keep_sessions_drops_the_passkeys_alone
-        @given = { reset_passkeys: "drop_keep_sessions" }
+    def test_drop_and_sessions_kept_drops_the_passkeys_alone
+        @given = { reset_passkeys: "drop", reset_sessions: "keep" }
         assert_equal [true, []], reset_by_password
     end
 
