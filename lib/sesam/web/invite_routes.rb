@@ -72,15 +72,15 @@ module Sesam
             # their app where reset_totp does, their API keys where
             # reset_keys does: their other sessions end where
             # reset_sessions says, and the
-            # application is told, all one Change of `purpose`. The
+            # application is told, all one Change of `kind`. The
             # user; a refusal of the block's (a password too short), a
             # 422; a reset the application rolls back (store.rollback!
             # in sesam_changed), a 409, the invitation still open.
             # Their failed sign-ins are forgotten once the spend is
             # kept, not inside it: a transaction rolled back leaves the
             # throttle as it was.
-            def accepted(purpose, &)
-                name = lookup_counted { spent(purpose, &) } || closed!
+            def accepted(kind, &)
+                name = lookup_counted { spent(kind, &) } || closed!
                 limits.tries_forgotten_everywhere!(name)
                 limits.second_forgotten_everywhere!(name)
                 name
@@ -97,11 +97,11 @@ module Sesam
             # records the second proof it took (InviteSecond#held!);
             # its user, nil for none open. One spent meanwhile is
             # closed, the change refused with nothing kept.
-            def spent(purpose)
+            def spent(kind)
                 sesam_request.acting_for!(:invitation)
                 invite = with_users { it.invitation(token) } or
                     return nil
-                change(invite.user, purpose) do |store, change|
+                change(invite.user, kind) do |store, change|
                     second_recorded!(invite, store, change)
                     users = sesam.users_in(store, guarded: true)
                     users.accept_invitation(token) do |user, spent|

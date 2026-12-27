@@ -68,9 +68,9 @@ module Sesam
             def with_users(&) = @request.with_users(&)
 
             # The block, given the store and the Change, as `name`'s
-            # change of `purpose` (Change#commit).
-            def change(name, purpose)
-                change = Change.new(@request, name, purpose)
+            # change of `kind` (Change#commit).
+            def change(name, kind)
+                change = Change.new(@request, name, kind)
                 change.commit { yield it, change }
             end
 

@@ -55,5 +55,5 @@ class WayInProvedTest < Minitest::Test
         signed_in_as_alice
     end
 
-    def told_last = [@seen.last.proofs.map(&:kind), @seen.last.purpose]
+    def told_last = [@seen.last.proofs.map(&:kind), @seen.last.kind]
 end

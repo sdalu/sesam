@@ -58,13 +58,13 @@ module Sesam
             # lapsed, withdrawn or another purpose's. Given a block, the
             # block (given the store and the token) in the spend's
             # transaction: a block raising (a refusal) undoes the spend.
-            # Given `change` (the application's own kind, as
+            # Given `kind` (the application's own, as
             # Change.applications! takes it), both run as a Change of it
             # for the token's user (#changed_spent).
-            def token_spent!(purpose, token, change: nil, &)
-                kind = Change.applications!(change, by: "sesam_spend!")
+            def token_spent!(purpose, token, kind: nil, &)
+                marked = Change.applications!(kind, by: "sesam_spend!")
                 found = part(InviteRoutes).lookup_counted do
-                    if kind then changed_spent(own(purpose), token, kind, &)
+                    if marked then changed_spent(own(purpose), token, marked, &)
                     else spent(own(purpose), token, &)
                     end
                 end

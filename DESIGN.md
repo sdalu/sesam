@@ -444,11 +444,11 @@ of its owner: a user removed takes their keys with them.
 The proof confirming it is checked and spent in that transaction
 too, so a proof is spent only with the change it confirmed;
 `sesam_confirm!`'s block puts the application's own change there,
-given a purpose of its own told and withdrawing as sesam's are, and
-`sesam_spend!` given `change:` does the same for the token's user, so
+given a kind of its own told and withdrawing as sesam's are, and
+`sesam_spend!` given `kind:` does the same for the token's user, so
 that a change a mailed link completes is audited, closes the links
 mailed before and is told after its commit, like one confirmed by a
-password. One of sesam's purposes is refused either (ArgumentError):
+password. One of sesam's kinds is refused either (ArgumentError):
 a hook told
 `:password_set` acts on a password changed, never on a change sesam
 did not make.
@@ -758,7 +758,7 @@ from that address too, as a sign-in by it does.
 By default a confirmation asks a user who has a password for it, or
 a passkey of theirs, not their app's code; the app confirms a user
 with no password. Removing the app is the exception
-(`sesam_confirm_by` is told the change's purpose): it asks the app's
+(`sesam_confirm_by` is told the change's kind): it asks the app's
 own code, since the password is the first proof, and whoever guessed
 it must not take off the second one it guards; a lost device is an
 administrator's invitation. And no way in is changed by a key, the

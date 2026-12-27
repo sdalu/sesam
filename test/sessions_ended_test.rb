@@ -77,10 +77,10 @@ class SessionsEndedTest < Minitest::Test
                      "the notice told other than once, after the change"
     end
 
-    def test_the_confirmation_is_asked_for_its_purpose
+    def test_the_confirmation_is_asked_for_its_kind
         told = []
-        app.define_method(:sesam_confirm_by) do |_name, usable, purpose|
-            told << purpose
+        app.define_method(:sesam_confirm_by) do |_name, usable, kind|
+            told << kind
             usable
         end
         call(:delete, "/sessions", CURRENT)

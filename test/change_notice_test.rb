@@ -2,10 +2,10 @@
 
 require "web_support"
 
-# A Change delivers its own notice: sesam_notify is told its purpose
+# A Change delivers its own notice: sesam_notify is told its kind
 # once the change is kept, by the Change and not by each route.
 # sesam_changed is handed the Change itself
-# (name, purpose, proofs, how, client), what an audit row records.
+# (name, kind, proofs, how, client), what an audit row records.
 class ChangeNoticeTest < Minitest::Test
     include WebSupport
 
@@ -23,7 +23,7 @@ class ChangeNoticeTest < Minitest::Test
         assert_equal 200, change_password
         change = @seen.last
         assert_equal ["alice", :password_set, "password"],
-                     [change.name, change.purpose, change.how],
+                     [change.name, change.kind, change.how],
                      "sesam_changed not handed the change"
         assert_equal ["password"], change.proofs.map(&:kind)
         assert_equal "alice", change.client.name

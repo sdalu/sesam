@@ -4,10 +4,10 @@ require "web_support"
 
 # What a notice carries besides its name and kind: the data the change
 # told (sesam_tell, inside sesam_confirm!'s block or sesam_spend!'s
-# given change:), as the change left it, handed to sesam_notify after
+# given kind:), as the change left it, handed to sesam_notify after
 # the commit as keywords. Several calls merge, a later key winning;
 # Symbol keys and plain values only, kept as a frozen copy; outside a
-# change with a purpose it raises. sesam's own kinds tell none, so a
+# change with a kind it raises. sesam's own kinds tell none, so a
 # hook taking two parameters keeps working for them.
 class NoticeDataTest < Minitest::Test
     include WebSupport
@@ -26,7 +26,7 @@ class NoticeDataTest < Minitest::Test
             telling_route(built)
             object_route(built)
             string_key_route(built)
-            purposeless_route(built)
+            kindless_route(built)
         end
     end
 
@@ -68,14 +68,14 @@ class NoticeDataTest < Minitest::Test
                      "the error does not say where it may be called")
     end
 
-    # A change with no purpose tells no notice: there is nothing to
+    # A change with no kind tells no notice: there is nothing to
     # carry what its block would tell.
-    def test_telling_in_a_change_without_a_purpose_raises
+    def test_telling_in_a_change_without_a_kind_raises
         error = assert_raises(Sesam::Error) do
             call(:post, "/own/tell-none", { current: PASSWORD })
         end
-        assert_match(/purpose:/, error.message,
-                     "the error does not say a purpose is needed")
+        assert_match(/kind:/, error.message,
+                     "the error does not say a kind is needed")
     end
 
     # A sesam kind's notice, handed to a hook taking two parameters
@@ -94,12 +94,12 @@ class NoticeDataTest < Minitest::Test
 
     private
 
-    # POST /own/tell: a change of the application's own purpose
+    # POST /own/tell: a change of the application's own kind
     # (:noted) whose block tells data twice, the later call winning.
     def telling_route(built)
         built.post("/own/tell") do
             body = sesam_body
-            sesam_confirm!(body.slice("current"), purpose: :noted) do
+            sesam_confirm!(body.slice("current"), kind: :noted) do
                 said = +"later"
                 sesam_tell(said: body["said"], count: 1)
                 sesam_tell(said:, count: 2, none: nil)
@@ -112,7 +112,7 @@ class NoticeDataTest < Minitest::Test
     # POST /own/tell-object: a change whose block tells an Object.
     def object_route(built)
         built.post("/own/tell-object") do
-            sesam_confirm!(sesam_body, purpose: :noted) do
+            sesam_confirm!(sesam_body, kind: :noted) do
                 sesam_tell(plain: Object.new)
             end
         end
@@ -121,14 +121,14 @@ class NoticeDataTest < Minitest::Test
     # POST /own/tell-string-key: a change whose block tells a String key.
     def string_key_route(built)
         built.post("/own/tell-string-key") do
-            sesam_confirm!(sesam_body, purpose: :noted) do
+            sesam_confirm!(sesam_body, kind: :noted) do
                 sesam_tell(**{ "said" => "keyed" })
             end
         end
     end
 
-    # POST /own/tell-none: a change with no purpose whose block tells.
-    def purposeless_route(built)
+    # POST /own/tell-none: a change with no kind whose block tells.
+    def kindless_route(built)
         built.post("/own/tell-none") do
             sesam_confirm!(sesam_body) { sesam_tell(said: "nowhere") }
         end

@@ -38,14 +38,13 @@ module Sesam
 
             # `data` told to the Change whose block runs (Change#tell),
             # for the notice told once it is kept; Sesam::Error outside
-            # such a block, or in that of a change with no purpose,
+            # such a block, or in that of a change of no kind,
             # which tells no notice to carry it.
             def tell(**data)
-                return @changing.tell(**data) if @changing&.purpose
+                return @changing.tell(**data) if @changing&.kind
                 raise Sesam::Error, "sesam: sesam_tell is called in the " \
-                                    "block of sesam_confirm! given " \
-                                    "purpose: or of sesam_spend! given " \
-                                    "change:"
+                                    "block of sesam_confirm! or of " \
+                                    "sesam_spend! given kind:"
             end
 
             # Users, given to the block, in the request's store.

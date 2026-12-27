@@ -32,7 +32,7 @@ module Sesam
             # An app's removal asks the app alone: the password must not
             # take off the second proof (a lost device is an
             # administrator's invitation).
-            def confirms_alone?(purpose) = purpose == :totp_removed
+            def confirms_alone?(kind) = kind == :totp_removed
 
             def holds?(user, body, role, context)
                 proved if prover_in(context).holds?(user, body[field(role)])

@@ -39,16 +39,16 @@ module Sesam
             # else), else 403
             # confirmation_required, saying by what, uncounted. The LAN
             # and a marked session are refused (Request#user!), as is a
-            # caller nothing can confirm (proof_required). `purpose` is
+            # caller nothing can confirm (proof_required). `kind` is
             # what sesam_confirm_by is told: the change's, the
             # application's own as sesam_confirm! is given it; with a `by`
             # that is not false or nil too, ArgumentError, as nothing
             # would be told it.
-            def caller!(given, by:, within:, purpose: nil)
+            def caller!(given, by:, within:, kind: nil)
                 body!(given)
-                untold!(by, purpose)
+                untold!(by, kind)
                 name = sesam_request.user!
-                held = checking(name, given, by, purpose, within)
+                held = checking(name, given, by, kind, within)
                 @confirmed = spent_checked!(name, held)
                 name
             ensure
@@ -69,16 +69,16 @@ module Sesam
 
             # The caller's name, confirmed as #caller! does, by a session
             # of their own (Request#session_user!): for a way in about to
-            # change, which a key changes none of, `purpose` saying which
+            # change, which a key changes none of, `kind` saying which
             # (:passkey_added, :totp_added) to sesam_confirm_by.
-            def way_in_caller!(given, purpose)
+            def way_in_caller!(given, kind)
                 sesam_request.session_user!
-                caller!(given, by: nil, within: sesam.fresh_for, purpose:)
+                caller!(given, by: nil, within: sesam.fresh_for, kind:)
             end
 
             # The block's value, the caller confirmed as #caller! does and
             # the block given their name and the store, both in one
-            # Change of `purpose` (Change#commit): the confirmation's
+            # Change of `kind` (Change#commit): the confirmation's
             # spends are kept only with the change, and a change refused
             # keeps nothing of either, but what a refused proof spends
             # alone (Proof#refused: a passkey's ceremony). `prepare`,
@@ -88,11 +88,11 @@ module Sesam
             # transaction, so a wrong proof or a caller refused costs
             # none of it and no write lock waits it out; its value is
             # the block's third argument.
-            def changed!(given, purpose = nil, by: nil,
+            def changed!(given, kind = nil, by: nil,
                          within: sesam.fresh_for, prepare: nil)
                 body!(given)
-                change = Change.new(sesam_request, sesam_request.user!, purpose)
-                held = checking(change.name, given, by, change.purpose, within)
+                change = Change.new(sesam_request, sesam_request.user!, kind)
+                held = checking(change.name, given, by, change.kind, within)
                 prepared = prepare&.call
                 change.commit do |store|
                     change.proved(spent_held!(change.name, held, store))
@@ -107,14 +107,14 @@ module Sesam
             # lock is taken once): the kinds any one of which does, in
             # order, among what they can give (#confirm_usable), as `by`
             # says or the application (sesam_confirm_by, told the change's
-            # `purpose`, a Change's: the application's own as
+            # `kind`, a Change's: the application's own as
             # sesam_confirm! is given it, nil for none); []
             # where nothing can (the LAN, a marked session, a key with
             # nothing beside it).
-            def confirmation(store, by = nil, purpose = nil)
+            def confirmation(store, by = nil, kind = nil)
                 usable = confirm_usable(store)
                 asked = by || sesam_confirm_by(sesam_request.who, usable,
-                                               purpose)
+                                               kind)
                 Array(asked).map(&:to_s) & usable
             end
 
@@ -143,7 +143,7 @@ module Sesam
             # What `name` gives to be confirmed (#sesam_confirm!),
             # checked before any transaction (Proof#checked: writing
             # nothing for a costly one), among what the caller can give
-            # as `by` and `purpose` say (#confirmation): what
+            # as `by` and `kind` say (#confirmation): what
             # #spent_held! spends. With no password to give, a fresh
             # proof instead: a password set gives the session again,
             # newly stamped, and a stale one held by someone else must
@@ -151,14 +151,14 @@ module Sesam
             # no guess: it is not counted, so a page that forgot it
             # spends no try. Any one of the kinds confirms; a fresh
             # sign-in, within `within` seconds (Proof::Proved, as it is).
-            def checking(name, given, by, purpose, within)
-                kinds = store { confirmation(it, by, purpose) }
-                sesam_request.refuse(403, :proof_required) if kinds.empty?
-                proofs = kinds.map { Proofs[it] }
+            def checking(name, given, by, kind, within)
+                asked = store { confirmation(it, by, kind) }
+                sesam_request.refuse(403, :proof_required) if asked.empty?
+                proofs = asked.map { Proofs[it] }
                 held = held_of(name, proofs, given, within) and
                     return held
                 sesam_request.refuse(403, :confirmation_required,
-                                     sole_field(proofs), by: kinds.join(" "))
+                                     sole_field(proofs), by: asked.join(" "))
             end
 
             private
@@ -194,12 +194,12 @@ module Sesam
                                  "a Hash, not #{given.class}"
             end
 
-            # A purpose given with `by` and no block (no change) reaches
+            # A kind given with `by` and no block (no change) reaches
             # nothing: sesam_confirm_by, the one it would be told, is not
             # asked where `by` holds anything (#confirmation's test).
-            def untold!(by, purpose)
-                return if !by || purpose.nil?
-                raise ArgumentError, "sesam_confirm!: purpose: with by: " \
+            def untold!(by, kind)
+                return if !by || kind.nil?
+                raise ArgumentError, "sesam_confirm!: kind: with by: " \
                                      "and no block is told to nobody"
             end
 

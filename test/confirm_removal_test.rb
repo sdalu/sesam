@@ -3,9 +3,9 @@
 require "web_support"
 
 # An application's own change confirmed by sesam_confirm! with a
-# `purpose` may remove its user (Users#remove), which takes their
+# `kind` may remove its user (Users#remove), which takes their
 # invitations with them: it is answered as a change that keeps the user
-# is, never as a failure, and the purpose is told once it is kept, the
+# is, never as a failure, and the kind is told once it is kept, the
 # user's name being all the notice carries.
 class ConfirmRemovalTest < Minitest::Test
     include WebSupport
@@ -16,7 +16,7 @@ class ConfirmRemovalTest < Minitest::Test
         users.invite("alice", recovery: true)
     end
 
-    def test_a_change_with_a_purpose_may_remove_its_user
+    def test_a_change_with_a_kind_may_remove_its_user
         assert_equal 200, removed, "a change removing its user not answered"
         refute users.exists?("alice"), "the user removed is still there"
     end
@@ -31,7 +31,7 @@ class ConfirmRemovalTest < Minitest::Test
         @app ||= super.tap do |built|
             built.delete("/own/account") do
                 sesam_confirm!(sesam_body,
-                               purpose: :account_removed) do |user, store|
+                               kind: :account_removed) do |user, store|
                     settings.sesam.users_in(store).remove(user)
                 end
                 sesam_answer({})

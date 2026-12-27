@@ -86,13 +86,13 @@ module Sesam
             # The caller's name, confirmed for a sensitive change, as
             # Confirm#caller! rules; given a block, the change it makes
             # (given the name and the store) in the confirmation's
-            # transaction (Confirm#changed!), a Change of `purpose`, the
+            # transaction (Confirm#changed!), a Change of `kind`, the
             # application's own, as Change.applications! marks it.
             def confirm!(given, by: nil, within: settings.fresh_for,
-                         purpose: nil)
-                own = Change.applications!(purpose)
+                         kind: nil)
+                own = Change.applications!(kind)
                 confirm = part(Confirm)
-                return confirm.caller!(given, by:, within:, purpose:) unless
+                return confirm.caller!(given, by:, within:, kind:) unless
                     block_given?
                 name = nil
                 confirm.changed!(given, own, by:, within:) do |user, store|
@@ -110,8 +110,8 @@ module Sesam
                 part(LinkRoutes).token_issued(purpose, name, data:, seconds:)
             end
 
-            def spend!(purpose, token, change: nil, &)
-                part(LinkRoutes).token_spent!(purpose, token, change:, &)
+            def spend!(purpose, token, kind: nil, &)
+                part(LinkRoutes).token_spent!(purpose, token, kind:, &)
             end
 
             # `name` told `kind` (sesam_notify) by the outbox's workers

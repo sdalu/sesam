@@ -43,7 +43,7 @@ class EmailChangeApp < Sinatra::Base
         sesam_refuse(429, :too_many_tries, seconds: waited) if waited
         revision = SecureRandom.hex(8) # the newest asked wins
         name = sesam_confirm!(body, # sesam_confirm_by's
-                              purpose: :email_asked) do |user, store|
+                              kind: :email_asked) do |user, store|
             store.db[:emails].where(user:) # the application's table
                  .update(pending: revision, pending_address: address)
         end
@@ -55,7 +55,7 @@ class EmailChangeApp < Sinatra::Base
     post("/email/confirm") do
         address = nil
         sesam_spend!("email", sesam_body["token"],
-                     change: :email_changed) do |store, token|
+                     kind: :email_changed) do |store, token|
             row = store.db[:emails].where(user: token.user)
             old = row.get(:address) # the address replaced
             set = row.where(pending: token.data) # still the newest

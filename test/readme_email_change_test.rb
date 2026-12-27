@@ -80,15 +80,15 @@ class ReadmeEmailChangeTest < Minitest::Test
         assert_equal OLD, address, "an older link set the address"
     end
 
-    # The ask's purpose is told where the application defines
+    # The ask's kind is told where the application defines
     # sesam_notify, as this one does (TestApp.hooks).
     def test_the_ask_is_told
         ask(NEW)
         assert_includes @told, [:notify, "alice", :email_asked],
-                        "the ask's purpose not told"
+                        "the ask's kind not told"
     end
 
-    # The ask's purpose withdraws the links open then, asked once alice
+    # The ask's kind withdraws the links open then, asked once alice
     # is signed in (WebSupport#signed_in_as_alice sets her password by
     # Users#password!, which withdraws them too) and looked at before
     # the link mailed is spent (so does the spend).

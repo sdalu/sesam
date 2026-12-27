@@ -59,8 +59,8 @@ module Sesam
     # `sesam_changed(change, store)` (in the transaction where a user
     # changed their way in, handed the Web::Change), `sesam_notify(name,
     # kind, **data)` (after it, or after a one-shot link spent: one of
-    # Web::Change::KINDS; the application's own purpose given to
-    # sesam_confirm!'s block or sesam_spend!'s change:, with what it
+    # Web::Change::KINDS; the application's own kind given to
+    # sesam_confirm!'s block or sesam_spend!'s kind:, with what it
     # told by sesam_tell) and
     # `sesam_profile(name)` (a Hash merged into what GET /session and
     # an invitation's check answer). A method the

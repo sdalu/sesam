@@ -45,9 +45,9 @@ class ChangeTest < Minitest::Test
         assert_equal "alice", change_of("ALICE").name
     end
 
-    # A purpose sesam's routes give is one of KINDS, so that one missing
+    # A kind sesam's routes give is one of KINDS, so that one missing
     # from it fails at once rather than passing as the application's.
-    def test_an_unlisted_purpose_not_the_application_s_is_refused
+    def test_an_unlisted_kind_not_the_application_s_is_refused
         refused = assert_raises(ArgumentError) do
             change_of("alice", :email_asked)
         end
@@ -66,14 +66,14 @@ class ChangeTest < Minitest::Test
                      "refused for another reason")
     end
 
-    def test_a_purpose_of_sesam_s_or_none_is_taken
-        assert_equal :password_set, change_of("alice", :password_set).purpose
-        assert_nil change_of("alice").purpose
+    def test_a_kind_of_sesam_s_or_none_is_taken
+        assert_equal :password_set, change_of("alice", :password_set).kind
+        assert_nil change_of("alice").kind
     end
 
-    def test_the_application_s_own_purpose_is_taken_where_marked
+    def test_the_application_s_own_kind_is_taken_where_marked
         own = Sesam::Web::Change.applications!(:email_asked)
-        assert_equal :email_asked, change_of("alice", own).purpose
+        assert_equal :email_asked, change_of("alice", own).kind
     end
 
     # A kind of sesam's marked as the application's (by a caller of
@@ -81,7 +81,7 @@ class ChangeTest < Minitest::Test
     def test_a_kind_of_sesam_s_marked_as_the_application_s_is_refused
         own = Sesam::Web::Change.const_get(:Own).new(:password_set)
         refused = assert_raises(ArgumentError) do
-            Sesam::Web::Change.purposed!(own)
+            Sesam::Web::Change.kind!(own)
         end
         assert_match(/sesam's own/, refused.message,
                      "refused for another reason")
@@ -119,9 +119,9 @@ class ChangeTest < Minitest::Test
                      "a change read before another kept is not a conflict"
     end
 
-    def change_of(name, purpose = nil)
+    def change_of(name, kind = nil)
         request = Sesam::Web::Request.new(Bare.new(settings))
-        Sesam::Web::Change.new(request, name, purpose)
+        Sesam::Web::Change.new(request, name, kind)
     end
 
     # POST /confirm/change: the caller confirmed, the block told.

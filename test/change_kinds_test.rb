@@ -4,7 +4,7 @@ require "test_helper"
 require "sesam/web"
 
 # Change::KINDS is the one list of the kinds sesam itself tells
-# sesam_notify, which an application's purpose may not take
+# sesam_notify, which an application's kind may not take
 # (Change.applications!). Its routes name a kind as a Symbol of a
 # word and what was done (`:passkey_added`, `:link_spent`): every such
 # Symbol in the web layer is in the list, and every one of the list is
@@ -29,7 +29,7 @@ class ChangeKindsTest < Minitest::Test
         assert_empty kinds - named, "a kind in KINDS no route names"
     end
 
-    # README's list of sesam's own kinds, which an application's purpose
+    # README's list of sesam's own kinds, which an application's kind
     # may not take, is the list itself.
     def test_the_readme_lists_the_kinds
         assert_equal kinds, readme_listed, "README's list is not KINDS"

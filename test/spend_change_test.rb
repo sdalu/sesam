@@ -2,8 +2,8 @@
 
 require "web_support"
 
-# sesam_spend! given `change:` (a Symbol, the application's own, as
-# sesam_confirm!'s purpose is): the spend and its block run as a
+# sesam_spend! given `kind:` (a Symbol, the application's own, as
+# sesam_confirm!'s kind is): the spend and its block run as a
 # Change of that kind for the token's user, so that sesam_changed sees
 # it, the user's recovery links are withdrawn with it, and
 # sesam_notify is told once it is kept. A block refusing keeps none of
@@ -66,7 +66,7 @@ class SpendChangeTest < Minitest::Test
     end
 
     # The token's user removed after the token is read to name them and
-    # before the spend: the token is closed, as it is without change:.
+    # before the spend: the token is closed, as it is without kind:.
     def test_a_user_removed_before_the_spend_closes_the_token
         token = email_token("fresh")
         ReadThen.once = -> { users.remove("bruno") }
@@ -87,7 +87,7 @@ class SpendChangeTest < Minitest::Test
     # sesam_changed writing down whom and what it was handed.
     def telling(built, told)
         built.define_method(:sesam_changed) do |change, _|
-            told << [:changed, change.name, change.purpose]
+            told << [:changed, change.name, change.kind]
         end
     end
 
@@ -97,7 +97,7 @@ class SpendChangeTest < Minitest::Test
         built.post("/email/change") do
             kind = sesam_body["kind"]&.to_sym
             found = sesam_spend!("email", sesam_body["token"],
-                                 change: kind) do |_, at|
+                                 kind:) do |_, at|
                 sesam_refuse(409, :change_conflict) if at.data == "stale"
             end
             sesam_answer({ email: found.data })

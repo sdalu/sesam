@@ -4,12 +4,11 @@ module Sesam
     module Web
         # A change of a user's way in or of their sessions (all ended),
         # or of what the application guards by sesam_confirm!'s block
-        # or sesam_spend!'s change:, as sesam_changed is handed it: the
-        # user's name as kept (`name`: Users#named, never a body's
-        # spelling), what the change is (`purpose`: the kind
-        # sesam_notify is told; the application's own as
-        # sesam_confirm! or sesam_spend!'s change: is given it, nil
-        # where it gives none), the
+        # or sesam_spend!'s, given kind:, as sesam_changed is handed it:
+        # the user's name as kept (`name`: Users#named, never a body's
+        # spelling), what the change is (`kind`: the kind sesam_notify
+        # is told; the application's own as sesam_confirm! or
+        # sesam_spend! is given it, nil where it gives none), the
         # proofs that confirmed it (Proof::Proved, as Confirm checks
         # them), the caller (`client`, nil on a route open to all) and
         # the user's generations (`gens`): the caller's, as their
@@ -19,7 +18,7 @@ module Sesam
         # #commit is one transaction: the guard first, renewing the
         # user's ways generation where it is still the one read, then
         # the block (the proofs' spends and the change itself), then
-        # sesam_changed; the notice of its purpose (sesam_notify) is
+        # sesam_changed; the notice of its kind (sesam_notify) is
         # delivered once it is kept. The guard's write takes the user's
         # row on every store, so two changes of one user run in turn, and
         # the second, its generation gone, is refused rather than kept
@@ -42,54 +41,54 @@ module Sesam
             PLAIN = [String, Integer, Symbol, NilClass, TrueClass,
                      FalseClass].freeze
 
-            # An application's own purpose, as .applications! marks it
-            # for a Change to take: Change's alone, so that nothing else
-            # marks a purpose.
-            Own = Data.define(:purpose)
+            # An application's own kind, as .applications! marks it for
+            # a Change to take: Change's alone, so that nothing else
+            # marks a kind.
+            Own = Data.define(:kind)
             private_constant :Own
 
-            # `purpose` as an application's own change may carry it
-            # (sesam_confirm!, sesam_spend!'s change:), marked so (Own),
+            # `kind` as an application's own change may carry it
+            # (sesam_confirm!'s and sesam_spend!'s kind:), marked so (Own),
             # nil for none: nil, or a Symbol that is none of sesam's
             # (KINDS), so that its change never passes as one of
             # sesam's to sesam_confirm_by, sesam_changed or
             # sesam_notify; ArgumentError else, said as `by` (the
             # helper given it) takes it.
-            def self.applications!(purpose, by: "sesam_confirm!")
-                said = case purpose
+            def self.applications!(kind, by: "sesam_confirm!")
+                said = case kind
                        when *KINDS then "is sesam's own"
                        when nil then return
-                       when Symbol then return Own.new(purpose)
+                       when Symbol then return Own.new(kind)
                        else "is not a Symbol"
                        end
                 raise ArgumentError,
-                      "#{by}: purpose #{purpose.inspect} #{said}"
+                      "#{by}: kind #{kind.inspect} #{said}"
             end
 
-            # The Symbol a change carries for `purpose`: the
+            # The Symbol a change carries for `kind`: the
             # application's own where marked (Own) and still none of
             # KINDS (.applications!), so that no caller makes a kind of
             # sesam's pass as an application's; else nil or one of
             # KINDS, so that a route of sesam's naming a kind the list
             # lacks fails at once rather than passing as an
             # application's; ArgumentError else.
-            def self.purposed!(purpose)
-                if purpose.is_a?(Own)
-                    return applications!(purpose.purpose, by: "Change").purpose
+            def self.kind!(kind)
+                if kind.is_a?(Own)
+                    return applications!(kind.kind, by: "Change").kind
                 end
-                return purpose if purpose.nil? || KINDS.include?(purpose)
+                return kind if kind.nil? || KINDS.include?(kind)
                 raise ArgumentError,
-                      "Change: purpose #{purpose.inspect} is no kind of " \
+                      "Change: kind #{kind.inspect} is no kind of " \
                       "sesam's (KINDS)"
             end
 
-            attr_reader :name, :purpose, :proofs, :client
+            attr_reader :name, :kind, :proofs, :client
 
-            # `purpose` one of KINDS, nil, or the application's marked
-            # (.purposed!).
-            def initialize(request, name, purpose = nil)
+            # `kind` one of KINDS, nil, or the application's marked
+            # (.kind!).
+            def initialize(request, name, kind = nil)
                 @request = request
-                @purpose = Change.purposed!(purpose)
+                @kind = Change.kind!(kind)
                 @client = request.caller
                 @proofs = []
                 @name, @gens = own(name) || read(request, name)
@@ -158,17 +157,17 @@ module Sesam
                 end
             end
 
-            # A change with a purpose (sesam's, or the application's
-            # given to sesam_confirm! or sesam_spend!'s change:)
+            # A change of a kind (sesam's, or the application's given
+            # to sesam_confirm! or sesam_spend!)
             # withdraws the user's recovery links with it (#withdraw).
             # Its notice is queued for the commit (Request#notice!), in
             # the store held: a store that is a lock is taken once.
             def run(store)
                 guard!(store)
                 result = @request.holding(self, @name, @gens) { yield store }
-                withdraw(store) if @purpose
+                withdraw(store) if @kind
                 @request.hook(:sesam_changed, self, store)
-                notice(store) if @purpose
+                notice(store) if @kind
                 result
             end
 
@@ -186,14 +185,14 @@ module Sesam
                 users.recovery_withdrawn!(@name) if users.exists?(@name)
             end
 
-            # The notice of the change's purpose, delivered once `store`
+            # The notice of the change's kind, delivered once `store`
             # keeps it, the user's name and what the block told (#tell)
             # all it carries: one the block removed is told too, the
-            # change being kept and its purpose the application's word.
+            # change being kept and its kind the application's word.
             def notice(store)
                 data = told
                 store.after_commit do
-                    @request.notice!(@name, @purpose, **data)
+                    @request.notice!(@name, @kind, **data)
                 end
             end
 

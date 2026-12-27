@@ -78,15 +78,15 @@ module Sesam
             # A user's way in changed, in `store`'s transaction: a password
             # set, a passkey registered or removed, an invitation spent,
             # every session ended (DELETE /sessions);
-            # handed the Change (its name, purpose, proofs, how, client),
+            # handed the Change (its name, kind, proofs, how, client),
             # what an audit row records.
             def sesam_changed(_change, _store) = nil
 
             # After it, or after a one-shot link spent: the kind, one of
-            # sesam's (Change::KINDS); or the application's own purpose,
-            # as sesam_confirm!'s block or sesam_spend!'s change: is
-            # given it, with what its block told (sesam_tell) as
-            # keywords; sesam's own kinds tell none.
+            # sesam's (Change::KINDS); or the application's own, as
+            # sesam_confirm!'s block or sesam_spend!'s kind: is given it,
+            # with what its block told (sesam_tell) as keywords; sesam's
+            # own kinds tell none.
             def sesam_notify(_name, _kind, **) = nil
 
             # What a sign-in of `name` by `first` (password, passkey)
@@ -103,11 +103,11 @@ module Sesam
 
             # What confirms a change of `name`'s (sesam_confirm! not
             # told), among `usable` (what they can give, "fresh" a recent
-            # sign-in of their own): any one of those returned. `purpose`
-            # is the change's: one of the routes' kinds (Change::KINDS but
+            # sign-in of their own): any one of those returned. `kind` is
+            # the change's: one of the routes' kinds (Change::KINDS but
             # :link_spent, which no confirmation asks), the application's
             # own as sesam_confirm! is given it, nil for none. By
-            # default, a change a kind alone confirms
+            # default, a change a proof alone confirms
             # (Proof#confirms_alone?: an app's removal, a lost device
             # being an administrator's invitation) asks it alone
             # where it can be given: the password, which a guesser may
@@ -117,9 +117,9 @@ module Sesam
             # fresh sign-in), but an app where their password can be
             # asked instead (Proof#behind_way_in?); a fresh sign-in only
             # where nothing else remains.
-            def sesam_confirm_by(_name, usable, purpose)
+            def sesam_confirm_by(_name, usable, kind)
                 proofs = usable.map { Proofs[it] }
-                own = proofs.find { it.confirms_alone?(purpose) }
+                own = proofs.find { it.confirms_alone?(kind) }
                 return [own.kind] if own
                 asked = proofs.select { it.default?(:confirm) }
                 proved = asked.select { it.field(:confirm) }

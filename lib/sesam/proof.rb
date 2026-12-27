@@ -85,10 +85,10 @@ module Sesam
         # it gives way to a way in that can be asked instead (#way_in?).
         def behind_way_in? = false
 
-        # Whether a change of `purpose` (one taking it off) is confirmed
+        # Whether a change of `kind` (one taking it off) is confirmed
         # by default by it alone where it can be given
         # (Hooks#sesam_confirm_by).
-        def confirms_alone?(_purpose) = false
+        def confirms_alone?(_kind) = false
 
         # The proof `body` gives of `user` in `role` (Proved), checked
         # through `context` (the web's side of it: Web::ProofContext,

@@ -3,15 +3,15 @@
 require "web_support"
 
 # An application's own change confirmed by sesam_confirm! with a
-# `purpose` runs as sesam's own changes do: sesam_confirm_by is told the
-# purpose, and in the block form sesam_changed sees it, the user's
+# `kind` runs as sesam's own changes do: sesam_confirm_by is told the
+# kind, and in the block form sesam_changed sees it, the user's
 # recovery links are withdrawn with the change, and sesam_notify is told
 # it once the change is kept; a proof refused or a change rolled back
 # tells and withdraws nothing. Without one, the application's change is
-# told nothing and withdraws nothing. A purpose of sesam's own is refused
+# told nothing and withdraws nothing. A kind of sesam's own is refused
 # to the application (ArgumentError): its change never passes as one of
 # sesam's.
-class ConfirmPurposeTest < Minitest::Test
+class ConfirmKindTest < Minitest::Test
     include WebSupport
 
     def setup
@@ -20,25 +20,25 @@ class ConfirmPurposeTest < Minitest::Test
         @link = users.invite("alice", recovery: true)
     end
 
-    def test_confirm_by_is_told_the_purpose
+    def test_confirm_by_is_told_the_kind
         assert_equal 200, confirmed(:email_changed)
         assert_includes @told, %i[confirm_by email_changed],
-                        "sesam_confirm_by not told the purpose"
+                        "sesam_confirm_by not told the kind"
     end
 
-    def test_the_change_s_purpose_is_handed_to_sesam_changed
+    def test_the_change_s_kind_is_handed_to_sesam_changed
         assert_equal 200, changed(:email_changed)
-        assert_includes @told, %i[purpose email_changed],
-                        "sesam_changed does not see the purpose"
+        assert_includes @told, %i[kind email_changed],
+                        "sesam_changed does not see the kind"
     end
 
-    def test_a_change_with_a_purpose_is_told_once
+    def test_a_change_with_a_kind_is_told_once
         assert_equal 200, changed(:email_changed)
         assert_equal 1, notices(:email_changed).size,
-                     "the purpose told other than once"
+                     "the kind told other than once"
     end
 
-    def test_a_change_with_a_purpose_withdraws_the_recovery_links
+    def test_a_change_with_a_kind_withdraws_the_recovery_links
         assert_equal 200, changed(:email_changed)
         assert_nil users.invitation(@link), "the recovery link still opens"
     end
@@ -55,31 +55,31 @@ class ConfirmPurposeTest < Minitest::Test
         refute_nil users.invitation(@link), "a rolled back change withdrew it"
     end
 
-    def test_without_a_purpose_nothing_is_told_or_withdrawn
+    def test_without_a_kind_nothing_is_told_or_withdrawn
         assert_equal 200, changed(nil)
         assert_includes @told, [:confirm_by, nil]
-        assert_includes @told, [:purpose, nil]
+        assert_includes @told, [:kind, nil]
         refute(@told.any? { it.first == :notify }, "a change was told")
         refute_nil users.invitation(@link), "the recovery link withdrawn"
     end
 
     # No block, no change: sesam_confirm_by alone is told.
-    def test_a_confirmation_with_a_purpose_tells_no_notice
+    def test_a_confirmation_with_a_kind_tells_no_notice
         assert_equal 200, confirmed(:email_changed)
         assert_empty notices(:email_changed), "a confirmation was told"
         refute_nil users.invitation(@link), "a confirmation withdrew it"
     end
 
-    def test_a_purpose_of_sesam_s_is_refused
+    def test_a_kind_of_sesam_s_is_refused
         %i[password_set passkey_added passkey_removed totp_added
            totp_removed sessions_ended link_spent].each do |own|
             assert_refused(/sesam's own/) { changed(own) }
             assert_refused(/sesam's own/) { confirmed(own) }
         end
-        refute_nil users.invitation(@link), "a refused purpose withdrew it"
+        refute_nil users.invitation(@link), "a refused kind withdrew it"
     end
 
-    def test_a_purpose_that_is_no_symbol_is_refused
+    def test_a_kind_that_is_no_symbol_is_refused
         assert_refused(/a Symbol/) { changed("password_set") }
     end
 
@@ -94,53 +94,53 @@ class ConfirmPurposeTest < Minitest::Test
 
     private
 
-    # sesam_confirm_by and sesam_changed writing down the purpose they
+    # sesam_confirm_by and sesam_changed writing down the kind they
     # were told.
     def telling(built, told)
-        built.define_method(:sesam_confirm_by) do |name, usable, purpose|
-            told << [:confirm_by, purpose]
-            super(name, usable, purpose)
+        built.define_method(:sesam_confirm_by) do |name, usable, kind|
+            told << [:confirm_by, kind]
+            super(name, usable, kind)
         end
         built.define_method(:sesam_changed) do |change, _|
-            told << [:purpose, change.purpose]
+            told << [:kind, change.kind]
         end
     end
 
-    # POST /own/change: the caller confirmed for the purpose the test
+    # POST /own/change: the caller confirmed for the kind the test
     # asked (`asked`), with a change, rolled back where the body says.
     def change_route(built, asked)
         built.post("/own/change") do
             body = sesam_body
-            sesam_confirm!(body, purpose: asked.last) do |_, store|
+            sesam_confirm!(body, kind: asked.last) do |_, store|
                 store.rollback! if body["rollback"]
             end
             sesam_answer({})
         end
     end
 
-    # POST /own/confirm: the caller confirmed for the purpose the test
+    # POST /own/confirm: the caller confirmed for the kind the test
     # asked, with no change.
     def confirm_route(built, asked)
         built.post("/own/confirm") do
             sesam_answer({ name: sesam_confirm!(sesam_body,
-                                                purpose: asked.last) })
+                                                kind: asked.last) })
         end
     end
 
-    def changed(purpose, current: PASSWORD, rollback: false)
-        asked(purpose)
+    def changed(kind, current: PASSWORD, rollback: false)
+        asked(kind)
         call(:post, "/own/change", { current:, rollback: })
     end
 
-    def confirmed(purpose)
-        asked(purpose)
+    def confirmed(kind)
+        asked(kind)
         call(:post, "/own/confirm", { current: PASSWORD })
     end
 
-    # The purpose the next call's route confirms for.
-    def asked(purpose)
+    # The kind the next call's route confirms for.
+    def asked(kind)
         app
-        @asked << purpose
+        @asked << kind
     end
 
     def assert_refused(said, &)
