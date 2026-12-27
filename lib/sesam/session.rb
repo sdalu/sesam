@@ -5,6 +5,7 @@ require "openssl"
 
 require "rack"
 
+require "sesam/opaque"
 require "sesam/proofs"
 require "sesam/signed"
 require "sesam/tokens"
@@ -30,6 +31,8 @@ module Sesam
     # to keep it in: it rides in a cookie of its own (#ceremony_for),
     # holding a token of the ceremony's (Tokens, ceremony.KIND).
     class Session
+        include Opaque
+
         # How a session was given: by its user's own proof (Proofs.hows: a
         # first one, followed by a second where the application asks for
         # it, the pair written "F+S": password+totp), or by the

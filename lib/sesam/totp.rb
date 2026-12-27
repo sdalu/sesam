@@ -5,6 +5,8 @@ require "openssl"
 require "securerandom"
 require "uri"
 
+require "sesam/opaque"
+
 module Sesam
     # Time-based one-time codes (RFC 6238) as an authenticator app makes
     # them: HMAC-SHA1 over the 30-second step, 6 digits, the secret
@@ -18,6 +20,8 @@ module Sesam
     # one. The key given is TOTP's own: rotating a Session's secret
     # leaves every enrolment as it was.
     class Totp
+        include Opaque
+
         BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 
         # A shared secret's length, in bytes (160 bits, RFC 4226's

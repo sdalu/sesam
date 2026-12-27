@@ -4,6 +4,7 @@ require "base64"
 require "openssl"
 require "securerandom"
 
+require "sesam/opaque"
 require "sesam/signed"
 require "sesam/spent"
 require "sesam/stamp"
@@ -20,6 +21,8 @@ module Sesam
     # removed and added again holds none of the old ones; and it is
     # spent once in the store (Spent), in the caller's transaction.
     class Tokens
+        include Opaque
+
         # A purpose: its name, the longest a token lasts (seconds), and
         # the generations it is bound to: none, the user's sessions
         # generation, or that and their given one (Users#gens).

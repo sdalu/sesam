@@ -19,15 +19,16 @@ module Sesam
         # before any split could raise on it.
         WIRE = /\A[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\z/n
 
-        # `secret`, or ArgumentError unless it is a String of SHORTEST
-        # bytes or more: a short one is guessed offline from a single
-        # cookie.
+        # A frozen binary copy of `secret`, so that the caller's buffer
+        # changed later changes nothing; ArgumentError unless it is a
+        # String of SHORTEST bytes or more: a short one is guessed
+        # offline from a single cookie.
         def secret(secret)
             unless secret.is_a?(String) && secret.bytesize >= SHORTEST
                 raise ArgumentError, "secret: a String of #{SHORTEST} " \
                                      "bytes or more"
             end
-            secret
+            secret.b.freeze
         end
 
         def stamp(value, expiry, key)
