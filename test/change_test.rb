@@ -55,6 +55,17 @@ class ChangeTest < Minitest::Test
                      "refused for another reason")
     end
 
+    # A notice outside a Change (a one-shot link spent) is of a kind
+    # of sesam's too, so that one missing from KINDS fails at once.
+    def test_a_notice_of_an_unlisted_kind_is_refused
+        request = Sesam::Web::Request.new(Bare.new(settings))
+        refused = assert_raises(ArgumentError) do
+            request.notify("alice", :email_asked)
+        end
+        assert_match(/no kind of sesam's/, refused.message,
+                     "refused for another reason")
+    end
+
     def test_a_purpose_of_sesam_s_or_none_is_taken
         assert_equal :password_set, change_of("alice", :password_set).purpose
         assert_nil change_of("alice").purpose

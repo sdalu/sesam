@@ -117,8 +117,14 @@ module Sesam
             # `name` told `kind` (sesam_notify) by the outbox's workers
             # (Settings#outbox), once the change is kept
             # (Store#after_commit) and off the request's thread: a
-            # notice failing (a mail) fails no answer.
+            # notice failing (a mail) fails no answer. `kind` is one of
+            # sesam's (Change::KINDS), so that a route naming one the
+            # list lacks fails at once; ArgumentError else.
             def notify(name, kind)
+                unless Change::KINDS.include?(kind)
+                    raise ArgumentError, "notify: #{kind.inspect} is no " \
+                                         "kind of sesam's (KINDS)"
+                end
                 store { |opened| opened.after_commit { notice!(name, kind) } }
             end
 
