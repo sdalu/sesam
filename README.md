@@ -182,7 +182,10 @@ on their behalf by the application, `link` or `as`, with `by` naming
 who gave it. Those two are marked (`Held#marked?`): they last
 `marked_for` (an hour, or `lifetime` where shorter, unless
 `Session.new` is told; one told longer than `lifetime` raises), and
-sesam's routes that change a way in refuse them.
+sesam's routes that change a way in refuse them. A session lasts what
+the settings say when it is read: one whose expiry lies past its
+issue plus the current `lifetime` (`marked_for`, for a marked one)
+is refused, so lowering either shortens the sessions already given.
 
 A session is given under its user's generations (`Users#gens`: 16
 random base64url characters each, `sessions`, `given` and `ways`),

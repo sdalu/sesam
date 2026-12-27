@@ -127,11 +127,14 @@ module Sesam
         # NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY, by the last, which may
         # hold colons (lan:192.0.2.7), empty for none. One issued more
         # than Spent::SKEW ahead of `now` is none: a clock set back
-        # would keep it fresh for as long.
+        # would keep it fresh for as long. So is one whose expiry lies
+        # past its issue plus the lifetime now (marked_for, for a
+        # marked one): lowering either shortens the sessions given.
         def held_from(env, now: Time.now)
-            fields = unstamp(cookie_in(env, @cookie), now)&.split(":", 6)
+            value, expires = Signed.opened(cookie_in(env, @cookie), now, @keys)
+            fields = value&.split(":", 6)
             held = held_of(fields) if fields&.size == 6
-            held if held && held.issued <= Stamp.ms(now + Spent::SKEW)
+            held if held && timely?(held, expires, now)
         end
 
         # The cookie carrying a ceremony's `token` (Tokens, ceremony.KIND),
@@ -149,6 +152,15 @@ module Sesam
         def forget(mount) = attributes("", mount, 0)
 
         private
+
+        # Whether `held`, expiring at `expires`, was issued by `now`
+        # (give or take Spent::SKEW) and lasts no longer than its kind
+        # lasts now.
+        def timely?(held, expires, now)
+            seconds = held.marked? ? @marked_for : @lifetime
+            held.issued <= Stamp.ms(now + Spent::SKEW) &&
+                Stamp.ms(expires) <= held.issued + Stamp.ms(seconds)
+        end
 
         def marked_for_of(given, lifetime)
             return [MARKED_FOR, lifetime].min if given.nil?
@@ -197,7 +209,5 @@ module Sesam
         def cookie_in(env, name) = Rack::Request.new(env).cookies[name].to_s
 
         def stamp(value, expiry) = Signed.stamp(value, expiry, @keys.first)
-
-        def unstamp(offered, now) = Signed.unstamp(offered, now, @keys)
     end
 end
