@@ -769,7 +769,9 @@ user's sessions are ended, or what was given on their behalf. What is
 spent is kept in the store until it lapses and a skew past it, so
 neither another process (its clock a little behind) nor a restart
 opens it again. A token issued more than the skew ahead of a
-process's clock is refused by it.
+process's clock is refused by it, as a session cookie is at the gate
+(it would stay fresh for as long), and a spend judges a lapse at the
+moment its transaction holds the store, not before it waited for it.
 
 ```ruby
 post("/admin/link/:name") do

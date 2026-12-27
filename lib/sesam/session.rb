@@ -8,6 +8,7 @@ require "rack"
 require "sesam/opaque"
 require "sesam/proofs"
 require "sesam/signed"
+require "sesam/spent"
 require "sesam/tokens"
 
 module Sesam
@@ -123,10 +124,13 @@ module Sesam
 
         # The session the request holds (Held), or nil. Its fields are
         # NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY, by the last, which may
-        # hold colons (lan:192.0.2.7), empty for none.
+        # hold colons (lan:192.0.2.7), empty for none. One issued more
+        # than Spent::SKEW ahead of `now` is none: a clock set back
+        # would keep it fresh for as long.
         def held_from(env, now: Time.now)
             fields = unstamp(cookie_in(env, @cookie), now)&.split(":", 6)
-            held_of(fields) if fields&.size == 6
+            held = held_of(fields) if fields&.size == 6
+            held if held && held.issued <= Stamp.ms(now + Spent::SKEW)
         end
 
         # The cookie carrying a ceremony's `token` (Tokens, ceremony.KIND),

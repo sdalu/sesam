@@ -104,9 +104,12 @@ module Sesam
 
         # The token for `purpose` as #read finds it, spent once in
         # `store` (in the caller's transaction where one is open); nil
-        # for one #read refuses, or spent meanwhile.
-        def spend!(purpose, token, store:, now: Time.now)
+        # for one #read refuses, or spent meanwhile. Judged at `now`,
+        # else at the moment the transaction holds the store: a spend
+        # that waited for the lock judges a lapse as it is then.
+        def spend!(purpose, token, store:, now: nil)
             store.transaction do
+                now ||= Time.now
                 found = read(purpose, token, store:, now:)
                 spent = found && Spent.new(store).spend!(
                     token, expires: found.expires, now:
