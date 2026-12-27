@@ -1,12 +1,16 @@
 # frozen_string_literal: true
 
 require "json"
+require "openssl"
 require "rack"
 require "rack/test"
 require "stringio"
 
 require "test_helper"
 require_relative "../examples/support"
+# fake_client reaches for Forwardable without requiring it.
+require "forwardable"
+require "webauthn/fake_client"
 
 # The examples under examples/, each booted from its config.ru as
 # rackup would (Rack::Builder.parse_file) and walked along its main
@@ -104,5 +108,70 @@ class MinimalExampleTest < Minitest::Test
                      "a fallback secret served in production")
     ensure
         ENV["RACK_ENV"] = held
+    end
+end
+
+# examples/passkeys: a passkey signs alice in without her name, and a
+# security key of hers is asked after her password.
+class PasskeysExampleTest < Minitest::Test
+    include ExampleRun
+
+    def setup
+        super
+        boot("passkeys")
+        @client = WebAuthn::FakeClient.new(app.settings.sesam.passkey.origin)
+        signed_in_as_alice
+    end
+
+    def test_a_passkey_signs_in_without_a_name
+        assert_equal 201, register(discoverable: true)
+        clear_cookies
+        assert_equal 200, call(:post, "/session/challenge"),
+                     "no passkey sign-in offered"
+        got = @client.get(challenge: reply.dig("data", "challenge"),
+                          user_verified: true, user_handle: handle)
+        assert_equal 200, call(:post, "/session", { credential: got }),
+                     "the passkey did not sign alice in"
+        assert_equal %w[alice passkey], who_and_how
+    end
+
+    def test_a_security_key_is_asked_after_the_password
+        assert_equal 201, register(discoverable: false)
+        clear_cookies
+        assert_equal 202, signed_in_as_alice, "no second proof asked"
+        pending = reply.dig("data", "pending")
+        assert_equal 401, call(:get, "/secret"),
+                     "the password alone reached the route"
+        assert_equal 200, second(pending),
+                     "the security key did not complete the sign-in"
+        assert_equal ["alice", "password+passkey"], who_and_how
+    end
+
+    private
+
+    # A passkey of alice's registered, her password confirming it.
+    def register(discoverable:)
+        call(:post, "/passkeys/challenge", { current: password, discoverable: })
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
+        call(:post, "/passkeys", { credential: made, label: "phone" })
+    end
+
+    # The sign-in `pending` completed by the security key.
+    def second(pending)
+        call(:post, "/session/second/challenge", { pending: })
+        got = @client.get(challenge: reply.dig("data", "challenge"))
+        call(:post, "/session/second", { pending:, credential: got })
+    end
+
+    # The handle the example's Passkey gives alice, as her authenticator
+    # returns it.
+    def handle = OpenSSL::Digest.digest("SHA256", "example/alice")
+
+    def who_and_how
+        call(:get, "/secret")
+        user = reply.dig("data", "user")
+        call(:get, "/session")
+        [user, reply.dig("data", "how")]
     end
 end
