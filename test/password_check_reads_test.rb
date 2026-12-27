@@ -28,6 +28,15 @@ class PasswordCheckReadsTest < Minitest::Test
         end
     end
 
+    # A cost other than Password::COST, whatever it is set to, within
+    # Password::BOUNDS: half its N, or twice it at the least N.
+    def self.older
+        cost = Sesam::Password::COST
+        least = Sesam::Password::BOUNDS[:N].min
+        { **cost, N: cost[:N] > least ? cost[:N] / 2 : cost[:N] * 2 }
+    end
+    OLDER = older.freeze
+
     def setup
         @store = TestStore.fresh
         Sesam::Users.new(@store).add("alice")
@@ -48,7 +57,7 @@ class PasswordCheckReadsTest < Minitest::Test
     end
 
     def older
-        older = Sesam::Password.digest(GIVEN, cost: { N: 2**10, r: 8, p: 1 })
+        older = Sesam::Password.digest(GIVEN, cost: OLDER)
         @store.update(:users, { password: older }, name: "alice")
         older
     end
