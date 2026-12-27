@@ -17,6 +17,13 @@ class SpentSkewTest < Minitest::Test
 
     def spent = Sesam::Spent.new(@store)
 
+    # The tests below read the skew they check: a skew of nothing would
+    # pass them all, a row swept the moment it lapses here while a
+    # process whose clock is behind still takes its token.
+    def test_the_skew_is_minutes
+        assert_operator SKEW, :>=, 60
+    end
+
     def test_a_value_stays_spent_a_skew_past_its_expiry
         spent.spend!("abc", expires: NOW + 300, now: NOW)
         last = NOW + 300 + SKEW
