@@ -43,12 +43,29 @@ module Sesam
             # The ceremony kept for one of `kinds` and for `name`, spent
             # as #recalled! says: its kind and its challenge.
             def recalled_as!(kinds, name)
-                session = sesam.session
-                token = session.ceremony_in(sesam_request.env)
-                response.set_cookie(session.ceremony,
-                                    session.forget(sesam.mount))
+                token = dropped
                 store { spent(token, kinds, name.to_s, it) } ||
                     ceremony_closed!
+            end
+
+            # The ceremony kept for `kind` and `name`, read and not spent
+            # (#spent_now! spends it): its token and its challenge; 422
+            # ceremony_closed for none. Its cookie dropped whatever the
+            # answer.
+            def recalled(kind, name)
+                token = dropped
+                purpose = "ceremony.#{kind}"
+                found = store { tokens.read(purpose, token, store: it) }
+                ceremony_closed! unless found&.user == name.to_s
+                [token, found.data]
+            end
+
+            # The ceremony #recalled read, spent; false where it was
+            # meanwhile.
+            def spent_now!(kind, token)
+                store do |held|
+                    !tokens.spend!("ceremony.#{kind}", token, store: held).nil?
+                end
             end
 
             # The ceremony spent as #recalled_as! says, in a
@@ -66,6 +83,14 @@ module Sesam
             end
 
             private
+
+            # The ceremony's token the request carries, its cookie dropped.
+            def dropped
+                session = sesam.session
+                response.set_cookie(session.ceremony,
+                                    session.forget(sesam.mount))
+                session.ceremony_in(sesam_request.env)
+            end
 
             # A token for `purpose` naming `name`, carrying `challenge`.
             def issued(purpose, name, challenge)

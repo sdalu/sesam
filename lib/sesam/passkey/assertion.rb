@@ -11,16 +11,38 @@ module Sesam
         # that a bug of sesam's surfaces. Included by Passkey, whose
         # #authenticate! and #possessed! say what is asked.
         module Assertion
+            # An assertion verified against a record as read: the record
+            # (Passkeys::Registered) and the counter the authenticator now
+            # says.
+            Verified = Data.define(:found, :sign_count) do
+                def user = found.user
+            end
+
+            # `credential` verified against `keys` as they are read,
+            # writing nothing: Verified, or nil as #authenticate! refuses
+            # (`user_verification` asked, `stored` for a sign-in alone).
+            # #kept! then writes what it moves.
+            def verified(credential, challenge, keys, user_verification:,
+                         stored: false)
+                found, counted = verify(credential, challenge, keys,
+                                        user_verification:, stored:)
+                found && Verified.new(found:, sign_count: counted.sign_count)
+            rescue Carried => e
+                raise e.cause
+            end
+
+            # The counter `verified` read, moved on (Passkeys#seen!): its
+            # user; nil where it moved meanwhile, or the record is gone.
+            def kept!(verified, keys)
+                verified.user if keys.seen!(verified.found, verified.sign_count)
+            end
+
             private
 
             # The user `credential` proves, or nil (#authenticate!).
             def checked(credential, challenge, keys, **asked)
-                found, verified = verify(credential, challenge, keys, **asked)
-                return nil unless found &&
-                                  keys.seen!(found, verified.sign_count)
-                found.user
-            rescue Carried => e
-                raise e.cause
+                found = verified(credential, challenge, keys, **asked)
+                found && kept!(found, keys)
             end
 
             # The record verified against (Registered) and the verified

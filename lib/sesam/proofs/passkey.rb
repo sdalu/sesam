@@ -25,6 +25,17 @@ module Sesam
                 proved if context.passkey_holds?(user, body[field(role)], role)
             end
 
+            # The assertion verified before the change's transaction
+            # against the record and challenge as read; the ceremony and
+            # the counter spent in it, refused where either moved.
+            def checked(user, body, role, context)
+                context.passkey_checked(user, body[field(role)], role)
+            end
+
+            def spent!(checked, _store, context)
+                proved if context.passkey_spent!(checked)
+            end
+
             # A refused answer's ceremony, spent alone: its cookie,
             # saved, cannot try again.
             def refused(user, role, context)

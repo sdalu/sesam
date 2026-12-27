@@ -59,6 +59,26 @@ module Sesam
         # false for none.
         def holds?(_user, _body, _role, _context) = false
 
+        # What #checked answers for a kind whose check is cheap: nothing
+        # checked yet, all of it left to #spent!.
+        Deferred = Data.define(:user, :body, :role)
+
+        # #holds? in two, for a change: what the proof `body` gives of
+        # `user` in `role` holds, checked before any transaction and
+        # writing nothing, so that a costly check (a KDF, a signature)
+        # holds no write lock; nil for a wrong one. By default the check
+        # is deferred whole to #spent!.
+        def checked(user, body, role, _context)
+            Deferred.new(user:, body:, role:)
+        end
+
+        # What #checked held, spent inside the change's guarded
+        # transaction (`store`, through `context`): Proved, nil where it
+        # was spent or moved meanwhile, or (deferred) does not hold.
+        def spent!(checked, _store, context)
+            checked.then { holds?(it.user, it.body, it.role, context) }
+        end
+
         # What a refusal of this proof in `role`, given of `user`,
         # spends on its own once the change it would have confirmed
         # rolled back (through `context`, as #holds?): what must not be

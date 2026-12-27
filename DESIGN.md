@@ -98,7 +98,14 @@ how its tries are counted (#bound, read by one routine,
 Web::Limits#bounded), what proves it (#holds?, through the web's
 Web::ProofContext) and what a reset does to it (#reset): the
 confirmation, the second step and the hooks' defaults read these
-rather than naming kinds.
+rather than naming kinds. A confirmation takes #holds? in two
+halves: #checked before the change's transaction, writing nothing,
+then #spent! inside it. A costly kind splits there (a password's
+scrypt, and a new password's, are run before; a passkey's assertion
+is verified against the record and challenge as read, its ceremony
+and counter spent inside, refused where either moved), so no write
+lock waits out a KDF or a signature; a cheap kind (an app's code, a
+mailed one) defers the whole of its check to #spent!.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user

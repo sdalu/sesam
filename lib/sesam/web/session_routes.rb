@@ -117,8 +117,8 @@ module Sesam
 
             # `name`'s password set, their sessions ended, and their
             # identity as that leaves it.
-            def replaced(users, name, password, how)
-                users.password!(name, password)
+            def replaced(users, name, password, how, digest)
+                users.password!(name, password, digest:)
                 users.end_sessions!(name)
                 users.identity(name, how:)
             end
@@ -140,9 +140,11 @@ module Sesam
             def changed_password(password)
                 password_acceptable!(password)
                 how = sesam_request.caller.renewed
+                digest = Password.digest(password)
                 confirm.changed!(sesam_request.body,
                                  :password_set) do |name, store|
-                    replaced(sesam.users_in(store), name, password, how)
+                    replaced(sesam.users_in(store), name, password, how,
+                             digest)
                 end
             rescue Users::Error => e
                 password_refused!(e.said)

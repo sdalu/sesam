@@ -16,6 +16,14 @@ module Sesam
                 proved if context.password_holds?(user, body[field(role)])
             end
 
+            # The scrypt run before the change's transaction; nothing to
+            # spend in it.
+            def checked(user, body, role, context)
+                proved if context.password_holds?(user, body[field(role)])
+            end
+
+            def spent!(checked, _store, _context) = checked
+
             # The password a user had, dropped by a reset where
             # Settings#reset_password says for the invitation's kind: an
             # invitation spent on a password then sets the new one, the

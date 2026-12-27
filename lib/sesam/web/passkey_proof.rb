@@ -41,6 +41,29 @@ module Sesam
             # A refused answer's `purpose` ceremony spent alone
             # (Ceremony#spent_alone!), where one is still open: the
             # refusal said stands.
+            # #holds? in two: the assertion verified against the record
+            # and the challenge as read, writing nothing (before a
+            # change's transaction): what #spent_held! spends, nil for an
+            # answer refused.
+            def checked(name, credential, purpose)
+                return nil unless credential.is_a?(Hash)
+                token, challenge = ceremony.recalled(purpose, name)
+                found = passkey_keys do |keys|
+                    passkey!.verified(credential, challenge, keys,
+                                      user_verification: purpose == "confirm")
+                end
+                [purpose, token, found] if found&.user == name
+            end
+
+            # What #checked verified, spent (in the change's
+            # transaction): the ceremony, then the counter's
+            # compare-and-set; false where either moved meanwhile.
+            def spent_held!(checked)
+                purpose, token, found = checked
+                ceremony.spent_now!(purpose, token) &&
+                    !passkey_keys { passkey!.kept!(found, it) }.nil?
+            end
+
             def refused_spent!(name, purpose)
                 ceremony.spent_alone!([purpose], name)
             rescue Refused

@@ -8,12 +8,15 @@ module Sesam
         # removed, and checked in the time a real check takes, for a
         # name unknown too.
         module Passwords
-            def password!(name, password)
+            # `name`'s password set; `digest:` its digest
+            # (Password.digest), where it was made before, outside the
+            # transaction this runs in: scrypt holds no write lock.
+            def password!(name, password, digest: nil)
                 name = found!(name)
                 refusal = Password.refusal(password)
                 raise Error.new(refusal.code, **refusal.values) if refusal
-                @store.update(:users, { password: Password.digest(password) },
-                              name:)
+                digest ||= Password.digest(password)
+                @store.update(:users, { password: digest }, name:)
             end
 
             # `name`'s password gone, even their last way in: sessions are
