@@ -560,7 +560,10 @@ name with an address, an address). An IPv6 address counts as its
 /64: a subscriber is given one whole and picks a source address in it
 at will, so counting the address alone would give a guesser a fresh
 count at every try. In memory: for an application in
-one process, a restart costs a guesser one window. Only keys with
+one process, a restart costs a guesser one window; N processes
+multiply every limit by N. The counters (the throttle, and the day's
+count of links mailed a name) are settings, so an application served
+by several can give one they share. Only keys with
 failures in the window are kept, so a flood of lookups costs nothing;
 the stale ones are swept when there are many, and the next sweep waits
 for twice the keys left, so that keys still counting cost each failure

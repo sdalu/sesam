@@ -27,12 +27,14 @@ module Sesam
                 raise Error, "session: a Sesam::Session, not a #{given.class}"
             end
 
-            # The Throttle, a quarter of an hour's unless given; one
-            # given answers what sesam asks of it (THROTTLE).
-            def throttle_of(given)
-                return Throttle.new(window: 900) if given.nil?
+            # The counter set[key] (`throttle`, `recovery_daily`), a
+            # Throttle over `window` seconds unless given; one given
+            # answers what sesam asks of a throttle (THROTTLE).
+            def counter_of(set, key, window)
+                given = set[key]
+                return Throttle.new(window:) if given.nil?
                 return given if THROTTLE.all? { given.respond_to?(it) }
-                raise Error, "throttle: answering #{THROTTLE.join(", ")}"
+                raise Error, "#{key}: answering #{THROTTLE.join(", ")}"
             end
 
             # The throttle, where codes are mailed (proofs "code"),

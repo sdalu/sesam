@@ -288,6 +288,20 @@ once it held. A moment (`now:`) is the monotonic clock's
 (`Sesam::Throttle.now`, the default), not the wall's: a clock stepped
 back or ahead neither stretches a count nor wipes it.
 
+Every count sesam keeps is in memory, in two counters the settings
+hold: `throttle` (a quarter of an hour's window unless given) counts
+failed sign-ins by name and address and by address, refused passkey
+sign-ins and sign-in challenges by address, failed second proofs and
+confirmations, invitation lookups, links asked by address and mailed
+by name, codes sent by name and a code's guesses; `recovery_daily` (a
+day's) counts the links mailed a name. A restart forgets them all,
+and each process counts apart, so N workers (puma's `workers N`)
+multiply every limit by N. Either setting takes any object answering
+`attempt!`, `release!`, `retry_in`, `clear!` and `clear_prefix!` as
+`Sesam::Throttle` does, so processes may share one. A mailed code is
+the exception that does not wait on them: its last guess spends its
+token in the store.
+
 ## Users
 
 ```ruby
@@ -636,14 +650,14 @@ Strings, a `mount` neither empty nor a path from `/` of a URI path's
 characters but `;` and `,` (Rack writes it into Set-Cookie as given),
 a passkey given that neither `accept` nor `proofs` names or that is
 not a `Sesam::Passkey`, a `session` not a `Sesam::Session`, a
-`throttle` not answering `attempt!`, `release!`, `retry_in`, `clear!`
-and `clear_prefix!` (and, where `proofs` names `code`, answering a
-`window` of ten minutes at the least, a mailed code's life, so its
-guesses are counted while it lives), a `totp` given where `proofs`
-names no `totp`,
-`fresh_for` or `recovery_for` not a whole number of seconds more than
-0, and `recovery` true with no session (a link signing in to
-nothing). The caller is, in order:
+`throttle` or `recovery_daily` not answering `attempt!`, `release!`,
+`retry_in`, `clear!` and `clear_prefix!`, a `throttle` without a
+`window` of ten minutes at the least where `proofs` names `code` (a
+mailed code's life, so its guesses are counted while it lives), a
+`totp` given where `proofs` names no `totp`, `fresh_for` or
+`recovery_for` not a whole number of seconds more than 0, and
+`recovery` true with no session (a link signing in to nothing). The
+caller is, in order:
 the user a Bearer key or a session names (a key only where `key` is
 accepted, a query string never); a LAN caller, named for the user
 known at that address if any (a name, not a proof); a request carrying

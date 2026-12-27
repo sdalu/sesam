@@ -13,11 +13,12 @@ module Sesam
     # Passkey it made, the Throttle counting failures, the names no user
     # may take (`reserved`), and the application's name (`app`), which
     # names the realm of a 401, its sign-in header, and the requests it
-    # makes to itself. It makes the application's `outbox`
-    # (Outbox), which runs what follows an answer off the
-    # request's thread: one for each Settings, so one an application;
-    # and the day's count of links asked for a name (`recovery_daily`,
-    # a Throttle over a day), in memory as the throttle is.
+    # makes to itself; and the day's count of links asked for a name
+    # (`recovery_daily`), a Throttle over a day unless given, as the
+    # throttle is: either is replaceable by one that processes share.
+    # It makes the application's `outbox` (Outbox), which runs what
+    # follows an answer off the request's thread: one for each
+    # Settings, so one an application.
     class Settings
         include Checks
         include WayChecks
@@ -25,6 +26,7 @@ module Sesam
         # Each setting but `store`, as it is unless given.
         DEFAULTS = { lan: [], proxies: [], accept: nil, mount: "",
                      session: nil, passkey: nil, throttle: nil,
+                     recovery_daily: nil,
                      reserved: [], app: "sesam", reset_passkeys: "keep",
                      reset_keys: "drop", reset_sessions: "end",
                      recovery: false, recovery_for: 3600,
@@ -54,9 +56,9 @@ module Sesam
 
         # given: DEFAULTS' keys; another is refused, as is a value no
         # gate could work with (Checks). throttle: a quarter of an
-        # hour's unless given. passkey: kept only where passkeys are
-        # accepted, and refused without a session (a passkey signs in
-        # to a session).
+        # hour's unless given, recovery_daily a day's. passkey: kept
+        # only where passkeys are accepted, and refused without a
+        # session (a passkey signs in to a session).
         def initialize(store:, **given)
             @store = store_of(store)
             set = settings!(given)
@@ -66,7 +68,6 @@ module Sesam
             fresh!(set)
             @access = Access.new(self)
             @outbox = Outbox.new
-            @recovery_daily = Throttle.new(window: 86_400)
             freeze
         end
 
@@ -128,7 +129,7 @@ module Sesam
             @session  = session_of(set[:session])
             @accept   = accept_of(set[:accept], @session, set[:passkey])
             @mount    = mount_of(set[:mount])
-            @throttle = throttle_of(set[:throttle])
+            @throttle = counter_of(set, :throttle, 900)
             proofs!(set)
         end
 
@@ -145,6 +146,7 @@ module Sesam
             @reset_sessions = one_of!(set, :reset_sessions, SESSION_RESETS)
             @recovery = recovery_of(set[:recovery], @session)
             @recovery_for = seconds!(set, :recovery_for)
+            @recovery_daily = counter_of(set, :recovery_daily, 86_400)
         end
 
         # What may be asked besides the ways in (Proofs, each wanting
