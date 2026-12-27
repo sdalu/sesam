@@ -752,9 +752,11 @@ and sends no mail; it gives the pieces:
   `current_password_refused`, counted as a failed sign-in, by the same
   keys: five wrong ones lock that name's password sign-in from that
   address, even to the right one, until the window passes, and a right
-  one before that clears the count; a wrong assertion 403
-  `second_refused`, counted by name and address (not by name alone:
-  any session or key reaches a confirmation). Either is counted by the
+  one before that clears the count (never a second step's); a wrong
+  assertion 403 `second_refused`, its ceremony spent, the change
+  rolled back or not, so that its cookie cannot try again, counted by
+  name and address (not by name alone: any session or key reaches a
+  confirmation). Either is counted by the
   caller's credential too, a session by its moment and a key as one:
   five wrong a window, whatever addresses they come from, and the
   credential confirms nothing more until the window passes; the

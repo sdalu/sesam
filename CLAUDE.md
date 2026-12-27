@@ -29,5 +29,10 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
 - Sequel is optional: `require "sesam"` must not load it (test/
   sequel_test.rb); SequelStore and `Sesam.migrate` come with
   `require "sesam/sequel"`.
+- An invitation whose reset keeps the user's app (reset_totp: a
+  recovery link by default) is spent only with a code of it
+  (InviteSecond), and removing the app asks its code, not the
+  password: a test where the user holds an app gives `totp:`
+  (test/totp_held.rb has the secret and a code).
 - base64 is no longer a default gem in Ruby 3.4: it is a dependency
   in the gemspec, or `require "base64"` fails under bundler.
