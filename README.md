@@ -392,7 +392,8 @@ refuses a database newer than this sesam. Its seven tables are
 `spent`, the first five made only where missing. `name_key` is the
 name in lower case, unique; the three generations are 16 random
 base64url characters each, filled for every user when migrated, as an
-enrolment's `id` is. An invitation is one per user (unique): when
+enrolment's `id` is, where missing only: a run again draws none anew,
+and signs nobody out. An invitation is one per user (unique): when
 migrated, a user's several rows become the newest open one, else the
 newest, and two users whose names differ by case alone are refused,
 an `Error` naming them, the database left as it was. The moments a

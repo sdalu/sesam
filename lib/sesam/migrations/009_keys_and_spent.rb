@@ -15,7 +15,9 @@ require "securerandom"
 # by it. A user's single row is left as it is. Two users whose names
 # differ by case alone are refused, before anything changes: which to
 # keep is the application's call. A step done already (a run stopped
-# half way, where no transaction undoes DDL: MySQL) is not done again.
+# half way, where no transaction undoes DDL: MySQL) is not done again,
+# and a value filled is not drawn again: a generation drawn anew would
+# end every session issued under the first.
 Sequel.migration do
     up do
         doubled = self[:users].select_map(:name).group_by(&:downcase)
@@ -34,11 +36,13 @@ Sequel.migration do
         missing = %i[name_key sessions_gen given_gen ways_gen] -
                   self[:users].columns!
         alter_table(:users) { missing.each { add_column it, String } }
-        self[:users].select_map(:name).each do |name|
-            self[:users].where(name:).update(
-                name_key: name.downcase, sessions_gen: gen.call,
-                given_gen: gen.call, ways_gen: gen.call
-            )
+        self[:users].where(name_key: nil).select_map(:name).each do |name|
+            self[:users].where(name:).update(name_key: name.downcase)
+        end
+        %i[sessions_gen given_gen ways_gen].each do |column|
+            self[:users].where(column => nil).select_map(:name).each do |name|
+                self[:users].where(name:).update(column => gen.call)
+            end
         end
         unless indexes(:users).key?(:users_name_key_index)
             alter_table(:users) { add_index :name_key, unique: true }
@@ -47,7 +51,7 @@ Sequel.migration do
         unless self[:totps].columns!.include?(:id)
             alter_table(:totps) { add_column :id, String }
         end
-        self[:totps].select_map(:user).each do |user|
+        self[:totps].where(id: nil).select_map(:user).each do |user|
             self[:totps].where(user:).update(id: gen.call)
         end
 

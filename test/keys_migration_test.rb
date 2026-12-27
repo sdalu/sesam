@@ -42,6 +42,21 @@ class KeysMigrationTest < Minitest::Test
                       ["dora", "newest closed"]], kept
     end
 
+    # A run again (one stopped before its version was kept) fills only
+    # what is missing: the generations and ids of the first stay, so
+    # that it signs nobody out.
+    def test_a_run_again_keeps_what_the_first_filled
+        gens = %i[name sessions_gen given_gen ways_gen]
+        first = [@db[:users].order(:name).select_map(gens),
+                 @db[:totps].select_map(:id)]
+        @db[Sesam::Schema::TABLE].update(version: 8)
+        Sequel::Migrator.run(@db, Sesam::Schema::DIRECTORY,
+                             target: 9, table: Sesam::Schema::TABLE)
+        assert_equal first, [@db[:users].order(:name).select_map(gens),
+                             @db[:totps].select_map(:id)],
+                     "a run again drew the generations anew"
+    end
+
     def test_the_spent_table_is_there
         @db[:spent].insert(digest: "d", expires_at: 1)
         assert_equal 1, @db[:spent].count
