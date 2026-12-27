@@ -416,9 +416,8 @@ foreign keys are enforced, insert the renamed row, move the others to
 it, then delete the old one; in a JsonStore's document, edit the same
 fields). A renamed user's passkeys answer with their old name's
 handle, so they register again. A JsonStore's document is upgraded
-alike, each of these steps, at its first read. Anything else the application
-knows of a person (names, an
-email address) goes in a
+alike, each of these steps, at its first read. Anything else the
+application knows of a person (names, an email address) goes in a
 table of its own keyed by `user`, a foreign key to `users` cascading
 on delete, migrated after sesam's. A passkey's `public_key` is text
 where a String would be `varchar(255)` (MySQL), an RSA key being
