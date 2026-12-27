@@ -150,8 +150,9 @@ module Sesam
             def sesam_reachable?(_name) = false
 
             # A link asked for: hand `token`'s invitation to `name`
-            # (mail it), once it is kept. A failure raised here is said
-            # by its class, never its message; the invitation lapses.
+            # (mail it), once it is kept. A failure raised here, or the
+            # outbox's timeout cutting it, is said by its class, never
+            # its message, and withdraws the invitation.
             def sesam_send_invitation(_name, _token) = nil
 
             # A link asked for and handed to `name`, in the invitation's

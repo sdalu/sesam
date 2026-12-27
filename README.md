@@ -1051,10 +1051,11 @@ asking for a change is the application's to throttle, since each ask
 mails a link to an address the asker names: here three a window by
 caller (`sesam.throttle`), 429 `too_many_tries` past them. Of the
 `Users` calls an application makes behind its own routes, those that
-give a way in want
-`sesam_confirm!` before them when a user asks for themselves: a key
-minted for oneself (`Users#key`), as a new mail address does. Ending
-one's other sessions only takes access away: a user is enough.
+give a way in want `sesam_confirm!` before them when a user asks for
+themselves: a key minted for oneself (`Users#key`), as a new mail
+address does. Ending one's sessions (`Users#end_sessions!`) wants it
+too, as `DELETE /sessions` does: a stolen cookie alone must not sign
+its owner out of every browser.
 
 - `GET /session`: who is calling: name, via, how and by (as
   `sesam_caller` says), the profile, password set, what confirming
