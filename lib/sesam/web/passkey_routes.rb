@@ -8,9 +8,11 @@ module Sesam
         # challenge between them rides in a ceremony cookie
         # (Ceremony). Signing in is open to all;
         # registering with an invitation is InviteRoutes'. The rest is a
-        # user's, signed in. A passkey as a proof is PasskeyProof's.
+        # user's, signed in. Signing in is PasskeySignIn's, a passkey as
+        # a proof PasskeyProof's.
         class PasskeyRoutes < Part
             include PasskeyProof
+            include PasskeySignIn
 
             ROUTES = [Route.open_to_all(:post, "/session/challenge",
                                         :sign_in_options),
@@ -26,26 +28,6 @@ module Sesam
             # A registration's ceremony, by whether the authenticator
             # stores the credential (Passkey#registration_for).
             REGISTER = { true => "register", false => "register_key" }.freeze
-
-            # A passkey alone signs in only where its authenticator
-            # verifies its user (a PIN, a finger): a device merely
-            # touched proves who holds it, not who they are.
-            def sign_in_options
-                options = passkey_sign_in!.authentication
-                ceremony.remember(options.challenge, "sign_in")
-                answer(options.as_json)
-            end
-
-            # The assertion: a user back means the signature verified,
-            # for a credential registered here, over the challenge set,
-            # its user verified. Which of those failed is not said: it
-            # would tell a caller what to change.
-            def sign_in
-                identity = signed_in_as(ceremony.credential)
-                sesam_request.refuse(403, :passkey_refused) unless identity
-                limits.tries_forgotten!(identity.name)
-                part(SecondRoutes).signed_in_or_second!(identity)
-            end
 
             # The caller's passkeys, where passkeys are offered at all
             # (#passkey!).
@@ -116,26 +98,6 @@ module Sesam
             end
 
             private
-
-            # The identity of the user `credential` signs in (Identity,
-            # read in the transaction that verified it), nil for none;
-            # the ceremony's challenge spent in the store its passkeys
-            # are read from.
-            def signed_in_as(credential)
-                passkey = passkey_sign_in!
-                store do |store|
-                    store.transaction { verified(passkey, credential, store) }
-                end
-            end
-
-            # The identity `credential` verifies as, in `store`.
-            def verified(passkey, credential, store)
-                challenge = ceremony.recalled!("sign_in")
-                name = passkey.authenticate!(credential, challenge,
-                                             sesam.passkeys_in(store),
-                                             stored: true)
-                name && sesam.users_in(store).identity(name, how: "passkey")
-            end
 
             # The passkeys kept once the caller's `id` is removed,
             # confirmed in the same Change (Confirm#changed!).

@@ -1040,11 +1040,13 @@ times a day (silently after).
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).
 Failed sign-ins are counted by name and address (5) and by address
-(20), failed invitation lookups by address (20), an IPv6
-address counted by its /64, over the Throttle's window. Past them,
-429, saying in `Retry-After` and in `values.seconds` how long until
-one more try is let through: the window at most, shrinking as the
-failures lapse.
+(20), refused passkey sign-ins by address (20, before the answer is
+checked, so one past the limit spends nothing), sign-in challenges
+issued by address (60), failed invitation lookups by address (20), an
+IPv6 address counted by its /64, over the Throttle's window. Past
+them, 429, saying in `Retry-After` and in `values.seconds` how long
+until one more try is let through: the window at most, shrinking as
+the failures lapse.
 
 A proof of who the caller is forgets their name's failures: their
 password matched (at sign-in, or as the current one in a change) or a

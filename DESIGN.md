@@ -566,6 +566,14 @@ the stale ones are swept when there are many, and the next sweep waits
 for twice the keys left, so that keys still counting cost each failure
 a few steps, not a walk of them all.
 
+A passkey sign-in names no one until its answer verifies, so it is
+counted by address alone, as a password's address count is, and
+before the answer is checked: a refused assertion spends its
+challenge in the store (on JsonStore, a rewrite of the whole file),
+and one past the limit must spend nothing. Challenges are counted by
+address too, under a looser limit, since a page showing the sign-in
+asks one each time and most are never answered.
+
 A try is counted before it is checked, in the same step as the limit
 is looked at, and taken back once it held: checked first and counted
 after, tries sent at once would all pass the check before any was

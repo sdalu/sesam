@@ -16,6 +16,13 @@ module Sesam
             BY_TRY = 5
             BY_PEER = 20
 
+            # Refused passkey sign-ins a window from one client, and
+            # sign-in challenges issued to one: looser, since an honest
+            # browser asks one at every page showing the sign-in, and
+            # most are never answered.
+            PASSKEY_BY_PEER = 20
+            CHALLENGES_BY_PEER = 60
+
             # Failures of a second proof (SecondRoutes) a window: a name from
             # one address, a name from anywhere. A name alone is counted
             # here, unlike a sign-in: only who holds the first proof can
@@ -32,6 +39,22 @@ module Sesam
             def sign_in_counted(name, &)
                 counts = { try_key(name) => BY_TRY, peer_key => BY_PEER }
                 counted(counts, &)
+            end
+
+            # The block, a check of a passkey's answer signing in,
+            # counted by client (#counted): past PASSKEY_BY_PEER refused
+            # a window, 429 before the answer is checked, so that it
+            # spends nothing in the store.
+            def passkey_counted(&)
+                counted({ passkey_peer_key => PASSKEY_BY_PEER }, &)
+            end
+
+            # A sign-in challenge issued, counted by client: 429 past
+            # CHALLENGES_BY_PEER a window.
+            def challenge_counted!
+                key = challenge_peer_key
+                wait = sesam.throttle.attempt!(key, CHALLENGES_BY_PEER)
+                too_many!(wait) if wait
             end
 
             # The block, a check, run with each of `counts` (key =>
@@ -141,6 +164,8 @@ module Sesam
             end
 
             def peer_key = "peer:#{sign_in_peer}"
+            def passkey_peer_key = "passkey:#{sign_in_peer}"
+            def challenge_peer_key = "challenge:#{sign_in_peer}"
 
             # The client counted: behind a trusted proxy, the one it
             # forwarded (Access#client); over IPv6, its /64
