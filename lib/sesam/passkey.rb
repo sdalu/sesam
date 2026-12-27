@@ -41,7 +41,8 @@ module Sesam
         # "invalid id"), truncated binary data (IOError, EOFError among
         # them), and the families of the libraries it decodes and
         # verifies with (CBOR, COSE, BinData, OpenSSL, the attestation
-        # formats). StoreFailed is none of them.
+        # formats). Rescued around the gem's work on the answer alone:
+        # what sesam's own code raises inside it is Carried.
         UNREADABLE = [
             ArgumentError, TypeError, NoMethodError, KeyError, IOError,
             RuntimeError, JSON::ParserError, CBOR::UnpackError,
@@ -51,10 +52,11 @@ module Sesam
             SafetyNetAttestation::Error
         ].freeze
 
-        # A store's failure inside the gem's verification (the lookup
-        # it calls back for), carried past the rescue of what the gem
-        # raises, and raised again as it was (its cause).
-        class StoreFailed < StandardError; end
+        # A failure of sesam's own inside the gem's verification (the
+        # callback looking the credential up: the store's, or a bug of
+        # sesam's), carried past the rescue of what the gem raises, and
+        # raised again as it was (its cause).
+        class Carried < StandardError; end
 
         # An origin: https and a host, else http on localhost, which
         # browsers count as secure; no path.
@@ -151,7 +153,7 @@ module Sesam
                                      user_verification:, stored:)
             return nil unless found && keys.seen!(found, verified.sign_count)
             found.user
-        rescue StoreFailed => e
+        rescue Carried => e
             raise e.cause
         end
 
@@ -173,15 +175,15 @@ module Sesam
 
         # The record verified against (Registered) and the verified
         # credential; nil when the signature, the challenge, the origin
-        # or the credential is not ours, or the answer is unreadable. A
-        # store's failure is StoreFailed.
+        # or the credential is not ours, or the answer is unreadable.
+        # What sesam's own code raises in the callback is Carried.
         def verify(credential, challenge, keys, user_verification:, stored:)
             found = nil
             verified, = @party.verify_authentication(
                 credential, challenge, user_verification:
             ) do |offered|
-                _, found = registered!(offered, keys, stored)
-                found
+                found = registered!(offered.id, offered.raw_user_handle, keys,
+                                    stored)
             end
             [found, verified]
         rescue WebAuthn::Error, *UNREADABLE
@@ -201,26 +203,32 @@ module Sesam
             OpenSSL::Digest.digest("SHA256", "#{@handle}#{name}")
         end
 
-        # Whose credential `offered` is, and the record whose public key
-        # checks the signature: the signature proves an authenticator
+        # Whose credential `id` is (the answer's, its user handle
+        # `handle`), and the record whose public key checks the
+        # signature: the signature proves an authenticator
         # answered, not that this deployment ever agreed to trust it.
-        def registered!(offered, keys, stored)
-            name, found = looked_up(keys, offered.id)
-            raise WebAuthn::Error, "unregistered credential" unless found
-            if stored && !found.discoverable
-                raise WebAuthn::Error, "a security key signs no one in"
+        # What sesam raises meanwhile is Carried.
+        def registered!(id, handle, keys, stored)
+            carried do
+                name = keys.owner_of(id)
+                found = name && keys.find(name, id)
+                raise WebAuthn::Error, "unregistered credential" unless found
+                if stored && !found.discoverable
+                    raise WebAuthn::Error, "a security key signs no one in"
+                end
+                owned!(name, handle, stored)
+                found
             end
-            owned!(name, offered.raw_user_handle, stored)
-            [name, found]
         end
 
-        # The owner of credential `id` and its record, or nils; what the
-        # store raises carried as StoreFailed.
-        def looked_up(keys, id)
-            name = keys.owner_of(id)
-            [name, name && keys.find(name, id)]
+        # The block's value; what it raises carried (Carried) but for a
+        # WebAuthn::Error, a refusal sesam's checks make on purpose.
+        def carried
+            yield
+        rescue WebAuthn::Error
+            raise
         rescue StandardError
-            raise StoreFailed, "the store failed"
+            raise Carried, "sesam's own failure"
         end
 
         # The user handle returned names the credential's owner; to sign
