@@ -59,7 +59,8 @@ set -eu
 #   log/           one log per run
 #
 # Exit status: 0 green; 1 red, or require found no green; 2 usage, no
-# gate given, or no repository or commit to export from.
+# gate given, no repository or commit to export from, or a directory
+# the enclosing repository ignores.
 #
 # POSIX sh, git, awk. Project-agnostic: it names no project, path or tool.
 
@@ -68,6 +69,10 @@ now() { date +%s; }
 uncomment() { sed -e 's/#.*//' -e '/^[[:space:]]*$/d'; }
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repository"
+# a directory the enclosing repository ignores is not that repository's
+# project (a tree kept inside another one's ignored path): counting,
+# exporting or recording there would act on the wrong repository
+! git check-ignore -q . || die "$(pwd) is ignored by the repository at $top; not its project"
 common=$(git rev-parse --git-common-dir)
 case $common in /*) ;; *) common=$(CDPATH='' cd -- "$common" && pwd) ;; esac
 store=$common/gate
