@@ -9,18 +9,24 @@
 # SESAM_EXAMPLE=1 lets it start on the fallbacks examples/support.rb
 # gives, which anyone can read. For a real deployment: leave
 # SESAM_EXAMPLE unset; set SESSION_SECRET (32 random bytes or more,
-# kept across restarts) and give users their passwords through
-# invitations, not ALICE_PASSWORD; keep the store across restarts;
-# serve it over https; and name the hosts it answers
-# (host_authorization, as examples/lan-and-keys does).
+# kept across restarts); keep the store across restarts; serve it over
+# https; and name the hosts it answers (host_authorization, as
+# examples/lan-and-keys does).
+
+# alice is added at a boot only where the store holds no alice, so
+# that a kept store keeps her own password and keys across restarts;
+# a deployment gives users their passwords through invitations, not
+# ALICE_PASSWORD.
 
 require_relative "../support"
 require_relative "app"
 
 store = SesamExample.store
 users = Sesam::Users.new(store)
-users.add("alice")
-users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+unless users.named("alice") # a kept store keeps her as she is
+    users.add("alice")
+    users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+end
 
 sesam = Sesam::Settings.new(
     store:, accept: %w[password],

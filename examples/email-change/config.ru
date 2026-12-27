@@ -16,6 +16,11 @@
 # passwords alone); set SESSION_SECRET, keep the database, and name
 # the hosts (as examples/lan-and-keys does).
 
+# alice is added at a boot only where the store holds no alice, so
+# that a kept store keeps her own password and keys across restarts;
+# a deployment gives users their passwords through invitations, not
+# ALICE_PASSWORD.
+
 require_relative "../support"
 require_relative "app"
 
@@ -27,9 +32,11 @@ store.db.create_table(:emails) do
     String :pending_address
 end
 users = Sesam::Users.new(store)
-users.add("alice")
-users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
-store.db[:emails].insert(user: "alice", address: "alice@example.org")
+unless users.named("alice") # a kept store keeps her as she is
+    users.add("alice")
+    users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+    store.db[:emails].insert(user: "alice", address: "alice@example.org")
+end
 
 EmailChangeApp.set :sesam, Sesam::Settings.new(
     store:, accept: %w[password],

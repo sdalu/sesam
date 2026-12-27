@@ -4,7 +4,7 @@
 # (127.0.0.1) and writes Forwarded; a caller whose address it names on
 # the LAN (192.0.2.0/24) is admitted as lan:ADDR, a name and not a
 # proof, so GET /status answers it and GET /me, for a user, does not.
-# A key minted for alice at boot is printed once; sent as
+# A key minted for alice when she is added is printed once; sent as
 # `Authorization: Bearer KEY`, it is alice from anywhere. A browser
 # signs in by password (POST /session/password). Run it from a bundle
 # holding sesam, sinatra, sequel, sqlite3, rackup and a server:
@@ -21,14 +21,21 @@
 # wrote is the client's to forge; set SESSION_SECRET and keep the
 # store.
 
+# alice is added at a boot only where the store holds no alice, so
+# that a kept store keeps her own password and keys across restarts;
+# a deployment gives users their passwords through invitations, not
+# ALICE_PASSWORD.
+
 require_relative "../support"
 require_relative "app"
 
 store = SesamExample.store
 users = Sesam::Users.new(store)
-users.add("alice")
-users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
-puts "key for alice: #{users.key("alice", label: "script")}"
+unless users.named("alice") # a kept store keeps her and her keys
+    users.add("alice")
+    users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+    puts "key for alice: #{users.key("alice", label: "script")}"
+end
 LanAndKeysApp.set :profiles, { "alice" => { team: "home" } }
 
 LanAndKeysApp.set :sesam, Sesam::Settings.new(

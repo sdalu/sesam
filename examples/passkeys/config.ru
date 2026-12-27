@@ -16,13 +16,20 @@
 # again, since passkeys are bound to it; set SESSION_SECRET, keep the
 # store, and name the hosts (as examples/lan-and-keys does).
 
+# alice is added at a boot only where the store holds no alice, so
+# that a kept store keeps her own password and keys across restarts;
+# a deployment gives users their passwords through invitations, not
+# ALICE_PASSWORD.
+
 require_relative "../support"
 require_relative "app"
 
 store = SesamExample.store
 users = Sesam::Users.new(store)
-users.add("alice")
-users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+unless users.named("alice") # a kept store keeps her as she is
+    users.add("alice")
+    users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+end
 
 PasskeysApp.set :sesam, Sesam::Settings.new(
     store:, accept: %w[password passkey], proofs: %w[passkey],

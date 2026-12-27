@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "minitest/mock"
 require "openssl"
 require "rack"
 require "rack/test"
@@ -576,6 +577,66 @@ class ExampleFallbacksOptInTest < Minitest::Test
 
     # Nothing booted, nothing to drain.
     def app = nil
+end
+
+# Every example on a JsonStore kept across two boots: the second adds
+# nobody, so that alice's own password (set through an invitation in a
+# deployment) and her keys survive a restart, and no key is minted.
+class ExampleKeptStoreTest < Minitest::Test
+    include ExampleRun
+
+    NAMES = %w[minimal passkeys totp recovery lan-and-keys].freeze
+    OWN = "alice's own password"
+
+    def setup
+        super
+        @dir = Dir.mktmpdir("sesam-example-kept")
+    end
+
+    def teardown
+        super
+        FileUtils.remove_entry(@dir)
+    end
+
+    def test_a_second_boot_keeps_alice_as_she_is
+        NAMES.each do |name|
+            keys, again = restarted(name)
+            assert again.password_match?("alice", OWN),
+                   "#{name}: a second boot changed alice's password"
+            assert_equal keys, again.keys_of("alice").size,
+                         "#{name}: a second boot minted a key"
+        end
+    end
+
+    def test_a_key_is_printed_only_when_minted
+        path = File.join(@dir, "keys.json")
+        kept("lan-and-keys", path)
+        @said.truncate(0)
+        kept("lan-and-keys", path)
+        refute_match(/key for alice/, @said.string,
+                     "a second boot printed a key")
+    end
+
+    private
+
+    # `name` booted twice on one JsonStore, alice given her own password
+    # between: how many keys she had before the second boot, and the
+    # users after it.
+    def restarted(name)
+        path = File.join(@dir, "#{name}.json")
+        users = kept(name, path)
+        users.password!("alice", OWN)
+        [users.keys_of("alice").size, kept(name, path)]
+    end
+
+    # `name` booted on the JsonStore at `path`; its users there.
+    def kept(name, path)
+        SesamExample.stub(:store, -> { Sesam::JsonStore.new(path) }) do
+            boot(name)
+        end
+        drain
+        Sesam::Users.new(Sesam::JsonStore.new(path))
+    end
 end
 
 # README's samples that say an example runs them whole: each line of

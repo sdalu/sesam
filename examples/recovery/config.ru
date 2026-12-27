@@ -20,6 +20,11 @@
 # keep the addresses in a table of the application's, set
 # SESSION_SECRET and keep the store.
 
+# alice is added at a boot only where the store holds no alice, so
+# that a kept store keeps her own password and keys across restarts;
+# a deployment gives users their passwords through invitations, not
+# ALICE_PASSWORD.
+
 require "uri"
 
 require_relative "../support"
@@ -27,8 +32,10 @@ require_relative "app"
 
 store = SesamExample.store
 users = Sesam::Users.new(store)
-users.add("alice")
-users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+unless users.named("alice") # a kept store keeps her as she is
+    users.add("alice")
+    users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+end
 RecoveryApp.set :emails, { "alice" => "alice@example.org" }
 
 # The link's base and the one host served: Sinatra refuses (403) a
