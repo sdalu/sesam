@@ -620,6 +620,17 @@ class ExampleFallbacksOptInTest < Minitest::Test
         end
     end
 
+    # The origin passkeys are bound to is a setting as the secrets are:
+    # every other given, passkeys refuses to boot without it.
+    def test_passkeys_boots_on_no_origin_unasked
+        ENV.update(ExampleStoreKeptTest::GIVEN.except("PASSKEY_ORIGIN"))
+        error = assert_raises(RuntimeError, "passkeys booted") do
+            kept_store { boot("passkeys") }
+        end
+        assert_match(/PASSKEY_ORIGIN is not set/, error.message,
+                     "passkeys started on a fallback origin")
+    end
+
     # Nothing booted, nothing to drain.
     def app = nil
 end
