@@ -6,9 +6,9 @@ require "web_support"
 # told (sesam_tell, inside sesam_confirm!'s block or sesam_spend!'s
 # given change:), as the change left it, handed to sesam_notify after
 # the commit as keywords. Several calls merge, a later key winning;
-# plain values only, kept as a frozen copy; outside a change with a
-# purpose it raises. sesam's own kinds tell none, so a hook taking two
-# parameters keeps working for them.
+# Symbol keys and plain values only, kept as a frozen copy; outside a
+# change with a purpose it raises. sesam's own kinds tell none, so a
+# hook taking two parameters keeps working for them.
 class NoticeDataTest < Minitest::Test
     include WebSupport
 
@@ -25,6 +25,7 @@ class NoticeDataTest < Minitest::Test
             end
             telling_route(built)
             object_route(built)
+            string_key_route(built)
             purposeless_route(built)
         end
     end
@@ -43,13 +44,21 @@ class NoticeDataTest < Minitest::Test
         assert_predicate data[:said], :frozen?, "the data kept not frozen"
     end
 
-    # TypeError, raised as itself on every store (Sequel's SQLite
-    # adapter would wrap an ArgumentError as a Sequel::DatabaseError).
+    # TypeError, raised as itself on every store.
     def test_a_value_not_plain_is_refused
         error = assert_raises(TypeError) do
             call(:post, "/own/tell-object", { current: PASSWORD })
         end
         assert_match(/sesam_tell/, error.message, "refused for another reason")
+    end
+
+    # A hook declaring its keywords is never handed a String key.
+    def test_a_key_not_a_symbol_is_refused
+        error = assert_raises(TypeError) do
+            call(:post, "/own/tell-string-key", { current: PASSWORD })
+        end
+        assert_match(/sesam_tell: "said"/, error.message,
+                     "refused for another reason")
     end
 
     def test_telling_outside_a_change_raises
@@ -105,6 +114,15 @@ class NoticeDataTest < Minitest::Test
         built.post("/own/tell-object") do
             sesam_confirm!(sesam_body, purpose: :noted) do
                 sesam_tell(plain: Object.new)
+            end
+        end
+    end
+
+    # POST /own/tell-string-key: a change whose block tells a String key.
+    def string_key_route(built)
+        built.post("/own/tell-string-key") do
+            sesam_confirm!(sesam_body, purpose: :noted) do
+                sesam_tell(**{ "said" => "keyed" })
             end
         end
     end

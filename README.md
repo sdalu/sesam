@@ -1391,13 +1391,14 @@ what is missing:
   by `sesam_tell(**data)`: called in the block of `sesam_confirm!`
   given `purpose:` or of `sesam_spend!` given `change:`, it adds to
   what the change's notice carries, as the change left it (several
-  calls merge, a later key winning), plain values only (String,
-  Integer, Symbol, nil, true, false; `TypeError` else), kept as a
-  frozen copy; called anywhere else it raises `Sesam::Error`. sesam's
-  own kinds tell no data, so a hook taking two parameters serves
-  them; one for the application's own purposes takes `**data`. Told
-  once the change is kept, off the request's thread, by the outbox
-  (`settings.sesam.outbox`, a `Sesam::Outbox`). Recovery asks wait
+  calls merge, a later key winning), Symbol keys and plain values
+  only (String, Integer, Symbol, nil, true, false; `TypeError` else),
+  kept as a frozen copy; called anywhere else it raises
+  `Sesam::Error`. sesam's own kinds tell no data, so a hook taking
+  two parameters serves them; one for the application's own
+  purposes takes `**data`. Told once the change is kept, off the
+  request's thread, by the outbox (`settings.sesam.outbox`, a
+  `Sesam::Outbox`). Recovery asks wait
   in a queue of their own, the notices and the rest in another, each
   with two workers and at most 100 events waiting, one more dropped
   and said by its kind (`sesam: outbox full, recover dropped`): a

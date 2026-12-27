@@ -96,16 +96,13 @@ module Sesam
             end
 
             # `data` merged into what the change's notice tells, a later
-            # key winning (Request#tell): plain values only (PLAIN), kept
-            # as a frozen copy, so that what is told is what the change
-            # left; TypeError else, which every store's transaction
-            # raises as itself.
+            # key winning (Request#tell): Symbol keys, so that a hook
+            # declaring its keywords is handed them, and plain values only
+            # (PLAIN), kept as a frozen copy, so that what is told is what
+            # the change left; TypeError else, which every store's
+            # transaction raises as itself.
             def tell(**data)
-                data.each do |key, value|
-                    next if PLAIN.any? { value.is_a?(it) }
-                    raise TypeError, "sesam_tell: #{key}: #{value.class} " \
-                                     "is not a plain value"
-                end
+                data.each { |key, value| plain!(key, value) }
                 copy = data.transform_values { it.is_a?(String) ? -it : it }
                 @told = told.merge(copy).freeze
             end
@@ -135,6 +132,17 @@ module Sesam
             end
 
             private
+
+            # `key` a Symbol and `value` plain (#tell); TypeError else.
+            def plain!(key, value)
+                unless key.is_a?(Symbol)
+                    raise TypeError, "sesam_tell: #{key.inspect}: a key " \
+                                     "is a Symbol, not #{key.class}"
+                end
+                return if PLAIN.any? { value.is_a?(it) }
+                raise TypeError, "sesam_tell: #{key}: #{value.class} " \
+                                 "is not a plain value"
+            end
 
             # The caller's user and generations, where `name` is theirs.
             def own(name)
