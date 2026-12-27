@@ -26,18 +26,26 @@ module Sesam
 
             def password?(name) = !get(:users, :password, name: name.to_s).nil?
 
-            # Whether `password` is `name`'s, whatever its case; false for
-            # no such user or no password, after as much work as a real
-            # check, and the same reads: one, of the row by its name's
-            # key. A right password kept at another cost than
-            # Password::COST is kept again at it.
+            # Whether `password` is `name`'s, whatever its case
+            # (#password_identity).
             def password_match?(name, password)
+                !password_identity(name, password).nil?
+            end
+
+            # `name`'s identity (Identity, how "password") where
+            # `password` is theirs, whatever its case, read from the row
+            # it was checked against; nil for no such user or no
+            # password, after as much work as a real check, and the same
+            # reads: one, of the row by its name's key. A right password
+            # kept at another cost than Password::COST is kept again at
+            # it.
+            def password_identity(name, password)
                 row = row_named(name)
                 kept = row&.[](:password)
-                return Password.match?(password, DECOY) && false unless kept
-                matched = Password.match?(password, kept)
-                rehash(row, password) if matched
-                matched
+                matched = Password.match?(password, kept || DECOY)
+                return nil unless kept && matched
+                rehash(row, password)
+                Identity.of(row, how: "password")
             end
 
             # What an unknown name is checked against, so that it takes the

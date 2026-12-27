@@ -15,19 +15,21 @@ module Sesam
                       Route.open_to_all(:post, "/session/second",
                                         :second_given)].freeze
 
-            # What a first proof of `name`'s (`first`) answers: the
-            # browser signed in, or, where the application asks a
-            # second proof, which may follow (202, no session yet,
-            # and a pending token for the second call).
-            def signed_in_or_second!(name, first)
-                kinds = second_asked(name, first)
+            # What a first proof (`identity`, its how the first kind)
+            # answers: the browser signed in, or, where the application
+            # asks a second proof, which may follow (202, no session
+            # yet, and a pending token for the second call), each under
+            # the generations the first proof read.
+            def signed_in_or_second!(identity)
+                name = identity.name
+                kinds = second_asked(name, identity.how)
                 if kinds.empty?
-                    sesam_request.sign_in(name, how: first)
+                    sesam_request.signed_in(identity)
                     return answer({ name: })
                 end
                 status(202)
                 answer({ name:, second: kinds,
-                         pending: pending_for(name, first, kinds) })
+                         pending: pending_for(identity, kinds) })
             end
 
             # The options to sign the second proof with a passkey of
@@ -35,7 +37,8 @@ module Sesam
             # that stores none answers; possession is the proof, a
             # key verifying no user among them.
             def second_challenge
-                name, _first, kinds = pending!
+                identity, kinds = pending!
+                name = identity.name
                 second_kind!(kinds, Proofs::Passkey.kind)
                 passkeys = part(PasskeyRoutes)
                 ids = passkeys.passkey_keys { it.of(name).map(&:id) }
@@ -44,31 +47,28 @@ module Sesam
                 answer(options.as_json)
             end
 
-            # The second proof given: the session, its pair said.
+            # The second proof given: the session, its pair said, under
+            # the generations the pending token was read with.
             def second_given
-                name, first, kinds = pending!
-                proof, bound = second_given_of(kinds)
-                kind = limits.bounded(name, bound) do
-                    second_proved(name, kinds, proof)
-                end
-                sesam_request.refuse(403, bound.refusal) unless kind
+                identity, kinds = pending!
+                name = identity.name
+                kind = second_kind_proved!(name, kinds)
                 pending_closed! unless pending_spent
-                limits.bound_forgotten!(name, bound)
-                sesam_request.sign_in(name, how: "#{first}+#{kind}")
+                sesam_request.signed_in(identity.as("#{identity.how}+#{kind}"))
                 answer({ name: })
             end
 
-            # The pending sign-in the body names: its user, first
-            # proof and second kinds; 404 pending_closed for one
-            # forged, lapsed, spent, or outlived by the user's
-            # sessions ended.
+            # The pending sign-in the body names: its user's identity
+            # (how: the first proof), read with the token, and the
+            # second kinds; 404 pending_closed for one forged, lapsed,
+            # spent, or outlived by the user's sessions ended.
             def pending!
-                found = sesam.store do |store|
-                    tokens&.read("second", pending_token, store:)
+                found, identity = sesam.store do |store|
+                    store.transaction { pending_read(store) }
                 end
                 pending_closed! unless found
                 first, kinds = found.data.split(":", 2)
-                [found.user, first, kinds.split]
+                [identity.as(first), kinds.split]
             end
 
             # 403 confirmation_required, saying `kinds` (what the
@@ -106,10 +106,23 @@ module Sesam
                 end
             end
 
-            def pending_for(name, first, kinds)
-                data = "#{first}:#{kinds.join(" ")}"
+            # The pending token and the identity of its user, read
+            # together; nil where it is not open.
+            def pending_read(store)
+                found = tokens&.read("second", pending_token, store:)
+                identity = found && sesam.users_in(store).identity(
+                    found.user, how: "second"
+                )
+                [found, identity] if identity
+            end
+
+            # The pending token, under the generations the first proof
+            # read.
+            def pending_for(identity, kinds)
+                data = "#{identity.how}:#{kinds.join(" ")}"
                 sesam.store do |store|
-                    tokens.issue("second", name, store:, data:)
+                    tokens.issue("second", identity.name, store:, data:,
+                                                          gens: identity.gens)
                 end
             end
 
@@ -124,6 +137,19 @@ module Sesam
 
             def pending_closed!
                 sesam_request.refuse(404, :pending_closed, "pending")
+            end
+
+            # The kind of the second proof the body gives, among `kinds`,
+            # where it holds, its failures then forgotten; 403 as its
+            # Proof#bound says where it does not, counted.
+            def second_kind_proved!(name, kinds)
+                proof, bound = second_given_of(kinds)
+                kind = limits.bounded(name, bound) do
+                    second_proved(name, kinds, proof)
+                end
+                sesam_request.refuse(403, bound.refusal) unless kind
+                limits.bound_forgotten!(name, bound)
+                kind
             end
 
             # The first of `kinds` the body gives (its field,

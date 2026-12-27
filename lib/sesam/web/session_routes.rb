@@ -33,13 +33,12 @@ module Sesam
             end
 
             # Signed in under the name as kept, whatever case it was
-            # typed in.
+            # typed in, and the generations the password was checked
+            # against.
             def password_sign_in
                 passwords!
-                typed = sesam_request.body["name"].to_s
-                password_checked!(typed)
-                name = sesam.with_users { it.named(typed) }
-                part(SecondRoutes).signed_in_or_second!(name, "password")
+                identity = password_checked!(sesam_request.body["name"].to_s)
+                part(SecondRoutes).signed_in_or_second!(identity)
             end
 
             # Its own password, the current one given when there is
@@ -50,8 +49,7 @@ module Sesam
             def password_change
                 passwords!
                 name = sesam_request.session_user!
-                changed_password(new_password)
-                sesam_request.sign_in(name, how: sesam_request.caller.renewed)
+                sesam_request.signed_in(changed_password(new_password))
                 sesam_notify(name, :password_set)
                 answer({ name: })
             end
@@ -99,21 +97,31 @@ module Sesam
 
             private
 
-            # `name`'s password, as the body gives it, or 403, counted;
-            # their failures forgotten once it matches.
+            # `name`'s identity (Users#password_identity), the password
+            # the body gives theirs, or 403, counted; their failures
+            # forgotten once it matches.
             def password_checked!(name)
                 given = sesam_request.body["password"]
-                matched = limits.sign_in_counted(name) do
-                    sesam.with_users { it.password_match?(name, given) }
+                identity = limits.sign_in_counted(name) do
+                    sesam.with_users { it.password_identity(name, given) }
                 end
-                sesam_request.refuse(403, :sign_in_refused) unless matched
+                sesam_request.refuse(403, :sign_in_refused) unless identity
                 limits.tries_forgotten!(name)
+                identity
             end
 
             # 422 for a password Password.refusal refuses.
             def password_acceptable!(password)
                 refusal = Password.refusal(password)
                 password_refused!(refusal) if refusal
+            end
+
+            # `name`'s password set, their sessions ended, and their
+            # identity as that leaves it.
+            def replaced(users, name, password, how)
+                users.password!(name, password)
+                users.end_sessions!(name)
+                users.identity(name, how:)
             end
 
             def confirm_by = sesam.store { confirm.confirmation(it) }
@@ -127,14 +135,15 @@ module Sesam
             # 422 saying why, said first: a change that cannot be made
             # spends no proof.
             # Confirmed and set in one Change (Confirm#changed!), the
-            # user's sessions ended with it.
+            # user's sessions ended with it; the identity the browser's
+            # session is given again under, as the change leaves it, as
+            # it was given (Caller#renewed).
             def changed_password(password)
                 password_acceptable!(password)
+                how = sesam_request.caller.renewed
                 confirm.changed!(sesam_request.body,
                                  :password_set) do |name, store|
-                    users = sesam.users_in(store)
-                    users.password!(name, password)
-                    users.end_sessions!(name)
+                    replaced(sesam.users_in(store), name, password, how)
                 end
             rescue Users::Error => e
                 password_refused!(e.said)

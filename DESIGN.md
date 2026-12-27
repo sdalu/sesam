@@ -335,15 +335,22 @@ is a helper (`sesam_changed`), not a callable in the settings, and it
 runs inside the change's transaction so that one is kept only with the
 other; one it rolls back is refused, never answered as made.
 Every change of a way in is a `Web::Change`, one transaction that
-first renews the user's ways generation where it is still the one
-the request read: that write takes the user's row on every store,
-so two changes of one user run in turn, and the later one, its
-generation gone, is refused (409 `change_conflict`) rather than kept
-over the first. The proof confirming it is checked and spent in
-that transaction too, so a proof is spent only with the change it
-confirmed; `sesam_confirm!`'s block puts the application's own
-change there. A change of a way in withdraws the user's recovery
-links in that transaction too (`Users#recovery_withdrawn!`): a link
+first renews the user's ways generation where their generations are
+all still the ones the caller's credential was checked under: that
+write takes the user's row on every store, so two changes of one
+user run in turn, and the later one, its generation gone, is
+refused (409 `change_conflict`) rather than kept over the first.
+A proof verifies an identity (`Sesam::Identity`: the stored name
+and the generations read where it verified), and what it gives (a
+session, a pending token) carries those generations, never ones
+read again after: a reset between the check and the cookie leaves a
+cookie already ended, and a session admitted before its account was
+removed and added again confirms nothing against the new one.
+The proof confirming it is checked and spent in that transaction
+too, so a proof is spent only with the change it confirmed;
+`sesam_confirm!`'s block puts the application's own change there.
+A change of a way in withdraws the user's recovery links in that
+transaction too (`Users#recovery_withdrawn!`): a link
 mailed before, to a mailbox that may not be the user's alone, would
 otherwise undo what they just set; an administrator's invitation is
 not the mailbox's, and stays. What follows a kept change

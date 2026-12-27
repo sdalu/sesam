@@ -824,9 +824,12 @@ and sends no mail; it gives the pieces:
   checked and spent, then the block, then `sesam_changed`; the name
   is answered. A proof refused runs no block, and a refusal in the
   block keeps neither the change nor the proof spent. Where the
-  user's ways changed after the request read them (another change
-  kept meanwhile), 409 `change_conflict` and nothing kept: of two
-  changes of one user at once, one is kept.
+  user's account moved after the caller's credential was checked
+  (another change kept meanwhile, their sessions ended, the account
+  removed and added again), 409 `change_conflict` and nothing kept:
+  of two changes of one user at once, one is kept, and a session
+  never confirms against an account it did not prove. Without a
+  block, the confirmation is refused alike.
 - `sesam_user!`: the caller's user name by a credential of their own,
   a key or a session, for the application's rule of who may (an
   administrator's routes); 403 `user_required` for the LAN, a caller

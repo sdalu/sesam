@@ -24,11 +24,11 @@ module Sesam
                                         :link_spend)].freeze
 
             def link_spend
-                found = part(InviteRoutes).lookup_counted do
-                    spent("link", part(InviteRoutes).token)
+                found, identity = part(InviteRoutes).lookup_counted do
+                    link_spent(part(InviteRoutes).token)
                 end
                 token_closed! unless found
-                sesam_request.sign_in(found.user, how: "link", by: found.data)
+                sesam_request.signed_in(identity, by: found.data)
                 sesam_notify(found.user, :link_spent)
                 answer({ name: found.user })
             end
@@ -87,6 +87,19 @@ module Sesam
             def spent(purpose, token)
                 sesam.store do |store|
                     tokens&.spend!(purpose, token.to_s, store:)
+                end
+            end
+
+            # The link's token spent, and the identity of its user as
+            # read in the spend's transaction; nil where it is not open.
+            def link_spent(token)
+                sesam.store do |store|
+                    store.transaction do
+                        found = tokens&.spend!("link", token.to_s, store:)
+                        users = sesam.users_in(store)
+                        found && [found,
+                                  users.identity(found.user, how: "link")]
+                    end
                 end
             end
 

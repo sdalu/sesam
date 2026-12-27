@@ -43,6 +43,14 @@ module Sesam
                 nil
             end
 
+            # `name`'s identity (Identity: name and generations from one
+            # read of their row, whatever its case), given `how`; nil for
+            # no such user.
+            def identity(name, how:, at: Time.now)
+                row = row_named(name) or return nil
+                Identity.of(row, how:, at:)
+            end
+
             # `name`'s generations (Gens), nil for no such user.
             def gens(name)
                 row = @store.first(:users, name: name.to_s) or return nil

@@ -41,10 +41,10 @@ module Sesam
             # its user verified. Which of those failed is not said: it
             # would tell a caller what to change.
             def sign_in
-                name = signed_in_as(ceremony.credential)
-                sesam_request.refuse(403, :passkey_refused) unless name
-                limits.tries_forgotten!(name)
-                part(SecondRoutes).signed_in_or_second!(name, "passkey")
+                identity = signed_in_as(ceremony.credential)
+                sesam_request.refuse(403, :passkey_refused) unless identity
+                limits.tries_forgotten!(identity.name)
+                part(SecondRoutes).signed_in_or_second!(identity)
             end
 
             # The caller's passkeys, where passkeys are offered at all
@@ -102,8 +102,7 @@ module Sesam
             # (a confirmation's: a store that is a lock is taken
             # once), else in one opened for them.
             def passkey_keys(store = nil)
-                return yield sesam.passkeys_in(store) if store
-                sesam.store { yield sesam.passkeys_in(it) }
+                in_store(store) { yield sesam.passkeys_in(it) }
             end
 
             # 404 where passkeys are not offered: to a caller, a
@@ -122,16 +121,24 @@ module Sesam
 
             private
 
-            # The user `credential` signs in, nil for none; the
-            # ceremony's challenge spent in the store its passkeys are
-            # read from.
+            # The identity of the user `credential` signs in (Identity,
+            # read in the transaction that verified it), nil for none;
+            # the ceremony's challenge spent in the store its passkeys
+            # are read from.
             def signed_in_as(credential)
+                passkey = passkey_sign_in!
                 sesam.store do |store|
-                    passkey_sign_in!.authenticate!(
-                        credential, ceremony.recalled!("sign_in", "", store),
-                        sesam.passkeys_in(store), stored: true
-                    )
+                    store.transaction { verified(passkey, credential, store) }
                 end
+            end
+
+            # The identity `credential` verifies as, in `store`.
+            def verified(passkey, credential, store)
+                challenge = ceremony.recalled!("sign_in", "", store)
+                name = passkey.authenticate!(credential, challenge,
+                                             sesam.passkeys_in(store),
+                                             stored: true)
+                name && sesam.users_in(store).identity(name, how: "passkey")
             end
 
             # The passkeys kept once the caller's `id` is removed,

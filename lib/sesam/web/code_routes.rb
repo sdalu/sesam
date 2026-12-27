@@ -28,9 +28,9 @@ module Sesam
             # A code for the pending sign-in, sent: 202 `sent`.
             def second_code
                 seconds = part(SecondRoutes)
-                name, _first, kinds = seconds.pending!
+                identity, kinds = seconds.pending!
                 seconds.second_kind!(kinds, "code")
-                code_sent!(name, :second)
+                code_sent!(identity.name, :second)
             end
 
             # A code to confirm the caller (sesam_confirm!), sent.

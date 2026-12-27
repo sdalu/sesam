@@ -29,6 +29,15 @@ module Sesam
                 user!.tap { refuse(403, :session_required) if key? }
             end
 
+            # 409 change_conflict where the caller's user, in `store`, is
+            # no longer as their credential was checked (Caller#gens):
+            # replaced, or reset since, they are not who was proved.
+            def held!(store)
+                gens = @caller&.gens or return
+                return if settings.users_in(store).gens(@caller.user) == gens
+                refuse(409, :change_conflict)
+            end
+
             # Whether the caller came by a key.
             def key? = @caller&.how == "key"
 

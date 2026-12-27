@@ -8,7 +8,9 @@ module Sesam
         # sesam_notify is told, nil for the application's own), the
         # proofs that confirmed it (Proof::Proved, as Confirm checks
         # them), the caller (`client`, nil on a route open to all) and
-        # the user's generations as they were read (`gens`).
+        # the user's generations (`gens`): the caller's, as their
+        # credential was checked, where the change is their own, else
+        # as read here.
         #
         # #commit is one transaction: the guard first, renewing the
         # user's ways generation where it is still the one read, then
@@ -16,7 +18,8 @@ module Sesam
         # sesam_changed. The guard's write takes the user's row on every
         # store, so two changes of one user run in turn, and the second,
         # its generation gone, is refused rather than kept over the
-        # first.
+        # first; so is a change of an account replaced or reset since the
+        # caller proved it, its generations no longer theirs.
         class Change
             attr_reader :user, :purpose, :proofs, :client, :gens
 
@@ -25,10 +28,7 @@ module Sesam
                 @purpose = purpose
                 @client = request.caller
                 @proofs = []
-                @user, @gens = request.settings.with_users do |users|
-                    kept = users.named(name)
-                    [kept || name.to_s, kept && users.gens(kept)]
-                end
+                @user, @gens = own(name) || read(request, name)
             end
 
             # The proofs' kinds, as a session's `how` says them.
@@ -53,6 +53,20 @@ module Sesam
 
             private
 
+            # The caller's user and generations, where `name` is theirs.
+            def own(name)
+                return unless @client&.gens && @client.user == name
+                [@client.user, @client.gens]
+            end
+
+            # `name` as kept and their generations, read now.
+            def read(request, name)
+                request.settings.with_users do |users|
+                    kept = users.named(name)
+                    [kept || name.to_s, kept && users.gens(kept)]
+                end
+            end
+
             # A change of a way in (a purpose said) withdraws the user's
             # recovery links with it (Users#recovery_withdrawn!): one
             # mailed before must not undo what was just set.
@@ -67,14 +81,19 @@ module Sesam
                 result
             end
 
-            # The ways generation renewed where it is the one read; a
-            # refusal, which rolls the transaction back, else.
+            # The ways generation renewed where the user's generations
+            # are all still the ones held; a refusal, which rolls the
+            # transaction back, else.
             def guard!(store)
-                seen = @gens&.ways
                 renewed = { ways_gen: Store.random_id }
-                taken = seen && store.update(:users, renewed, name: @user,
-                                                              ways_gen: seen)
+                taken = @gens && store.update(:users, renewed, **held)
                 @request.refuse(409, :change_conflict) unless taken == 1
+            end
+
+            # The user's row as the change holds it.
+            def held
+                { name: @user, sessions_gen: @gens.sessions,
+                  given_gen: @gens.given, ways_gen: @gens.ways }
             end
         end
     end

@@ -3,6 +3,7 @@
 require "openssl"
 require "securerandom"
 
+require "sesam/identity"
 require "sesam/message"
 require "sesam/password"
 require "sesam/store"

@@ -31,11 +31,14 @@ module Sesam
         # before sesam said), "lan", or "app" for the application
         # asking itself; by, for a marked session, who gave it; issued,
         # a session's moment (milliseconds), for an application asking
-        # how recent its user's proof is.
-        Caller = Data.define(:verdict, :name, :user, :how, :by, :issued) do
+        # how recent its user's proof is; gens, a credential's user's
+        # generations as read where it was checked (Users::Gens), which
+        # a change of theirs compares with their row: nil for none.
+        Caller = Data.define(:verdict, :name, :user, :how, :by, :issued,
+                             :gens) do
             def initialize(verdict:, name:, **given)
                 super(verdict:, name:, user: nil, how: nil, by: nil,
-                      issued: nil, **given)
+                      issued: nil, gens: nil, **given)
             end
 
             def refused? = verdict == :refused

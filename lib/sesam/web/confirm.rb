@@ -67,6 +67,7 @@ module Sesam
                 body!(given)
                 name = sesam_request.user!
                 sesam_request.changing do |store|
+                    sesam_request.held!(store)
                     confirmed!(store, name, given, confirmation(store, by),
                                within)
                 end

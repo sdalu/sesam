@@ -16,9 +16,10 @@ module Sesam
         BEARER = /\ABearer\s+(\S+)\z/i
 
         # Who a credential names, and how it was given: "key", or the
-        # session's how (Session::Held), by whom, and when (milliseconds;
-        # nil for a key).
-        Found = Data.define(:name, :how, :by, :issued)
+        # session's how (Session::Held), by whom, when (milliseconds;
+        # nil for a key), and the user's generations as read to check it
+        # (Users::Gens).
+        Found = Data.define(:name, :how, :by, :issued, :gens)
 
         def initialize(settings)
             @settings = settings
@@ -50,20 +51,23 @@ module Sesam
 
         def found(users, key, held)
             owner = key && users.key_owner(key)
-            return Found.new(name: owner, how: "key", by: nil, issued: nil) if
-                owner
-            return nil unless held && valid?(users, held)
-            Found.new(**held.to_h.slice(*Found.members))
+            if owner
+                return Found.new(name: owner, how: "key", by: nil,
+                                 issued: nil, gens: users.gens(owner))
+            end
+            gens = held && valid(users, held) or return nil
+            Found.new(**held.to_h.slice(:name, :how, :by, :issued), gens:)
         end
 
-        # Given under the user's sessions generation, and for one given
-        # on their behalf, under their given generation too
-        # (Users#end_given!): no moment compared, so a session given
-        # the millisecond its user's sessions end ends too.
-        def valid?(users, held)
-            gens = users.gens(held.name) or return false
-            return false unless held.sessions == gens.sessions
-            !held.marked? || held.given == gens.given
+        # The user's generations, where the session was given under
+        # their sessions generation, and for one given on their behalf,
+        # under their given generation too (Users#end_given!); nil else.
+        # No moment compared, so a session given the millisecond its
+        # user's sessions end ends too.
+        def valid(users, held)
+            gens = users.gens(held.name) or return nil
+            return nil unless held.sessions == gens.sessions
+            gens if !held.marked? || held.given == gens.given
         end
     end
 end

@@ -12,13 +12,20 @@ module Sesam
             # application giving one on a user's behalf says "link" or
             # "as", and `by` whom, which marks it (Session::MARKED).
             def sign_in(name, how:, by: nil)
+                settings.session or refuse(404, :sign_in_off)
+                signed_in(kept(name, how), by:)
+            end
+
+            # The browser signed in as `identity` (Identity), under the
+            # generations it carries, as its proof read them: never read
+            # again, so that a reset since gives a session already ended.
+            def signed_in(identity, by: nil)
                 session = settings.session or refuse(404, :sign_in_off)
-                name = kept(name)
-                now = Time.now
-                cookie = cookie_of(session, name, how:, by:, now:)
-                caller = Access::Caller.new(verdict: :credential, name:,
-                                            user: name, how:, by:,
-                                            issued: Stamp.ms(now))
+                cookie = session.cookie_for(identity.name, settings.mount,
+                                            gens: identity.gens,
+                                            now: identity.at,
+                                            how: identity.how, by:)
+                caller = caller_of(identity, by)
                 store { it.after_commit { given!(session, cookie, caller) } }
             end
 
@@ -32,20 +39,22 @@ module Sesam
                 @caller = caller
             end
 
-            # The user `name` finds, as the store keeps their name
-            # (Users#named, whatever its case); Users::Error
-            # user_unknown for none: a session is never given under a
-            # second spelling, nor to nobody.
-            def kept(name)
-                settings.with_users { it.named(name) } or
-                    raise Users::Error.new(:user_unknown, name: name.to_s)
+            # The caller a session given `identity` makes.
+            def caller_of(identity, by)
+                Access::Caller.new(
+                    verdict: :credential, name: identity.name,
+                    user: identity.name, how: identity.how, by:,
+                    issued: Stamp.ms(identity.at), gens: identity.gens
+                )
             end
 
-            # `name`'s session cookie, given under their generations as
-            # they are now (Users#gens).
-            def cookie_of(session, name, now:, **marked)
-                gens = settings.with_users { it.gens(name) }
-                session.cookie_for(name, settings.mount, gens:, now:, **marked)
+            # The identity of the user `name` finds, as the store keeps
+            # their name (Users#identity, whatever its case), now;
+            # Users::Error user_unknown for none: a session is never
+            # given under a second spelling, nor to nobody.
+            def kept(name, how)
+                settings.with_users { it.identity(name, how:) } or
+                    raise Users::Error.new(:user_unknown, name: name.to_s)
             end
         end
     end

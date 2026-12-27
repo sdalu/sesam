@@ -73,11 +73,12 @@ module Sesam
         # ArgumentError else, but for a purpose bound to none),
         # carrying `made`'s `data:` ("" unless given), lasting its
         # `seconds:` (1 to the purpose's longest, which it is unless
-        # given).
+        # given), bound to `gens:` where given (an Identity's, as its
+        # proof read them), else to the user's as they are now.
         def issue(purpose, user, store:, now: Time.now, **made)
             kind = Tokens.purpose(purpose)
-            data, seconds = made_of(kind, **made)
-            gens = bound(kind, user, store) or
+            data, seconds = made_of(kind, **made.except(:gens))
+            gens = bound_for(kind, user, store, made[:gens]) or
                 raise ArgumentError, "user: #{user.inspect} is none"
             Signed.stamp(payload(user, gens, data), now + seconds,
                          keys(kind).first)
@@ -141,8 +142,22 @@ module Sesam
         def bound(kind, user, store)
             return "" if kind.bind == :none
             gens = Users.new(store).gens(user) or return nil
-            return gens.sessions if kind.bind == :sessions
-            "#{gens.sessions}.#{gens.given}"
+            bound_of(kind, gens)
+        end
+
+        # The field a token of `kind` for `user` carries: from `given`
+        # (Users::Gens) where given, else from the user's row now.
+        def bound_for(kind, user, store, given)
+            given ? bound_of(kind, given) : bound(kind, user, store)
+        end
+
+        # The field `gens` (Users::Gens) gives a token of `kind`.
+        def bound_of(kind, gens)
+            case kind.bind
+            when :none then ""
+            when :sessions then gens.sessions
+            else "#{gens.sessions}.#{gens.given}"
+            end
         end
 
         # NAME:GENS:NONCE:DATA, the nonce and the data base64url; the
