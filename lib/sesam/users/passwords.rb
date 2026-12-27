@@ -35,7 +35,7 @@ module Sesam
                 end
             end
 
-            def password?(name) = !get(:users, :password, name: name.to_s).nil?
+            def password?(name) = !row_found!(name)[:password].nil?
 
             # Whether `password` is `name`'s, whatever its case
             # (#password_identity).

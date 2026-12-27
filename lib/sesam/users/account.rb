@@ -32,7 +32,8 @@ module Sesam
             end
 
             def addresses_of(name)
-                @store.all(:user_addresses, order: [:address], user: name.to_s)
+                @store.all(:user_addresses, order: [:address],
+                                            user: found!(name))
                       .map { it[:address] }
             end
 
@@ -52,11 +53,13 @@ module Sesam
                 Identity.of(row, how:, at:)
             end
 
-            # `name`'s generations (Gens), nil for no such user; their row
-            # locked (Store#locked): what is checked against them is
-            # written in the same transaction.
+            # `name`'s generations (Gens), whatever its case, nil for no
+            # such user: a session's or a token's check reads them for a
+            # user who may be gone, and refuses it. Their row locked
+            # (Store#locked): what is checked against them is written in
+            # the same transaction.
             def gens(name)
-                row = @store.locked(:users, name: name.to_s) or return nil
+                row = row_locked(name) or return nil
                 Gens.new(sessions: row[:sessions_gen], given: row[:given_gen],
                          ways: row[:ways_gen])
             end

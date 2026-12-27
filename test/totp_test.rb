@@ -106,11 +106,13 @@ class TotpTest < Minitest::Test
         assert_raises(Sesam::Totps::Error) { totps.enrol("ghost", "x") }
     end
 
+    # Gone with its user: one added again under the name has none.
     def test_a_user_removed_takes_the_enrolment
         users = Sesam::Users.new(@store)
         users.add("alice")
         Sesam::Totps.new(@store).enrol("alice", "sealed")
         users.remove("alice")
+        users.add("alice")
         assert_nil Sesam::Totps.new(@store).of("alice")
     end
 
@@ -118,6 +120,6 @@ class TotpTest < Minitest::Test
         old = Sesam::JsonStore::Disk.empty.merge(sesam: 4)
         old.delete(:totps)
         File.write(@path, JSON.generate(old))
-        assert_nil Sesam::Totps.new(@store).of("alice")
+        assert_empty @store.all(:totps)
     end
 end

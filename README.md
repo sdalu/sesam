@@ -442,13 +442,20 @@ letters, digits and `_ . -`, which is what makes its case one rule in
 every language, and it is found whatever its case: `named` gives the
 spelling kept, a sign-in is under it, a passkey and an app are kept
 under it (`Passkeys#add`, `Totps#enrol`), and failures under one name
-in any case are counted as one. A name `Users::NAME` refuses (holding
-anything but ASCII, or a space) is malformed and finds no user, even
-one whose case folds to an ASCII letter (U+212A KELVIN SIGN is no
-`k`), or that a store comparing with padding would take for one
-(`alice `): it is counted with every such name, and no sign-in by it
-clears that count. What `Users` refuses is a
-`Users::Error`, whose
+in any case are counted as one. A call reading or changing what a
+user holds (`Passkeys#of`, `#find`, `#clear`, `#remove`, `Totps#of`,
+`#remove`, `Users#password?`, `#addresses_of`, their keys) acts on
+the user the name finds whatever its case (`clear("Bob")` clears
+bob's passkeys), and raises `Users::Error` (`user_unknown`) for a
+name no user has, rather than answering as for one holding nothing;
+the reads a sign-in or a session's check makes (`identity`,
+`password_identity`, `gens`) answer nil for one, a user who may be
+gone. A name `Users::NAME` refuses (holding anything but ASCII, or a
+space) is malformed and finds no user, even one whose case folds to
+an ASCII letter (U+212A KELVIN SIGN is no `k`), or that a store
+comparing with padding would take for one (`alice `): it is counted
+with every such name, and no sign-in by it clears that count. What
+`Users` refuses is a `Users::Error`, whose
 `said` is the Message ([What sesam says](#what-sesam-says)).
 
 An invitation lasts a week unless told, and the newest withdraws
