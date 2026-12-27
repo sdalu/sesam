@@ -69,15 +69,22 @@ module Sesam
             # Change of `purpose` (Change#commit): the confirmation's
             # spends are kept only with the change, and a change refused
             # keeps nothing of either, but what a refused proof spends
-            # alone (Proof#refused: a passkey's ceremony).
+            # alone (Proof#refused: a passkey's ceremony). `prepare`,
+            # where given, is the costly making of the new state (a new
+            # password's hash): called once the proofs are checked
+            # (#checking, throttled) and before the change's
+            # transaction, so a wrong proof or a caller refused costs
+            # none of it and no write lock waits it out; its value is
+            # the block's third argument.
             def changed!(given, purpose = nil, by: nil,
-                         within: sesam.fresh_for)
+                         within: sesam.fresh_for, prepare: nil)
                 body!(given)
                 change = Change.new(sesam_request, sesam_request.user!, purpose)
                 held = checking(change.name, given, by, purpose, within)
+                prepared = prepare&.call
                 change.commit do |store|
                     change.proved(spent_held!(change.name, held, store))
-                    yield change.name, store
+                    yield change.name, store, prepared
                 end
             ensure
                 refused_spent

@@ -122,7 +122,11 @@ lock waits out a KDF or a signature; a cheap kind (an app's code, a
 mailed one) defers the whole of its check to #spent!. An open route
 runs no KDF before it has found and counted what the request spends:
 an invitation's new password is hashed once its token is found open,
-outside the spend's transaction, which finds it again.
+outside the spend's transaction, which finds it again. A changed
+password is hashed the same way, after its confirmation's proofs are
+checked and before the change's transaction (Confirm#changed!'s
+`prepare:`), so a wrong current password, or a caller the throttle
+refuses, costs no hash of the new one.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user

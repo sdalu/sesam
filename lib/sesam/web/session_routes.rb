@@ -132,7 +132,8 @@ module Sesam
                 with_users { it.password?(sesam_request.who) }
             end
 
-            # Set after the current one is checked; one refused is a
+            # Set after the current one is checked, and hashed only
+            # then (Confirm#changed!'s prepare:); one refused is a
             # 422 saying why, said first: a change that cannot be made
             # spends no proof.
             # Confirmed and set in one Change (Confirm#changed!), the
@@ -142,9 +143,9 @@ module Sesam
             def changed_password(password)
                 password_acceptable!(password)
                 how = sesam_request.caller.how
-                digest = Password.digest(password)
-                confirm.changed!(sesam_request.body,
-                                 :password_set) do |name, store|
+                hashed = -> { Password.digest(password) }
+                confirm.changed!(sesam_request.body, :password_set,
+                                 prepare: hashed) do |name, store, digest|
                     replaced(sesam.users_in(store), name, password, how,
                              digest)
                 end
