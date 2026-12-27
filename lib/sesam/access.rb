@@ -27,10 +27,11 @@ module Sesam
 
         # user: the user the caller is, by a key, a session or a LAN
         # address they are known at (Users#address!); nil for none.
-        # how: "key", a session's (Session.how?, nil for one given
-        # before sesam said), "lan", or "app" for the application
-        # asking itself; by, for a marked session, who gave it; issued,
-        # a session's moment (milliseconds), for an application asking
+        # how: "key", a session's (Session.how?: a cookie saying none
+        # it takes reads as no session), "lan", or "app" for the
+        # application asking itself, never nil for a caller admitted;
+        # by, for a marked session, who gave it; issued, a session's
+        # moment (milliseconds), for an application asking
         # how recent its user's proof is; gens, a credential's user's
         # generations as read where it was checked (Users::Gens), which
         # a change of theirs compares with their row: nil for none.
@@ -46,11 +47,6 @@ module Sesam
 
             # The proofs the caller's session says were given (Held#proofs).
             def proofs = Session.proofs_of(how)
-
-            # How a session given again to this caller says it came: as
-            # theirs did (a pair stays one), a key's or an older
-            # session's as a password's.
-            def renewed = Session.how?(how) ? how : "password"
         end
 
         def initialize(settings)

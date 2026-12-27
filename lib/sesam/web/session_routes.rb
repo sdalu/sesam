@@ -138,10 +138,10 @@ module Sesam
             # Confirmed and set in one Change (Confirm#changed!), the
             # user's sessions ended with it; the identity the browser's
             # session is given again under, as the change leaves it, as
-            # it was given (Caller#renewed).
+            # it was given (Caller#how: a session's, a pair staying one).
             def changed_password(password)
                 password_acceptable!(password)
-                how = sesam_request.caller.renewed
+                how = sesam_request.caller.how
                 digest = Password.digest(password)
                 confirm.changed!(sesam_request.body,
                                  :password_set) do |name, store|
