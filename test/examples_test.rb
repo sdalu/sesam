@@ -354,3 +354,82 @@ class EmailChangeExampleTest < Minitest::Test
         refute_match(/mail to #{NEW}/o, @said.string, "a link mailed")
     end
 end
+
+# examples/lan-and-keys in production, where Sinatra permits every
+# host unless told: the host the example names is served, and a
+# request naming another, in Host or in a forwarded header, is refused
+# (403) before sesam reads a profile or counts a failure, from the LAN
+# too.
+class LanAndKeysProductionTest < Minitest::Test
+    include ExampleRun
+
+    LAN = "192.0.2.7"
+    WAN = "203.0.113.7"
+    OTHER = "elsewhere.example.net"
+    GIVEN = { "RACK_ENV" => "production", "SESSION_SECRET" => "p" * 40,
+              "ALICE_PASSWORD" => "a production password" }.freeze
+
+    # A table of profiles writing down each name it is read for.
+    Profiles = Struct.new(:read) do
+        def fetch(name, default) = read.push(name) && default
+    end
+
+    def setup
+        super
+        @held = GIVEN.keys.to_h { [it, ENV.fetch(it, nil)] }
+        ENV.update(GIVEN)
+        @class = boot("lan-and-keys")
+        # Its middleware built afresh in production (@app): Sinatra
+        # builds its own once a process, at the first request.
+        @was = @class.environment
+        @class.set :environment, :production
+        @class.set :profiles, (@profiles = Profiles.new([]))
+        @app = @class.new
+    end
+
+    def teardown
+        super
+        @class.set :environment, @was
+        ENV.update(@held)
+    end
+
+    def test_the_host_named_is_served
+        assert_equal 200, by(LAN, :get, "/session"), "the host named refused"
+        refute_empty @profiles.read, "no profile read for the LAN"
+        assert_equal 200, by(WAN, :post, "/session/password",
+                             { name: "alice", password: })
+    end
+
+    def test_another_host_is_refused_before_a_profile_is_read
+        assert_equal 403, by(LAN, :get, "/session", host: OTHER),
+                     "another host served to the LAN"
+        assert_equal 403, by(LAN, :get, "/session",
+                             "HTTP_X_FORWARDED_HOST" => OTHER),
+                     "another forwarded host served to the LAN"
+        assert_equal "Host not permitted", last_response.body,
+                     "not refused for its host"
+        assert_empty @profiles.read, "a profile read for another host"
+    end
+
+    def test_another_host_counts_no_failure
+        6.times do
+            assert_equal 403, by(WAN, :post, "/session/password",
+                                 { name: "alice", password: "wrong" },
+                                 host: OTHER)
+        end
+        assert_nil last_response.headers["Set-Cookie"]
+        assert_equal 200, by(WAN, :post, "/session/password",
+                             { name: "alice", password: }),
+                     "failures counted for another host"
+    end
+
+    private
+
+    # A call `peer` makes through the proxy (Forwarded), to the host
+    # the example names unless told (`host:`).
+    def by(peer, verb, path, body = nil, **told)
+        given = { host: "app.example.org", "REMOTE_ADDR" => "127.0.0.1",
+                  "HTTP_FORWARDED" => "for=#{peer}" }
+        call(verb, path, body, **given, **told)
+    end
+end
