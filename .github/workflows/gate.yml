@@ -23,3 +23,7 @@ jobs:
           ruby-version: "3.4"
           bundler-cache: true
       - run: bundle exec rake
+      # The resolved bundle against the Ruby advisory database, fetched
+      # fresh: a known-vulnerable gem fails the gate, and so does a
+      # database that could not be updated.
+      - run: bundle exec bundle-audit check --update
