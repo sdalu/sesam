@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "passkey_answers"
 require "web_support"
 
 # A passkey accepted as a way in confirms a change, as an accepted
@@ -8,6 +9,7 @@ require "web_support"
 # its user must be verified there as anywhere a passkey confirms.
 class PasskeyAcceptedConfirmsTest < Minitest::Test
     include WebSupport
+    include PasskeyAnswers
 
     def setup
         super
@@ -78,10 +80,8 @@ class PasskeyAcceptedConfirmsTest < Minitest::Test
     def passkey_only
         signed_in_with_a_passkey
         users.unpassword!("alice")
-        call(:post, "/session/challenge")
-        got = @client.get(challenge: reply.dig("data", "challenge"),
-                          user_verified: true)
-        call(:post, "/session", { credential: got })
+        clear_cookies
+        assert_equal 200, call(:post, "/session", { credential: answered })
     end
 
     def asserted(verified:)
