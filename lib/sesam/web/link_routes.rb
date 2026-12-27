@@ -55,10 +55,12 @@ module Sesam
 
             # The token for `purpose` spent (Sesam::Tokens::Token: user,
             # data, expires), once; 404 token_closed for one used,
-            # lapsed, withdrawn or another purpose's.
-            def token_spent!(purpose, token)
+            # lapsed, withdrawn or another purpose's. Given a block, the
+            # block (given the store and the token) in the spend's
+            # transaction: a block raising (a refusal) undoes the spend.
+            def token_spent!(purpose, token, &)
                 found = part(InviteRoutes).lookup_counted do
-                    spent(own(purpose), token)
+                    spent(own(purpose), token, &)
                 end
                 found || token_closed!
             end
@@ -82,11 +84,16 @@ module Sesam
                 end
             end
 
-            # The token for `purpose`, spent if open; nil else. In a
+            # The token for `purpose`, spent if open, and the block given
+            # the store and it, in one transaction; nil else. In a
             # transaction of the caller's it is kept or undone with it.
             def spent(purpose, token)
                 sesam.store do |store|
-                    tokens&.spend!(purpose, token.to_s, store:)
+                    store.transaction do
+                        found = tokens&.spend!(purpose, token.to_s, store:)
+                        yield store, found if found && block_given?
+                        found
+                    end
                 end
             end
 

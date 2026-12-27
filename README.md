@@ -848,8 +848,11 @@ and sends no mail; it gives the pieces:
 - `sesam_token(purpose, name, data:, seconds: 3600)`: a token for the
   application's `purpose` (a word, no dot), naming a user and carrying
   `data` (any text), lasting at most a day (`Tokens::LONGEST`).
-- `sesam_spend!(purpose, token)`: the token spent once, as
-  `Tokens::Token` (`user`, `data`, `expires`); 404 `token_closed` for
+- `sesam_spend!(purpose, token) { |store, token| ... }`: the token
+  spent once, as `Tokens::Token` (`user`, `data`, `expires`), and the
+  block, where given, run with it in the spend's transaction: a
+  refusal there undoes the spend, the token still open, and the
+  application's change is kept only with it; 404 `token_closed` for
   one used, lapsed, another purpose's, or withdrawn by the user's
   sessions ended (a password reset withdraws a change asked for before
   it) or by `Users#end_given!`.
@@ -862,24 +865,35 @@ ceremony) would be undone by its rollback. The application's work
 that belongs with it goes in its block, which runs in sesam's own
 transaction. `sesam_spend!` and `sesam_sign_in` run inside one: the
 spend is kept or undone with it, and the session cookie is set only
-once it is kept.
+once it is kept. In the example below the token carries the revision
+it was asked under, and the spend's block checks it against the
+newest asked: an older link, still open, is refused (409) and stays
+unspent, and an address is set only with the spend.
 
 ```ruby
 put("/me/email") do
     body = sesam_body
     name = sesam_confirm!(body)            # its current, or a fresh proof
     address = body["email"].to_s
-    token = sesam_token("email", name, data: address)
+    revision = SecureRandom.hex(8)         # the newest asked wins
+    emails.where(user: name).update(pending: revision)  # the app's
+    token = sesam_token("email", name, data: "#{revision} #{address}")
     mail(address, "https://app.example.org/email##{token}")  # the app's
     status 202
 end
 
 post("/email/confirm") do
-    found = sesam_spend!("email", sesam_body["token"])
-    old = addresses[found.user]                      # the application's store
-    addresses[found.user] = found.data
+    old = nil
+    found = sesam_spend!("email", sesam_body["token"]) do |store, token|
+        revision, address = token.data.split(" ", 2)
+        row = store.db[:emails].where(user: token.user)
+        sesam_refuse(409, :change_conflict) unless   # a newer one asked
+            row.get(:pending) == revision
+        old = row.get(:address)
+        row.update(address:, pending: nil)
+    end
     mail(old, "your address changed") if old         # the notice
-    sesam_answer({ email: found.data })
+    sesam_answer({ email: found.data.split(" ", 2).last })
 end
 ```
 
