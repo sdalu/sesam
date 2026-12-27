@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+# An authenticator app (TOTP): alice, signed in by her password, asks
+# for a secret (POST /totp/secret {current}, her password confirming
+# it), shown once with its otpauth:// uri for the app to scan, and
+# sets the app up by its first code (POST /totp {pending, totp}).
+# Her password then answers 202 {second: ["totp"], pending}, and POST
+# /session/second {pending, totp} with a code of the app gives the
+# session. Run it from a bundle holding sesam, sinatra, sequel,
+# sqlite3, rackup and a server: `bundle exec rackup
+# examples/totp/config.ru`. For a real deployment: set TOTP_SECRET
+# (32 random bytes or more, its own: the apps' secrets are sealed
+# under it, so it is kept as long as they are) and SESSION_SECRET,
+# keep the store, and name the hosts (as examples/lan-and-keys does).
+
+require_relative "../support"
+require_relative "app"
+
+store = SesamExample.store
+users = Sesam::Users.new(store)
+users.add("alice")
+users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+
+TotpApp.set :sesam, Sesam::Settings.new(
+    store:, accept: %w[password], proofs: %w[totp],
+    session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
+                                lifetime: 7 * 86_400),
+    totp: Sesam::Totp.new(SesamExample.secret("TOTP_SECRET"),
+                          issuer: "Example")
+)
+
+run TotpApp

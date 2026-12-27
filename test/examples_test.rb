@@ -175,3 +175,56 @@ class PasskeysExampleTest < Minitest::Test
         [user, reply.dig("data", "how")]
     end
 end
+
+# examples/totp: alice sets up an authenticator app, her password
+# confirming it, and her sign-in then asks a code of it.
+class TotpExampleTest < Minitest::Test
+    include ExampleRun
+
+    def setup
+        super
+        boot("totp")
+        signed_in_as_alice
+    end
+
+    def test_an_app_is_enrolled_by_its_first_code
+        assert_equal 201, enrolled.first, "the app's first code refused"
+        call(:get, "/totp")
+        assert reply.dig("data", "enrolled"), "no app set up"
+    end
+
+    def test_a_sign_in_asks_a_code_of_the_app
+        _, secret = enrolled
+        clear_cookies
+        pending = asked_a_code
+        assert_equal 401, call(:get, "/secret"),
+                     "the password alone reached the route"
+        assert_equal 200, call(:post, "/session/second",
+                               { pending:, totp: code(secret, 1) }),
+                     "the app's code did not complete the sign-in"
+        assert_equal 200, call(:get, "/secret")
+    end
+
+    private
+
+    # The status of alice's app set up, and its secret: asked, her
+    # password confirming it, and kept by its first code.
+    def enrolled
+        call(:post, "/totp/secret", { current: password })
+        secret, pending = reply["data"].values_at("secret", "pending")
+        [call(:post, "/totp", { pending:, totp: code(secret) }), secret]
+    end
+
+    # alice's password given, a code of her app asked: the pending token.
+    def asked_a_code
+        assert_equal 202, signed_in_as_alice, "no code asked"
+        assert_equal %w[totp], reply.dig("data", "second"), "no code asked"
+        reply.dig("data", "pending")
+    end
+
+    # The app's code `ahead` steps from now.
+    def code(secret, ahead = 0)
+        totp = app.settings.sesam.totp
+        totp.code(secret, totp.step + ahead)
+    end
+end
