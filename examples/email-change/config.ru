@@ -13,8 +13,8 @@
 # gives, which anyone can read. For a real deployment: leave
 # SESAM_EXAMPLE unset; mail instead of printing, the link to the
 # application's own page; throttle the asks (sesam counts the wrong
-# passwords alone); set SESSION_SECRET, keep the database, and name
-# the hosts (as examples/lan-and-keys does).
+# passwords alone); set SESSION_SECRET and SESAM_DATABASE_URL, the
+# database kept, and name the hosts (as examples/lan-and-keys does).
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
@@ -25,7 +25,7 @@ require_relative "../support"
 require_relative "app"
 
 store = SesamExample.sequel
-store.db.create_table(:emails) do
+store.db.create_table?(:emails) do # kept with the database
     String :user, primary_key: true
     String :address
     String :pending

@@ -6,26 +6,54 @@ require "tmpdir"
 require "sesam"
 
 # What every example sets up alike, none of it the point of one: the
-# store it keeps its users in, and its secrets. A real deployment
-# gives its own store (its database, or a JSON file kept across
-# restarts) and its secrets from its environment.
+# store it keeps its users in, and its secrets, each from the
+# environment, and a fallback only where SESAM_EXAMPLE=1 asks for one.
 module SesamExample
-    # SESAM_STORE=json: a JsonStore in a directory of its own, removed
-    # at exit; else a Sequel SQLite in memory (the sequel and sqlite3
-    # gems), migrated. Either is empty at each boot.
-    def self.store = ENV["SESAM_STORE"] == "json" ? json : sequel
+    # The store the application keeps: a Sequel database at
+    # SESAM_DATABASE_URL (the sequel gem and its adapter's), migrated,
+    # else a JsonStore at SESAM_STORE_PATH. Neither given, a store
+    # empty at each boot, under SESAM_EXAMPLE=1 alone: a JsonStore in a
+    # directory of its own removed at exit where SESAM_STORE=json, else
+    # a Sequel SQLite in memory (the sqlite3 gem).
+    def self.store
+        return sequel if ENV.key?("SESAM_DATABASE_URL")
 
-    def self.sequel
-        require "sesam/sequel"
-        db = Sequel.sqlite
-        Sesam.migrate(db)
-        Sesam::SequelStore.new(db)
+        path = ENV.fetch("SESAM_STORE_PATH", nil)
+        return Sesam::JsonStore.new(path) if path
+
+        unkept!("SESAM_DATABASE_URL or SESAM_STORE_PATH")
+        ENV["SESAM_STORE"] == "json" ? scratch : sequel
     end
 
-    def self.json
+    # A Sequel store, for an example keeping tables of its own beside
+    # sesam's: at SESAM_DATABASE_URL, else in memory under
+    # SESAM_EXAMPLE=1 alone.
+    def self.sequel
+        require "sesam/sequel"
+        Sesam::SequelStore.new(database.tap { Sesam.migrate(it) })
+    end
+
+    def self.database
+        url = ENV.fetch("SESAM_DATABASE_URL", nil)
+        return Sequel.connect(url) if url
+
+        unkept!("SESAM_DATABASE_URL")
+        Sequel.sqlite
+    end
+
+    def self.scratch
         dir = Dir.mktmpdir("sesam-example")
         at_exit { FileUtils.remove_entry(dir) }
         Sesam::JsonStore.new(File.join(dir, "users.json"))
+    end
+
+    # A store forgetting every password and key at each boot serves an
+    # example alone: refused unless SESAM_EXAMPLE=1, naming `names`.
+    def self.unkept!(names)
+        return if example?
+
+        raise "#{names} is not set: give the store to keep, or " \
+              "SESAM_EXAMPLE=1 to run an example on one emptied at each boot"
     end
 
     # ENV[name], else a fallback anyone reading this file knows.

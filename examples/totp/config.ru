@@ -13,7 +13,8 @@
 # real deployment: leave SESAM_EXAMPLE unset; set TOTP_SECRET
 # (32 random bytes or more, its own: the apps' secrets are sealed
 # under it, so it is kept as long as they are) and SESSION_SECRET,
-# keep the store, and name the hosts (as examples/lan-and-keys does).
+# SESAM_DATABASE_URL or SESAM_STORE_PATH for the store kept, and name
+# the hosts (as examples/lan-and-keys does).
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;

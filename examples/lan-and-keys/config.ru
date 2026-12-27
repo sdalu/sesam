@@ -18,8 +18,8 @@
 # forwarded headers the client sent rather than pass them on (nginx:
 # `proxy_set_header Forwarded "for=$remote_addr;proto=$scheme";` and
 # `proxy_set_header X-Forwarded-Host "";`), since a header the client
-# wrote is the client's to forge; set SESSION_SECRET and keep the
-# store.
+# wrote is the client's to forge; set SESSION_SECRET, and
+# SESAM_DATABASE_URL or SESAM_STORE_PATH for the store kept.
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;

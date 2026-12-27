@@ -13,8 +13,9 @@
 # the fallbacks examples/support.rb gives, which anyone can read. For
 # a real deployment: leave SESAM_EXAMPLE unset; set PASSKEY_ORIGIN to
 # what the browser's address bar shows (https://HOST), never to change
-# again, since passkeys are bound to it; set SESSION_SECRET, keep the
-# store, and name the hosts (as examples/lan-and-keys does).
+# again, since passkeys are bound to it; set SESSION_SECRET, and
+# SESAM_DATABASE_URL or SESAM_STORE_PATH for the store kept; and name
+# the hosts (as examples/lan-and-keys does).
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;

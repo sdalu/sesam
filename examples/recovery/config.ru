@@ -18,7 +18,8 @@
 # pages are (the link is built from it, and its host is the one the
 # application answers under), mail the link instead of printing it,
 # keep the addresses in a table of the application's, set
-# SESSION_SECRET and keep the store.
+# SESSION_SECRET, and SESAM_DATABASE_URL or SESAM_STORE_PATH for the
+# store kept.
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;

@@ -73,6 +73,19 @@ module ExampleRun
     def signed_in_as_alice
         call(:post, "/session/password", { name: "alice", password: })
     end
+
+    # The block run with a database to keep (SESAM_DATABASE_URL, an
+    # SQLite file in a directory of its own), so that an example booted
+    # without SESAM_EXAMPLE gets as far as its secrets.
+    def kept_store
+        held = ENV.fetch("SESAM_DATABASE_URL", nil)
+        Dir.mktmpdir("sesam-example-kept") do |dir|
+            ENV["SESAM_DATABASE_URL"] = "sqlite://#{dir}/users.db"
+            yield
+        end
+    ensure
+        ENV["SESAM_DATABASE_URL"] = held
+    end
 end
 
 # examples/minimal: alice, added at boot with a password, signs in,
@@ -111,7 +124,7 @@ class MinimalExampleTest < Minitest::Test
         held = ENV.fetch("RACK_ENV", nil)
         ENV["RACK_ENV"] = "production"
         ENV.delete("SESAM_EXAMPLE")
-        error = assert_raises(RuntimeError) { boot("minimal") }
+        error = assert_raises(RuntimeError) { kept_store { boot("minimal") } }
         assert_match(/ALICE_PASSWORD is not set/, error.message,
                      "a fallback secret served in production")
     ensure
@@ -517,7 +530,7 @@ class RecoveryProductionTest < Minitest::Test
     def test_production_refuses_the_fallback_url
         ENV["APP_URL"] = nil
         ENV.delete("SESAM_EXAMPLE")
-        error = assert_raises(RuntimeError) { boot("recovery") }
+        error = assert_raises(RuntimeError) { kept_store { boot("recovery") } }
         assert_match(/APP_URL is not set/, error.message,
                      "the fallback host served in production")
     end
@@ -567,9 +580,10 @@ class ExampleFallbacksOptInTest < Minitest::Test
         NAMES.product(MODES).each do |name, mode|
             ENV.update(mode)
             error = assert_raises(RuntimeError, "#{name} booted in #{mode}") do
-                boot(name)
+                kept_store { boot(name) }
             end
-            assert_match(/SESAM_EXAMPLE=1/, error.message,
+            assert_match(/ is not set: set it, or SESAM_EXAMPLE=1/,
+                         error.message,
                          "#{name} in #{mode}: the refusal names no opt-in")
             mode.each_key { ENV.delete(it) }
         end
@@ -637,6 +651,72 @@ class ExampleKeptStoreTest < Minitest::Test
         drain
         Sesam::Users.new(Sesam::JsonStore.new(path))
     end
+end
+
+# The store is the application's to keep: SESAM_EXAMPLE unset, an
+# example given its secrets but neither SESAM_DATABASE_URL nor
+# SESAM_STORE_PATH refuses to boot, naming them, where an empty store
+# at each boot would forget every password and key set since; given
+# one, it keeps its users there, across boots.
+class ExampleStoreKeptTest < Minitest::Test
+    include ExampleRun
+
+    STORES = %w[SESAM_DATABASE_URL SESAM_STORE_PATH].freeze
+    GIVEN = { "ALICE_PASSWORD" => "a deployment's password",
+              "SESSION_SECRET" => "s" * 40, "TOTP_SECRET" => "t" * 40,
+              "APP_URL" => "https://app.example.org",
+              "PASSKEY_ORIGIN" => "https://app.example.org" }.freeze
+
+    def setup
+        super
+        named = GIVEN.keys + STORES + %w[SESAM_EXAMPLE]
+        @held = named.to_h { [it, ENV.fetch(it, nil)] }
+        (STORES + %w[SESAM_EXAMPLE]).each { ENV.delete(it) }
+        ENV.update(GIVEN)
+        @dir = Dir.mktmpdir("sesam-example-store")
+    end
+
+    def teardown
+        super
+        ENV.update(@held)
+        FileUtils.remove_entry(@dir)
+    end
+
+    def test_no_example_boots_on_a_store_it_does_not_keep
+        ExampleFallbacksOptInTest::NAMES.each do |name|
+            error = assert_raises(RuntimeError, "#{name} booted unkept") do
+                boot(name)
+            end
+            assert_match(/SESAM_DATABASE_URL/, error.message,
+                         "#{name}: the refusal names no store to keep")
+        end
+    end
+
+    def test_a_json_store_is_kept_at_its_path
+        ENV["SESAM_STORE_PATH"] = File.join(@dir, "users.json")
+        boot("minimal")
+        path = ENV.fetch("SESAM_STORE_PATH")
+        users = Sesam::Users.new(Sesam::JsonStore.new(path))
+        assert users.exists?("alice"), "alice not kept at SESAM_STORE_PATH"
+    end
+
+    # email-change, on its own table beside sesam's, booted twice: the
+    # password alice set between the boots signs her in after.
+    def test_a_database_is_kept_at_its_url
+        ENV["SESAM_DATABASE_URL"] = "sqlite://#{File.join(@dir, "users.db")}"
+        boot("email-change")
+        @password = "alice's own password"
+        Sequel.connect(ENV.fetch("SESAM_DATABASE_URL")) do |db|
+            Sesam::Users.new(Sesam::SequelStore.new(db))
+                        .password!("alice", password)
+        end
+        boot("email-change")
+        assert_equal 200, signed_in_as_alice, "alice not kept in the database"
+    end
+
+    private
+
+    def password = @password || GIVEN["ALICE_PASSWORD"]
 end
 
 # README's samples that say an example runs them whole: each line of
