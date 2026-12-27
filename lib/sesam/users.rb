@@ -70,10 +70,12 @@ module Sesam
                           :invite, :addresses)
 
         # reserved: names no user may take, whatever their case;
-        # strings or symbols.
-        def initialize(store, reserved: [])
+        # strings or symbols. guarded: whether these Users write inside
+        # a Web::Change, whose guard renews the ways (#ways_changed!).
+        def initialize(store, reserved: [], guarded: false)
             @store = Sesam.store!(store)
             @reserved = reserved.map { it.to_s.downcase }.freeze
+            @guarded = guarded
         end
 
         # `name` as a user's name; Error for one malformed or reserved.

@@ -6,7 +6,8 @@ module Sesam
     class Users
         # A user's password, kept as its scrypt hash (Password): set,
         # removed, and checked in the time a real check takes, for a
-        # name unknown too.
+        # name unknown too. Setting or removing one is a change of a way
+        # in (Account#ways_changed!).
         module Passwords
             # `name`'s password set; `digest:` its digest
             # (Password.digest), where it was made before, outside the
@@ -16,7 +17,10 @@ module Sesam
                 refusal = Password.refusal(password)
                 raise Error.new(refusal.code, **refusal.values) if refusal
                 digest ||= Password.digest(password)
-                @store.update(:users, { password: digest }, name:)
+                @store.transaction do
+                    @store.update(:users, { password: digest }, name:)
+                          .tap { ways_changed!(name) }
+                end
             end
 
             # `name`'s password gone, even their last way in: sessions are
@@ -24,7 +28,11 @@ module Sesam
             # being set.
             def unpassword!(name)
                 name = found!(name)
-                @store.update(:users, { password: nil }, name:)
+                @store.transaction do
+                    set = password?(name)
+                    @store.update(:users, { password: nil }, name:)
+                          .tap { ways_changed!(name) if set }
+                end
             end
 
             def password?(name) = !get(:users, :password, name: name.to_s).nil?

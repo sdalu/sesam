@@ -58,6 +58,21 @@ module Sesam
                          ways: row[:ways_gen])
             end
 
+            # A change of `name`'s way in (`name` as kept), in the
+            # transaction of the write making it: their ways generation
+            # renewed, so that what waits between two calls (a second
+            # step, a ceremony) closes and a change proved before is
+            # refused, and their recovery links withdrawn
+            # (#recovery_withdrawn!). Guarded Users (#initialize) leave
+            # the renewal to their Web::Change, whose guard made it
+            # already and whose held generations are the ones before.
+            def ways_changed!(name)
+                unless @guarded
+                    @store.update(:users, { ways_gen: Store.random_id }, name:)
+                end
+                recovery_withdrawn!(name)
+            end
+
             # Every session `name` holds, ended (a password set or reset, a
             # sign-out everywhere): a new sessions generation, which none
             # was given under.

@@ -196,11 +196,15 @@ the very millisecond before ends too, and a name removed and added
 again holds none of the old sessions. `Users#uninvite(name)`
 withdraws their open invitations, a mailed recovery link among them;
 `Users#recovery_withdrawn!(name)` their recovery links alone, an
-administrator's invitation kept. sesam calls the latter in every
-change of a way in a user makes (a password set, a passkey or an
-app added or removed), in the change's transaction: a link mailed
-before opens nothing after. An application calls it when it changes
-the address recovery mails to.
+administrator's invitation kept. Every change of a way in, whoever
+makes it, calls the latter in its transaction and renews the user's
+ways generation: `Users#password!` and `#unpassword!`,
+`Passkeys#add`, `#clear` and `#remove`, `Totps#enrol` and `#remove`,
+an administrator's call included. A link mailed before opens nothing
+after, a second step or a ceremony begun before closes, and a change
+the user proved before is refused (409 `change_conflict`). An
+application calls `#recovery_withdrawn!` when it changes the address
+recovery mails to.
 No one session or token is ended alone: none is stored.
 A cookie is Secure, HttpOnly, SameSite=Lax, its path the mount given.
 A forged, tampered or expired cookie reads as nil. Nothing on the

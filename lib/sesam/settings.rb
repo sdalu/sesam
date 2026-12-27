@@ -89,10 +89,14 @@ module Sesam
         # The store, given to the block.
         def store(&) = @store.call(&)
 
-        # Users, Passkeys and Totps in `store`.
-        def users_in(store) = Users.new(store, reserved: @reserved)
-        def passkeys_in(store) = Passkeys.new(store)
-        def totps_in(store) = Totps.new(store)
+        # Users, Passkeys and Totps in `store`; guarded: inside a
+        # Web::Change, which renews the ways itself (Users#new).
+        def users_in(store, guarded: false)
+            Users.new(store, reserved: @reserved, guarded:)
+        end
+
+        def passkeys_in(store, guarded: false) = Passkeys.new(store, guarded:)
+        def totps_in(store, guarded: false) = Totps.new(store, guarded:)
 
         # Users, given to the block, in the store.
         def with_users = store { yield users_in(it) }

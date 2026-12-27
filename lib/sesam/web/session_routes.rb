@@ -146,8 +146,8 @@ module Sesam
                 hashed = -> { Password.digest(password) }
                 confirm.changed!(sesam_request.body, :password_set,
                                  prepare: hashed) do |name, store, digest|
-                    replaced(sesam.users_in(store), name, password, how,
-                             digest)
+                    replaced(sesam.users_in(store, guarded: true), name,
+                             password, how, digest)
                 end
             rescue Users::Error => e
                 password_refused!(e.said)

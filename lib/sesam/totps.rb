@@ -7,7 +7,9 @@ module Sesam
     # code of it or before it counts again, at a sign-in or a
     # confirmation alike. One per user, each enrolment an id of its own
     # (Store.random_id): one removed and made again is another, whose
-    # steps a code of the old secret spends nothing of.
+    # steps a code of the old secret spends nothing of. An enrolment
+    # made or removed is a change of its user's way in
+    # (Users#ways_changed!), in the write's transaction.
     class Totps
         # An enrolment there already, or for no user.
         class Error < Sesam::Error; end
@@ -16,8 +18,10 @@ module Sesam
 
         Enrolled = Data.define(:user, :id, :secret, :last_step, :created_at)
 
-        def initialize(store)
+        # guarded: whether these write inside a Web::Change (Users#new).
+        def initialize(store, guarded: false)
             @store = Sesam.store!(store)
+            @guarded = guarded
         end
 
         # `name`'s enrolment, or nil.
@@ -32,12 +36,12 @@ module Sesam
         # Error where they are already, or are no user.
         def enrol(name, sealed)
             @store.transaction do
-                user = Users.new(@store).named(name) or
-                    raise Error, "no user #{name}"
+                user = users.named(name) or raise Error, "no user #{name}"
                 raise Error, "#{user} is enrolled already" if of(user)
                 @store.insert(TABLE, { user:, id: Store.random_id,
                                        secret: sealed, last_step: 0,
                                        created_at: Stamp.ms(Time.now) })
+                users.ways_changed!(user)
                 of(user)
             end
         end
@@ -60,6 +64,16 @@ module Sesam
         end
 
         # `name`'s enrolment gone; how many there were (0 or 1).
-        def remove(name) = @store.delete(TABLE, user: name.to_s)
+        def remove(name)
+            @store.transaction do
+                @store.delete(TABLE, user: name.to_s).tap do |gone|
+                    users.ways_changed!(name.to_s) if gone.positive?
+                end
+            end
+        end
+
+        private
+
+        def users = Users.new(@store, guarded: @guarded)
     end
 end

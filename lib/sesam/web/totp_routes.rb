@@ -55,7 +55,8 @@ module Sesam
                 totp_some!(name)
                 confirm.changed!(sesam_request.body,
                                  :totp_removed) do |user, store|
-                    removed = sesam.totps_in(store).remove(user)
+                    removed = sesam.totps_in(store, guarded: true)
+                                   .remove(user)
                     next if removed.positive?
                     sesam_request.refuse(404, :totp_none)
                 end
@@ -126,7 +127,7 @@ module Sesam
             def totp_enrolled!(name, sealed, step)
                 change(name, :totp_added) do |store|
                     totp_pending_spent!(store)
-                    totps = sesam.totps_in(store)
+                    totps = sesam.totps_in(store, guarded: true)
                     totps.spend!(totps.enrol(name, sealed), step)
                 end
             rescue Totps::Error

@@ -107,7 +107,7 @@ module Sesam
             def passkey_removed(id)
                 confirm.changed!(sesam_request.body,
                                  :passkey_removed) do |name, store|
-                    keys = sesam.passkeys_in(store)
+                    keys = sesam.passkeys_in(store, guarded: true)
                     passkey_known!(keys, name, id)
                     keys.remove(name, id)
                 end
@@ -143,7 +143,9 @@ module Sesam
             # The block's change to `name`'s passkeys (given them and
             # the store), a Change (Change#commit).
             def passkey_written(name)
-                change(name, :passkey_added) { yield sesam.passkeys_in(it), it }
+                change(name, :passkey_added) do |store|
+                    yield sesam.passkeys_in(store, guarded: true), store
+                end
             end
         end
     end

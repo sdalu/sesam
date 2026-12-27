@@ -13,6 +13,9 @@ module Sesam
     # both are zero, as a synced passkey's stay. `label` is the
     # person's own name for the device, the one thing in a record they
     # can act on ("which of these is the phone I lost").
+    #
+    # A passkey added, cleared or removed is a change of its user's way
+    # in (Users#ways_changed!), in the write's transaction.
     class Passkeys
         # A credential id another user holds.
         class Error < Sesam::Error; end
@@ -25,8 +28,10 @@ module Sesam
         Registered = Data.define(:id, :user, :public_key, :sign_count,
                                  :label, :created_at, :discoverable)
 
-        def initialize(store)
+        # guarded: whether these write inside a Web::Change (Users#new).
+        def initialize(store, guarded: false)
             @store = Sesam.store!(store)
+            @guarded = guarded
         end
 
         # A user's passkeys, oldest first.
@@ -54,20 +59,17 @@ module Sesam
         def add(name, id:, **kept)
             @store.transaction do
                 record = row(user!(name), id, kept)
-                next if @store.claim(TABLE, record)
-                mine = @store.update(TABLE, record.except(:id, :user),
-                                     id:, user: record[:user])
-                raise Error, "credential #{id} is another user's" unless
-                    mine == 1
+                kept!(record)
+                users.ways_changed!(record[:user])
             end
         end
 
         # Every passkey of `name` gone (a lost device, a reset); how many.
-        def clear(name) = @store.delete(TABLE, user: name.to_s)
+        def clear(name) = changed(name) { @store.delete(TABLE, user: it) }
 
         # The passkeys `name` keeps afterwards.
         def remove(name, id)
-            @store.delete(TABLE, user: name.to_s, id: id.to_s)
+            changed(name) { @store.delete(TABLE, user: it, id: id.to_s) }
             of(name)
         end
 
@@ -85,12 +87,34 @@ module Sesam
 
         private
 
+        def users = Users.new(@store, guarded: @guarded)
+
+        # `record` claimed, else updated where it is its user's.
+        def kept!(record)
+            return if @store.claim(TABLE, record)
+            mine = @store.update(TABLE, record.except(:id, :user),
+                                 id: record[:id], user: record[:user])
+            raise Error, "credential #{record[:id]} is another user's" unless
+                mine == 1
+        end
+
+        # How many of `name`'s passkeys the block (given the name)
+        # deleted, in one transaction with the change of their way in
+        # where any.
+        def changed(name)
+            @store.transaction do
+                yield(name.to_s).tap do |gone|
+                    users.ways_changed!(name.to_s) if gone.positive?
+                end
+            end
+        end
+
         # `name` as Users keeps it, whatever its case (Users#named), so
         # that the passkey is the user's and not a second spelling's;
         # Error for a name no user has, whose passkey a user added later
         # under it would inherit (a store need not hold a foreign key).
         def user!(name)
-            Users.new(@store).named(name) or raise Error, "no user #{name}"
+            users.named(name) or raise Error, "no user #{name}"
         end
 
         # The row of `name`'s passkey `id`, registered now.

@@ -51,7 +51,7 @@ module Sesam
             # Settings#reset_passkeys says for the invitation's kind.
             def reset(invite, store, settings)
                 return unless settings.drops?(:reset_passkeys, invite)
-                Passkeys.new(store).clear(invite.user)
+                Passkeys.new(store, guarded: true).clear(invite.user)
             end
         end
     end

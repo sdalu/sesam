@@ -394,7 +394,16 @@ A change of a way in withdraws the user's recovery links in that
 transaction too (`Users#recovery_withdrawn!`): a link
 mailed before, to a mailbox that may not be the user's alone, would
 otherwise undo what they just set; an administrator's invitation is
-not the mailbox's, and stays. What follows a kept change
+not the mailbox's, and stays.
+The core's writes of a way in (`Users#password!`, `Passkeys#add`,
+`Totps#remove`...) do both themselves, in their own transaction
+(`Users#ways_changed!`), so that an administrator's call outside any
+Change closes a second step or a ceremony begun and refuses a change
+proved before it, as a user's own change does. Inside a Change they
+are built guarded (`Settings#users_in(store, guarded: true)`, and a
+proof kind's reset, which runs in the Change of the invitation
+spent): the guard's write is then the one renewal, and the generations
+the Change holds stay the ones it compared. What follows a kept change
 (`sesam_notify`, a mail) runs off the request, in the Settings'
 `Sesam::Outbox`: a notice that
 fails after the change was kept must not answer it as failed, nor

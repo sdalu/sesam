@@ -35,7 +35,8 @@ module Sesam
                 password = part(SessionRoutes).new_password
                 digest = digested(password)
                 name = accepted(:password_set) do |store, user|
-                    sesam.users_in(store).password!(user, password, digest:)
+                    sesam.users_in(store, guarded: true)
+                         .password!(user, password, digest:)
                 end
                 answer({ name: })
             end
@@ -94,7 +95,7 @@ module Sesam
                     return nil
                 change(invite.user, purpose) do |store|
                     part(InviteSecond).held!(invite, store)
-                    users = sesam.users_in(store)
+                    users = sesam.users_in(store, guarded: true)
                     users.accept_invitation(token) do |user, spent|
                         spend(store, users, spent) { yield store, user }
                     end || closed!

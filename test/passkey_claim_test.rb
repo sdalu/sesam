@@ -34,7 +34,8 @@ class PasskeyClaimTest < Minitest::Test
 
     def test_registered_again_it_is_updated_in_place
         add("ALICE", "new phone")
-        assert_empty @spy.deletes, "the record was deleted and inserted"
+        refute_includes @spy.deletes, :passkeys,
+                        "the record was deleted and inserted"
         assert_equal(["new phone"], @passkeys.of("alice").map(&:label))
     end
 

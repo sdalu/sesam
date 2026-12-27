@@ -49,7 +49,7 @@ module Sesam
             # kind.
             def reset(invite, store, settings)
                 return unless settings.drops?(:reset_totp, invite)
-                Totps.new(store).remove(invite.user)
+                Totps.new(store, guarded: true).remove(invite.user)
             end
         end
     end

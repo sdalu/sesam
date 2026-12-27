@@ -39,7 +39,7 @@ module Sesam
             # its user.
             def invited_registration(credential, label)
                 accepted(:passkey_added) do |store, user|
-                    keys = sesam.passkeys_in(store)
+                    keys = sesam.passkeys_in(store, guarded: true)
                     passkey = part(PasskeyRoutes).passkey_sign_in!
                     challenge = ceremony.recalled!("invited", user)
                     passkey.register!(user, credential, challenge, keys,

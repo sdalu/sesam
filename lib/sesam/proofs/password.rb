@@ -40,7 +40,7 @@ module Sesam
             # resets running first.
             def reset(invite, store, settings)
                 return unless settings.drops?(:reset_password, invite)
-                Users.new(store).unpassword!(invite.user)
+                Users.new(store, guarded: true).unpassword!(invite.user)
             end
 
             # A right one forgets the credential's and the sign-in's
