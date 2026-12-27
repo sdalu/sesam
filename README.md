@@ -945,7 +945,7 @@ and sends no mail; it gives the pieces:
   `["password"]` (send `current`), `["password", "passkey"]` (either),
   `["fresh"]` (signed in within `fresh_for`, else sign in again), or
   `[]` (nothing can).
-  `purpose:` (a Symbol, the application's own: `:email_changed`) is
+  `purpose:` (a Symbol, the application's own: `:email_asked`) is
   what `sesam_confirm_by` is told, so that a change of its own may ask
   a stronger proof; with no block, that is all it does, there being
   no change to tell. One of sesam's own (`:password_set`,
@@ -1007,7 +1007,7 @@ transaction. `sesam_spend!` and `sesam_sign_in` run inside one: the
 spend is kept or undone with it, and the session cookie is set only
 once it is kept. In the example below the address asked and its
 revision are kept in the confirmation's transaction, a change of
-`:email_changed`, which withdraws the recovery links open then and
+`:email_asked`, which withdraws the recovery links open then and
 tells `sesam_notify` once it is kept, and the token is made and
 mailed only once that is kept: a confirmation refused or rolled back
 mails and tells nothing. The token carries the revision; the
@@ -1033,7 +1033,7 @@ put("/me/email") do
     sesam_refuse(429, :too_many_tries, seconds: waited) if waited
     revision = SecureRandom.hex(8)         # the newest asked wins
     name = sesam_confirm!(body,                     # sesam_confirm_by's
-                          purpose: :email_changed) do |user, store|
+                          purpose: :email_asked) do |user, store|
         store.db[:emails].where(user:)     # the application's table
              .update(pending: revision, pending_address: address)
     end

@@ -11,7 +11,7 @@ require "sesam/web"
 # An application that keeps its users' mail addresses itself (the
 # table `emails`, beside sesam's) and lets a user change theirs: the
 # change confirmed as a password change is (sesam_confirm!'s block, a
-# change of :email_changed told and withdrawing the recovery links as
+# change of :email_asked told and withdrawing the recovery links as
 # sesam's are, the address asked and its revision kept in the
 # confirmation's transaction), a token of the application's own
 # purpose mailed to the new address once that is kept, and spent
@@ -41,7 +41,7 @@ class EmailChangeApp < Sinatra::Base
         sesam_refuse(429, :too_many_tries, seconds: waited) if waited
         revision = SecureRandom.hex(8) # the newest asked wins
         name = sesam_confirm!(body, # sesam_confirm_by's
-                              purpose: :email_changed) do |user, store|
+                              purpose: :email_asked) do |user, store|
             store.db[:emails].where(user:) # the application's table
                  .update(pending: revision, pending_address: address)
         end
