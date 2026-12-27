@@ -64,14 +64,17 @@ out a fresh proof, and with it the rest of the account.
 A change of a way in (a password, a passkey added or removed, a new
 mail address, which can reset a password) is confirmed by one rule,
 which sesam's routes and the application's (`sesam_confirm!`) all
-run: the current password where there is one, which proves the
-moment whatever the session's age, and where there is none, or no
-page offers one (passwords off), a fresh proof. A recent session
-alone would let whoever finds a browser left open within `fresh_for`
-move the account's way back in elsewhere; a password is what such a
-browser does not hold. Its failures count as a sign-in's, under the
-same keys, so that it is no second place to guess a password; a
-password not given is no guess, and is not counted. What the rule
+run: by default the current password where there is one, which
+proves the moment whatever the session's age, or a proof offered
+that the user can give (below: a passkey, or their app where no
+password can be asked), and where nothing else remains (no password,
+or no page offers one: passwords off), a fresh proof. A recent
+session alone would let whoever finds a browser left open within
+`fresh_for` move the account's way back in elsewhere; a password is
+what such a browser does not hold. A password's failures count as a
+sign-in's, under the same keys, so that it is no second place to
+guess a password; a password not given is no guess, and is not
+counted. What the rule
 asks is said to the page (`confirm` in `GET /session`) from the same
 predicate, so that a page never works it out again.
 
@@ -158,9 +161,10 @@ base64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
   . base64url(HMAC-SHA256(key, payload))
 
 a session: key = HMAC-SHA256(secret, "sesam cookie session")
-the challenge cookie: the challenge as the value, key = the secret
 a token: NAME:GENS:NONCE:DATA, NONCE (12 random bytes) and DATA
   base64url, key = HMAC-SHA256(secret, "sesam token PURPOSE")
+the ceremony cookie: a token of the purpose ceremony.KIND, its DATA
+  the challenge
 ```
 
 The random bytes make two tokens for the same purpose, user, data and
