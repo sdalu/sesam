@@ -76,7 +76,7 @@ module Sesam
             # the store held: a store that is a lock is taken once.
             def run(store)
                 guard!(store)
-                result = yield store
+                result = @request.holding(@name, @gens) { yield store }
                 if @purpose
                     @request.settings.users_in(store)
                             .recovery_withdrawn!(@name)

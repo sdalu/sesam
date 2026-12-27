@@ -118,11 +118,15 @@ them), so no token it makes is a one-shot link.
 Every token is one service's (Tokens), each for one purpose of
 Tokens::PURPOSES, a frozen row saying how long it lasts at most and
 which of its user's generations it is bound to: none (a sign-in's
-ceremony, with no user yet), `sessions` (a pending second proof, a
-TOTP enrolment, a mailed code, a ceremony), or `given` too (a
-one-shot link, an application's token). One rule for all: the MAC,
-the expiry, the purpose, the user there, the bound generations equal,
-and not spent.
+ceremony, with no user yet), `ways` (the sessions and ways
+generations: a pending second proof, a TOTP enrolment, a mailed
+code, a ceremony, so that a change of a way in kept meanwhile closes
+what waits between two calls), or `given` (the sessions and given
+generations: a one-shot link, an application's token). One rule for
+all: the MAC, the expiry, the purpose, the user there, the bound
+generations equal, and not spent. A token spent inside a Change is
+held to the generations that Change compared, before its own
+renewal of the user's ways: it closes nothing it spends itself.
 A token is signed, not stored: no table of tokens, no meeting with
 invitations, whose newest withdraws the others and whose spending sets
 a way in. It is signed under a key derived from the secret and its
@@ -157,20 +161,20 @@ from a cookie or a token is never binary.
 
 A passkey ceremony is two requests, and the challenge must reach the
 second before any session exists: it rides in a cookie of its own,
-holding a token of the ceremony's kind (`ceremony.KIND`, five
-minutes), the challenge as its data. A key per kind: no session, nor
-another kind's ceremony, passes for one, whatever a user is named;
-and bound to its user's sessions, as a pending second proof is, so
-that ending them ends a ceremony begun. A challenge nobody can forge
-is as safe held by the client, but not spent by it: dropping the
-cookie spends it for an honest browser only, so the token is spent in
-the store (Spent), in the transaction of what it proves. A
-registration's answer that does not verify rolls that transaction
-back, so it spends its ceremony in a transaction of its own, as an
-invitation's answer and a confirmation's refused do (a proof kind
-says what it spends alone: `Proof#refused`): a saved cookie must not
-try again for as long as the token lasts. A synced
-passkey's counter stays at 0 and cannot tell a replay.
+holding a token of the ceremony's kind (`ceremony.KIND`, five minutes),
+the challenge as its data. A key per kind: no session, nor another
+kind's ceremony, passes for one, whatever a user is named; and bound to
+its user's sessions and ways, as a pending second proof is, so that
+ending them, or changing a way in, ends a ceremony begun. A challenge
+nobody can forge is as safe held by the client, but not spent by it:
+dropping the cookie spends it for an honest browser only, so the token
+is spent in the store (Spent), in the transaction of what it proves. A
+registration's answer that does not verify rolls that transaction back,
+so it spends its ceremony in a transaction of its own, as an
+invitation's answer and a confirmation's refused do (a proof kind says
+what it spends alone: `Proof#refused`): a saved cookie must not try
+again for as long as the token lasts. A synced passkey's counter stays
+at 0 and cannot tell a replay.
 
 A session cookie is signed under a key derived from the secret for
 session cookies, so that no token, each signed under a key of its own

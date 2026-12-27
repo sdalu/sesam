@@ -61,7 +61,7 @@ module Sesam
                 return false if sesam.throttle.attempt!(key, GUESSES, now:)
                 return false unless code_is?(code, *found)
                 sesam.throttle.release!(key, now)
-                !tokens.spend!("code.#{why}", sent, store:).nil?
+                !tokens.spend!("code.#{why}", sent, store:, held:).nil?
             end
 
             # A new code for `name`, `why` (:second, :confirm),
@@ -109,7 +109,7 @@ module Sesam
             # past GUESSES; nil else.
             def code_open(name, sent, why, store)
                 return if sesam.throttle.retry_in("code:#{sent}", GUESSES)
-                found = tokens&.read("code.#{why}", sent, store:)
+                found = tokens&.read("code.#{why}", sent, store:, held:)
                 nonce, digest = found&.data&.split(":", 2)
                 [nonce, digest] if found&.user == name && digest
             end

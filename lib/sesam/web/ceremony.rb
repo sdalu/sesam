@@ -55,7 +55,7 @@ module Sesam
             def recalled(kind, name)
                 token = dropped
                 purpose = "ceremony.#{kind}"
-                found = store { tokens.read(purpose, token, store: it) }
+                found = store { tokens.read(purpose, token, store: it, held:) }
                 ceremony_closed! unless found&.user == name.to_s
                 [token, found.data]
             end
@@ -63,8 +63,9 @@ module Sesam
             # The ceremony #recalled read, spent; false where it was
             # meanwhile.
             def spent_now!(kind, token)
-                store do |held|
-                    !tokens.spend!("ceremony.#{kind}", token, store: held).nil?
+                purpose = "ceremony.#{kind}"
+                store do |opened|
+                    !tokens.spend!(purpose, token, store: opened, held:).nil?
                 end
             end
 
@@ -104,9 +105,9 @@ module Sesam
             def spent(token, kinds, name, store)
                 kinds.each do |kind|
                     purpose = "ceremony.#{kind}"
-                    found = tokens.read(purpose, token, store:)
+                    found = tokens.read(purpose, token, store:, held:)
                     next unless found&.user == name
-                    return tokens.spend!(purpose, token, store:) &&
+                    return tokens.spend!(purpose, token, store:, held:) &&
                            [kind, found.data]
                 end
                 nil

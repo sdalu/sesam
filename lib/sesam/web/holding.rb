@@ -20,6 +20,21 @@ module Sesam
                 end
             end
 
+            # The generations the Change running holds, by its user's
+            # name (as it compared them, before its own renewal of their
+            # ways): what a token spent inside it is checked against
+            # (Tokens#read); {} outside one.
+            def held = @held || {}
+
+            # The block run as `name`'s change holding `gens`.
+            def holding(name, gens)
+                before = @held
+                @held = { name => gens }
+                yield
+            ensure
+                @held = before
+            end
+
             # Users, given to the block, in the request's store.
             def with_users = store { yield settings.users_in(it) }
 

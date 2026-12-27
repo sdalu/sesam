@@ -105,7 +105,7 @@ module Sesam
             # for `name`, not spent yet; 404 pending_closed else.
             def totp_pending!(name)
                 found = store do |store|
-                    tokens&.read("totp", totp_token, store:)
+                    tokens&.read("totp", totp_token, store:, held:)
                 end
                 return found.data if found&.user == name
                 sesam_request.refuse(404, :pending_closed, "pending")
@@ -114,7 +114,7 @@ module Sesam
             # The pending enrolment spent in `store`, once its code was
             # right: a code mistyped leaves it open.
             def totp_pending_spent!(store)
-                return if tokens.spend!("totp", totp_token, store:)
+                return if tokens.spend!("totp", totp_token, store:, held:)
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 

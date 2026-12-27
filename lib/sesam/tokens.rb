@@ -25,7 +25,10 @@ module Sesam
 
         # A purpose: its name, the longest a token lasts (seconds), and
         # the generations it is bound to: none, the user's sessions
-        # generation, or that and their given one (Users#gens).
+        # generation and their given one (:given), or their sessions
+        # and ways generations (:ways: what waits between two calls, a
+        # pending step, a ceremony, an enrolment, a mailed code, closed
+        # by a change of a way in kept meanwhile) (Users#gens).
         Purpose = Data.define(:name, :longest, :bind)
 
         # The longest any token lasts, in seconds: an application's.
@@ -37,10 +40,10 @@ module Sesam
         PURPOSES = [
             ["link", 900, :given],
             *%w[second totp code.second code.confirm]
-                .map { [it, 600, :sessions] },
+                .map { [it, 600, :ways] },
             ["ceremony.sign_in", 300, :none],
             *%w[register register_key confirm second invited]
-                .map { ["ceremony.#{it}", 300, :sessions] }
+                .map { ["ceremony.#{it}", 300, :ways] }
         ].to_h { [it[0], Purpose.new(*it).freeze] }.freeze
 
         # Random bytes in each token, so that two made for the same
@@ -88,14 +91,18 @@ module Sesam
         # another purpose's, its user gone, its generations ended,
         # spent, or issued more than Spent::SKEW ahead of `now` (its
         # expiry further than its purpose's longest and the skew),
-        # alike. Spends nothing.
-        def read(purpose, token, store:, now: Time.now)
+        # alike. Spends nothing. `held`: generations by user name (a
+        # Change's, as it compared them before renewing its user's
+        # ways: Request#held), which a token of one of them is checked
+        # against rather than the row, so the change spending it does
+        # not close it by its own renewal.
+        def read(purpose, token, store:, now: Time.now, held: {})
             kind = Tokens.purpose(purpose)
-            opened = Signed.opened(token, now, keys(kind)) or return nil
-            value, expires = opened
-            return nil if expires > now + kind.longest + Spent::SKEW
+            found = opened(kind, token, now) or return nil
+            value, expires = found
             user, gens, _nonce, carried = value.split(":", 4)
-            return nil if carried.nil? || bound(kind, user, store) != gens
+            return nil unless carried && bound_for(kind, user, store,
+                                                   held[user]) == gens
             return nil if Spent.new(store).spent?(token, now:)
             Token.new(user:, data: text(carried), expires:)
         rescue ArgumentError
@@ -107,10 +114,10 @@ module Sesam
         # for one #read refuses, or spent meanwhile. Judged at `now`,
         # else at the moment the transaction holds the store: a spend
         # that waited for the lock judges a lapse as it is then.
-        def spend!(purpose, token, store:, now: nil)
+        def spend!(purpose, token, store:, now: nil, held: {})
             store.transaction do
                 now ||= Time.now
-                found = read(purpose, token, store:, now:)
+                found = read(purpose, token, store:, now:, held:)
                 spent = found && Spent.new(store).spend!(
                     token, expires: found.expires, now:
                 )
@@ -148,6 +155,13 @@ module Sesam
             bound_of(kind, gens)
         end
 
+        # The value and expiry `token` opens to for `kind` at `now`; nil
+        # for one forged, lapsed, or issued past the skew ahead.
+        def opened(kind, token, now)
+            found = Signed.opened(token, now, keys(kind)) or return nil
+            found unless found.last > now + kind.longest + Spent::SKEW
+        end
+
         # The field a token of `kind` for `user` carries: from `given`
         # (Users::Gens) where given, else from the user's row now.
         def bound_for(kind, user, store, given)
@@ -158,7 +172,7 @@ module Sesam
         def bound_of(kind, gens)
             case kind.bind
             when :none then ""
-            when :sessions then gens.sessions
+            when :ways then "#{gens.sessions}.#{gens.ways}"
             else "#{gens.sessions}.#{gens.given}"
             end
         end

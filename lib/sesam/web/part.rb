@@ -73,6 +73,9 @@ module Sesam
                 Change.new(@request, name, purpose).commit(&)
             end
 
+            # The generations a Change of the request holds (Request#held).
+            def held = @request.held
+
             # The token service (Tokens), nil where no session is given.
             def tokens = sesam.tokens
         end

@@ -1007,9 +1007,11 @@ An invitation's life:
 ```
 
 A ceremony's challenge is a token of its kind (`ceremony.sign_in`,
-`ceremony.register`, ...), bound to its user's sessions, and spent
-once in the store, so an answer sent again with its cookie is refused,
-and a ceremony begun ends with its user's sessions. A registration's
+`ceremony.register`, ...), bound to its user's sessions and ways,
+and spent once in the store, so an answer sent again with its cookie
+is refused, and a ceremony begun ends with its user's sessions or a
+change of a way in kept meanwhile (a pending second step, a TOTP
+enrolment and a mailed code too). A registration's
 (`POST /passkeys`) is spent whatever the answer: one refused by
 verification spends it too, and its cookie tries no more.
 A credential id is one user's: a registration offering another user's
