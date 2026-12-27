@@ -1,0 +1,4 @@
+# The full gate, run by bin/gate-run.sh on an export of the index: both
+# stores and RuboCop side by side (rake gate), its three jobs drawn from
+# the one budget the machine's sessions share (bin/gate-slots.sh).
+sh bin/gate-slots.sh -c -w 3 -- bundle exec rake

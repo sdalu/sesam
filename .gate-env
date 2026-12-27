@@ -1,0 +1,6 @@
+# What a gate's verdict depends on beyond the tree: the interpreter,
+# the SQLite the Sequel store runs on, and the bundle the untracked
+# lockfile resolves.
+ruby -v
+bundle exec ruby -rsqlite3 -e "print SQLite3::SQLITE_VERSION"
+cksum Gemfile.lock

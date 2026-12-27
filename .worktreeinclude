@@ -1,0 +1,3 @@
+# Untracked inputs the gate needs in its export: the lockfile a gem
+# does not commit.
+Gemfile.lock
