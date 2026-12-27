@@ -23,7 +23,7 @@ module Sesam
 
             def prover = :PasskeyRoutes
 
-            def off = :passkey_off
+            def off = :passkey_not_offered
 
             def holds?(user, body, role, context)
                 proved if prover_in(context).holds?(user, body[field(role)],

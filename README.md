@@ -923,7 +923,9 @@ and sends no mail; it gives the pieces:
   sesam's names: `current` for the password, `totp` for the code,
   `credential` for the assertion (its options from
   `POST /session/confirm/challenge`, the authenticator verifying its
-  user).
+  user; 404 `passkey_not_offered` there where passkeys sign in but
+  `proofs` does not offer them, `passkey_off` where no `passkey` is
+  given).
   The first named that `body` holds is checked. A wrong password is 403
   `current_password_refused`, counted as a failed sign-in, by the same
   keys: five wrong ones lock that name's password sign-in from that

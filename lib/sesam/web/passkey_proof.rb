@@ -84,10 +84,12 @@ module Sesam
 
             private
 
-            # 404 where a passkey is no proof here.
+            # 404 where a passkey is no proof here: passkey_off where no
+            # Passkey is configured at all, passkey_not_offered where one
+            # signs in but `proofs` does not offer it.
             def passkey_proof!
-                offered!
                 passkey!
+                offered!
             end
 
             # The options asking possession of one of `name`'s passkeys.
