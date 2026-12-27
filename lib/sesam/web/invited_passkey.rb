@@ -24,7 +24,6 @@ module Sesam
             def invited_passkey
                 name = invited_registration(ceremony.credential,
                                             sesam_request.body["label"])
-                sesam_notify(name, :passkey_added)
                 status(201)
                 answer({ name: })
             rescue *Web.unverified

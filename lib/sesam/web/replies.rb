@@ -76,8 +76,10 @@ module Sesam
         # What the application is told, where it says nothing: nothing.
         module Hooks
             # A user's way in changed, in `store`'s transaction: a password
-            # set, a passkey registered or removed, an invitation spent.
-            def sesam_changed(_name, _store) = nil
+            # set, a passkey registered or removed, an invitation spent;
+            # handed the Change (its name, purpose, proofs, how, client),
+            # what an audit row records.
+            def sesam_changed(_change, _store) = nil
 
             # After it, or after a one-shot link spent: the kind, one of
             # :password_set, :passkey_added (registered),

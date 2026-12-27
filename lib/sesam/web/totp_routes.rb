@@ -44,7 +44,6 @@ module Sesam
                 step = totp_step(name, sealed, asking.body["totp"])
                 asking.refuse(403, :second_refused, "totp") unless step
                 totp_enrolled!(name, sealed, step)
-                sesam_notify(name, :totp_added)
                 status(201)
                 answer({ enrolled: true })
             end
@@ -60,7 +59,6 @@ module Sesam
                     next if removed.positive?
                     sesam_request.refuse(404, :totp_none)
                 end
-                sesam_notify(name, :totp_removed)
                 answer({ enrolled: false })
             end
 

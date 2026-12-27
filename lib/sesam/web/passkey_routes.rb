@@ -79,7 +79,6 @@ module Sesam
                 name = sesam_request.session_user!
                 id = registered(name, ceremony.credential,
                                 sesam_request.body["label"])
-                sesam_notify(name, :passkey_added)
                 status(201)
                 answer({ id: })
             end
@@ -94,7 +93,6 @@ module Sesam
                 name = sesam_request.session_user!
                 passkey_keys { passkey_known!(it, name, id) }
                 kept = passkey_removed(id)
-                sesam_notify(name, :passkey_removed)
                 answer({ remaining: kept.size })
             end
 

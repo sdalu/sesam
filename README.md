@@ -1065,9 +1065,15 @@ The hooks the application may define, as helper modules, before or
 after registering sesam, each named `sesam_`; sesam's own fills only
 what is missing:
 
-- `sesam_changed(name, store)`: in the store's transaction where a
-  user's way in changed (or the block of `sesam_confirm!` ran); on a SequelStore, `store.db` writes in it
-  (an audit row); by default nothing. A `store.rollback!` there
+- `sesam_changed(change, store)`: in the store's transaction where a
+  user's way in changed (or the block of `sesam_confirm!` ran),
+  handed the change (`Sesam::Web::Change`): its `name`, its `purpose`
+  (`:password_set`, `:passkey_added`, `:passkey_removed`,
+  `:totp_added`, `:totp_removed`; nil for `sesam_confirm!`'s), the
+  `proofs` that confirmed it (`kind`, `at`), their `how`, and the
+  `client` (the caller, nil on a route open to all: an invitation),
+  what an audit row records; on a SequelStore, `store.db` writes in
+  it; by default nothing. A `store.rollback!` there
   refuses the change (409 `change_refused`): nothing kept, no session
   given, no `sesam_notify`, and an invitation it was spent on still
   open.

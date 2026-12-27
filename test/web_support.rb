@@ -176,8 +176,8 @@ module WebSupport
         end
 
         def self.hooks(app, told, profiles)
-            app.define_method(:sesam_changed) do |name, store|
-                told << [:changed, name, store.in_transaction?]
+            app.define_method(:sesam_changed) do |change, store|
+                told << [:changed, change.name, store.in_transaction?]
             end
             app.define_method(:sesam_notify) do |name, kind|
                 told << [:notify, name, kind]

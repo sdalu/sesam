@@ -3,8 +3,9 @@
 module Sesam
     module Web
         # A change of a user's way in, or of what the application guards
-        # by sesam_confirm!'s block: the user as kept (Users#named, never
-        # a body's spelling), what the change is (`purpose`: the kind
+        # by sesam_confirm!'s block, as sesam_changed is handed it: the
+        # user's name as kept (`name`: Users#named, never a body's
+        # spelling), what the change is (`purpose`: the kind
         # sesam_notify is told, nil for the application's own), the
         # proofs that confirmed it (Proof::Proved, as Confirm checks
         # them), the caller (`client`, nil on a route open to all) and
@@ -15,20 +16,21 @@ module Sesam
         # #commit is one transaction: the guard first, renewing the
         # user's ways generation where it is still the one read, then
         # the block (the proofs' spends and the change itself), then
-        # sesam_changed. The guard's write takes the user's row on every
-        # store, so two changes of one user run in turn, and the second,
-        # its generation gone, is refused rather than kept over the
-        # first; so is a change of an account replaced or reset since the
-        # caller proved it, its generations no longer theirs.
+        # sesam_changed; the notice of its purpose (sesam_notify) is
+        # delivered once it is kept. The guard's write takes the user's
+        # row on every store, so two changes of one user run in turn, and
+        # the second, its generation gone, is refused rather than kept
+        # over the first; so is a change of an account replaced or reset
+        # since the caller proved it, its generations no longer theirs.
         class Change
-            attr_reader :user, :purpose, :proofs, :client, :gens
+            attr_reader :name, :purpose, :proofs, :client
 
             def initialize(request, name, purpose = nil)
                 @request = request
                 @purpose = purpose
                 @client = request.caller
                 @proofs = []
-                @user, @gens = own(name) || read(request, name)
+                @name, @gens = own(name) || read(request, name)
             end
 
             # The proofs' kinds, as a session's `how` says them.
@@ -70,15 +72,24 @@ module Sesam
             # A change of a way in (a purpose said) withdraws the user's
             # recovery links with it (Users#recovery_withdrawn!): one
             # mailed before must not undo what was just set.
+            # Its notice is queued for the commit (Request#notice!), in
+            # the store held: a store that is a lock is taken once.
             def run(store)
                 guard!(store)
                 result = yield store
                 if @purpose
                     @request.settings.users_in(store)
-                            .recovery_withdrawn!(@user)
+                            .recovery_withdrawn!(@name)
                 end
-                @request.hook(:sesam_changed, @user, store)
+                @request.hook(:sesam_changed, self, store)
+                notice(store) if @purpose
                 result
+            end
+
+            # The notice of the change's purpose, delivered once `store`
+            # keeps it.
+            def notice(store)
+                store.after_commit { @request.notice!(@name, @purpose) }
             end
 
             # The ways generation renewed where the user's generations
@@ -92,7 +103,7 @@ module Sesam
 
             # The user's row as the change holds it.
             def held
-                { name: @user, sessions_gen: @gens.sessions,
+                { name: @name, sessions_gen: @gens.sessions,
                   given_gen: @gens.given, ways_gen: @gens.ways }
             end
         end

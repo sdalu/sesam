@@ -39,7 +39,6 @@ module Sesam
                 name = accepted(:password_set) do |store, user|
                     sesam.users_in(store).password!(user, password)
                 end
-                sesam_notify(name, :password_set)
                 answer({ name: })
             end
 

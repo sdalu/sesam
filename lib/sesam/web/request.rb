@@ -135,10 +135,15 @@ module Sesam
             # (Store#after_commit) and off the request's thread: a
             # notice failing (a mail) fails no answer.
             def notify(name, kind)
+                store { |opened| opened.after_commit { notice!(name, kind) } }
+            end
+
+            # `name` told `kind` by the outbox, now: for a change already
+            # kept, or queued by its transaction (Store#after_commit).
+            def notice!(name, kind)
                 work = Detached.later(detached, :hook, :sesam_notify,
                                       name, kind)
-                event = Outbox::Event.new(kind: :notify, work:)
-                store { it.after_commit { settings.outbox.deliver(event) } }
+                settings.outbox.deliver(Outbox::Event.new(kind: :notify, work:))
             end
 
             # A refusal sesam makes, the Message made here, checked

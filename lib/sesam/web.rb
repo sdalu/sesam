@@ -48,8 +48,9 @@ module Sesam
     # own Refused, raised, so that it rolls back the transaction it
     # crosses), else Replies. What the application may define, else
     # sesam's default is used (Hooks), are the hooks
-    # `sesam_changed(name, store)` (in the transaction where a user changed
-    # their way in), `sesam_notify(name, kind)` (after it,
+    # `sesam_changed(change, store)` (in the transaction where a user
+    # changed their way in, handed the Web::Change), `sesam_notify(name,
+    # kind)` (after it,
     # :password_set, :passkey_added, :passkey_removed, :totp_added,
     # :totp_removed; :link_spent for a one-shot link spent) and
     # `sesam_profile(name)` (a Hash merged into what

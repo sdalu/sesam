@@ -50,7 +50,6 @@ module Sesam
                 passwords!
                 name = sesam_request.session_user!
                 sesam_request.signed_in(changed_password(new_password))
-                sesam_notify(name, :password_set)
                 answer({ name: })
             end
 

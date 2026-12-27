@@ -42,7 +42,7 @@ class ChangeTest < Minitest::Test
     end
 
     def test_a_change_is_of_the_user_as_kept
-        assert_equal "alice", change_of("ALICE").user
+        assert_equal "alice", change_of("ALICE").name
     end
 
     def test_the_confirmation_s_block_runs_in_its_transaction

@@ -94,9 +94,9 @@ module Sesam
                 change = Change.new(sesam_request, sesam_request.user!, purpose)
                 change.commit do |store|
                     kinds = confirmation(store, by, purpose)
-                    change.proved(confirmed!(store, change.user, given,
+                    change.proved(confirmed!(store, change.name, given,
                                              kinds, within))
-                    yield change.user, store
+                    yield change.name, store
                 end
             ensure
                 refused_spent
