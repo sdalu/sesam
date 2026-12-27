@@ -58,14 +58,16 @@ module Sesam
         # that #add would refuse now, ASCII and NAME: a name sesam once
         # let in (NAME minding no case took U+212A for k) is found by
         # no key, and must be renamed before a migration goes on. A
-        # Sesam::Error naming each as `inspect` shows it.
+        # Sesam::Error naming each as `inspect` shows it, and saying how
+        # to rename, which sesam does not (README, the upgrade note).
         def self.misnamed!(names)
             bad = names.map(&:to_s)
                        .reject { it.ascii_only? && NAME.match?(it) }
             return if bad.empty?
             raise Sesam::Error, "users whose names are no user's name: " \
                                 "#{bad.sort.map(&:inspect).join(", ")}; " \
-                                "rename them, then migrate again"
+                                "rename each by hand, then migrate again: " \
+                                "#{RENAMING}"
         end
 
         Key = Data.define(:id, :user, :label, :created_at)
@@ -83,6 +85,14 @@ module Sesam
 
         # What is a user's, gone with them (#remove).
         OWNED = (Store::TABLES - %i[users spent]).freeze
+
+        # How a user is renamed by hand (#misnamed!), sesam having no
+        # rename: a passkey answers with the handle of its owner's name.
+        RENAMING = "users.name and users.name_key (its lower case), and " \
+                   "the user column of #{OWNED.join(", ")} and of the " \
+                   "application's own tables; their passkeys then " \
+                   "register again".freeze
+        private_constant :RENAMING
 
         Row = Data.define(:name, :password, :created_at, :keys, :passkeys,
                           :invite, :addresses)

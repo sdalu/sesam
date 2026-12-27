@@ -408,8 +408,15 @@ holding a user whose name `Users#add` would refuse now (not ASCII,
 or outside `Users::NAME`: an older sesam took U+212A KELVIN SIGN for
 k) is refused (migration 15), an `Error` naming each such name as
 `inspect` shows it, nothing changed: such a name is found by no key,
-so rename those users, then migrate again. A JsonStore's document
-does the same at its first read. Anything else the application
+so rename those users, then migrate again. sesam renames no one: give
+the row a new `name` and its lower case as `name_key`, and the same
+name to the `user` column of `user_keys`, `user_addresses`, `invites`,
+`passkeys`, `totps` and of the application's own tables (where
+foreign keys are enforced, insert the renamed row, move the others to
+it, then delete the old one; in a JsonStore's document, edit the same
+fields). A renamed user's passkeys answer with their old name's
+handle, so they register again. A JsonStore's document is upgraded
+alike, each of these steps, at its first read. Anything else the application
 knows of a person (names, an
 email address) goes in a
 table of its own keyed by `user`, a foreign key to `users` cascading

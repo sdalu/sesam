@@ -59,10 +59,14 @@ class NamesCheckedMigrationTest < Minitest::Test
     private
 
     # The refusal names each bad name as `inspect` shows it, and says
-    # what to do.
+    # how to rename, sesam having no rename: the row's name and
+    # name_key, and every table naming the user.
     def said(error)
         BAD.each { assert_includes error.message, it.inspect }
         assert_match(/rename/, error.message)
+        ["name_key", *Sesam::Users::OWNED.map(&:to_s)].each do |field|
+            assert_includes error.message, field, "how to rename unsaid"
+        end
     end
 
     # The path of a document of format 9 holding users named `names`.
