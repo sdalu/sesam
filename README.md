@@ -1386,7 +1386,7 @@ what is missing:
   given `purpose:` or of `sesam_spend!` given `change:`, it adds to
   what the change's notice carries, as the change left it (several
   calls merge, a later key winning), plain values only (String,
-  Integer, Symbol, nil, true, false; `ArgumentError` else), kept as a
+  Integer, Symbol, nil, true, false; `TypeError` else), kept as a
   frozen copy; called anywhere else it raises `Sesam::Error`. sesam's
   own kinds tell no data, so a hook taking two parameters serves
   them; one for the application's own purposes takes `**data`. Told

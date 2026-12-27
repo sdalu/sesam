@@ -43,14 +43,12 @@ class NoticeDataTest < Minitest::Test
         assert_predicate data[:said], :frozen?, "the data kept not frozen"
     end
 
-    # ArgumentError, which Sequel's SQLite adapter wraps as a
-    # Sequel::DatabaseError when raised in its transaction.
+    # TypeError, raised as itself on every store (Sequel's SQLite
+    # adapter would wrap an ArgumentError as a Sequel::DatabaseError).
     def test_a_value_not_plain_is_refused
-        error = assert_raises(StandardError) do
+        error = assert_raises(TypeError) do
             call(:post, "/own/tell-object", { current: PASSWORD })
         end
-        error = error.cause unless error.is_a?(ArgumentError)
-        assert_kind_of ArgumentError, error, "not refused as ArgumentError"
         assert_match(/sesam_tell/, error.message, "refused for another reason")
     end
 

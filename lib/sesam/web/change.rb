@@ -96,12 +96,13 @@ module Sesam
             # `data` merged into what the change's notice tells, a later
             # key winning (Request#tell): plain values only (PLAIN), kept
             # as a frozen copy, so that what is told is what the change
-            # left; ArgumentError else.
+            # left; TypeError else, which every store's transaction
+            # raises as itself.
             def tell(**data)
                 data.each do |key, value|
                     next if PLAIN.any? { value.is_a?(it) }
-                    raise ArgumentError, "sesam_tell: #{key}: #{value.class} " \
-                                         "is not a plain value"
+                    raise TypeError, "sesam_tell: #{key}: #{value.class} " \
+                                     "is not a plain value"
                 end
                 copy = data.transform_values { it.is_a?(String) ? -it : it }
                 @told = told.merge(copy).freeze
