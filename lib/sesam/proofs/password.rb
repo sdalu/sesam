@@ -16,6 +16,15 @@ module Sesam
                 proved if context.password_holds?(user, body[field(role)])
             end
 
+            # The password a user had, dropped by a reset where
+            # Settings#reset_password says for the invitation's kind: an
+            # invitation spent on a password then sets the new one, the
+            # resets running first.
+            def reset(invite, store, settings)
+                return unless settings.drops?(:reset_password, invite)
+                Users.new(store).unpassword!(invite.user)
+            end
+
             def bound(_role)
                 Bound.new(keys: :sign_in, limit: :credential,
                           forgets: %i[credential sign_in second],

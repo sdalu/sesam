@@ -27,12 +27,13 @@ module Sesam
                      reset_keys: "drop", reset_sessions: "end",
                      recovery: false, recovery_for: 3600,
                      fresh_for: 600, proofs: [], totp: nil,
-                     reset_totp: "drop_unless_recovery" }.freeze
+                     reset_totp: "drop_unless_recovery",
+                     reset_password: "drop_unless_recovery" }.freeze
 
         # What a spent invitation does to a way in its user had
-        # (reset_passkeys, reset_keys, reset_totp): keep it, drop it,
-        # or drop it for an invitation an administrator issued and keep
-        # it for a recovery link (Invite#recovery).
+        # (reset_passkeys, reset_keys, reset_totp, reset_password):
+        # keep it, drop it, or drop it for an invitation an administrator
+        # issued and keep it for a recovery link (Invite#recovery).
         RESETS = %w[keep drop drop_unless_recovery].freeze
 
         # What a spent invitation does to its user's other sessions
@@ -46,7 +47,7 @@ module Sesam
                     :reset_passkeys, :reset_sessions, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
                     :proofs, :totp, :reset_totp, :reset_keys, :outbox,
-                    :recovery_daily
+                    :recovery_daily, :reset_password
 
         # given: DEFAULTS' keys; another is refused, as is a value no
         # gate could work with (Checks). throttle: a quarter of an
@@ -128,14 +129,16 @@ module Sesam
             proofs!(set)
         end
 
-        # A reset's effect on passkeys and on API keys (RESETS) and
-        # on sessions (SESSION_RESETS), and whether a link may be asked for
-        # from the sign-in screen (recovery, true or false), lasting
-        # recovery_for seconds, a whole number: a link lasting no time,
-        # or a fraction rounded away, would be no link at all.
+        # A reset's effect on passkeys, API keys and the password
+        # (RESETS) and on sessions (SESSION_RESETS), and whether a link
+        # may be asked for from the sign-in screen (recovery, true or
+        # false), lasting recovery_for seconds, a whole number: a link
+        # lasting no time, or a fraction rounded away, would be no link
+        # at all.
         def recovery!(set)
             @reset_passkeys = one_of!(set, :reset_passkeys, RESETS)
             @reset_keys = one_of!(set, :reset_keys, RESETS)
+            @reset_password = one_of!(set, :reset_password, RESETS)
             @reset_sessions = one_of!(set, :reset_sessions, SESSION_RESETS)
             @recovery = recovery_of(set[:recovery], @session)
             @recovery_for = seconds!(set, :recovery_for)

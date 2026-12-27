@@ -507,10 +507,11 @@ The order `Access#caller_for` decides in:
 └───────────────┘
 ```
 
-Four settings say what a spent invitation does to the account it
-resets. `reset_passkeys`, `reset_keys` and `reset_totp` each say it
-of one way in the user had: their passkeys, their API keys, their
-authenticator app. Each is one of three. `drop` takes it away
+Five settings say what a spent invitation does to the account it
+resets. `reset_passkeys`, `reset_keys`, `reset_totp` and
+`reset_password` each say it of one way in the user had: their
+passkeys, their API keys, their authenticator app, their password.
+Each is one of three. `drop` takes it away
 whoever issued the invitation: a lost device or a leaked key works
 no more, and, where `recovery` is on, the mailbox alone then gets
 back in. `keep` leaves it: a user who lost their phone then needs an
@@ -519,7 +520,15 @@ administrator to remove what it held (`Sesam::Passkeys#clear`,
 invitation an administrator issued, which so handles a lost phone,
 and leaves it for a recovery link, which strips nothing. The
 defaults: `reset_passkeys` `keep`, `reset_keys` `drop`, `reset_totp`
-`drop_unless_recovery`. `reset_sessions`: whether a spent invitation
+and `reset_password` `drop_unless_recovery`. `reset_password` is
+about an invitation spent on a passkey: one spent on a password ends
+with that new password whatever it says, the resets running first.
+By default an administrator's invitation drops the old password,
+perhaps leaked, with the app it drops, and a recovery link keeps it,
+as it keeps the app whose code it asks (below): the trade-off is a
+password that leaked and still signs in after a recovery link, which
+`drop` closes, at the cost of a user who only lost a device having to
+set a password again. `reset_sessions`: whether a spent invitation
 ends the user's other sessions, `end` (the default) or `keep`.
 `recovery`: whether a link may be asked for from the sign-in screen
 (`POST /session/recover`, false by default), the link lasting

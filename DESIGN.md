@@ -466,9 +466,14 @@ phone still signs in after its owner's reset; dropped, every device
 they still hold must register again. Their API keys are dropped
 unless the application says to keep them (`reset_keys`): an account
 recovered because something of its owner's leaked should not go on
-answering to a key that leaked with it.
+answering to a key that leaked with it. The password an invitation
+spent on a passkey leaves is `reset_password`'s: dropped by an
+administrator's invitation by default, with the app it drops, since
+a password that leaked would otherwise outlive the reset; one spent
+on a password replaces it anyway (the resets run before the spend
+sets it).
 
-Each of these three, and `reset_totp`, may also depend on who issued
+Each of these, and `reset_totp`, may also depend on who issued
 the invitation (`drop_unless_recovery`), which the invitation records
 (`invites.recovery`). Dropping a way in on a recovery link would let
 the mailbox alone get back in, the second factor stripped with it;
