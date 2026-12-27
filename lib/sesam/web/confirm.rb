@@ -118,9 +118,9 @@ module Sesam
                 Array(asked).map(&:to_s) & usable
             end
 
-            # What the caller can confirm by: their password where they
-            # have one and passwords are accepted (Proofs.ways_in: a
-            # password no page offers is not asked for); a proof offered
+            # What the caller can confirm by: their password or passkey
+            # where they have one and it is accepted (Proofs.ways_in: a
+            # way in no page offers is not asked for); a proof offered
             # (Settings#proofs) they can give; "fresh", a recent sign-in
             # of their own (Proofs.of_session), where their session gives
             # a moment (a key gives none).
@@ -228,8 +228,8 @@ module Sesam
             end
 
             # The field to name where one proof alone is asked and it is a
-            # way in's (Proof#way_in?, the password): what a page asks for
-            # when nothing else would do.
+            # way in's (Proof#way_in?: a password, a passkey): what a page
+            # asks for when nothing else would do.
             def sole_field(proofs)
                 proofs.first.field(:confirm) if
                     proofs.one? && proofs.first.way_in?

@@ -73,16 +73,17 @@ class PasskeyConfirmTest < Minitest::Test
         assert_equal "ceremony_closed", reply["code"]
     end
 
-    # Removing is confirmed too, and told.
+    # Removing is confirmed too, and told: by the passkey, accepted, a
+    # fresh sign-in no longer enough where it can be given.
     def test_removing_is_confirmed
         jar_held("bruno", ago: 0)
         register(nil)
         id = passkey_id
-        jar_held("bruno", ago: 3000)
         assert_equal 403, call(:delete, "/passkeys/#{id}", {})
-        assert_equal "proof_required", reply["code"]
-        jar_held("bruno", ago: 0)
-        assert_equal 200, call(:delete, "/passkeys/#{id}", {})
+        assert_equal ["confirmation_required", { "by" => "passkey" }],
+                     reply.values_at("code", "values")
+        assert_equal 200, call(:delete, "/passkeys/#{id}",
+                               { credential: asserted })
         assert_equal [:notify, "bruno", :passkey_removed], @told.last
     end
 
@@ -105,6 +106,12 @@ class PasskeyConfirmTest < Minitest::Test
         made = @client.create(challenge: reply.dig("data", "challenge"),
                               user_verified: true)
         call(:post, "/passkeys", { credential: made }, **headers)
+    end
+
+    def asserted
+        call(:post, "/session/confirm/challenge")
+        @client.get(challenge: reply.dig("data", "challenge"),
+                    user_verified: true)
     end
 
     def passkey_id

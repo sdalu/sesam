@@ -2,9 +2,10 @@
 
 module Sesam
     class Proofs
-        # A passkey: a way in where accepted, and, offered as a proof,
+        # A passkey: a way in where accepted, confirming a change there
+        # as a password does (its user verified); offered as a proof,
         # a second one after a password (the device enough) or one
-        # confirming a change (its user verified).
+        # confirming a change.
         class Passkey < Proof
             KIND = "passkey"
             ROLES = %i[first second confirm].freeze
@@ -23,7 +24,7 @@ module Sesam
 
             def prover = :PasskeyRoutes
 
-            def off = :passkey_not_offered
+            def way_in? = true
 
             def holds?(user, body, role, context)
                 proved if prover_in(context).holds?(user, body[field(role)],

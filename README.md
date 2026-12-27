@@ -668,15 +668,18 @@ is not asked (a link is how a lost one is replaced), nor a mailed
 code (the mailbox again).
 
 `fresh_for` (ten minutes by default) is how recent a user's own proof
-must be where there is no password to give: setting a first password
-(a passkey-only user sets it soon after signing in), a passkey added
-or removed and any other sensitive change (`sesam_confirm!`) by a
-user without one, and what the application asks `sesam_fresh!` for.
+must be where there is neither password nor passkey to give: setting
+a first password, a passkey added and any other sensitive change
+(`sesam_confirm!`) by a user with neither (one an invitation signed
+in), and what the application asks `sesam_fresh!` for.
 
 `proofs` (none by default) is what may be asked besides the ways in,
 as a second factor after a sign-in or to confirm a change, where the
-application says: `passkey`, a passkey kept as a proof alone where
-`accept` does not list it, which then registers but signs no one in
+application says. The ways in accepted confirm a change by
+themselves, a password and a passkey alike, so `proofs` names a
+passkey only to ask it as a second factor, or to keep it as a proof
+alone: `passkey`, where `accept` does not list it, then registers but
+signs no one in
 (`POST /session/challenge` is 404) and spends no invitation; `totp`,
 an authenticator app, wanting `totp:` (a `Sesam::Totp.new(secret,
 issuer:)`, its secret 32 bytes or more kept as a session's is, and its
@@ -915,7 +918,8 @@ and sends no mail; it gives the pieces:
   by any one of the proofs `by` names (`sesam_confirm_by` unless
   told), among those they can give: `password` (theirs, where
   passwords are accepted), `passkey` (an assertion of theirs, where
-  `proofs` offers passkeys), `totp` (their app's code), `code` (a
+  passkeys are accepted or `proofs` offers them), `totp` (their app's
+  code), `code` (a
   code sent, from `POST /session/confirm/code`, given with its `sent`
   token), `fresh`
   (their own sign-in within `within` seconds; a key gives no moment).
@@ -923,9 +927,7 @@ and sends no mail; it gives the pieces:
   sesam's names: `current` for the password, `totp` for the code,
   `credential` for the assertion (its options from
   `POST /session/confirm/challenge`, the authenticator verifying its
-  user; 404 `passkey_not_offered` there where passkeys sign in but
-  `proofs` does not offer them, `passkey_off` where no `passkey` is
-  given).
+  user; 404 `passkey_off` there where no `passkey` is given).
   The first named that `body` holds is checked. A wrong password is 403
   `current_password_refused`, counted as a failed sign-in, by the same
   keys: five wrong ones lock that name's password sign-in from that
@@ -940,12 +942,14 @@ and sends no mail; it gives the pieces:
   credential confirms nothing more until the window passes; the
   owner's other sessions go on. None held: `fresh`
   where named, else 403 `confirmation_required` (value `by`, the kinds
-  space-joined; field `current` where the password is the one), never
+  space-joined; field `current` where the password is the one asked,
+  `credential` where the passkey is), never
   counted. The LAN is refused (403 `user_required`), as is a marked
   session (403 `proof_required`), and a caller nothing can confirm.
   `GET /session` tells the page what it takes, in `confirm`, in order:
-  `["password"]` (send `current`), `["password", "passkey"]` (either),
-  `["fresh"]` (signed in within `fresh_for`, else sign in again), or
+  `["password"]` (send `current`), `["passkey"]` (send `credential`),
+  `["password", "passkey"]` (either), `["fresh"]` (signed in within
+  `fresh_for`, else sign in again), or
   `[]` (nothing can).
   `kind:` (a Symbol, the application's own: `:email_asked`) is
   what `sesam_confirm_by` is told, so that a change of its own may ask

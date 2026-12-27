@@ -2,19 +2,22 @@
 
 module Sesam
     module Web
-        # Passkeys as a proof (Settings#proofs) besides a way in: an
-        # assertion of the caller's own confirming a change
-        # (sesam_confirm!), its user verified, or completing a sign-in
-        # as its second proof (SecondRoutes), the device enough. Part of
+        # Passkeys as a proof besides a sign-in: an assertion of the
+        # caller's own confirming a change (sesam_confirm!) where
+        # passkeys are accepted or offered, its user verified, or
+        # completing a sign-in as its second proof (SecondRoutes,
+        # Settings#proofs), the device enough. Part of
         # PasskeyRoutes, whose passkeys and Passkey it reads.
         module PasskeyProof
             # The options to confirm the caller (sesam_confirm!) with
             # a passkey of their own, its user verified: offered
-            # their ids, a ceremony of theirs alone. 404 where a
-            # passkey is no proof here (Settings#proofs).
+            # their ids, a ceremony of theirs alone. Open wherever a
+            # Passkey is given, which is where passkeys are accepted or
+            # offered (Settings::WayChecks#passkey_of), either of which
+            # confirms; 404 passkey_off where none is.
             def confirm_challenge
                 name = sesam_request.user!
-                passkey_proof!
+                passkey!
                 ids = passkey_keys { it.of(name).map(&:id) }
                 options = passkey!.authentication(allow: ids)
                 ceremony.remember(options.challenge, "confirm", name)
@@ -83,14 +86,6 @@ module Sesam
             end
 
             private
-
-            # 404 where a passkey is no proof here: passkey_off where no
-            # Passkey is configured at all, passkey_not_offered where one
-            # signs in but `proofs` does not offer it.
-            def passkey_proof!
-                passkey!
-                offered!
-            end
 
             # The options asking possession of one of `name`'s passkeys.
             def possession_of(name)

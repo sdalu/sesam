@@ -35,7 +35,6 @@ module Sesam
         sign_in_off: "signing in is not configured here",
         password_off: "passwords are not offered here",
         passkey_off: "passkeys are not configured here",
-        passkey_not_offered: "passkeys confirm nothing here",
         totp_off: "authenticator apps are not offered here",
         code_off: "codes by mail are not offered here",
         recovery_off: "links are not asked for here",
