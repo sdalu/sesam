@@ -42,6 +42,16 @@ class UsersNameKeyTest < Minitest::Test
         assert_empty @spy.scans, "every user read to find one"
     end
 
+    # A name Users::NAME refuses has no key, and finds no user: lookup
+    # and the throttle (Web::ThrottleKeys#try_key) take one name alike.
+    def test_a_name_outside_name_has_no_key
+        ["alice ", "ALICE\t", "\u212Aate", ""].each do |name|
+            assert_nil Sesam::Users.name_key(name), name.inspect
+            assert_nil @users.named(name), name.inspect
+        end
+        assert_equal "alice", Sesam::Users.name_key("Alice")
+    end
+
     def test_a_name_taken_unseen_is_refused_as_existing
         @spy.blind = true
         error = assert_raises(Sesam::Users::Error) { @users.add("Alice") }

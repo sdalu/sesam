@@ -436,9 +436,12 @@ letters, digits and `_ . -`, which is what makes its case one rule in
 every language, and it is found whatever its case: `named` gives the
 spelling kept, a sign-in is under it, a passkey and an app are kept
 under it (`Passkeys#add`, `Totps#enrol`), and failures under one name
-in any case are counted as one. A name holding anything but ASCII is
-malformed and finds no user, even one whose case folds to an ASCII
-letter (U+212A KELVIN SIGN is no `k`). What `Users` refuses is a
+in any case are counted as one. A name `Users::NAME` refuses (holding
+anything but ASCII, or a space) is malformed and finds no user, even
+one whose case folds to an ASCII letter (U+212A KELVIN SIGN is no
+`k`), or that a store comparing with padding would take for one
+(`alice `): it is counted with every such name, and no sign-in by it
+clears that count. What `Users` refuses is a
 `Users::Error`, whose
 `said` is the Message ([What sesam says](#what-sesam-says)).
 

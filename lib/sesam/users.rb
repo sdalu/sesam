@@ -44,12 +44,14 @@ module Sesam
         # letter (U+212A KELVIN SIGN, U+017F LONG S) for that letter.
         NAME = /\A[A-Za-z0-9][A-Za-z0-9_.-]{0,31}\z/
 
-        # The key a name is found by: in lower case, ASCII; nil for a
-        # name not ASCII, which is no user's (#downcase would fold
-        # U+212A to k, and find kate's row for one written with it).
+        # The key a name is found by: in lower case; nil for a name
+        # NAME refuses, which is no user's (#downcase would fold U+212A
+        # to k, and a store comparing with padding would take "alice "
+        # for alice), so that a lookup and the throttle, which counts
+        # every such name as one (Web::ThrottleKeys#try_key), agree.
         def self.name_key(name)
             text = name.to_s
-            text.downcase if text.ascii_only?
+            text.downcase if text.ascii_only? && NAME.match?(text)
         end
 
         # Refuses a store holding a name among `names` (a store's users)
