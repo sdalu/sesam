@@ -13,7 +13,9 @@ require "sesam/web"
 # change confirmed as a password change is (sesam_confirm!'s block, a
 # change of :email_asked told and withdrawing the recovery links as
 # sesam's are, the address asked and its revision kept in the
-# confirmation's transaction), a token of the application's own
+# confirmation's transaction, the current address told to the change
+# (sesam_tell(current:)) and warned by sesam_notify once that is kept,
+# while the link is unspent), a token of the application's own
 # purpose mailed to the new address once that is kept, and spent
 # (sesam_spend!'s block, a change of :email_changed, which withdraws
 # the recovery links asked since, mailed to the old address) to set
@@ -44,8 +46,9 @@ class EmailChangeApp < Sinatra::Base
         revision = SecureRandom.hex(8) # the newest asked wins
         name = sesam_confirm!(body, # sesam_confirm_by's
                               kind: :email_asked) do |user, store|
-            store.db[:emails].where(user:) # the application's table
-                 .update(pending: revision, pending_address: address)
+            row = store.db[:emails].where(user:) # the application's table
+            sesam_tell(current: row.get(:address)) # for the notice
+            row.update(pending: revision, pending_address: address)
         end
         token = sesam_token("email", name, data: revision) # once kept
         mail(address, "https://app.example.org/email##{token}") # the app's
@@ -70,8 +73,14 @@ class EmailChangeApp < Sinatra::Base
 
     # The notice, on the outbox once the change is kept.
     def sesam_notify(_name, kind, **data)
-        return unless kind == :email_changed
-        old = data[:previous] # as this change replaced it
-        mail(old, "your address changed") if old # the notice
+        case kind
+        when :email_asked # while the link is unspent
+            to = data[:current]
+            text = "a change of address was asked from your account"
+        when :email_changed
+            to = data[:previous] # as this change replaced it
+            text = "your address changed"
+        end
+        mail(to, text) if to # the notice
     end
 end

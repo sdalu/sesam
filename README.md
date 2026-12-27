@@ -1045,16 +1045,18 @@ the session cookie is set only once it is kept. In the example below the
 address asked and its revision are kept in the confirmation's
 transaction, a change of `:email_asked`, which withdraws the recovery
 links open then, the address being what recovery mails to, and tells
-`sesam_notify`, where the application defines it, once it is kept, and
-the token is made and mailed only once that is kept: a confirmation
-refused or rolled back mails and tells nothing. The token carries the
-revision; the spend's block sets the address only where that revision is
-still the newest asked, the update's count of rows saying so, so that an
-older link, still open, is refused (409) and stays unspent, even where a
-newer one is asked while it is spent. The spend is a change of
-`:email_changed`, named for what it does: it withdraws the user's
-recovery links asked since, mailed to the address being replaced, so
-that they open nothing after it, and it tells the address replaced
+the address it would replace (`sesam_tell(current:)`), which
+`sesam_notify` mails once the change is kept: its owner is warned of
+an ask while the link is still unspent, should someone else have made
+it. The token is made and mailed only once that is kept: a
+confirmation refused or rolled back mails and tells nothing. The token
+carries the revision; the spend's block sets the address only where that
+revision is still the newest asked, the update's count of rows saying
+so, so that an older link, still open, is refused (409) and stays
+unspent, even where a newer one is asked while it is spent. The spend is
+a change of `:email_changed`, named for what it does: it withdraws the
+user's recovery links asked since, mailed to the address being replaced,
+so that they open nothing after it, and it tells the address replaced
 (`sesam_tell(previous: old)`), which `sesam_notify` mails once the
 change is kept, on the outbox: a mail failing fails no answer over a
 change kept, and each notice carries the address its own change
@@ -1075,8 +1077,9 @@ put("/me/email") do
     revision = SecureRandom.hex(8)         # the newest asked wins
     name = sesam_confirm!(body,                     # sesam_confirm_by's
                           kind: :email_asked) do |user, store|
-        store.db[:emails].where(user:)     # the application's table
-             .update(pending: revision, pending_address: address)
+        row = store.db[:emails].where(user:)  # the application's table
+        sesam_tell(current: row.get(:address))       # for the notice
+        row.update(pending: revision, pending_address: address)
     end
     token = sesam_token("email", name, data: revision)  # once kept
     mail(address, "https://app.example.org/email##{token}")  # the app's
@@ -1100,9 +1103,15 @@ post("/email/confirm") do
 end
 
 def sesam_notify(_name, kind, **data)         # on the outbox, once kept
-    return unless kind == :email_changed
-    old = data[:previous]                # as this change replaced it
-    mail(old, "your address changed") if old         # the notice
+    case kind
+    when :email_asked                    # while the link is unspent
+        to = data[:current]
+        text = "a change of address was asked from your account"
+    when :email_changed
+        to = data[:previous]             # as this change replaced it
+        text = "your address changed"
+    end
+    mail(to, text) if to                             # the notice
 end
 ```
 
@@ -1367,7 +1376,7 @@ what is missing:
 
 - `sesam_changed(change, store)`: in the store's transaction where a
   user's way in changed or their sessions ended (or the block of
-  `sesam_confirm!` ran),
+  `sesam_confirm!` ran, or that of `sesam_spend!` given `kind:`),
   handed the change (`Sesam::Web::Change`): its `name`, its `kind`
   (`:password_set`, `:passkey_added`, `:passkey_removed`,
   `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
@@ -1389,9 +1398,9 @@ what is missing:
   and the application's own kind given to `sesam_confirm!`'s block
   or `sesam_spend!` as `kind:` (none where it gives none); by
   default nothing. `data` is what that block told by
-  `sesam_tell(**data)`: called in the block of `sesam_confirm!` or of
-  `sesam_spend!` given `kind:`, it adds to what the change's notice
-  carries, as the change left it (several
+  `sesam_tell(**data)`: called in the block of `sesam_confirm!` or
+  `sesam_spend!`, either given `kind:`, it adds to what the change's
+  notice carries, as the change left it (several
   calls merge, a later key winning), Symbol keys and plain values
   only (String, Integer, Symbol, nil, true, false; `TypeError` else),
   kept as a frozen copy; called anywhere else it raises

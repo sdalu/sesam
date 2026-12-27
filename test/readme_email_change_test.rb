@@ -5,23 +5,43 @@ require "securerandom"
 require "held_notices"
 require "web_support"
 
+# The application's table of addresses, beside sesam's in the store's
+# database, as README's example keeps it: made with alice's `address`
+# in it, and her address read.
+module EmailsTable
+    def emails_table(address)
+        @store.db.create_table(:emails) do
+            String :user, primary_key: true
+            String :address
+            String :pending
+            String :pending_address
+        end
+        @store.db[:emails].insert(user: "alice", address:)
+    end
+
+    def address = @store.db[:emails].where(user: "alice").get(:address)
+end
+
 # README's change of a mail address, run as written: its two routes
 # taken from README.md, on an application of their own and a Sequel
 # store (the example reads the application's table through store.db)
 # whichever store the suite runs on. The address asked is kept with
-# its revision in the confirmation's transaction, the link mailed once
-# that is kept; the link, spent as a change of :email_changed, sets the
-# address only where its revision is still the newest asked, withdraws
-# the recovery links mailed to the address it replaces, and the old
-# address is told by README's sesam_notify once it is kept.
+# its revision in the confirmation's transaction, the link mailed and
+# the current address warned once that is kept; the link, spent as a
+# change of :email_changed, sets the address only where its revision
+# is still the newest asked, withdraws the recovery links mailed to
+# the address it replaces, and the old address is told by README's
+# sesam_notify once it is kept.
 class ReadmeEmailChangeTest < Minitest::Test
     include WebSupport
     include HeldNotices
+    include EmailsTable
 
     OLD = "alice@old.example.org"
     NEW = "alice@new.example.org"
     B = "alice@b.example.org"
     C = "alice@c.example.org"
+    ASKED = "a change of address was asked from your account"
 
     # README's example: the ruby block that asks for a new address.
     EXAMPLE = File.read(File.expand_path("../README.md", __dir__))
@@ -33,7 +53,7 @@ class ReadmeEmailChangeTest < Minitest::Test
         super
         @store = TestStore.sequel
         keyed("alice", ALICE)
-        emails_table
+        emails_table(OLD)
         @mails = []
         users.password!("alice", PASSWORD)
     end
@@ -61,15 +81,16 @@ class ReadmeEmailChangeTest < Minitest::Test
     end
 
     # Two addresses asked and spent before the outbox runs the first
-    # notice: each notice carries the address its own change replaced
-    # (sesam_tell), so each old address is told once.
+    # notice: each notice carries the address its own change replaced,
+    # or would replace at the ask (sesam_tell), so each old address is
+    # warned of its ask and told of its change once.
     def test_each_old_address_is_told_once
         held = held_back
         [B, C].each { call(:post, "/email/confirm", { token: ask(it) }) }
         @mails.clear
         held.each(&:call)
-        assert_equal [[OLD, "your address changed"],
-                      [B, "your address changed"]], @mails,
+        assert_equal [[OLD, ASKED], [OLD, "your address changed"],
+                      [B, ASKED], [B, "your address changed"]], @mails,
                      "an old address not told once"
     end
 
@@ -86,6 +107,14 @@ class ReadmeEmailChangeTest < Minitest::Test
         ask(NEW)
         assert_includes @told, [:notify, "alice", :email_asked],
                         "the ask's kind not told"
+    end
+
+    # The ask's notice mails the address it would replace, while the
+    # link mailed to the new one is still unspent: its owner is warned
+    # of an ask they did not make.
+    def test_the_ask_warns_the_current_address
+        ask(NEW)
+        assert_includes @mails, [OLD, ASKED], "the current address not warned"
     end
 
     # The ask's kind withdraws the links open then, asked once alice
@@ -142,24 +171,11 @@ class ReadmeEmailChangeTest < Minitest::Test
     end
 
     # A new address asked by alice, her password confirming it: the
-    # token the link mailed carries.
+    # token the link mailed to it carries.
     def ask(email)
         signed_in_as_alice
         assert_equal 202, call(:put, "/me/email",
                                { current: PASSWORD, email: })
-        @mails.last.last[/#(.+)\z/, 1]
+        @mails.reverse.assoc(email).last[/#(.+)\z/, 1]
     end
-
-    # The application's table of addresses, alice's OLD in it.
-    def emails_table
-        @store.db.create_table(:emails) do
-            String :user, primary_key: true
-            String :address
-            String :pending
-            String :pending_address
-        end
-        @store.db[:emails].insert(user: "alice", address: OLD)
-    end
-
-    def address = @store.db[:emails].where(user: "alice").get(:address)
 end
