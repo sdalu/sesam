@@ -271,3 +271,51 @@ class RecoveryExampleTest < Minitest::Test
     # The token of the link the example printed as its mail, if any.
     def mailed = @said.string[%r{https?://\S+#(\S+)}, 1]
 end
+
+# examples/lan-and-keys, behind its proxy on loopback: a LAN caller is
+# admitted as the LAN but is no user, a key printed at boot is alice's,
+# and a caller off the LAN with neither is refused.
+class LanAndKeysExampleTest < Minitest::Test
+    include ExampleRun
+
+    LAN = "192.0.2.7"
+    WAN = "203.0.113.7"
+
+    def setup
+        super
+        boot("lan-and-keys")
+    end
+
+    def test_a_lan_caller_is_admitted_as_the_lan
+        assert_equal 200, by(LAN, :get, "/status"), "the LAN refused"
+        assert_equal "lan:#{LAN}", reply.dig("data", "who")
+    end
+
+    def test_the_lan_is_no_user
+        assert_equal 403, by(LAN, :get, "/me"), "the LAN taken for a user"
+        assert_equal "user_required", reply["code"]
+    end
+
+    def test_a_key_printed_at_boot_is_alice_s
+        key = @said.string[/key for alice: (\S+)/, 1]
+        assert_equal 200, by(WAN, :get, "/me",
+                             "HTTP_AUTHORIZATION" => "Bearer #{key}"),
+                     "alice's key refused"
+        assert_equal "alice", reply.dig("data", "user")
+    end
+
+    def test_a_caller_off_the_lan_is_refused
+        assert_equal 401, by(WAN, :get, "/status"),
+                     "a caller off the LAN with no key admitted"
+    end
+
+    private
+
+    # A call `peer` makes through the proxy, which says so in Forwarded,
+    # to the host the example permits.
+    def by(peer, verb, path, host: "app.example.org", **headers)
+        proxied = { "REMOTE_ADDR" => "127.0.0.1",
+                    "HTTP_FORWARDED" => "for=#{peer}" }
+        call(verb, path, host:, **headers, **proxied)
+    end
+end

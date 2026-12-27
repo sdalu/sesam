@@ -1,0 +1,39 @@
+# frozen_string_literal: true
+
+# LAN trust and API keys behind a proxy: the proxy runs on this host
+# (127.0.0.1) and writes Forwarded; a caller whose address it names on
+# the LAN (192.0.2.0/24) is admitted as lan:ADDR, a name and not a
+# proof, so GET /status answers it and GET /me, for a user, does not.
+# A key minted for alice at boot is printed once; sent as
+# `Authorization: Bearer KEY`, it is alice from anywhere. A browser
+# signs in by password (POST /session/password). Run it from a bundle
+# holding sesam, sinatra, sequel, sqlite3, rackup and a server: `bundle
+# exec rackup examples/lan-and-keys/config.ru`, behind the proxy. For
+# a real deployment: put the deployment's own hosts in app.rb's
+# host_authorization, its networks in `lan` and its proxies'
+# addresses in `proxies`; the proxy the client reaches answers only
+# those hosts (a default server refusing the rest) and replaces the
+# forwarded headers the client sent rather than pass them on (nginx:
+# `proxy_set_header Forwarded "for=$remote_addr;proto=$scheme";` and
+# `proxy_set_header X-Forwarded-Host "";`), since a header the client
+# wrote is the client's to forge; set SESSION_SECRET and keep the
+# store.
+
+require_relative "../support"
+require_relative "app"
+
+store = SesamExample.store
+users = Sesam::Users.new(store)
+users.add("alice")
+users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+puts "key for alice: #{users.key("alice", label: "script")}"
+LanAndKeysApp.set :profiles, { "alice" => { team: "home" } }
+
+LanAndKeysApp.set :sesam, Sesam::Settings.new(
+    store:, accept: %w[key password], app: "home",
+    lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
+    session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
+                                lifetime: 7 * 86_400)
+)
+
+run LanAndKeysApp
