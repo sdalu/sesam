@@ -504,6 +504,10 @@ passkey.authenticate!(credential, options.challenge, keys,
                       stored: true)                  # => "alice"
 ```
 
+[examples/passkeys](examples/passkeys) runs sesam's routes for both:
+a passkey signing in without a name, and a security key asked after
+a password.
+
 The ceremony, in two calls:
 
 ```text
@@ -581,6 +585,19 @@ found = SESAM.access.caller_for(env)
 found.verdict  # :credential, :lan or :refused
 found.name     # "alice", "lan:192.0.2.9", "app:warm"
 ```
+
+[examples/lan-and-keys](examples/lan-and-keys) runs a LAN and API
+keys behind a proxy. It names the hosts it answers under, as every
+deployment does: `set :host_authorization, permitted_hosts:
+["app.example.org"]`, the deployment's own hosts in place of that
+one. Outside development Sinatra permits every host unless told,
+and `sesam_same_origin!` takes the request's `Host` for the
+application's own ([Known shortfalls](#known-shortfalls)); a host
+not listed, in `Host`, `X-Forwarded-Host` or `Forwarded`, is
+refused (403) before any route or filter runs, from the LAN too.
+The proxy the client reaches answers those hosts alone and replaces
+the forwarded headers the client sent rather than pass them on
+([The caller behind proxies](#the-caller-behind-proxies)).
 
 The order `Access#caller_for` decides in:
 
@@ -667,7 +684,8 @@ secret leaves them be); `code`, a code the application sends
 session. What a spent invitation does to an app is `reset_totp`'s
 (above): an app taken away, a recovered account signs in with its
 password alone until its user sets up their app again, where the app
-was its only second proof.
+was its only second proof. [examples/totp](examples/totp) runs an
+app set up, confirmed, and asked at sign-in.
 
 A sign-in can ask a second proof after the first, where the
 application says (`sesam_second_by`, below): by default, after a
@@ -731,18 +749,24 @@ whatever its case.
 
 ## The routes
 
+A password sign-in and a route for a user alone, run whole in
+[examples/minimal](examples/minimal):
+
 ```ruby
 require "sesam/web"
 
-class App < Sinatra::Base
+class MinimalApp < Sinatra::Base
     register Sesam::Web
-    set :sesam, SESAM
+
     before do
         sesam_same_origin!
         sesam_admit! unless sesam_open?
     end
-    get("/secret") { sesam_answer({ who: sesam_who }) }
+
+    get("/secret") { sesam_answer({ user: sesam_user! }) }
 end
+
+MinimalApp.set :sesam, sesam  # a Sesam::Settings, as SESAM above
 ```
 
 `set :sesam` takes the `Sesam::Settings`; an application that leaves
@@ -965,7 +989,8 @@ older link, still open, is refused (409) and stays unspent, even
 where a newer one is asked while it is spent. The same block
 withdraws the user's recovery links (`Users#recovery_withdrawn!`),
 mailed to the address being replaced, so that they open nothing
-after it.
+after it. The two routes, run whole in
+[examples/email-change](examples/email-change):
 
 ```ruby
 put("/me/email") do
@@ -1149,6 +1174,8 @@ times a window (429 after); a name is mailed 3 times a window and 10
 times a day (silently after), counted only when a link is made: asks
 over an open link count nothing, so that however many ask, a link
 comes again once the one mailed lapses.
+[examples/recovery](examples/recovery) runs it, its hooks printing
+the mail.
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).

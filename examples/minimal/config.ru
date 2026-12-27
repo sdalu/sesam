@@ -19,10 +19,11 @@ users = Sesam::Users.new(store)
 users.add("alice")
 users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
 
-MinimalApp.set :sesam, Sesam::Settings.new(
+sesam = Sesam::Settings.new(
     store:, accept: %w[password],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400)
 )
+MinimalApp.set :sesam, sesam
 
 run MinimalApp

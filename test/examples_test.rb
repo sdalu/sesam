@@ -403,11 +403,18 @@ class LanAndKeysProductionTest < Minitest::Test
     def test_another_host_is_refused_before_a_profile_is_read
         assert_equal 403, by(LAN, :get, "/session", host: OTHER),
                      "another host served to the LAN"
-        assert_equal 403, by(LAN, :get, "/session",
-                             "HTTP_X_FORWARDED_HOST" => OTHER),
-                     "another forwarded host served to the LAN"
         assert_equal "Host not permitted", last_response.body,
                      "not refused for its host"
+        assert_empty @profiles.read, "a profile read for another host"
+    end
+
+    def test_another_forwarded_host_is_refused_alike
+        assert_equal 403, by(LAN, :get, "/session",
+                             "HTTP_X_FORWARDED_HOST" => OTHER),
+                     "another host in X-Forwarded-Host served to the LAN"
+        assert_equal 403, by(LAN, :get, "/session",
+                             "HTTP_FORWARDED" => "for=#{LAN};host=#{OTHER}"),
+                     "another host in Forwarded served to the LAN"
         assert_empty @profiles.read, "a profile read for another host"
     end
 
@@ -431,5 +438,40 @@ class LanAndKeysProductionTest < Minitest::Test
         given = { host: "app.example.org", "REMOTE_ADDR" => "127.0.0.1",
                   "HTTP_FORWARDED" => "for=#{peer}" }
         call(verb, path, body, **given, **told)
+    end
+end
+
+# README's samples that say an example runs them whole: each line of
+# code in one is a line of that example, its comment aside, so that
+# what README shows is what the example runs.
+class ReadmeExamplesTest < Minitest::Test
+    README = File.read(File.expand_path("../README.md", __dir__))
+
+    # A link to an example closing the paragraph before a ruby sample.
+    LINKED = %r{\[examples/([\w-]+)\]\([^)]*\):\n\n```ruby\n(.*?)^```}m
+
+    def test_the_samples_linked_are_these
+        assert_equal %w[email-change minimal],
+                     README.scan(LINKED).map(&:first).sort,
+                     "a sample linked to an example not checked"
+    end
+
+    def test_every_line_of_a_linked_sample_is_its_example_s
+        README.scan(LINKED).each do |name, sample|
+            assert_empty code(sample) - example(name),
+                         "README's sample is not examples/#{name}'s"
+        end
+    end
+
+    private
+
+    # Its lines of code, stripped, comments and blank lines left out.
+    def code(text)
+        text.lines.map { it.sub(/(\A|\s)# .*/, "").strip }.reject(&:empty?)
+    end
+
+    def example(name)
+        Dir[File.join(ExampleRun::ROOT, name, "*.{rb,ru}")]
+            .flat_map { code(File.read(it)) }
     end
 end
