@@ -9,7 +9,7 @@ require "sesam/web"
 # word and what was done (`:passkey_added`, `:link_spent`): every such
 # Symbol in the web layer is in the list, and every one of the list is
 # named there, so a route given a new kind cannot leave it open to an
-# application's change.
+# application's change; README's list of them is the same.
 class ChangeKindsTest < Minitest::Test
     WEB = File.expand_path("../lib/sesam/web", __dir__)
     NAMED = /(?<![\w:]):([a-z]+_(?:set|added|removed|ended|spent))\b/
@@ -27,7 +27,21 @@ class ChangeKindsTest < Minitest::Test
         assert_empty kinds - named, "a kind in KINDS no route names"
     end
 
+    # README's list of sesam's own kinds, which an application's purpose
+    # may not take, is the list itself.
+    def test_the_readme_lists_the_kinds
+        assert_equal kinds, readme_listed, "README's list is not KINDS"
+    end
+
     private
+
+    # The kinds README lists after "One of sesam's own", up to the
+    # pointer to KINDS that closes the list.
+    def readme_listed
+        text = File.read(File.expand_path("../README.md", __dir__))
+        listed = text[/One of sesam's own \((.*?): the list is/m, 1]
+        listed.to_s.scan(/`:([a-z_]+)`/).flatten.sort
+    end
 
     def kinds = Sesam::Web::Change::KINDS.map(&:to_s).sort
 end

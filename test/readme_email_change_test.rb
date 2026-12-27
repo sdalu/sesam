@@ -62,6 +62,14 @@ class ReadmeEmailChangeTest < Minitest::Test
         assert_equal OLD, address, "an older link set the address"
     end
 
+    # The ask's purpose is told where the application defines
+    # sesam_notify, as this one does (TestApp.hooks).
+    def test_the_ask_is_told
+        ask(NEW)
+        assert_includes @told, [:notify, "alice", :email_asked],
+                        "the ask's purpose not told"
+    end
+
     # The ask's purpose withdraws the links open then.
     def test_the_ask_withdraws_the_recovery_links_open_then
         link = users.invite("alice", recovery: true)

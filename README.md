@@ -948,11 +948,18 @@ and sends no mail; it gives the pieces:
   `purpose:` (a Symbol, the application's own: `:email_asked`) is
   what `sesam_confirm_by` is told, so that a change of its own may ask
   a stronger proof; with no block, that is all it does, there being
-  no change to tell. One of sesam's own (`:password_set`,
+  no change to tell. With a block, it makes the change one of sesam's
+  kind (below: recovery links withdrawn, a notice told): it is for a
+  change bearing on a way in or on the account. A change that is
+  neither confirms by `by:`, or by the form without a block before
+  the application's own write. One of sesam's own (`:password_set`,
   `:passkey_added`, `:passkey_removed`, `:totp_added`,
-  `:totp_removed`, `:sessions_ended`, `:link_spent`) or one that is
-  no Symbol raises `ArgumentError`: the application's change never
-  passes as one of sesam's.
+  `:totp_removed`, `:sessions_ended`, `:link_spent`: the list is
+  `Sesam::Web::Change::KINDS`) or one that is no Symbol raises
+  `ArgumentError`: the application's change never passes as one of
+  sesam's. A kind sesam adds later is therefore a breaking change for
+  an application that uses it as its own purpose, which then raises,
+  and the release notes name it so.
 - `sesam_confirm!(body, by:, within:, purpose:) { |name, store| ... }`:
   the same, the block the application's change, run in the
   confirmation's transaction in `store`, which the user's change of a
@@ -1010,13 +1017,14 @@ spend is kept or undone with it, and the session cookie is set only
 once it is kept. In the example below the address asked and its
 revision are kept in the confirmation's transaction, a change of
 `:email_asked`, which withdraws the recovery links open then and
-tells `sesam_notify` once it is kept, and the token is made and
-mailed only once that is kept: a confirmation refused or rolled back
-mails and tells nothing. The token carries the revision; the
-spend's block sets the address only where that revision is still
-the newest asked, the update's count of rows saying so, so that an
-older link, still open, is refused (409) and stays unspent, even
-where a newer one is asked while it is spent. The same block
+tells `sesam_notify`, where the application defines it, once it is
+kept, and the token is made and mailed only once that is kept: a
+confirmation refused or rolled back mails and tells nothing. The
+token carries the revision; the spend's block sets the address only
+where that revision is still the newest asked, the update's count of
+rows saying so, so that an older link, still open, is refused (409)
+and stays unspent, even where a newer one is asked while it is
+spent. The same block
 withdraws the user's recovery links (`Users#recovery_withdrawn!`)
 asked since, mailed to the address being replaced, so that they open
 nothing after it. The example prints its mails, as a deployment
