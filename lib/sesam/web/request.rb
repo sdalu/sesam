@@ -11,7 +11,7 @@ module Sesam
         # sesam's routes call it directly, so that a method of
         # the application's named as one of Api's changes no route of
         # sesam's. It reaches the application through request, response,
-        # headers, settings, its Replies (answer, parsed_body) and Hooks.
+        # headers, settings, the Replies it declares and its Hooks.
         class Request
             include CallerRules
 
@@ -37,8 +37,16 @@ module Sesam
 
             def store(&) = settings.store(&)
 
-            # The request's body (Replies#parsed_body), read once.
-            def body = @body ||= reach(:parsed_body)
+            # The request's body (Replies.body_of), read once a request
+            # and kept in its env (Replies::BODY): every application
+            # seeing the env reads the same bytes by the same rules.
+            def body
+                @body ||= env[Replies::BODY] ||= begin
+                    parsed, status, said = Replies.body_of(http)
+                    raise Refused.new(status, said, "body") if said
+                    parsed
+                end
+            end
 
             # Who is calling: a user's name, lan:ADDR, or nil before the
             # gate.
@@ -157,10 +165,13 @@ module Sesam
             # Ceremony, Confirm, a route set), made once.
             def part(kind) = (@parts ||= {})[kind] ||= kind.new(self)
 
-            # What a Part reaches of the application: its answer
-            # (Replies#answer), the status, headers and response, the
-            # params, and its hooks (Hooks), its own where it has one.
-            def answer(data) = reach(:answer, data)
+            # What a Part reaches of the application: its answer and its
+            # refusal as it renders them (#render), the status, headers
+            # and response, the params, and its hooks (Hooks), its own
+            # where it has one.
+            def answer(data) = render(:answer, data)
+
+            def refusal(failed) = render(:refusal, failed)
 
             def status(code) = @app.status(code)
 
@@ -198,6 +209,15 @@ module Sesam
             # called as a Method: __send__ hands a splatted argument whole
             # to a method defined from a block naming `it` (Ruby 3.4).
             def reach(name, ...) = @app.method(name).call(...)
+
+            # `name` (answer, refusal) rendered by the application's
+            # declared module (Replies.declared), run as the application
+            # (its content_type, status), else by Replies.
+            def render(name, ...)
+                replies = Replies.declared(@app.settings.sesam_replies)
+                replies = Replies unless replies.method_defined?(name)
+                replies.instance_method(name).bind_call(@app, ...)
+            end
         end
     end
 end

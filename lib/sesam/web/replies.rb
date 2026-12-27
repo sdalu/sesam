@@ -32,15 +32,35 @@ module Sesam
             def values = @said.values
         end
 
-        # How the routes answer where the application says nothing: JSON,
-        # { data } on success, { error, field, code, values } on a
-        # refusal, both sent as application/json rather than Sinatra's
-        # text/html default.
+        # How the routes answer where the application declares nothing
+        # (`set :sesam_replies, Module`): JSON, { data } on success,
+        # { error, field, code, values } on a refusal, both sent as
+        # application/json rather than Sinatra's text/html default.
+        # Never a helper of the application's: a method of its own
+        # named `answer` is its own, and renders nothing of sesam's.
+        # A declared module's methods run as the application (its
+        # content_type, status); what it leaves out is rendered here.
         module Replies
             # Where a request keeps its body once parsed: the body is read
             # once, and every later call (the application's, then sesam's)
             # returns that object.
             BODY = "sesam.body"
+
+            # `replies`, the application's declared module, checked: a
+            # Module rendering only what sesam renders (a method of
+            # another name would be a renderer never called).
+            def self.declared(replies)
+                unless replies.is_a?(Module)
+                    raise Sesam::Error, "sesam: sesam_replies is a Module, " \
+                                        "not a #{replies.class}"
+                end
+                stray = replies.instance_methods(false) -
+                        instance_methods(false)
+                return replies if stray.empty?
+                raise Sesam::Error, "sesam: sesam_replies renders " \
+                                    "#{instance_methods(false).join(", ")}" \
+                                    ", not #{stray.join(", ")}"
+            end
 
             def answer(data)
                 content_type :json
@@ -57,26 +77,15 @@ module Sesam
                                 code: failed.code, values: failed.values })
             end
 
-            # The request's JSON object, {} for none, parsed once
-            # (request.env[BODY]); a body is JSON, said so (415 else): a
-            # page elsewhere can make a browser post text/plain, or a
-            # body of no type at all, without a preflight,
-            # application/json only after one no foreign origin passes.
-            # A request saying no type is taken only with nothing in it
-            # (curl -X POST); an empty body said to be something else is
-            # refused too: a form posted empty is still a form.
-            def parsed_body
-                request.env[BODY] ||= begin
-                    body, status, said = Replies.body_of(request)
-                    raise Refused.new(status, said, "body") if said
-                    body
-                end
-            end
-
-            # The request's body as parsed_body takes it: [object], or
-            # [nil, status, Message] for its refusal. A module function, not
-            # a helper: Sesam::Web.missing hands over the public
-            # helpers alone.
+            # The request's JSON object, {} for none: [object], or [nil,
+            # status, Message] for its refusal. A body is JSON, said so
+            # (415 else): a page elsewhere can make a browser post
+            # text/plain, or a body of no type at all, without a
+            # preflight, application/json only after one no foreign
+            # origin passes. A request saying no type is taken only with
+            # nothing in it (curl -X POST); an empty body said to be
+            # something else is refused too: a form posted empty is
+            # still a form.
             def self.body_of(request)
                 text = request.body.read.to_s
                 unless request.media_type == "application/json" ||

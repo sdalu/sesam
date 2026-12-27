@@ -359,9 +359,13 @@ A profile (`sesam_profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
 name answered as `name` would pass for the login.
 
-An application's helpers are its own: sesam fills only the ones it
-lacks, whichever is registered first, so an API with its own
-envelope (`answer`, `refusal`) keeps it on sesam's routes. The route
+Every helper sesam adds to the application is named `sesam_`, and
+an application's own methods are its own: one named `answer` is
+not taken for sesam's renderer because of its name. An API with its
+own envelope declares it (`set :sesam_replies, Module`, its
+`answer` and `refusal`), and keeps it on sesam's routes; the hooks,
+each named `sesam_`, are filled only where the application lacks
+them, whichever is registered first. The route
 paths are fixed: a front and a schema describe them, and a prefix is
 where the application mounts its API.
 

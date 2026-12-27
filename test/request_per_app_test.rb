@@ -35,7 +35,7 @@ class RequestPerAppTest < Minitest::Test
             set :sesam, sesam
             WebSupport::TestApp.settings(self)
             WebSupport::TestApp.gate(self)
-            get("/secret") { answer({ who: }) } if secret
+            get("/secret") { sesam_answer({ who: sesam_who }) } if secret
         end
     end
 

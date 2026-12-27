@@ -12,7 +12,7 @@ are optional.
 ┌──────────────────────────────────────────────┐
 │ the host application                         │
 │                                              │
-│ answer · refusal · parsed_body               │
+│ sesam_replies: answer · refusal              │
 │ sesam_changed · sesam_notify · sesam_profile │
 │ sesam_named · sesam_reachable?               │
 │ sesam_send_invitation                        │
@@ -653,34 +653,39 @@ class App < Sinatra::Base
     register Sesam::Web
     set :sesam, SESAM
     before do
-        same_origin!
-        admit! unless sesam_open?
+        sesam_same_origin!
+        sesam_admit! unless sesam_open?
     end
-    get("/secret") { answer({ who: }) }
+    get("/secret") { sesam_answer({ who: sesam_who }) }
 end
 ```
 
-What the application calls of sesam is `Sesam::Web::Api`: `admit!`,
-`same_origin!`, `sesam_open?`, `who`, `sesam_caller`, `sesam_sign_in`,
-`sesam_user!`, `sesam_fresh!`, `sesam_confirm!`, `sesam_link`,
-`sesam_token`, `sesam_spend!`, `sesam_refuse` (a refusal by one of
-sesam's codes) and `sesam_body` (the request's body, read once: the
-object `parsed_body` gives), with one private name, `sesam_request`.
-These names are sesam's: registering over an application that already
-defines one, public or private, raises `Sesam::Error`, and sesam's own
-routes never call the application's methods by them, so one defined
-later changes the application's routes alone. Registering adds no
-other method to the application than these and the defaults of the
-ones it may define (below) that it lacks: sesam's routes and their
-helpers are objects of sesam's own.
+What the application calls of sesam is `Sesam::Web::Api`, every name
+`sesam_`: `sesam_admit!`, `sesam_same_origin!`, `sesam_open?`,
+`sesam_who`, `sesam_caller`, `sesam_sign_in`, `sesam_user!`,
+`sesam_fresh!`, `sesam_confirm!`, `sesam_link`, `sesam_token`,
+`sesam_spend!`, `sesam_refuse` (a refusal by one of sesam's codes),
+`sesam_body` (the request's body, read once) and `sesam_answer` (an
+answer rendered as sesam's are), with one private name,
+`sesam_request`. These names are sesam's: registering over an
+application that already defines one, public or private, raises
+`Sesam::Error`, and sesam's own routes never call the application's
+methods by them, so one defined later changes the application's
+routes alone. Registering adds no other method to the application
+than these and the defaults of the hooks it may define (below) that
+it lacks: sesam's routes and their helpers are objects of sesam's
+own, and a method of the application's named `answer` or `refusal`
+is its own.
 
-sesam's own routes run the gate themselves: `same_origin!`, then
-`admit!` unless the route is open to all (signing in, an invitation,
+sesam's own routes run the gate themselves: `sesam_same_origin!`,
+then `sesam_admit!` unless the route is open to all (signing in, an
+invitation,
 a link, recovery, signing out; `sesam_open?` says which). Each runs
 once a request, whoever asks first, so the before filter above, which
 gates the application's own routes, costs sesam's nothing.
 
-`same_origin!` refuses (403) a write a browser makes for a page of
+`sesam_same_origin!` refuses (403) a write a browser makes for a
+page of
 another origin, on every route, open or not: a page elsewhere must not
 drive a LAN browser into acting, nor sign it in as someone else. Over
 https the browser says so in `Sec-Fetch-Site`, and only `same-origin`
@@ -698,11 +703,13 @@ not read.
 No page can set either header, and a program sends neither and
 passes. This holds for the application's own routes too, HTML forms
 among them, so a LAN-trusting application needs no form token of its
-own against current browsers. `admit!` refuses an unknown caller
+own against current browsers. `sesam_admit!` refuses an unknown
+caller
 with a 401, `WWW-Authenticate: Bearer realm="app"` and
 `X-App-Sign-In` listing the browser's ways in
 (`password passkey`, empty for none, with `recover` where a link may
-be asked for); `who` is the caller's name, a label for an audit:
+be asked for); `sesam_who` is the caller's name, a label for an
+audit:
 it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
 `sesam_user!` instead. `sesam_caller` is the
@@ -722,9 +729,9 @@ are left alone, and `DELETE /session` ends it:
 ```ruby
 post("/admin/as/:name") do
     halt 403 unless admin?(sesam_user!) # the application's rule
-    audit("#{who} as #{params["name"]}")
-    sesam_sign_in(params["name"], how: "as", by: who)
-    answer({ name: params["name"] })
+    audit("#{sesam_who} as #{params["name"]}")
+    sesam_sign_in(params["name"], how: "as", by: sesam_who)
+    sesam_answer({ name: params["name"] })
 end
 ```
 
@@ -734,7 +741,8 @@ again after, or act from a private window.
 
 A one-shot link signs its user in once, for a guest who should not
 have to invent a password, or a device the administrator hands over:
-the application's own code makes it (`sesam_link(name, by: who)`, a
+the application's own code makes it
+(`sesam_link(name, by: sesam_who)`, a
 token, `Users::Error` for no such user), never a route of sesam's and
 never recovery, and carries it after the `#` of a link to its page,
 which posts it to `POST /session/link`. Spent, it gives a session
@@ -751,7 +759,7 @@ process's clock is refused by it.
 post("/admin/link/:name") do
     halt 403 unless admin?(sesam_user!) # the application's rule
     token = sesam_link(params["name"])
-    answer({ link: "https://app.example.org/welcome##{token}" })
+    sesam_answer({ link: "https://app.example.org/welcome##{token}" })
 end
 ```
 
@@ -830,7 +838,7 @@ and sends no mail; it gives the pieces:
 
 ```ruby
 put("/me/email") do
-    body = parsed_body
+    body = sesam_body
     name = sesam_confirm!(body)            # its current, or a fresh proof
     address = body["email"].to_s
     token = sesam_token("email", name, data: address)
@@ -839,11 +847,11 @@ put("/me/email") do
 end
 
 post("/email/confirm") do
-    found = sesam_spend!("email", parsed_body["token"])
+    found = sesam_spend!("email", sesam_body["token"])
     old = addresses[found.user]                      # the application's store
     addresses[found.user] = found.data
     mail(old, "your address changed") if old         # the notice
-    answer({ email: found.data })
+    sesam_answer({ email: found.data })
 end
 ```
 
@@ -994,8 +1002,12 @@ from every address, since it is often opened on another device. An
 address's own count (20) is never forgotten: a reset does not lift
 it. A way not accepted answers 404 on its routes.
 
-What the application may define, as helper modules, before or after
-registering sesam; sesam's own fills only what is missing:
+How sesam's answers and refusals render is declared, never taken
+from a method's name: `set :sesam_replies, MyReplies`, a module
+defining either or both of these, each run as the application (its
+`content_type`, `status`); what it leaves out is sesam's
+(`Sesam::Web::Replies`), and a method of another name raises
+`Sesam::Error` at the first answer or refusal:
 
 - `answer(data)`: every answer; by default `{"data": …}`.
 - `refusal(failed)`: what a `Refused` answers; by default
@@ -1006,12 +1018,18 @@ registering sesam; sesam's own fills only what is missing:
   application defines: rendering it is all an application changes,
   so no method of its own can let a refused caller through. A
   `Refused` carries a Message and nothing else (`TypeError`).
-- `parsed_body`: reading a body; by default the JSON object, parsed
-  once and kept in `request.env["sesam.body"]`, so that every later
-  call, the application's then sesam's, returns the same object; 415
-  for a body said to be anything but `application/json`, an empty one
-  too, and for one said to be nothing unless it is empty; 422 for one
-  that is no object.
+
+The body is sesam's to read (`sesam_body`): the JSON object, parsed
+once and kept in `request.env["sesam.body"]`, so that every later
+call, the application's then sesam's, returns the same object; 415
+for a body said to be anything but `application/json`, an empty one
+too, and for one said to be nothing unless it is empty; 422 for one
+that is no object.
+
+The hooks the application may define, as helper modules, before or
+after registering sesam, each named `sesam_`; sesam's own fills only
+what is missing:
+
 - `sesam_changed(name, store)`: in the store's transaction where a
   user's way in changed (or the block of `sesam_confirm!` ran); on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing. A `store.rollback!` there
@@ -1119,15 +1137,17 @@ in English.
   a database's by its collation, so names differing in case may come
   in another order on each.
 
-- `same_origin!` takes the request's `Host` for the application's own,
-  which only Sinatra's host authorization vouches for, and outside
+- `sesam_same_origin!` takes the request's `Host` for the
+  application's own, which only Sinatra's host authorization vouches
+  for, and outside
   development Sinatra permits every host unless told
   (`set :host_authorization, permitted_hosts: [...]`). Without it, a
   page served under a name that resolves to the application (DNS
   rebinding) passes as the application's own; nothing in the request
   can tell it apart, and such a page could read the answers anyway.
 - A browser that sends neither `Sec-Fetch-Site` nor `Origin` on a
-  write (none current does) passes `same_origin!` as a program does.
+  write (none current does) passes `sesam_same_origin!` as a program
+  does.
   A server on the same host whose address is on the LAN needs no
   browser at all: it calls as a program, as any LAN address may.
 - A link asked for is mailed after its invitation's transaction

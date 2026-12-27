@@ -9,17 +9,17 @@ module Sesam
         # things in its routes.
         module Api
             # The caller admitted, or 401 (Request#admit!).
-            def admit! = sesam_request.admit!
+            def sesam_admit! = sesam_request.admit!
 
             # A write asked by a page of another origin refused, 403.
-            def same_origin! = sesam_request.same_origin!
+            def sesam_same_origin! = sesam_request.same_origin!
 
             # Whether the route is one a caller reaches unadmitted (Web.open?).
             def sesam_open? = sesam_request.open?
 
             # Who is calling: a user's name, lan:ADDR, or nil before the
             # gate.
-            def who = sesam_request.who
+            def sesam_who = sesam_request.who
 
             # The caller whole (Access::Caller): who, and how they came
             # (how, by, issued), for an application's own rules; nil
@@ -57,8 +57,12 @@ module Sesam
             # A refusal of sesam's Messages (Request#refuse).
             def sesam_refuse(...) = sesam_request.refuse(...)
 
-            # The request's body, read once (Replies#parsed_body).
+            # The request's body, read once (Request#body).
             def sesam_body = sesam_request.body
+
+            # `data` answered as sesam's routes answer it (Request#answer:
+            # the application's declared `sesam_replies`, else Replies).
+            def sesam_answer(data) = sesam_request.answer(data)
 
             private
 

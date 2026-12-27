@@ -66,16 +66,17 @@ class RefusalTest < Minitest::Test
         end
     end
 
-    # An application whose own refusal writes down what it is handed.
+    # An application whose declared refusal writes down what it is
+    # handed.
     def listening(heard)
         sesam = settings
         own = own_refusal(heard)
         Class.new(Sinatra::Base) do
-            helpers own
             register Sesam::Web
             set :sesam, sesam
+            set :sesam_replies, own
             TestApp.settings(self)
-            before { admit! }
+            before { sesam_admit! }
             get("/secret") { "secret" }
         end
     end
