@@ -56,6 +56,13 @@ module Sesam
             # The codes sent `name` for `why` (CodeRoutes).
             def sends_key(name, why) = "send:#{why}:#{name.downcase}"
 
+            # The wrong second proofs given at the invitation `invite`
+            # (InviteSecond), by its row and its moment: a row id used
+            # again by a later invitation is not the same one.
+            def invite_second_key(invite)
+                "invite-second:#{invite.id}:#{Stamp.ms(invite.created_at)}"
+            end
+
             # The guesses at the code the token `sent` names.
             def guesses_key(sent) = "code:#{sent}"
 

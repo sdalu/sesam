@@ -85,6 +85,8 @@ module Sesam
                 name
             rescue Users::Error => e
                 part(SessionRoutes).password_refused!(e.said)
+            ensure
+                part(InviteSecond).withdrawn_if_guessed_out!(token)
             end
 
             # The invitation spent, in the Change of its user, which

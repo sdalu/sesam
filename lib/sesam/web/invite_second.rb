@@ -8,7 +8,12 @@ module Sesam
         # where reset_totp keeps the enrolment), given in the same body
         # and checked as a sign-in's second step checks it, spent once.
         # A mailbox alone (a recovery link) then sets no way in that
-        # passes over the second proof the user set up.
+        # passes over the second proof the user set up. Wrong ones are
+        # counted by the invitation and by address, never by the
+        # user's name: whoever holds the link cannot lock its owner's
+        # sign-in; past second_by_try the invitation is withdrawn
+        # (#withdrawn_if_guessed_out!), as a mailed code's token is
+        # spent past its guesses.
         class InviteSecond < Part
             # The kinds `invite` asks, in their order; [] for none.
             def kinds(invite) = store { asked(invite, it) }.map(&:kind)
@@ -17,15 +22,24 @@ module Sesam
             # transaction, which spends the proof with the invitation):
             # nothing given, 403 confirmation_required saying by what,
             # uncounted; a wrong one refused as at a second step
-            # (Proof#bound), counted. The proof held (Proof::Proved),
-            # nil where none is asked.
+            # (Proof#bound), counted by the invitation. The proof held
+            # (Proof::Proved), nil where none is asked.
             def held!(invite, store)
                 proofs = asked(invite, store)
                 return if proofs.empty?
                 body = sesam_request.body
                 proof = proofs.find { !body[it.field(:second)].nil? } or
                     missing!(proofs)
-                proved!(invite.user, proof)
+                proved!(invite, proof)
+            end
+
+            # The invitation `token` is withdrawn where its wrong
+            # proofs ran out (#held!): in the store, outside the
+            # transaction the refusal rolled back, so that no window
+            # passing opens it to more.
+            def withdrawn_if_guessed_out!(token)
+                return unless @guessed_out
+                with_users { it.withdraw_invitation(token) }
             end
 
             private
@@ -43,13 +57,29 @@ module Sesam
                                      by: proofs.map(&:kind).join(" "))
             end
 
-            def proved!(name, proof)
-                bound = proof.bound(:second)
+            def proved!(invite, proof)
                 context = ProofContext.new(sesam_request)
-                held = limits.bounded(name, bound) do
-                    proof.holds?(name, sesam_request.body, :second, context)
+                held = limits.counted(counts(invite)) do
+                    proof.holds?(invite.user, sesam_request.body, :second,
+                                 context)
                 end
-                held || sesam_request.refuse(403, bound.refusal)
+                held || refused!(invite, proof)
+            end
+
+            # The invitation's wrong proofs, and the address's failures.
+            def counts(invite)
+                { limits.invite_second_key(invite) => guesses,
+                  limits.peer_key => sesam.limits.sign_in_by_peer }
+            end
+
+            def guesses = sesam.limits.second_by_try
+
+            # A wrong proof refused, the invitation marked for its
+            # withdrawal where that was its last.
+            def refused!(invite, proof)
+                key = limits.invite_second_key(invite)
+                @guessed_out = !sesam.throttle.retry_in(key, guesses).nil?
+                sesam_request.refuse(403, proof.bound(:second).refusal)
             end
         end
     end

@@ -626,10 +626,14 @@ An invitation whose reset keeps the user's app (`reset_totp`: a
 recovery link's by default, any invitation's where `keep`) is spent
 only with a code of that app in the same body (`totp`), at
 `POST /session/invite` and `POST /session/invite/passkey` alike,
-checked, counted and spent as a second step's: none given, 403
+checked and spent as a second step's: none given, 403
 `confirmation_required` (`by: "totp"`); a wrong one, 403
-`second_refused`, the invitation still open. The mailbox alone then
-sets no way in that signs in past the app. A passkey the user holds
+`second_refused`, the invitation still open. Wrong ones are counted
+by the invitation (`second_by_try`) and by address, not by the
+user's name: the fifth withdraws the invitation (404
+`invitation_closed` after), and the owner's own sign-in is not
+locked by them. The mailbox alone then sets no way in that signs in
+past the app. A passkey the user holds
 is not asked (a link is how a lost one is replaced), nor a mailed
 code (the mailbox again).
 
