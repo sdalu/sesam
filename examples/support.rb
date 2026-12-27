@@ -38,16 +38,18 @@ module SesamExample
     # request's, whose Host is the caller's to write.
     def self.url(name) = given(name, "https://app.example.org")
 
-    # ENV[name], else `fallback`, which serves an example alone:
-    # refused where RACK_ENV is production, so that a deployment cannot
-    # start on it.
+    # ENV[name], else `fallback`, which serves an example alone: only
+    # where SESAM_EXAMPLE=1 asks for it, refused otherwise whatever
+    # RACK_ENV or APP_ENV says, so that a copy deployed under any name
+    # cannot start on a value anyone reading this file knows.
     def self.given(name, fallback)
         ENV.fetch(name) do
-            if ENV["RACK_ENV"] == "production"
-                raise "#{name} is not set: an example's fallback is " \
-                      "not for production"
-            end
-            fallback
+            next fallback if example?
+
+            raise "#{name} is not set: set it, or SESAM_EXAMPLE=1 to run " \
+                  "an example on its fallback"
         end
     end
+
+    def self.example? = ENV["SESAM_EXAMPLE"] == "1"
 end

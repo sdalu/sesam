@@ -797,5 +797,11 @@ a sample it says an example runs whole is checked against it, line by
 line. The examples use only what README documents and name nobody's
 deployment; they are not shipped, the gemspec packing lib/ alone.
 What they set up alike, a store and secrets whose fallback serves an
-example alone and is refused in production, is examples/support.rb,
-so that each example's own files hold what it shows.
+example alone, is examples/support.rb, so that each example's own
+files hold what it shows. A fallback is opt-in: only SESAM_EXAMPLE=1
+lets an example start on one, and without it every example refuses
+to boot, naming what to set, whatever RACK_ENV or APP_ENV says. An
+example is copied into projects whose environment is called
+anything, staging or Production as well as production; a refusal
+keyed to one spelling of production lets every other start on
+secrets anyone reading the tree knows.

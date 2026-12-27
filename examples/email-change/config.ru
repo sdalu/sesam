@@ -8,8 +8,10 @@
 # runs README's copy. On Sequel alone, the addresses being a table of
 # the application's database, made after sesam's. Run it from a
 # bundle holding sesam, sinatra, sequel, sqlite3, rackup and a server:
-# `bundle exec rackup examples/email-change/config.ru`. For a real
-# deployment: mail instead of printing, the link to the
+# `SESAM_EXAMPLE=1 bundle exec rackup examples/email-change/config.ru`;
+# SESAM_EXAMPLE=1 lets it start on the fallbacks examples/support.rb
+# gives, which anyone can read. For a real deployment: leave
+# SESAM_EXAMPLE unset; mail instead of printing, the link to the
 # application's own page; throttle the asks (sesam counts the wrong
 # passwords alone); set SESSION_SECRET, keep the database, and name
 # the hosts (as examples/lan-and-keys does).

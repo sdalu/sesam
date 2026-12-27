@@ -7,9 +7,11 @@
 # A key minted for alice at boot is printed once; sent as
 # `Authorization: Bearer KEY`, it is alice from anywhere. A browser
 # signs in by password (POST /session/password). Run it from a bundle
-# holding sesam, sinatra, sequel, sqlite3, rackup and a server: `bundle
-# exec rackup examples/lan-and-keys/config.ru`, behind the proxy. For
-# a real deployment: put the deployment's own hosts in app.rb's
+# holding sesam, sinatra, sequel, sqlite3, rackup and a server:
+# `SESAM_EXAMPLE=1 bundle exec rackup examples/lan-and-keys/config.ru`,
+# behind the proxy; SESAM_EXAMPLE=1 lets it start on the fallbacks
+# examples/support.rb gives, which anyone can read. For a real
+# deployment: leave SESAM_EXAMPLE unset; put its own hosts in app.rb's
 # host_authorization, its networks in `lan` and its proxies'
 # addresses in `proxies`; the proxy the client reaches answers only
 # those hosts (a default server refusing the rest) and replaces the

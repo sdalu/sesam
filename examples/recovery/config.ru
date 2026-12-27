@@ -10,8 +10,11 @@
 # is mailed. What a spent link does to the account is the reset_*
 # settings', written out below with sesam's defaults. Run it from a
 # bundle holding sesam, sinatra, sequel, sqlite3, rackup and a
-# server: `bundle exec rackup examples/recovery/config.ru`, reached as
-# app.example.org. For a real deployment: set APP_URL to where its
+# server: `SESAM_EXAMPLE=1 bundle exec rackup
+# examples/recovery/config.ru`, reached as app.example.org;
+# SESAM_EXAMPLE=1 lets it start on the fallbacks examples/support.rb
+# gives, which anyone can read. For a real deployment: leave
+# SESAM_EXAMPLE unset; set APP_URL to where its
 # pages are (the link is built from it, and its host is the one the
 # application answers under), mail the link instead of printing it,
 # keep the addresses in a table of the application's, set

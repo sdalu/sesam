@@ -28,16 +28,21 @@ module ExampleRun
     # authorization lets localhost through there.
     HOST = "localhost"
 
+    # The examples' fallbacks are opt-in (SesamExample.given): set
+    # here, where each boots on them, unless a test unsets it.
     def setup
         @said = StringIO.new
         @output = $stdout
         $stdout = @said
+        @example = ENV.fetch("SESAM_EXAMPLE", nil)
+        ENV["SESAM_EXAMPLE"] = "1"
     end
 
     # What the outbox still runs is printed into @said too.
     def teardown
         drain if app
         $stdout = @output
+        ENV["SESAM_EXAMPLE"] = @example
     end
 
     # The application examples/NAME/config.ru runs.
@@ -98,11 +103,13 @@ class MinimalExampleTest < Minitest::Test
                      "the route answered after signing out"
     end
 
-    # Its secrets unset, an example does not start in production: the
-    # fallback is in this tree for anyone to read.
+    # Its secrets unset, an example does not start in production unless
+    # SESAM_EXAMPLE asks for its fallback: that is in this tree for
+    # anyone to read.
     def test_production_refuses_the_fallback_secrets
         held = ENV.fetch("RACK_ENV", nil)
         ENV["RACK_ENV"] = "production"
+        ENV.delete("SESAM_EXAMPLE")
         error = assert_raises(RuntimeError) { boot("minimal") }
         assert_match(/ALICE_PASSWORD is not set/, error.message,
                      "a fallback secret served in production")
@@ -508,6 +515,7 @@ class RecoveryProductionTest < Minitest::Test
 
     def test_production_refuses_the_fallback_url
         ENV["APP_URL"] = nil
+        ENV.delete("SESAM_EXAMPLE")
         error = assert_raises(RuntimeError) { boot("recovery") }
         assert_match(/APP_URL is not set/, error.message,
                      "the fallback host served in production")
@@ -527,6 +535,47 @@ class RecoveryProductionTest < Minitest::Test
     def ask(host)
         call(:post, "/session/recover", { who: "alice@example.org" }, host:)
     end
+end
+
+# Every example, SESAM_EXAMPLE unset and its settings not given,
+# refuses to boot, naming what to set, whatever the environment says it
+# is: a fallback is in this tree for anyone to read, and a deployment
+# names itself production, staging or anything else.
+class ExampleFallbacksOptInTest < Minitest::Test
+    include ExampleRun
+
+    NAMES = %w[minimal passkeys totp recovery lan-and-keys email-change].freeze
+    SETTINGS = %w[ALICE_PASSWORD SESSION_SECRET TOTP_SECRET APP_URL
+                  PASSKEY_ORIGIN SESAM_DATABASE_URL SESAM_STORE_PATH].freeze
+    MODES = [{}, { "RACK_ENV" => "staging" }, { "RACK_ENV" => "Production" },
+             { "APP_ENV" => "production" }].freeze
+
+    def setup
+        super
+        named = SETTINGS + %w[SESAM_EXAMPLE RACK_ENV APP_ENV]
+        @held = named.to_h { [it, ENV.fetch(it, nil)] }
+        named.each { ENV.delete(it) }
+    end
+
+    def teardown
+        ENV.update(@held)
+        super
+    end
+
+    def test_no_example_boots_on_its_fallbacks_unasked
+        NAMES.product(MODES).each do |name, mode|
+            ENV.update(mode)
+            error = assert_raises(RuntimeError, "#{name} booted in #{mode}") do
+                boot(name)
+            end
+            assert_match(/SESAM_EXAMPLE=1/, error.message,
+                         "#{name} in #{mode}: the refusal names no opt-in")
+            mode.each_key { ENV.delete(it) }
+        end
+    end
+
+    # Nothing booted, nothing to drain.
+    def app = nil
 end
 
 # README's samples that say an example runs them whole: each line of
