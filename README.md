@@ -1088,5 +1088,3 @@ in English.
   case alone at the same moment may both be let in: the check reads
   before it writes, and only SQLite and a JsonStore run one
   transaction at a time.
-- On MySQL, a passkey's credential id is `varchar(255)`, which an
-  authenticator making longer ids would not fit.

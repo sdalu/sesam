@@ -44,15 +44,17 @@ module Sesam
             NUMBERED.include?(table) ? id : nil
         end
 
-        # INSERT ... ON CONFLICT DO NOTHING (INSERT IGNORE on MySQL), so
-        # that nothing is raised: a unique violation rescued would leave
-        # a PostgreSQL transaction aborted. A NOT NULL violation still
-        # raises on SQLite and PostgreSQL, where INSERT OR IGNORE would
-        # have skipped the row.
+        # A plain INSERT on every database, whose unique violation alone
+        # answers false: any other error raises (a NOT NULL, a value too
+        # long), where INSERT IGNORE (MySQL) would store a value cut or
+        # defaulted. Inside a savepoint, so that the violation, undone
+        # with it, leaves an enclosing transaction going on (PostgreSQL
+        # aborts the whole of one otherwise).
         def claim(table, row)
-            set = rows(table, {})
-            set = mysql? ? set.insert_ignore : set.insert_conflict({})
-            @db.execute_dui(set.insert_sql(row)) == 1
+            @db.transaction(savepoint: true) { insert(table, row) }
+            true
+        rescue Conflict
+            false
         end
 
         def update(table, changes, **equal)
@@ -85,8 +87,6 @@ module Sesam
         end
 
         private
-
-        def mysql? = @db.database_type == :mysql
 
         # A unique index refusing the write, as the store's Conflict.
         def keyed(table)

@@ -182,13 +182,16 @@ sesam knows is refused, not migrated down. A later migration changes
 only what a database needs: a passkey's public key made text where a
 String has a length (MySQL), SQLite left as it is, since copying a
 table anew to change a length it ignores is a risk for nothing; a
-passkey's counter made 64-bit, since WebAuthn's is unsigned 32-bit
-and a signed 32-bit column refuses half of it; an index on `user`
-where a table has none, since every read and delete of a user's rows
-goes by it. The migration that made moments integers adds only the
-columns it lacks: on a database whose DDL no transaction undoes
-(MySQL), a run stopped once it added them keeps them, and the next
-run completes it.
+passkey's credential id made varbinary (MySQL) or text (PostgreSQL),
+since an id is up to 1364 characters and two may differ by case alone,
+which MySQL's usual collation ignores; a passkey's counter made
+64-bit, since WebAuthn's is unsigned 32-bit and a signed 32-bit
+column refuses half of it; an index on `user` where a table has none,
+since every read and delete of a user's rows goes by it. The
+migration that made moments integers converts a column only while it
+still holds a time: on a database whose DDL no transaction undoes
+(MySQL), a run stopped part way keeps what it did, and the next run
+completes it, converting nothing twice.
 
 Every moment sesam keeps is an integer, milliseconds since the epoch,
 never a time column. A time column reads through the Sequel timezone
@@ -237,9 +240,13 @@ What two writers may race for is a key of the store's (Store::KEYS),
 held by JsonStore under its lock and by SequelStore's unique indexes,
 not a check read before a write: a check passes for both writers
 wherever a transaction does not lock what it reads. `insert` raises
-`Sesam::Conflict` on a taken key; `claim` answers false instead, as
-`INSERT ... ON CONFLICT DO NOTHING`, since a unique violation rescued
-inside a PostgreSQL transaction leaves the transaction aborted. A row
+`Sesam::Conflict` on a taken key; `claim` answers false instead, by
+the same plain INSERT inside a savepoint, since a unique violation
+rescued inside a PostgreSQL transaction leaves the transaction
+aborted, and undoing the savepoint alone keeps it going. Not INSERT
+IGNORE (MySQL), which ignores more than a taken key: a value too long
+is cut and a NULL defaulted, and a registration would succeed with a
+credential id that is not the one given. A row
 with a nil among a key's values holds none, as in SQL.
 
 Keys added to data already there meet what they now forbid. A user's
