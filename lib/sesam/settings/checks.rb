@@ -61,50 +61,6 @@ module Sesam
                 raise Error, "#{key}: seconds, a whole number more than 0"
             end
 
-            # What is accepted (Accept): as given, or unless given every way in
-            # where there is a session and keys alone where there is none. A
-            # browser's way in (a password, a passkey) said where there is no
-            # session is refused: it would sign in to nothing.
-            def accept_of(given, session)
-                return Accept.new(session ? Accept::ALL : %w[key]) if given.nil?
-                accept = given.is_a?(Accept) ? given : Accept.new(given)
-                return accept if session || accept.sign_in.empty?
-                raise Error, "accept: #{accept.sign_in.join(", ")} wants a " \
-                             "session, and there is none"
-            end
-
-            # The proofs offered (Proofs), each ending in a session.
-            def proofs_of(given, session)
-                proofs = Proofs.new(given)
-                return proofs if proofs.empty? || session
-                raise Error, "proofs: a proof ends in a session, and " \
-                             "there is no session"
-            rescue ArgumentError => e
-                raise Error, e.message
-            end
-
-            # The Passkey, kept where passkeys sign in (`accept`) or prove
-            # (`proofs`), and refused where neither would use it (a setting
-            # that does nothing) or there is no session for it to end in.
-            def passkey_of(passkey, accept, proofs, session)
-                return nil unless passkey
-                unless accept.include?("passkey") || proofs.offers?("passkey")
-                    raise Error, "passkey: given, and neither accept " \
-                                 "nor proofs names passkey"
-                end
-                session or raise Error, "passkey: passkeys end in a " \
-                                        "session, and there is no session"
-                passkey!(passkey)
-            end
-
-            # `given`, a Sesam::Passkey: none is, where sesam/passkey
-            # (and webauthn with it) was never loaded.
-            def passkey!(given)
-                return given if defined?(Sesam::Passkey) &&
-                                given.is_a?(Sesam::Passkey)
-                raise Error, "passkey: a Sesam::Passkey, not a #{given.class}"
-            end
-
             # set[key], one of `allowed` (compared as text where they are).
             def one_of!(set, key, allowed)
                 given = set[key]

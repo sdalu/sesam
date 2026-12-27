@@ -47,7 +47,10 @@ module Sesam
                 part(SecondRoutes).signed_in_or_second!(name, "passkey")
             end
 
+            # The caller's passkeys, where passkeys are offered at all
+            # (#passkey!).
             def passkeys_read
+                passkey!
                 name = sesam_request.user!(proof: false)
                 answer(passkey_keys { it.of(name) }.map do |key|
                     { id: key.id, label: key.label,
@@ -86,6 +89,7 @@ module Sesam
             # no proof. The last one may go too: an invitation still
             # brings its user back.
             def passkey_remove
+                passkey!
                 id = params["id"].to_s
                 name = sesam_request.session_user!
                 passkey_keys { passkey_known!(it, name, id) }

@@ -32,7 +32,7 @@ class ReviewDecisionsTest < Minitest::Test
     # browser's way in without one is refused.
     def test_without_a_session_keys_alone_are_accepted
         assert_equal %w[key], Sesam::Settings.new(store: STORE).accept.to_a
-        assert_equal %w[key passkey password],
+        assert_equal %w[key password],
                      Sesam::Settings.new(store: STORE, session: SESSION)
                                     .accept.to_a
         assert_raises(Sesam::Settings::Error) do

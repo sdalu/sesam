@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "sesam/settings/checks"
+require "sesam/settings/way_checks"
 require "sesam/outbox"
 
 module Sesam
@@ -19,6 +20,7 @@ module Sesam
     # a Throttle over a day), in memory as the throttle is.
     class Settings
         include Checks
+        include WayChecks
 
         # Each setting but `store`, as it is unless given.
         DEFAULTS = { lan: [], proxies: [], accept: nil, mount: "",
@@ -124,7 +126,7 @@ module Sesam
         # The ways in, and what keeps a browser's.
         def ways!(set)
             @session  = session_of(set[:session])
-            @accept   = accept_of(set[:accept], @session)
+            @accept   = accept_of(set[:accept], @session, set[:passkey])
             @mount    = mount_of(set[:mount])
             @throttle = throttle_of(set[:throttle])
             proofs!(set)

@@ -620,8 +620,10 @@ everything it checks in the one store it yields), an `app` that is
 not ASCII letters, digits and `-` from a letter (it names a header, a
 realm and an env key), `accept` empty or naming anything but `key`,
 `passkey` and `password` (every way in unless given where there is a
-session, keys alone where there is none; a password or a passkey
-named with no session is refused), `reserved` that is not an Array of
+session, passkeys only where a `passkey` is given, keys alone where
+there is none; a password or a passkey named with no session is
+refused, and passkeys named with no `passkey`: nothing the sign-in
+header advertises answers 404), `reserved` that is not an Array of
 Strings, a `mount` neither empty nor a path from `/` of a URI path's
 characters but `;` and `,` (Rack writes it into Set-Cookie as given),
 a passkey given that neither `accept` nor `proofs` names or that is
@@ -1002,7 +1004,9 @@ password matched (at sign-in, or as the current one in a change) or a
 passkey of theirs, from that address; an invitation or a link spent,
 from every address, since it is often opened on another device. An
 address's own count (20) is never forgotten: a reset does not lift
-it. A way not accepted answers 404 on its routes.
+it. A way not accepted answers 404 on its routes; every passkey
+route, the listing and the deletion among them, answers 404
+`passkey_off` where no `passkey` is given.
 
 How sesam's answers and refusals render is declared, never taken
 from a method's name: `set :sesam_replies, MyReplies`, a module
