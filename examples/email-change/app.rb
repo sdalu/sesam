@@ -18,7 +18,8 @@ require "sesam/web"
 # (sesam_spend!'s block, a change of :email_changed, which withdraws
 # the recovery links asked since, mailed to the old address) to set
 # it, only where its revision is still the newest asked; the old
-# address, kept as `previous`, told by sesam_notify once that is kept.
+# address, told to the change (sesam_tell(previous:)), mailed by
+# sesam_notify once that is kept.
 class EmailChangeApp < Sinatra::Base
     register Sesam::Web
 
@@ -56,22 +57,21 @@ class EmailChangeApp < Sinatra::Base
         sesam_spend!("email", sesam_body["token"],
                      change: :email_changed) do |store, token|
             row = store.db[:emails].where(user: token.user)
+            old = row.get(:address) # the address replaced
             set = row.where(pending: token.data) # still the newest
-                     .update(previous: Sequel[:address],
-                             address: Sequel[:pending_address],
+                     .update(address: Sequel[:pending_address],
                              pending: nil, pending_address: nil)
             sesam_refuse(409, :change_conflict) unless set == 1
+            sesam_tell(previous: old) # for the notice
             address = row.get(:address)
         end
         sesam_answer({ email: address })
     end
 
     # The notice, on the outbox once the change is kept.
-    def sesam_notify(name, kind)
+    def sesam_notify(_name, kind, **data)
         return unless kind == :email_changed
-        old = settings.sesam.store do |store|
-            store.db[:emails].where(user: name).get(:previous)
-        end
+        old = data[:previous] # as this change replaced it
         mail(old, "your address changed") if old # the notice
     end
 end

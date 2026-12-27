@@ -967,8 +967,9 @@ and sends no mail; it gives the pieces:
   proof checked and spent, then the block, then `sesam_changed`; the
   name is answered. Given a `purpose`, the block is a change of it as
   sesam's are: `sesam_changed` sees it, the user's recovery links are
-  withdrawn with it, and `sesam_notify(name, purpose)` is told once it
-  is kept; without one, none of these. A block may remove the user
+  withdrawn with it, and `sesam_notify(name, purpose, **data)` is told
+  once it is kept, `data` what the block told (`sesam_tell`); without
+  one, none of these. A block may remove the user
   (`Users#remove`, which takes their links with them): the change is
   answered and told alike. A proof refused runs no block,
   and a refusal in the block keeps neither the change nor the proof
@@ -1018,7 +1019,8 @@ and sends no mail; it gives the pieces:
   its block as a change of that kind for the token's user, as
   `sesam_confirm!`'s block is: `sesam_changed` sees it, the user's
   recovery links are withdrawn with it, and `sesam_notify(name,
-  change)` is told once it is kept. A token closed between its read
+  change, **data)` is told once it is kept, `data` what the block
+  told (`sesam_tell`). A token closed between its read
   and its spend (its user removed, or it spent meanwhile) is 404
   `token_closed` there too, as without `change:`. Like
   `sesam_confirm!`, it is then never called in a transaction the
@@ -1043,10 +1045,12 @@ rows saying so, so that an older link, still open, is refused (409) and
 stays unspent, even where a newer one is asked while it is spent. The
 spend is a change of `:email_changed`, named for what it does: it
 withdraws the user's recovery links asked since, mailed to the address
-being replaced, so that they open nothing after it, and it keeps the
-address replaced as `previous`, which `sesam_notify` mails once the
-change is kept, on the outbox: a mail failing fails no answer over a
-change kept. The example prints its mails, as a deployment never does:
+being replaced, so that they open nothing after it, and it tells the
+address replaced (`sesam_tell(previous: old)`), which `sesam_notify`
+mails once the change is kept, on the outbox: a mail failing fails no
+answer over a change kept, and each notice carries the address its
+own change replaced, however late the outbox runs it. The example
+prints its mails, as a deployment never does:
 the server's output is a log, and a link printed there is a credential
 in it. The two routes and the hook, run whole in
 [examples/email-change](examples/email-change):
@@ -1076,21 +1080,20 @@ post("/email/confirm") do
     sesam_spend!("email", sesam_body["token"],
                  change: :email_changed) do |store, token|
         row = store.db[:emails].where(user: token.user)
+        old = row.get(:address)                  # the address replaced
         set = row.where(pending: token.data)          # still the newest
-                 .update(previous: Sequel[:address],
-                         address: Sequel[:pending_address],
+                 .update(address: Sequel[:pending_address],
                          pending: nil, pending_address: nil)
         sesam_refuse(409, :change_conflict) unless set == 1
+        sesam_tell(previous: old)                # for the notice
         address = row.get(:address)
     end
     sesam_answer({ email: address })
 end
 
-def sesam_notify(name, kind)                  # on the outbox, once kept
+def sesam_notify(_name, kind, **data)         # on the outbox, once kept
     return unless kind == :email_changed
-    old = settings.sesam.store do |store|
-        store.db[:emails].where(user: name).get(:previous)
-    end
+    old = data[:previous]                # as this change replaced it
     mail(old, "your address changed") if old         # the notice
 end
 ```
@@ -1371,12 +1374,20 @@ what is missing:
   refuses the change (409 `change_refused`): nothing kept, no session
   given, no `sesam_notify`, and an invitation it was spent on still
   open.
-- `sesam_notify(name, kind)`: after it, `:password_set`,
+- `sesam_notify(name, kind, **data)`: after it, `:password_set`,
   `:passkey_added`, `:passkey_removed`, `:totp_added`,
   `:totp_removed` and `:sessions_ended`, `:link_spent` for a
   one-shot link spent, and the application's own purpose given to
-  `sesam_confirm!`'s block (none where it gives none); by
-  default nothing. Told once the change
+  `sesam_confirm!`'s block or `sesam_spend!`'s `change:` (none where
+  it gives none); by default nothing. `data` is what that block told
+  by `sesam_tell(**data)`: called in the block of `sesam_confirm!`
+  or of `sesam_spend!` given `change:`, it adds to what the change's
+  notice carries, as the change left it (several calls merge, a later
+  key winning), plain values only (String, Integer, Symbol, nil,
+  true, false; `ArgumentError` else), kept as a frozen copy; called
+  anywhere else it raises `Sesam::Error`. sesam's own kinds tell no
+  data, so a hook taking two parameters serves them; one for the
+  application's own purposes takes `**data`. Told once the change
   is kept, off the request's thread, by the outbox
   (`settings.sesam.outbox`, a `Sesam::Outbox`). Recovery asks wait
   in a queue of their own, the notices and the rest in another, each

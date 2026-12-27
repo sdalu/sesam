@@ -477,6 +477,11 @@ a mailer gone silent cannot hold a shutdown. It is the core's, using
 the standard library alone, and the core's Settings makes it (with
 its Services):
 `require "sesam"` loads nothing of the web layer.
+Since a notice may run after later changes are kept, what it tells
+beyond the name and kind is what its own change told (`sesam_tell`,
+in the change's block), plain values copied and frozen there, never
+read back from the store when it runs: two changes kept before the
+outbox runs the first would else tell the second's state twice.
 A profile (`sesam_profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
 name answered as `name` would pass for the login.

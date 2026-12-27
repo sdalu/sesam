@@ -1,0 +1,106 @@
+# frozen_string_literal: true
+
+require "web_support"
+
+# What a notice carries besides its name and kind: the data the change
+# told (sesam_tell, inside sesam_confirm!'s block or sesam_spend!'s
+# given change:), as the change left it, handed to sesam_notify after
+# the commit as keywords. Several calls merge, a later key winning;
+# plain values only, kept as a frozen copy; outside a change it
+# raises. sesam's own kinds tell none, so a hook taking two parameters
+# keeps working for them.
+class NoticeDataTest < Minitest::Test
+    include WebSupport
+
+    def setup
+        super
+        signed_in_as_alice
+    end
+
+    def app
+        @app ||= super.tap do |built|
+            told = @told
+            built.define_method(:sesam_notify) do |name, kind, **data|
+                told << [:notify, name, kind, data]
+            end
+            telling_route(built)
+            object_route(built)
+        end
+    end
+
+    def test_the_data_told_reaches_the_notice
+        assert_equal 200, telling({ "said" => "first" })
+        assert_includes @told, [:notify, "alice", :noted,
+                                { said: "later", count: 2, none: nil }],
+                        "the notice not told the data as the change left it"
+    end
+
+    def test_the_data_is_kept_as_told
+        assert_equal 200, telling({ "said" => "first", "mutate" => true })
+        data = @told.find { it[2] == :noted }.last
+        assert_equal "later", data[:said], "the data changed after it was told"
+        assert_predicate data[:said], :frozen?, "the data kept not frozen"
+    end
+
+    # ArgumentError, which Sequel's SQLite adapter wraps as a
+    # Sequel::DatabaseError when raised in its transaction.
+    def test_a_value_not_plain_is_refused
+        error = assert_raises(StandardError) do
+            call(:post, "/own/tell-object", { current: PASSWORD })
+        end
+        error = error.cause unless error.is_a?(ArgumentError)
+        assert_kind_of ArgumentError, error, "not refused as ArgumentError"
+        assert_match(/sesam_tell/, error.message, "refused for another reason")
+    end
+
+    def test_telling_outside_a_change_raises
+        app.get("/tell-outside") { sesam_tell(said: "nowhere") }
+        error = assert_raises(Sesam::Error) { call(:get, "/tell-outside") }
+        assert_match(/sesam_confirm!/, error.message,
+                     "the error does not say where it may be called")
+    end
+
+    # A sesam kind's notice, handed to a hook taking two parameters
+    # (define_method's block: a keyword more would raise there).
+    def test_a_sesam_kind_reaches_a_two_parameter_hook
+        told = @told
+        app.define_method(:sesam_notify) do |name, kind|
+            told << [:two, name, kind]
+        end
+        assert_equal 200, call(:put, "/session/password",
+                               { current: PASSWORD,
+                                 password: "another long enough password" })
+        assert_includes @told, [:two, "alice", :password_set],
+                        "a sesam kind not told to a two-parameter hook"
+    end
+
+    private
+
+    # POST /own/tell: a change of the application's own purpose
+    # (:noted) whose block tells data twice, the later call winning.
+    def telling_route(built)
+        built.post("/own/tell") do
+            body = sesam_body
+            sesam_confirm!(body.slice("current"), purpose: :noted) do
+                said = +"later"
+                sesam_tell(said: body["said"], count: 1)
+                sesam_tell(said:, count: 2, none: nil)
+                said << " changed" if body["mutate"]
+            end
+            sesam_answer({})
+        end
+    end
+
+    # POST /own/tell-object: a change whose block tells an Object.
+    def object_route(built)
+        built.post("/own/tell-object") do
+            sesam_confirm!(sesam_body, purpose: :noted) do
+                sesam_tell(plain: Object.new)
+            end
+        end
+    end
+
+    def telling(extra)
+        call(:post, "/own/tell", { "current" => PASSWORD }.merge(extra))
+    end
+end

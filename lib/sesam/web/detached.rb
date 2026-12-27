@@ -52,8 +52,8 @@ module Sesam
             # Work calling `target`'s `method` with the arguments: made here,
             # so that the closure holds nothing but them (a lambda made
             # in a route's method would hold the route, and its request).
-            def later(target, method, *)
-                -> { target.__send__(method, *) }
+            def later(target, method, *, **)
+                -> { target.__send__(method, *, **) }
             end
         end
     end

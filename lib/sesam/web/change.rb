@@ -36,6 +36,11 @@ module Sesam
             KINDS = %i[password_set passkey_added passkey_removed totp_added
                        totp_removed sessions_ended link_spent].freeze
 
+            # The values a notice carries (#tell): none that a later
+            # write could change after the commit.
+            PLAIN = [String, Integer, Symbol, NilClass, TrueClass,
+                     FalseClass].freeze
+
             # An application's own purpose, as .applications! marks it
             # for a Change to take.
             Own = Data.define(:purpose)
@@ -82,6 +87,23 @@ module Sesam
                 @name, @gens = own(name) || read(request, name)
             end
 
+            # `data` merged into what the change's notice tells, a later
+            # key winning (Request#tell): plain values only (PLAIN), kept
+            # as a frozen copy, so that what is told is what the change
+            # left; ArgumentError else.
+            def tell(**data)
+                data.each do |key, value|
+                    next if PLAIN.any? { value.is_a?(it) }
+                    raise ArgumentError, "sesam_tell: #{key}: #{value.class} " \
+                                         "is not a plain value"
+                end
+                copy = data.transform_values { it.is_a?(String) ? -it : it }
+                @told = told.merge(copy).freeze
+            end
+
+            # What the change's notice tells besides its name and kind.
+            def told = @told || {}
+
             # The proofs' kinds, as a session's `how` says them.
             def how = @proofs.map(&:kind).join(" ")
 
@@ -126,7 +148,7 @@ module Sesam
             # is a lock is taken once.
             def run(store)
                 guard!(store)
-                result = @request.holding(@name, @gens) { yield store }
+                result = @request.holding(self, @name, @gens) { yield store }
                 withdraw(store) if @purpose
                 @request.hook(:sesam_changed, self, store)
                 notice(store) if @purpose
@@ -148,11 +170,14 @@ module Sesam
             end
 
             # The notice of the change's purpose, delivered once `store`
-            # keeps it, the user's name all it carries: one the block
-            # removed is told too, the change being kept and its purpose
-            # the application's word.
+            # keeps it, the user's name and what the block told (#tell)
+            # all it carries: one the block removed is told too, the
+            # change being kept and its purpose the application's word.
             def notice(store)
-                store.after_commit { @request.notice!(@name, @purpose) }
+                data = told
+                store.after_commit do
+                    @request.notice!(@name, @purpose, **data)
+                end
             end
 
             # The ways generation renewed where the user's generations

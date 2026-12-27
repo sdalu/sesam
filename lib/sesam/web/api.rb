@@ -54,6 +54,10 @@ module Sesam
             # (LinkRoutes#token_spent!).
             def sesam_spend!(...) = sesam_request.spend!(...)
 
+            # Data told to the change being made, for its notice
+            # (Request#tell).
+            def sesam_tell(**) = sesam_request.tell(**)
+
             # A refusal of sesam's Messages (Request#refuse).
             def sesam_refuse(...) = sesam_request.refuse(...)
 

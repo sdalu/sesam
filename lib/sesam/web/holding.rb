@@ -26,13 +26,24 @@ module Sesam
             # (Tokens#read); {} outside one.
             def held = @held || {}
 
-            # The block run as `name`'s change holding `gens`.
-            def holding(name, gens)
-                before = @held
+            # The block run as `change`, of `name` holding `gens`.
+            def holding(change, name, gens)
+                before = [@held, @changing]
                 @held = { name => gens }
+                @changing = change
                 yield
             ensure
-                @held = before
+                @held, @changing = before
+            end
+
+            # `data` told to the Change whose block runs (Change#tell),
+            # for the notice told once it is kept; Sesam::Error outside
+            # such a block, where no change would carry it.
+            def tell(**data)
+                return @changing.tell(**data) if @changing
+                raise Sesam::Error, "sesam: sesam_tell is called in the " \
+                                    "block of sesam_confirm! or of " \
+                                    "sesam_spend! given change:"
             end
 
             # Users, given to the block, in the request's store.

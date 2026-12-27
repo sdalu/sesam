@@ -88,8 +88,9 @@ module Sesam
             # :totp_removed, :sessions_ended (signed out everywhere),
             # :link_spent (a one-shot link of `name`'s); or the
             # application's own purpose, as sesam_confirm!'s block is
-            # given it.
-            def sesam_notify(_name, _kind) = nil
+            # given it, with what its block told (sesam_tell) as
+            # keywords; sesam's own kinds tell none.
+            def sesam_notify(_name, _kind, **) = nil
 
             # What a sign-in of `name` by `first` (password, passkey)
             # asks besides, among `usable` (the proofs offered they can

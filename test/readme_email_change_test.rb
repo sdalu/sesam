@@ -2,6 +2,7 @@
 
 require "securerandom"
 
+require "held_notices"
 require "web_support"
 
 # README's change of a mail address, run as written: its two routes
@@ -15,9 +16,12 @@ require "web_support"
 # address is told by README's sesam_notify once it is kept.
 class ReadmeEmailChangeTest < Minitest::Test
     include WebSupport
+    include HeldNotices
 
     OLD = "alice@old.example.org"
     NEW = "alice@new.example.org"
+    B = "alice@b.example.org"
+    C = "alice@c.example.org"
 
     # README's example: the ruby block that asks for a new address.
     EXAMPLE = File.read(File.expand_path("../README.md", __dir__))
@@ -54,6 +58,19 @@ class ReadmeEmailChangeTest < Minitest::Test
         assert_equal NEW, address, "the address not set"
         assert_equal [OLD, "your address changed"], @mails.last,
                      "the old address not told"
+    end
+
+    # Two addresses asked and spent before the outbox runs the first
+    # notice: each notice carries the address its own change replaced
+    # (sesam_tell), so each old address is told once.
+    def test_each_old_address_is_told_once
+        held = held_back
+        [B, C].each { call(:post, "/email/confirm", { token: ask(it) }) }
+        @mails.clear
+        held.each(&:call)
+        assert_equal [[OLD, "your address changed"],
+                      [B, "your address changed"]], @mails,
+                     "an old address not told once"
     end
 
     def test_an_older_link_sets_nothing
@@ -117,9 +134,9 @@ class ReadmeEmailChangeTest < Minitest::Test
     # runs, as TestApp.hooks's would be.
     def notified(built, told)
         built.prepend(Module.new do
-            define_method(:sesam_notify) do |name, kind|
+            define_method(:sesam_notify) do |name, kind, **data|
                 told << [:notify, name, kind]
-                super(name, kind)
+                super(name, kind, **data)
             end
         end)
     end
@@ -140,7 +157,6 @@ class ReadmeEmailChangeTest < Minitest::Test
             String :address
             String :pending
             String :pending_address
-            String :previous
         end
         @store.db[:emails].insert(user: "alice", address: OLD)
     end

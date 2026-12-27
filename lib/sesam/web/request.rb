@@ -122,11 +122,12 @@ module Sesam
                 store { |opened| opened.after_commit { notice!(name, kind) } }
             end
 
-            # `name` told `kind` by the outbox, now: for a change already
+            # `name` told `kind`, and what its change told (Change#tell)
+            # as keywords, by the outbox, now: for a change already
             # kept, or queued by its transaction (Store#after_commit).
-            def notice!(name, kind)
+            def notice!(name, kind, **data)
                 work = Detached.later(detached, :hook, :sesam_notify,
-                                      name, kind)
+                                      name, kind, **data)
                 settings.outbox.deliver(Outbox::Event.new(kind: :notify, work:))
             end
 
