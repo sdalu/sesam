@@ -417,12 +417,16 @@ cookie already ended, and a session admitted before its account was
 removed and added again confirms nothing against the new one.
 Where a read of the user's row decides a write of the same
 transaction (their generations, an identity, a recovery link's
-check for an administrator's invitation, a key's owner), it locks
-the row (`Store#locked`, `FOR UPDATE` where the database has it), so
-a reset on another connection waits rather than landing between the
-two. A key and its owner's row are read in one transaction, the key
-read again under the lock, so that a key outlives no removal of its
-owner.
+check for an administrator's invitation), it locks the row
+(`Store#locked`: `FOR NO KEY UPDATE` on PostgreSQL, which leaves a
+row referencing the user free to be inserted, `FOR UPDATE` where
+another database has it), so a reset on another connection waits
+rather than landing between the two. The gate's reads write nothing
+after them, and take no lock: every request passes the gate, and on
+SQLite a transaction takes the write lock as it begins, so a locking
+gate would make every request a writer. A key is read, then its
+owner's row, then the key again, so that a key outlives no removal
+of its owner: a user removed takes their keys with them.
 The proof confirming it is checked and spent in that transaction
 too, so a proof is spent only with the change it confirmed;
 `sesam_confirm!`'s block puts the application's own change there.

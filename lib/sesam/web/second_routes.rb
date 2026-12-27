@@ -20,8 +20,11 @@ module Sesam
             # answers: the browser signed in, or, where the application
             # asks a second proof, which may follow (202, no session
             # yet, and a pending token for the second call), each under
-            # the generations the first proof read.
-            def signed_in_or_second!(identity)
+            # the generations the first proof read. `refused`: the code
+            # its first proof refuses a wrong credential with (403),
+            # what a user removed meanwhile is answered (Request#gone!).
+            def signed_in_or_second!(identity, refused:)
+                sesam_request.acting_for!(:sign_in, refused:)
                 name = identity.name
                 kinds = second_asked(name, identity.how)
                 if kinds.empty?

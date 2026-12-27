@@ -72,7 +72,7 @@ module Sesam
             def registered!(id, handle, keys, stored)
                 carried do
                     name = keys.owner_of(id)
-                    found = name && keys.find(name, id)
+                    found = name && record_of(keys, name, id)
                     raise WebAuthn::Error, "unregistered" unless found
                     if stored && !found.discoverable
                         raise WebAuthn::Error, "a security key signs no one in"
@@ -80,6 +80,15 @@ module Sesam
                     owned!(name, handle, stored)
                     found
                 end
+            end
+
+            # `name`'s record of `id`, nil where its owner was removed
+            # since the id was read (Passkeys#find refuses a name no
+            # user has): unregistered, as a record gone with them is.
+            def record_of(keys, name, id)
+                keys.find(name, id)
+            rescue Users::Error
+                nil
             end
 
             # The block's value; what it raises carried (Carried) but for a

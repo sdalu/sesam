@@ -27,13 +27,15 @@ module Sesam
                 end
             end
 
+            # `name`'s key `id` gone; Error for an id that is no number
+            # (nil too) or none of theirs.
             def unkey(name, id)
                 name = found!(name)
-                gone = @store.delete(:user_keys, user: name, id: Integer(id))
+                number = Integer(id, exception: false) or
+                    raise Error.new(:key_id_malformed, id: id.to_s)
+                gone = @store.delete(:user_keys, user: name, id: number)
                 return unless gone.zero?
                 raise Error.new(:key_unknown, name:, id: id.to_s)
-            rescue ArgumentError
-                raise Error.new(:key_id_malformed, id: id.to_s)
             end
 
             # Whose key `secret` is, or nil.
@@ -43,17 +45,17 @@ module Sesam
             end
 
             # The identity (Identity, how "key") of whose key `secret` is,
-            # or nil: the key and its owner's row read in one transaction,
-            # the row locked and the key read again under the lock, so that
-            # a key whose owner is gone, or was removed and added again,
-            # names no one, and the generations are that row's.
+            # or nil: the key, its owner's row, then the key again, plain
+            # reads that take no write lock (the gate's, which writes
+            # nothing after them), so that a key whose owner is gone, or
+            # was removed and added again meanwhile (taking their keys
+            # with them), names no one, and the generations are that
+            # row's.
             def key_identity(secret)
-                @store.transaction do
-                    owner = key_owner(secret) or next nil
-                    row = @store.locked(:users, name: owner)
-                    next nil unless row && key_owner(secret) == owner
-                    Identity.of(row, how: "key")
-                end
+                owner = key_owner(secret) or return nil
+                row = @store.first(:users, name: owner)
+                return nil unless row && key_owner(secret) == owner
+                Identity.of(row, how: "key")
             end
         end
     end

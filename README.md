@@ -61,7 +61,8 @@ are optional.
 
 - `Sesam::Password`: a password kept as an scrypt hash, its cost and
   salt beside it; checked in constant time; a new one refused when
-  shorter than 12 characters or holding control characters
+  not valid text, shorter than 12 characters or holding control
+  characters
 - `Sesam::Session`: a session as a signed cookie holding a name, the
   moment it was given and its user's generations, no secret; a passkey
   ceremony's challenge carried in a cookie of its own, as a token
@@ -182,7 +183,10 @@ on their behalf by the application, `link` or `as`, with `by` naming
 who gave it. Those two are marked (`Held#marked?`): they last
 `marked_for` (an hour, or `lifetime` where shorter, unless
 `Session.new` is told; one told longer than `lifetime` raises), and
-sesam's routes that change a way in refuse them.
+sesam's routes that change a way in refuse them. A session lasts what
+the settings say when it is read: one whose expiry lies past its
+issue plus the current `lifetime` (`marked_for`, for a marked one)
+is refused, so lowering either shortens the sessions already given.
 
 A session is given under its user's generations (`Users#gens`: 16
 random base64url characters each, `sessions`, `given` and `ways`),
@@ -338,7 +342,7 @@ users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once
 users.key_owner(key)                                      # => "alice"
-users.key_identity(key)  # her Identity, key and row read together
+users.key_identity(key)  # her Identity: key, row, key again, unlocked
 users.address!("alice", "192.0.2.7")   # a LAN caller named, not proved
 users.gens("alice")                    # => Gens(sessions, given, ways)
 users.end_sessions!("alice")           # her sessions and tokens end
@@ -442,13 +446,20 @@ letters, digits and `_ . -`, which is what makes its case one rule in
 every language, and it is found whatever its case: `named` gives the
 spelling kept, a sign-in is under it, a passkey and an app are kept
 under it (`Passkeys#add`, `Totps#enrol`), and failures under one name
-in any case are counted as one. A name `Users::NAME` refuses (holding
-anything but ASCII, or a space) is malformed and finds no user, even
-one whose case folds to an ASCII letter (U+212A KELVIN SIGN is no
-`k`), or that a store comparing with padding would take for one
-(`alice `): it is counted with every such name, and no sign-in by it
-clears that count. What `Users` refuses is a
-`Users::Error`, whose
+in any case are counted as one. A call reading or changing what a
+user holds (`Passkeys#of`, `#find`, `#clear`, `#remove`, `Totps#of`,
+`#remove`, `Users#password?`, `#addresses_of`, their keys) acts on
+the user the name finds whatever its case (`clear("Bob")` clears
+bob's passkeys), and raises `Users::Error` (`user_unknown`) for a
+name no user has, rather than answering as for one holding nothing;
+the reads a sign-in or a session's check makes (`identity`,
+`password_identity`, `gens`) answer nil for one, a user who may be
+gone. A name `Users::NAME` refuses (holding anything but ASCII, or a
+space) is malformed and finds no user, even one whose case folds to
+an ASCII letter (U+212A KELVIN SIGN is no `k`), or that a store
+comparing with padding would take for one (`alice `): it is counted
+with every such name, and no sign-in by it clears that count. What
+`Users` refuses is a `Users::Error`, whose
 `said` is the Message ([What sesam says](#what-sesam-says)).
 
 An invitation lasts a week unless told, and the newest withdraws
@@ -708,7 +719,8 @@ passing the client's on ([The caller behind
 proxies](#the-caller-behind-proxies)); X-Forwarded-For is never
 read. An IPv4 address a
 dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address,
-for the networks and the throttle alike. The Bearer scheme is read
+for the networks, the throttle and a user's LAN addresses alike
+(`Users#address!` keeps it as the IPv4). The Bearer scheme is read
 whatever its case.
 
 ## The routes
@@ -782,8 +794,13 @@ caller
 with a 401, `WWW-Authenticate: Bearer realm="app"` and
 `X-App-Sign-In` listing the browser's ways in
 (`password passkey`, empty for none, with `recover` where a link may
-be asked for); `sesam_who` is the caller's name, a label for an
-audit:
+be asked for). A user removed while one of sesam's routes runs for
+them is answered so too, never a 500: the same 401 where the caller's
+own user is gone, 404 `invitation_closed` where the route reads or
+spends an invitation, 404 `pending_closed` for a sign-in waiting for
+its second proof, and a first proof's 403 for a wrong credential
+(`sign_in_refused`, `passkey_refused`) where it signs them in.
+`sesam_who` is the caller's name, a label for an audit:
 it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
 `sesam_user!` instead. `sesam_caller` is the
@@ -1310,11 +1327,14 @@ in English.
 - Users are listed in the store's order: a JsonStore's by code point,
   a database's by its collation, so names differing in case may come
   in another order on each.
-- A read a later write depends on (a user's generations, an
-  identity, an invitation's check, a key's owner) locks the user's
-  row (`Store#locked`, `SELECT ... FOR UPDATE`), but the suite runs on
-  SQLite and JsonStore alone, which serialize every write: the
-  locking on PostgreSQL and MySQL is not exercised by it.
+- A read a later write depends on (a user's generations in a
+  transaction, an identity, an invitation's check) locks the user's
+  row (`Store#locked`: `SELECT ... FOR NO KEY UPDATE` on PostgreSQL,
+  `FOR UPDATE` on MySQL), while the gate's reads (a key's owner, a
+  session's generations) take no lock and open no transaction. The
+  suite runs on SQLite and JsonStore alone, which serialize every
+  write: the locking on PostgreSQL and MySQL is not exercised by it,
+  only the statement asked for.
 
 - `sesam_same_origin!` takes the request's `Host` for the
   application's own, which only Sinatra's host authorization vouches

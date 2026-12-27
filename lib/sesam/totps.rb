@@ -24,9 +24,12 @@ module Sesam
             @guarded = guarded
         end
 
-        # `name`'s enrolment, or nil.
+        # `name`'s enrolment, or nil; whatever the case of `name`,
+        # Users::Error user_unknown for no such user (Users#found!), as
+        # for #remove.
         def of(name)
-            row = @store.first(TABLE, user: name.to_s) or return nil
+            row = @store.first(TABLE, user: users.found!(name)) or
+                return nil
             Enrolled.new(**Stamp.times(row.slice(*Enrolled.members),
                                        :created_at))
         end
@@ -66,8 +69,9 @@ module Sesam
         # `name`'s enrolment gone; how many there were (0 or 1).
         def remove(name)
             @store.transaction do
-                @store.delete(TABLE, user: name.to_s).tap do |gone|
-                    users.ways_changed!(name.to_s) if gone.positive?
+                name = users.found!(name)
+                @store.delete(TABLE, user: name).tap do |gone|
+                    users.ways_changed!(name) if gone.positive?
                 end
             end
         end

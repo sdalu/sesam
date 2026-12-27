@@ -132,6 +132,20 @@ module Sesam
             @store.first(:users, name_key: key)
         end
 
+        # `name` as the String it is kept as, its case too; Error
+        # user_unknown for no such user: what each call given a user's
+        # name resolves it with (Passkeys and Totps too), so that it
+        # acts on the user whatever the case typed, and a name no user
+        # has is never answered as one holding nothing. A Symbol
+        # written as it is would match nothing in a file, and name a
+        # column in SQL.
+        def found!(name) = row_found!(name)[:name]
+
+        # The user's row for `name` (#row_named); Error as #found!.
+        def row_found!(name)
+            row_named(name) or raise Error.new(:user_unknown, name: name.to_s)
+        end
+
         def names = @store.all(:users, order: [:name]).map { it[:name] }
 
         def any? = @store.count(:users).positive?
@@ -194,13 +208,6 @@ module Sesam
         # (PostgreSQL): no read there.
         def taken(name)
             (@store.in_transaction? ? nil : named(name)) || name
-        end
-
-        # `name` as the String it is kept as, its case too; Error for no
-        # such user. A Symbol written as it is would match nothing in a
-        # file, and name a column in SQL.
-        def found!(name)
-            named(name) or raise Error.new(:user_unknown, name: name.to_s)
         end
 
         # #found!, the user's row locked (Store#locked) for a write of

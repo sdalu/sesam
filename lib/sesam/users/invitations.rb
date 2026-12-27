@@ -101,8 +101,9 @@ module Sesam
             # open.
             def recovery_withdrawn!(name, now: Time.now)
                 @store.transaction do
+                    name = found!(name)
                     open = open_invites(name, now).count { it[:recovery] }
-                    @store.delete(:invites, user: name.to_s, recovery: true)
+                    @store.delete(:invites, user: name, recovery: true)
                     open
                 end
             end

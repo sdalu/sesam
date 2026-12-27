@@ -14,6 +14,7 @@ module Sesam
         # headers, settings, the Replies it declares and its Hooks.
         class Request
             include CallerRules
+            include Gone
             include Holding
             include Signing
 
@@ -142,6 +143,9 @@ module Sesam
                 same_origin!
                 admit! unless open
                 part(set).public_send(action)
+            rescue Users::Error => e
+                raise unless e.said.code == :user_unknown
+                gone!(e)
             end
 
             # The request's collaborator of `kind` (a Part: Limits,

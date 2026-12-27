@@ -32,7 +32,8 @@ module Sesam
             end
 
             def addresses_of(name)
-                @store.all(:user_addresses, order: [:address], user: name.to_s)
+                @store.all(:user_addresses, order: [:address],
+                                            user: found!(name))
                       .map { it[:address] }
             end
 
@@ -52,11 +53,16 @@ module Sesam
                 Identity.of(row, how:, at:)
             end
 
-            # `name`'s generations (Gens), nil for no such user; their row
-            # locked (Store#locked): what is checked against them is
-            # written in the same transaction.
+            # `name`'s generations (Gens), whatever its case, nil for no
+            # such user: a session's or a token's check reads them for a
+            # user who may be gone, and refuses it. Inside a transaction
+            # their row is locked (Store#locked), what is checked against
+            # them being written in it; outside one (the gate reading a
+            # session's) a plain read, which takes no write lock.
             def gens(name)
-                row = @store.locked(:users, name: name.to_s) or return nil
+                locked = @store.in_transaction?
+                row = (locked ? row_locked(name) : row_named(name)) or
+                    return nil
                 Gens.new(sessions: row[:sessions_gen], given: row[:given_gen],
                          ways: row[:ways_gen])
             end
@@ -104,12 +110,15 @@ module Sesam
                 end
             end
 
+            # `address` as one IPAddr, an IPv4 mapped into IPv6 as its
+            # IPv4 (Networks.native), as the peer a dual-stack socket
+            # reports is compared; Error for a network or no address.
             def ip_of(address)
-                IPAddr.new(address.to_s).tap do |ip|
-                    unless Networks.one?(ip)
-                        raise Error.new(:address_network, address: address.to_s)
-                    end
+                ip = IPAddr.new(address.to_s)
+                unless Networks.one?(ip)
+                    raise Error.new(:address_network, address: address.to_s)
                 end
+                Networks.native(ip)
             rescue IPAddr::Error
                 raise Error.new(:address_malformed, address: address.to_s)
             end

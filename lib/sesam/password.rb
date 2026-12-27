@@ -81,10 +81,14 @@ module Sesam
                 BOUNDS.all? { |key, range| range.cover?(cost[key].to_i) }
         end
 
-        # What is wrong with `password` as a new one (a Message), or nil.
-        # Its length is counted in code points.
+        # What is wrong with `password` as a new one (a Message), or nil:
+        # bytes not valid in its encoding (UTF-8 from a body) are no
+        # text, whose characters nothing could count. Its length is
+        # counted in code points.
         def refusal(password)
             text = password.to_s
+            return Message.new(code: :password_malformed) unless
+                text.valid_encoding?
             if text.length < SHORTEST
                 return Message.new(code: :password_too_short,
                                    values: { shortest: SHORTEST })
