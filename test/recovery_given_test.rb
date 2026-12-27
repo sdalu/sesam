@@ -57,14 +57,43 @@ class RecoveryGivenTest < Minitest::Test
         refute_nil users.invitation(given), "the invitation was replaced"
     end
 
-    # A store on which an administrator's invitation for alice is
-    # issued just before the first transaction opens, as one issued
-    # between a check made before it and the issue would be.
+    # A recovery link asked at once on another worker, issued just
+    # before this one's transaction: the check is inside it, and this
+    # ask issues nothing, rather than withdraw the link just mailed.
+    def test_a_link_issued_meanwhile_is_left_alone
+        racing = Racing.new(@store, recovery: true)
+        @given[:store] = ->(&block) { block.call(racing) }
+        call(:post, "/session/recover", { who: "alice" })
+        assert_equal 1, @store.count(:invites, recovery: true)
+        assert_empty @told.select { it.first == :invited },
+                     "a second link mailed, withdrawing the first"
+    end
+
+    # Users#invite issues no recovery link, and runs no block, over a
+    # recovery link still open.
+    def test_users_issue_no_link_over_an_open_link
+        link = users.invite("alice", recovery: true)
+        ran = false
+        assert_nil users.invite("alice", recovery: true) { ran = true }
+        refute ran, "the block ran"
+        refute_nil users.invitation(link), "the open link was replaced"
+    end
+
+    # A store on which an invitation for alice (an administrator's, or
+    # a recovery link where said) is issued just before the first
+    # transaction opens, as one issued between a check made before it
+    # and the issue would be.
     class Racing < SimpleDelegator
+        def initialize(store, recovery: false)
+            super(store)
+            @recovery = recovery
+        end
+
         def transaction(...)
             unless @raced
                 @raced = true
-                Sesam::Users.new(__getobj__).invite("alice")
+                Sesam::Users.new(__getobj__)
+                            .invite("alice", recovery: @recovery)
             end
             __getobj__.transaction(...)
         end

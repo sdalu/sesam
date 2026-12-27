@@ -473,8 +473,10 @@ transaction that issues it, and answers nil where the block rolls it
 back (`store.rollback!`: a mail that could not be sent); a
 `Sesam::Conflict` the block raises is the caller's, raised at once,
 never met by issuing again. A recovery link (`recovery: true`) is not
-issued over an open invitation an administrator issued: nil, the
-block not run, checked in the transaction that would withdraw it.
+issued over an open invitation, an administrator's or another
+recovery link: nil, the block not run, checked in the transaction
+that would withdraw it, so that of two asks at once the second
+issues nothing rather than withdraw the link the first mailed.
 `accept_invitation` runs its block in the same transaction:
 what the block refuses leaves the invitation open. An invitation
 spent or withdrawn is deleted, its row with it: two spending one at
