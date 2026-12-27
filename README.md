@@ -12,7 +12,7 @@ are optional.
 ┌──────────────────────────────────────────────┐
 │ the host application                         │
 │                                              │
-│ answer · refuse · refusal · parsed_body      │
+│ answer · refusal · parsed_body               │
 │ sesam_changed · sesam_notify · sesam_profile │
 │ sesam_named · sesam_reachable?               │
 │ sesam_send_invitation                        │
@@ -998,17 +998,14 @@ What the application may define, as helper modules, before or after
 registering sesam; sesam's own fills only what is missing:
 
 - `answer(data)`: every answer; by default `{"data": …}`.
-- `refuse(status, said, field = nil)`: every refusal sesam makes,
-  `said` a `Sesam::Message`; by default raises
-  `Sesam::Web::Refused`. An application's own must raise too, never
-  `halt`, or a refusal inside a transaction commits it, and raise a
-  `Sinatra::Error` carrying its `http_status`, or Sinatra takes it for
-  a server error. Its own refusals are its own: sesam's default takes a
-  Message and nothing else (`TypeError`).
 - `refusal(failed)`: what a `Refused` answers; by default
   `{"error", "field", "code", "values"}`, the English beside the code
-  and values (`{}` for none); the one place to translate when the
-  application keeps sesam's `refuse`.
+  and values (`{}` for none); the one place to translate. Every
+  refusal sesam makes raises its own `Sesam::Web::Refused`
+  (`status`, `said`, a `Sesam::Message`, and `field`), whatever the
+  application defines: rendering it is all an application changes,
+  so no method of its own can let a refused caller through. A
+  `Refused` carries a Message and nothing else (`TypeError`).
 - `parsed_body`: reading a body; by default the JSON object, parsed
   once and kept in `request.env["sesam.body"]`, so that every later
   call, the application's then sesam's, returns the same object; 415
@@ -1080,7 +1077,7 @@ Every refusal a person may read is a code of `Sesam::MESSAGES`, with
 its English there and its values named (`%{shortest}`): a
 `Sesam::Message`, `code` and `values`, its `to_s` the English. The
 routes answer the code and values beside the English, and hand the
-application's `refuse` the Message itself, so a page in another
+application's `refusal` the Message itself, so a page in another
 language translates by code and places the values where its own words
 want them; it never matches on the English, which may be reworded. A
 `Users::Error` carries one too (`said`), for what an administrator

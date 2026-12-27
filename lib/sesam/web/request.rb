@@ -11,7 +11,7 @@ module Sesam
         # sesam's routes call it directly, so that a method of
         # the application's named as one of Api's changes no route of
         # sesam's. It reaches the application through request, response,
-        # headers, settings, its Replies (refuse, parsed_body) and Hooks.
+        # headers, settings, its Replies (answer, parsed_body) and Hooks.
         class Request
             include CallerRules
 
@@ -136,9 +136,12 @@ module Sesam
             end
 
             # A refusal sesam makes, the Message made here, checked
-            # against MESSAGES, then handed to the application's refuse.
+            # against MESSAGES, raised as sesam's own Refused: never a
+            # method of the application's, which might return and let
+            # the refused caller through. The application renders it
+            # (Replies#refusal), and that alone.
             def refuse(status, code, field = nil, **values)
-                reach(:refuse, status, Message.new(code:, values:), field)
+                raise Refused.new(status, Message.new(code:, values:), field)
             end
 
             # A route of sesam's answered: the gate run (#same_origin!,

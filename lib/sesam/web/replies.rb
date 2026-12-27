@@ -47,12 +47,6 @@ module Sesam
                 JSON.generate({ data: })
             end
 
-            # Every refusal sesam makes: `said`, a Message. Raises, so that
-            # the transaction it crosses rolls back.
-            def refuse(status, said, field = nil)
-                raise Refused.new(status, said, field)
-            end
-
             # What a Refused answers (Sesam::Web.registered): the
             # English, the field, and the code and values ({} for none) a
             # page translates by.
@@ -74,7 +68,7 @@ module Sesam
             def parsed_body
                 request.env[BODY] ||= begin
                     body, status, said = Replies.body_of(request)
-                    refuse(status, said, "body") if said
+                    raise Refused.new(status, said, "body") if said
                     body
                 end
             end

@@ -3,8 +3,8 @@
 require "web_support"
 
 # A refusal as a page meets it: the English, the field, and the code and
-# values it translates by; and an application's own `refuse` handed
-# sesam's Message, never a sentence to match.
+# values it translates by; and an application's own `refusal` handed
+# sesam's Refused, carrying its Message, never a sentence to match.
 class RefusalTest < Minitest::Test
     include WebSupport
 
@@ -39,16 +39,17 @@ class RefusalTest < Minitest::Test
         assert_equal seconds.to_s, last_response.headers["Retry-After"]
     end
 
-    def test_an_application_s_refuse_is_handed_the_message
+    def test_an_application_s_refusal_is_handed_the_message
         heard = []
         @app = listening(heard)
         assert_equal 401, call(:get, "/secret")
         assert_equal "sign_in_required", last_response.body
-        status, said, field = heard.first
-        assert_equal [401, :sign_in_required, nil], [status, said.code, field]
+        failed = heard.first
+        assert_equal [401, :sign_in_required, nil],
+                     [failed.status, failed.said.code, failed.field]
     end
 
-    # sesam's own refuse says a Message, nothing else.
+    # A Refused says a Message, nothing else.
     def test_the_default_refuse_takes_a_message_only
         assert_raises(TypeError) do
             Sesam::Web::Refused.new(403, "a sentence")
@@ -65,10 +66,10 @@ class RefusalTest < Minitest::Test
         end
     end
 
-    # An application whose own refuse writes down what it is handed.
+    # An application whose own refusal writes down what it is handed.
     def listening(heard)
         sesam = settings
-        own = own_refuse(heard)
+        own = own_refusal(heard)
         Class.new(Sinatra::Base) do
             helpers own
             register Sesam::Web
@@ -79,11 +80,12 @@ class RefusalTest < Minitest::Test
         end
     end
 
-    def own_refuse(heard)
+    def own_refusal(heard)
         Module.new do
-            define_method(:refuse) do |status, said, field = nil|
-                heard << [status, said, field]
-                halt status, said.code.to_s
+            define_method(:refusal) do |failed|
+                heard << failed
+                status failed.status
+                failed.code.to_s
             end
         end
     end

@@ -361,7 +361,7 @@ name answered as `name` would pass for the login.
 
 An application's helpers are its own: sesam fills only the ones it
 lacks, whichever is registered first, so an API with its own
-envelope (`answer`, `refuse`) keeps it on sesam's routes. The route
+envelope (`answer`, `refusal`) keeps it on sesam's routes. The route
 paths are fixed: a front and a schema describe them, and a prefix is
 where the application mounts its API.
 
@@ -396,8 +396,11 @@ own requests; the cookies' names are the Session's.
 
 A refusal is an exception (`Refused`), not Sinatra's `halt`: a halt is
 a throw, and a store commits a transaction a throw leaves, so an
-invitation spent inside one would stay spent behind a 422. An
-application's own `refuse` must raise as well. It is a
+invitation spent inside one would stay spent behind a 422. sesam
+raises its own and never calls the application to refuse: a method
+of the application's that returned instead of raising would let the
+refused caller through, so rendering (`refusal`) is all the
+application changes. It is a
 `Sinatra::Error`, the one kind whose `http_status` Sinatra answers
 with: any other exception is a server error to it, dumped on the
 server's output and, in development, shown as an exception page in
@@ -449,12 +452,13 @@ someone's translation later.
 
 sesam keeps no other language and no locale: a table per language
 would be sesam choosing the application's words, and a gem for it a
-dependency for a household's few sentences. The application's `refuse`
-is handed the Message, never a String, because both known applications
-replace `refuse` with their own, and a check that lived only in
-sesam's default would never run for them; the routes make the Message
-first (`Web::Request#refuse`, which the application's `sesam_refuse`
-hands its calls to), which no application replaces.
+dependency for a household's few sentences. The application's
+`refusal` is handed the Refused and its Message, never a String,
+because both known applications render refusals their own way, and
+a check that lived only in sesam's default would never run for them;
+the routes make the Message first (`Web::Request#refuse`, which the
+application's `sesam_refuse` hands its calls to), which no
+application replaces.
 
 ## Recovery: an invitation, asked for or given
 

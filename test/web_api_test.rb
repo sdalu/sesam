@@ -94,7 +94,7 @@ class WebApiTest < Minitest::Test
         admit! same_origin! sesam_open? who sesam_caller sesam_sign_in
         sesam_user! sesam_fresh! sesam_confirm! sesam_link sesam_token
         sesam_spend! sesam_refuse sesam_body sesam_request
-        answer refuse refusal parsed_body
+        answer refusal parsed_body
         sesam_changed sesam_notify sesam_second_by sesam_confirm_by
         sesam_send_code sesam_profile sesam_named sesam_reachable?
         sesam_send_invitation sesam_recovery_asked

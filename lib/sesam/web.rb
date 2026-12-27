@@ -38,9 +38,9 @@ module Sesam
     # both themselves (Request#run), each once a request.
     #
     # What the application may define, else sesam's default is used
-    # (Replies, Hooks): `answer`, `refuse` (handed a Message, raising: a
-    # refusal must roll back the transaction it crosses), `refusal` (what
-    # a Refused answers), `parsed_body`, and the hooks
+    # (Replies, Hooks): `answer`, `refusal` (what a Refused answers: a
+    # refusal is always sesam's own Refused, raised, so that it rolls
+    # back the transaction it crosses), `parsed_body`, and the hooks
     # `sesam_changed(name, store)` (in the transaction where a user changed
     # their way in), `sesam_notify(name, kind)` (after it,
     # :password_set, :passkey_added, :passkey_removed, :totp_added,
