@@ -89,7 +89,7 @@ module Sesam
                          within: sesam.fresh_for, prepare: nil)
                 body!(given)
                 change = Change.new(sesam_request, sesam_request.user!, purpose)
-                held = checking(change.name, given, by, purpose, within)
+                held = checking(change.name, given, by, change.purpose, within)
                 prepared = prepare&.call
                 change.commit do |store|
                     change.proved(spent_held!(change.name, held, store))

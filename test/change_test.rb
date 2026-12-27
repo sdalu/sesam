@@ -45,6 +45,26 @@ class ChangeTest < Minitest::Test
         assert_equal "alice", change_of("ALICE").name
     end
 
+    # A purpose sesam's routes give is one of KINDS, so that one missing
+    # from it fails at once rather than passing as the application's.
+    def test_an_unlisted_purpose_not_the_application_s_is_refused
+        refused = assert_raises(ArgumentError) do
+            change_of("alice", :email_asked)
+        end
+        assert_match(/no kind of sesam's/, refused.message,
+                     "refused for another reason")
+    end
+
+    def test_a_purpose_of_sesam_s_or_none_is_taken
+        assert_equal :password_set, change_of("alice", :password_set).purpose
+        assert_nil change_of("alice").purpose
+    end
+
+    def test_the_application_s_own_purpose_is_taken_where_marked
+        own = Sesam::Web::Change.applications!(:email_asked)
+        assert_equal :email_asked, change_of("alice", own).purpose
+    end
+
     def test_the_confirmation_s_block_runs_in_its_transaction
         signed_in_as_alice
         changing
@@ -70,9 +90,9 @@ class ChangeTest < Minitest::Test
                      "a change read before another kept is not a conflict"
     end
 
-    def change_of(name)
+    def change_of(name, purpose = nil)
         request = Sesam::Web::Request.new(Bare.new(settings))
-        Sesam::Web::Change.new(request, name)
+        Sesam::Web::Change.new(request, name, purpose)
     end
 
     # POST /confirm/change: the caller confirmed, the block told.

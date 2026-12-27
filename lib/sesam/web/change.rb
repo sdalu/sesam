@@ -30,26 +30,46 @@ module Sesam
             KINDS = %i[password_set passkey_added passkey_removed totp_added
                        totp_removed sessions_ended link_spent].freeze
 
+            # An application's own purpose, as .applications! marks it
+            # for a Change to take.
+            Own = Data.define(:purpose)
+
             # `purpose` as an application's own change may carry it
-            # (sesam_confirm!): nil, or a Symbol that is none of sesam's
-            # (KINDS), so that its change never passes as one of sesam's
-            # to sesam_confirm_by, sesam_changed or sesam_notify;
-            # ArgumentError else.
+            # (sesam_confirm!), marked so (Own), nil for none: nil, or a
+            # Symbol that is none of sesam's (KINDS), so that its change
+            # never passes as one of sesam's to sesam_confirm_by,
+            # sesam_changed or sesam_notify; ArgumentError else.
             def self.applications!(purpose)
                 said = case purpose
                        when *KINDS then "is sesam's own"
-                       when Symbol, nil then return
+                       when nil then return
+                       when Symbol then return Own.new(purpose)
                        else "is not a Symbol"
                        end
                 raise ArgumentError,
                       "sesam_confirm!: purpose #{purpose.inspect} #{said}"
             end
 
+            # The Symbol a change carries for `purpose`: the
+            # application's own where marked (Own), else nil or one of
+            # KINDS, so that a route of sesam's naming a kind the list
+            # lacks fails at once rather than passing as an
+            # application's; ArgumentError else.
+            def self.purposed!(purpose)
+                return purpose.purpose if purpose.is_a?(Own)
+                return purpose if purpose.nil? || KINDS.include?(purpose)
+                raise ArgumentError,
+                      "Change: purpose #{purpose.inspect} is no kind of " \
+                      "sesam's (KINDS)"
+            end
+
             attr_reader :name, :purpose, :proofs, :client
 
+            # `purpose` one of KINDS, nil, or the application's marked
+            # (.purposed!).
             def initialize(request, name, purpose = nil)
                 @request = request
-                @purpose = purpose
+                @purpose = Change.purposed!(purpose)
                 @client = request.caller
                 @proofs = []
                 @name, @gens = own(name) || read(request, name)

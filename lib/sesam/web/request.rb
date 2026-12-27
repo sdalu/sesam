@@ -87,15 +87,15 @@ module Sesam
             # Confirm#caller! rules; given a block, the change it makes
             # (given the name and the store) in the confirmation's
             # transaction (Confirm#changed!), a Change of `purpose`, the
-            # application's own (Change.applications!).
+            # application's own, as Change.applications! marks it.
             def confirm!(given, by: nil, within: settings.fresh_for,
                          purpose: nil)
-                Change.applications!(purpose)
+                own = Change.applications!(purpose)
                 confirm = part(Confirm)
                 return confirm.caller!(given, by:, within:, purpose:) unless
                     block_given?
                 name = nil
-                confirm.changed!(given, purpose, by:, within:) do |user, store|
+                confirm.changed!(given, own, by:, within:) do |user, store|
                     name = user
                     yield user, store
                 end
