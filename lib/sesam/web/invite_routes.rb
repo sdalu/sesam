@@ -62,6 +62,7 @@ module Sesam
                 status(201)
                 answer({ name: })
             rescue *Web.unverified
+                invited_spent_alone!
                 sesam_request.refuse(422, :passkey_not_registered,
                                      "credential")
             end
@@ -87,6 +88,14 @@ module Sesam
                     passkey.register!(user, credential, challenge, keys,
                                       label:)
                 end
+            end
+
+            # An answer refused spends its ceremony on its own, as a
+            # registration's does, so that its cookie cannot try again;
+            # the invitation stays open.
+            def invited_spent_alone!
+                user = sesam.with_users { it.invitation(token) }&.user
+                ceremony.spent_alone!(["invited"], user) if user
             end
 
             # The open invitation the token is; a lookup that fails
