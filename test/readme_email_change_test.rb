@@ -1,0 +1,107 @@
+# frozen_string_literal: true
+
+require "securerandom"
+
+require "web_support"
+
+# README's change of a mail address, run as written: its two routes
+# taken from README.md, on an application of their own and a Sequel
+# store (the example reads the application's table through store.db)
+# whichever store the suite runs on. The address asked is kept with
+# its revision in the confirmation's transaction, the link mailed once
+# that is kept; the link sets the address only where its revision is
+# still the newest asked, and withdraws the recovery links mailed to
+# the address it replaces.
+class ReadmeEmailChangeTest < Minitest::Test
+    include WebSupport
+
+    OLD = "alice@old.example.org"
+    NEW = "alice@new.example.org"
+
+    # README's example: the ruby block that asks for a new address.
+    EXAMPLE = File.read(File.expand_path("../README.md", __dir__))
+                  .split("```ruby\n")
+                  .find { it.start_with?(%(put("/me/email") do)) }
+                  .split("```").first.freeze
+
+    def setup
+        super
+        @store = TestStore.sequel
+        keyed("alice", ALICE)
+        emails_table
+        @mails = []
+        users.password!("alice", PASSWORD)
+    end
+
+    # README's routes, the mail they send written down.
+    def app
+        @app ||= Class.new(Sinatra::Base).tap do |built|
+            built.register Sesam::Web
+            built.set :sesam, settings
+            TestApp.settings(built)
+            TestApp.gate(built)
+            TestApp.hooks(built, @told, @profiles)
+            mails = @mails
+            built.define_method(:mail) { |to, text| mails << [to, text] }
+            built.class_eval(EXAMPLE, "README.md")
+        end
+    end
+
+    def test_a_link_sets_the_address
+        asked = ask(NEW)
+        assert_equal 200, call(:post, "/email/confirm", { token: asked })
+        assert_equal NEW, address, "the address not set"
+        assert_equal [OLD, "your address changed"], @mails.last,
+                     "the old address not told"
+    end
+
+    def test_an_older_link_sets_nothing
+        older = ask("alice@older.example.org")
+        ask(NEW)
+        assert_equal 409, call(:post, "/email/confirm", { token: older })
+        assert_equal OLD, address, "an older link set the address"
+    end
+
+    def test_a_link_withdraws_the_recovery_links
+        link = users.invite("alice", recovery: true)
+        assert_equal 200, call(:post, "/email/confirm", { token: ask(NEW) })
+        assert_nil users.invitation(link),
+                   "a link mailed to the old address still opens"
+    end
+
+    # A confirmation the application rolls back (sesam_changed) keeps
+    # no revision and mails no link: both are the change's.
+    def test_a_change_rolled_back_keeps_nothing
+        app.define_method(:sesam_changed) { |_, store| store.rollback! }
+        signed_in_as_alice
+        assert_equal 409, call(:put, "/me/email",
+                               { current: PASSWORD, email: NEW })
+        assert_nil @store.db[:emails].where(user: "alice").get(:pending),
+                   "the revision kept though the change was rolled back"
+        assert_empty @mails, "a link mailed for a change rolled back"
+    end
+
+    private
+
+    # A new address asked by alice, her password confirming it: the
+    # token the link mailed carries.
+    def ask(email)
+        signed_in_as_alice
+        assert_equal 202, call(:put, "/me/email",
+                               { current: PASSWORD, email: })
+        @mails.last.last[/#(.+)\z/, 1]
+    end
+
+    # The application's table of addresses, alice's OLD in it.
+    def emails_table
+        @store.db.create_table(:emails) do
+            String :user, primary_key: true
+            String :address
+            String :pending
+            String :pending_address
+        end
+        @store.db[:emails].insert(user: "alice", address: OLD)
+    end
+
+    def address = @store.db[:emails].where(user: "alice").get(:address)
+end
