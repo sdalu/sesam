@@ -43,11 +43,12 @@ module Sesam
                 Users.new(store, guarded: true).unpassword!(invite.user)
             end
 
-            # A right one forgets the credential's and the sign-in's
-            # failures, never a second proof's: whoever guessed the
-            # password must still meet the second step's lockout.
+            # A right one forgets the password's confirmations by the
+            # credential and the sign-in's failures, never a second
+            # proof's: whoever guessed the password must still meet the
+            # second step's lockout.
             def bound(_role)
-                Bound.new(keys: :sign_in, limit: :credential,
+                Bound.new(kind:, keys: :sign_in, limit: :credential,
                           forgets: %i[credential sign_in],
                           refusal: :current_password_refused)
             end

@@ -93,7 +93,7 @@ module Sesam
                     named[second_name_key(name)] = bounds.second_by_name
                 end
                 return counted(counts.merge(named), &) if bound.limit == :name
-                counted(counts.merge(confirm_limit(name)), named, &)
+                counted(counts.merge(confirm_limit(name, bound.kind)), named, &)
             end
 
             # A right proof bounded by `bound`: what it forgets of `name`'s
@@ -101,7 +101,9 @@ module Sesam
             def bound_forgotten!(name, bound)
                 forgets = bound.forgets
                 if forgets.include?(:credential)
-                    confirm_limit(name).each_key { sesam.throttle.clear!(it) }
+                    confirm_limit(name, bound.kind).each_key do |key|
+                        sesam.throttle.clear!(key)
+                    end
                 end
                 tries_forgotten!(name) if forgets.include?(:sign_in)
                 second_forgotten!(name) if forgets.include?(:second)
@@ -114,15 +116,18 @@ module Sesam
                 sesam.throttle.clear!(second_name_key(name))
             end
 
-            # A confirmation of `name`'s counted by the credential that
-            # asks it: a session by its moment, a key as one. A session
-            # or a key left somewhere then guesses confirm_by_credential
-            # times a window, however many addresses it is sent from,
-            # and the owner's other sessions are not held up by it.
-            def confirm_limit(name)
+            # A confirmation of `name`'s by a proof of `kind` counted by
+            # the credential that asks it: a session by its moment, a key
+            # as one. A session or a key left somewhere then guesses
+            # confirm_by_credential times a window each kind, however
+            # many addresses it is sent from, and the owner's other
+            # sessions are not held up by it; a wrong proof of one kind
+            # does not lock another out.
+            def confirm_limit(name, kind)
                 admitted = sesam_request.caller
                 held = admitted.how == "key" ? "key" : admitted.issued
-                { confirm_key(name, held) => bounds.confirm_by_credential }
+                key = confirm_key(name, kind, held)
+                { key => bounds.confirm_by_credential }
             end
 
             # An invitation spent: the second's failures forgotten from

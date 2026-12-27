@@ -212,7 +212,8 @@ A forged, tampered or expired cookie reads as nil. Nothing on the
 server holds a session: its holder decides whether the name still
 counts, its `sessions` generation (and a marked one's `given`) against
 the user's; `issued` serves `fresh_for`, and names the session a
-confirmation's failures are counted by (`confirm_by_credential`).
+confirmation's failures are counted by (`confirm_by_credential`, each
+kind of proof apart: a right one forgets its own kind's count only).
 The cookies' names default to `sesam_session` and `sesam_ceremony`;
 changing one signs everybody out.
 

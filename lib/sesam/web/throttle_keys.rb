@@ -27,9 +27,11 @@ module Sesam
             # A second proof's tries of `name` from anywhere.
             def second_name_key(name) = "second:#{name.downcase}"
 
-            # A confirmation's tries of `name` by the credential `held`
-            # (Limits#confirm_limit).
-            def confirm_key(name, held) = "confirm:#{name.downcase}:#{held}"
+            # A confirmation's tries of `name` by a proof of `kind` and
+            # the credential `held` (Limits#confirm_limit).
+            def confirm_key(name, kind, held)
+                "confirm:#{name.downcase}:#{kind}:#{held}"
+            end
 
             # What this caller's address failed or asked: sign-ins,
             # passkey sign-ins, sign-in challenges, invitation lookups,
