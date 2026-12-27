@@ -14,13 +14,17 @@ module Sesam
         module Detached
             # The env keys a hook run later finds: the request's method,
             # path and query, its host, port and scheme, the address it
-            # came from and what proxies said of it (Forwarded,
-            # X-Forwarded-*), and its language and user agent.
+            # came from and what proxies said of it (Forwarded and every
+            # X-Forwarded-* header Rack builds a URL from), its language
+            # and user agent, and the error stream and logger Rack and
+            # Sinatra write to. None carries a credential.
             KEPT = %w[REQUEST_METHOD SCRIPT_NAME PATH_INFO QUERY_STRING
                       SERVER_NAME SERVER_PORT HTTP_HOST rack.url_scheme
                       HTTPS REMOTE_ADDR HTTP_FORWARDED HTTP_X_FORWARDED_FOR
                       HTTP_X_FORWARDED_HOST HTTP_X_FORWARDED_PROTO
-                      HTTP_ACCEPT_LANGUAGE HTTP_USER_AGENT].freeze
+                      HTTP_X_FORWARDED_SSL HTTP_X_FORWARDED_SCHEME
+                      HTTP_X_FORWARDED_PORT HTTP_ACCEPT_LANGUAGE
+                      HTTP_USER_AGENT rack.errors rack.logger].freeze
 
             module_function
 

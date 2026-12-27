@@ -1216,7 +1216,10 @@ env holding only these keys of the request's (`Web::Detached::KEPT`):
 `SERVER_NAME`, `SERVER_PORT`, `HTTP_HOST`, `rack.url_scheme`,
 `HTTPS`, `REMOTE_ADDR`, `HTTP_FORWARDED`, `HTTP_X_FORWARDED_FOR`,
 `HTTP_X_FORWARDED_HOST`, `HTTP_X_FORWARDED_PROTO`,
-`HTTP_ACCEPT_LANGUAGE` and `HTTP_USER_AGENT`. No `Authorization`
+`HTTP_X_FORWARDED_SSL`, `HTTP_X_FORWARDED_SCHEME`,
+`HTTP_X_FORWARDED_PORT` (so that `url()` builds the request's own
+link behind a proxy), `HTTP_ACCEPT_LANGUAGE`, `HTTP_USER_AGENT`,
+`rack.errors` and `rack.logger`. No `Authorization`
 header, no cookie, no session: no password, key or cookie outlives
 the answer in a queued event. What a hook needs of the body is
 handed to it (recovery's `who`). `sesam_notify` runs on such an
