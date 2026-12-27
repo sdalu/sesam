@@ -17,11 +17,10 @@ class OutboxBoundsTest < Minitest::Test
     end
 
     def test_a_burst_of_recovery_asks_drops_no_notice
-        told = Queue.new
+        outbox = Sesam::Outbox.new
         _, said = capture_io do
-            held(outbox = Sesam::Outbox.new, :recover, Sesam::Outbox::LIMIT + 1)
-            outbox.deliver(event(:notify) { told << true })
-            assert told.pop(timeout: 2), "the notice waited behind recovery"
+            held(outbox, :recover, Sesam::Outbox::LIMIT + 1)
+            assert notified?(outbox), "the notice waited behind recovery"
         end
         refute_match(/notify dropped/, said, "a notice was dropped")
         assert_match(/recover dropped/, said, "recovery asks are unbounded")
@@ -77,6 +76,13 @@ class OutboxBoundsTest < Minitest::Test
     end
 
     private
+
+    # Whether a notice delivered to `outbox` runs within two seconds.
+    def notified?(outbox)
+        told = Queue.new
+        outbox.deliver(event(:notify) { told << true })
+        told.pop(timeout: 2)
+    end
 
     # `count` events of `kind` delivered, each waiting for the gate
     # unless given its work.
