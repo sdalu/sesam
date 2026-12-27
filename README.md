@@ -460,7 +460,7 @@ ceremony is the caller's to carry: sesam's routes carry it as a
 `authenticate!` answers nil for a signature, challenge, origin or
 credential that is not right, and for a user handle returned that is
 not the credential's owner's; `register!` raises `WebAuthn::Error`.
-What the store raises (`Passkeys#add`, `#seen`, the lookup)
+What the store raises (`Passkeys#add`, `#seen!`, the lookup)
 propagates from both, as the store's failure rather than a refused
 passkey. `stored: true`, as `POST /session` passes it, refuses a
 security key (a second factor, no way in alone) and wants a user

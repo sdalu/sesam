@@ -34,7 +34,7 @@ class PasskeyStoreFailureTest < Minitest::Test
 
     def test_a_failed_seen_propagates
         register
-        failing(:seen)
+        failing(:seen!)
         assert_raises(Down, "a store failure was answered as a refusal") do
             sign_in
         end

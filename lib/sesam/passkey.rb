@@ -142,15 +142,15 @@ module Sesam
         # another user than the credential's owner; and, to sign in
         # (`stored`), one returning no user handle, or a security key,
         # which is a second factor and no way in alone, whatever its
-        # authenticator kept.
+        # authenticator kept; and one whose record's counter moved, or
+        # which was removed, since it was read (Passkeys#seen!).
         # What the store raises propagates.
         def authenticate!(credential, challenge, keys,
                           user_verification: false, stored: false)
-            name, verified = verify(credential, challenge, keys,
-                                    user_verification:, stored:)
-            return nil unless name
-            keys.seen(name, verified.id, verified.sign_count)
-            name
+            found, verified = verify(credential, challenge, keys,
+                                     user_verification:, stored:)
+            return nil unless found && keys.seen!(found, verified.sign_count)
+            found.user
         rescue StoreFailed => e
             raise e.cause
         end
@@ -171,18 +171,19 @@ module Sesam
             raise WebAuthn::Error, "unreadable answer (#{e.class})"
         end
 
-        # The user and the verified credential; nil when the signature,
-        # the challenge, the origin or the credential is not ours, or
-        # the answer is unreadable. A store's failure is StoreFailed.
+        # The record verified against (Registered) and the verified
+        # credential; nil when the signature, the challenge, the origin
+        # or the credential is not ours, or the answer is unreadable. A
+        # store's failure is StoreFailed.
         def verify(credential, challenge, keys, user_verification:, stored:)
-            name = nil
+            found = nil
             verified, = @party.verify_authentication(
                 credential, challenge, user_verification:
             ) do |offered|
-                name, record = registered!(offered, keys, stored)
-                record
+                _, found = registered!(offered, keys, stored)
+                found
             end
-            [name, verified]
+            [found, verified]
         rescue WebAuthn::Error, *UNREADABLE
             nil
         end
