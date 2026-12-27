@@ -979,7 +979,9 @@ one's other sessions only takes access away: a user is enough.
   without spending it, and `second`, what its spend asks besides
   (`["totp"]`, or `[]`)
 - `POST /session/invite` (open): spends it on a password, with an
-  app's code (`totp`) where `second` says so; other sessions end
+  app's code (`totp`) where `second` says so; other sessions end. The
+  token is found open first, a lookup counted as the check's, and the
+  password checked and hashed only then
 - `POST /session/invite/challenge`, `POST /session/invite/passkey`
   (open): spends it on a passkey
 - `POST /session/recover` (open): a link asked for by `who`, a login or

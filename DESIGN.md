@@ -119,7 +119,10 @@ scrypt, and a new password's, are run before; a passkey's assertion
 is verified against the record and challenge as read, its ceremony
 and counter spent inside, refused where either moved), so no write
 lock waits out a KDF or a signature; a cheap kind (an app's code, a
-mailed one) defers the whole of its check to #spent!.
+mailed one) defers the whole of its check to #spent!. An open route
+runs no KDF before it has found and counted what the request spends:
+an invitation's new password is hashed once its token is found open,
+outside the spend's transaction, which finds it again.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user

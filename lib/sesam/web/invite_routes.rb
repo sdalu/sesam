@@ -33,7 +33,7 @@ module Sesam
             def invitation_accept
                 part(SessionRoutes).passwords!
                 password = part(SessionRoutes).new_password
-                digest = Password.digest(password)
+                digest = digested(password)
                 name = accepted(:password_set) do |store, user|
                     sesam.users_in(store).password!(user, password, digest:)
                 end
@@ -99,6 +99,18 @@ module Sesam
                         spend(store, users, spent) { yield store, user }
                     end || closed!
                 end
+            end
+
+            # `password` hashed, outside the spend's transaction, once
+            # the invitation is found open (#invited!, counted) and the
+            # password acceptable: an open route spends no scrypt on a
+            # token that opens nothing, nor on a caller refused for too
+            # many. The spend finds it again (#spent).
+            def digested(password)
+                invited!
+                refusal = Password.refusal(password)
+                part(SessionRoutes).password_refused!(refusal) if refusal
+                Password.digest(password)
             end
 
             # What sesam says of `invite` read: whose, until when, whether
