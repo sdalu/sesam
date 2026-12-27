@@ -79,10 +79,11 @@ A change of a way in (a password, a passkey added or removed, a new
 mail address, which can reset a password) is confirmed by one rule,
 which sesam's routes and the application's (`sesam_confirm!`) all
 run: by default the current password where there is one, which
-proves the moment whatever the session's age, or a proof offered
-that the user can give (below: a passkey, or their app where no
-password can be asked), and where nothing else remains (no password,
-or no page offers one: passwords off), a fresh proof. A recent
+proves the moment whatever the session's age, or a passkey of theirs
+where passkeys are accepted, or a proof offered that the user can
+give (below: a passkey, or their app where no password can be
+asked), and where nothing else remains (neither password nor
+passkey, or neither accepted), a fresh proof. A recent
 session alone would let whoever finds a browser left open within
 `fresh_for` move the account's way back in elsewhere; a password is
 what such a browser does not hold. A password's failures count as a
@@ -91,6 +92,21 @@ guess a password; a password not given is no guess, and is not
 counted. What the rule
 asks is said to the page (`confirm` in `GET /session`) from the same
 predicate, so that a page never works it out again.
+
+An accepted passkey confirms as an accepted password does, whether
+`proofs` names it or not. Its assertion proves the moment as a
+password does, its user verified by the authenticator, and is what
+a browser left open does not hold either; leaving it out made a
+passkey-only user's every change ride on a fresh sign-in, the very
+proof a browser left open within `fresh_for` gives. Only a passkey
+recorded as verifying its user (registered discoverable) is asked: a
+security key kept for possession proves who holds the device, a
+second step's worth, not the person. Accepting passkeys asks no
+second step at sign-in: a passkey signing in already verifies its
+user, and a second proof after a sign-in stays what `proofs` says,
+so an application adding passkeys changes no one's sign-in. `proofs`
+names a passkey to ask it after a password, or to keep it as a proof
+alone, a way in it is not.
 
 A passkey is confirmed at its challenge, before the authenticator
 makes one that could not be registered, and the challenge is kept
