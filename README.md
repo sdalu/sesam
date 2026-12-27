@@ -895,7 +895,9 @@ An invitation's life:
 A ceremony's challenge is a token of its kind (`ceremony.sign_in`,
 `ceremony.register`, ...), bound to its user's sessions, and spent
 once in the store, so an answer sent again with its cookie is refused,
-and a ceremony begun ends with its user's sessions.
+and a ceremony begun ends with its user's sessions. A registration's
+(`POST /passkeys`) is spent whatever the answer: one refused by
+verification spends it too, and its cookie tries no more.
 A credential id is one user's: a registration offering another user's
 is refused (422), theirs kept. Whatever refuses an invitation's
 password or passkey leaves the invitation open.

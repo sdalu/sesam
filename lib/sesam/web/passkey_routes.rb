@@ -153,8 +153,11 @@ module Sesam
 
             # The id the authenticator's answer registers, told the
             # application; 422 for an answer that does not verify. The
-            # ceremony is spent in the Change it proves, so that a
-            # change refused or rolled back leaves it as it was.
+            # ceremony is spent once, whatever the answer: in the
+            # Change it proves, so that a change refused or rolled back
+            # leaves it as it was; for an answer refused, in a
+            # transaction of its own, so that its cookie, saved, cannot
+            # try again.
             def registered(name, credential, label)
                 passkey_written(name) do |keys, store|
                     kind, challenge = ceremony.recalled_as!(REGISTER.values,
@@ -164,8 +167,8 @@ module Sesam
                                        discoverable: REGISTER.key(kind))
                 end
             rescue *Web.unverified
-                sesam_request.refuse(422, :passkey_not_registered,
-                                     "credential")
+                ceremony.spent_alone!(REGISTER.values, name)
+                sesam_request.refuse(422, :passkey_not_registered, "credential")
             end
 
             # The block's change to `name`'s passkeys (given them and

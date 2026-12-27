@@ -154,7 +154,10 @@ and bound to its user's sessions, as a pending second proof is, so
 that ending them ends a ceremony begun. A challenge nobody can forge
 is as safe held by the client, but not spent by it: dropping the
 cookie spends it for an honest browser only, so the token is spent in
-the store (Spent), in the transaction of what it proves. A synced
+the store (Spent), in the transaction of what it proves. A
+registration's answer that does not verify rolls that transaction
+back, so it spends its ceremony in a transaction of its own: a saved
+cookie must not try again for as long as the token lasts. A synced
 passkey's counter stays at 0 and cannot tell a replay.
 
 A session cookie is signed under a key derived from the secret for

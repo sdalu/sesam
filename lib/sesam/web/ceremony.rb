@@ -51,6 +51,16 @@ module Sesam
                     ceremony_closed!
             end
 
+            # The ceremony spent as #recalled_as! says, in a
+            # transaction of its own: for an answer refused outside the
+            # Change that would have spent it, so that it is spent
+            # once, whatever the answer.
+            def spent_alone!(kinds, name)
+                sesam.store do |store|
+                    store.transaction { recalled_as!(kinds, name, store) }
+                end
+            end
+
             def ceremony_closed!
                 sesam_request.refuse(422, :ceremony_closed)
             end
