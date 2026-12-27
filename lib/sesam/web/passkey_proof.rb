@@ -50,9 +50,6 @@ module Sesam
                 end == name
             end
 
-            # A refused answer's `purpose` ceremony spent alone
-            # (Ceremony#spent_alone!), where one is still open: the
-            # refusal said stands.
             # #holds? in two: the assertion verified against the record
             # and the challenge as read, writing nothing (before a
             # change's transaction): what #spent_held! spends, nil for an
@@ -76,6 +73,9 @@ module Sesam
                     !passkey_keys { passkey!.kept!(found, it) }.nil?
             end
 
+            # A refused answer's `purpose` ceremony spent alone
+            # (Ceremony#spent_alone!), where one is still open: the
+            # refusal said stands.
             def refused_spent!(name, purpose)
                 ceremony.spent_alone!([purpose], name)
             rescue Refused
