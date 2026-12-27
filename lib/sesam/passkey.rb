@@ -84,11 +84,14 @@ module Sesam
         # handle: what each user's handle is derived from, before their
         # name; the application's own, since a handle changed makes
         # every device register a second credential for the same user.
+        # Both frozen copies: the caller's String changed after changes
+        # nothing here.
         def initialize(origin, name: "Sesam", handle: "sesam/")
             @origin = Passkey.origin!(origin)
-            @handle = handle
+            @handle = -handle.to_s
             @party = WebAuthn::RelyingParty.new(
-                allowed_origins: [@origin], id: URI(@origin).host, name:
+                allowed_origins: [@origin], id: URI(@origin).host,
+                name: -name.to_s
             )
         end
 

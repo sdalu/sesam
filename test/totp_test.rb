@@ -16,6 +16,16 @@ class TotpTest < Minitest::Test
 
     def totp(**) = Sesam::Totp.new("k" * 32, issuer: "app", **)
 
+    # An issuer given is copied: the caller changing theirs after
+    # changes nothing the app is shown.
+    def test_an_issuer_given_changes_nothing_after
+        issuer = +"app"
+        held = Sesam::Totp.new("k" * 32, issuer:)
+        issuer << "x"
+        assert_equal "app", held.issuer, "an issuer given changed"
+        assert_predicate held.issuer, :frozen?
+    end
+
     def test_the_codes_are_the_rfc_s
         secret = Sesam::Totp.base32("12345678901234567890")
         eight = totp(digits: 8)

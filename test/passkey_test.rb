@@ -58,6 +58,19 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
                      @passkey.registration_for("alice", @keys).user.id
     end
 
+    # A name and a handle given are copied: the caller changing theirs
+    # after changes no handle, nor the name the browser shows.
+    def test_a_name_and_handle_given_change_nothing_after
+        name = +"Climat"
+        handle = +"climat/"
+        first = Passkey.new(ORIGIN, name:, handle:)
+        [name, handle].each { it << "x" }
+        options = first.registration_for("alice", @keys)
+        assert_equal "2RaY7n5qQAN6DYkmTyP7KQo1ZkI_GGOOXmPGpcnEyXM",
+                     options.user.id, "a handle given changed the handles"
+        assert_equal "Climat", options.rp.name, "a name given changed"
+    end
+
     # Firefox on Android makes a discoverable passkey only when asked
     # for credProps, under that exact camelCase key.
     def test_registration_asks_for_cred_props

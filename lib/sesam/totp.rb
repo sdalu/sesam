@@ -39,10 +39,12 @@ module Sesam
 
         # secret: a String of 32 bytes or more, or [current, *previous]
         # of them (Signed.secrets; ArgumentError else), kept as a
-        # Session's is; issuer: the name the app shows the code under.
+        # Session's is; issuer: the name the app shows the code under, a
+        # frozen copy (the caller's String changed after changes nothing
+        # here).
         def initialize(secret, issuer:, period: 30, digits: 6)
             @seal = Seal.new(secret, "sesam totp seal")
-            @issuer = issuer.to_s
+            @issuer = -issuer.to_s
             @period, @digits = shaped(Integer(period), Integer(digits))
             freeze
         end
