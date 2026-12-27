@@ -1063,11 +1063,11 @@ in English.
   write (none current does) passes `same_origin!` as a program does.
   A server on the same host whose address is on the LAN needs no
   browser at all: it calls as a program, as any LAN address may.
-- A link asked for is mailed inside its invitation's transaction (kept
-  only if it reached its user), so on SQLite other writers wait for the
-  mail, and fail past the busy timeout (Sequel's 5 s by default); on a
-  JsonStore every request touching users waits for it, with no
-  timeout.
+- A link asked for is mailed after its invitation's transaction
+  commits, off the request (Settings#outbox): no writer waits for the
+  mail, but a mail that fails leaves an invitation nobody was handed,
+  which lapses, the user's invitation open before it withdrawn, and
+  the failure said on the server's output alone.
 - A JsonStore rewrites its whole file on each change and reads it
   whole in each transaction: made for a household's users, not
   thousands. Its lock holds between processes of one machine; a
