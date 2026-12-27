@@ -12,6 +12,8 @@ module Sesam
         # through the limit at most, and taken back once it held.
         # Each limit is the settings' (Settings#limits).
         class Limits < Part
+            include ThrottleKeys
+
             # The block, a check of `name`'s password, counted as a
             # sign-in by name and address and by address (#counted).
             def sign_in_counted(name, &)
@@ -73,7 +75,7 @@ module Sesam
             # often opened on another device than the one that failed.
             # The addresses' own counts stay.
             def tries_forgotten_everywhere!(name)
-                sesam.throttle.clear_prefix!("try:#{name.downcase}@")
+                sesam.throttle.clear_prefix!(try_key(name, ""))
             end
 
             # The block, a check of a proof of `name`'s, counted
@@ -112,8 +114,6 @@ module Sesam
                 sesam.throttle.clear!(second_name_key(name))
             end
 
-            def second_key(name) = "second:#{name.downcase}@#{sign_in_peer}"
-
             # A confirmation of `name`'s counted by the credential that
             # asks it: a session by its moment, a key as one. A session
             # or a key left somewhere then guesses confirm_by_credential
@@ -122,36 +122,14 @@ module Sesam
             def confirm_limit(name)
                 admitted = sesam_request.caller
                 held = admitted.how == "key" ? "key" : admitted.issued
-                { "confirm:#{name.downcase}:#{held}" =>
-                      bounds.confirm_by_credential }
+                { confirm_key(name, held) => bounds.confirm_by_credential }
             end
-
-            def second_name_key(name) = "second:#{name.downcase}"
 
             # An invitation spent: the second's failures forgotten from
             # every address, as a sign-in's are.
             def second_forgotten_everywhere!(name)
-                sesam.throttle.clear_prefix!("second:#{name.downcase}@")
+                sesam.throttle.clear_prefix!(second_key(name, ""))
                 sesam.throttle.clear!(second_name_key(name))
-            end
-
-            # A name that is no user's name is counted as one, so that
-            # the body cannot make keys of any length; a name is counted
-            # whatever its case, as it signs in.
-            def try_key(name)
-                tried = Users::NAME.match?(name) ? name.downcase : "?"
-                "try:#{tried}@#{sign_in_peer}"
-            end
-
-            def peer_key = "peer:#{sign_in_peer}"
-            def passkey_peer_key = "passkey:#{sign_in_peer}"
-            def challenge_peer_key = "challenge:#{sign_in_peer}"
-
-            # The client counted: behind a trusted proxy, the one it
-            # forwarded (Access#client); over IPv6, its /64
-            # (Networks.counted).
-            def sign_in_peer
-                Networks.counted(sesam.access.client(sesam_request.env))
             end
 
             # The limits counted against (Settings#limits).

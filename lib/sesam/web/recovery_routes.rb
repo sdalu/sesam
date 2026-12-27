@@ -43,7 +43,7 @@ module Sesam
 
             # Each ask counted by address: past recover_by_peer, 429.
             def asked!
-                peer = "recover:#{limits.sign_in_peer}"
+                peer = limits.recover_peer_key
                 wait = sesam.throttle.attempt!(peer,
                                                sesam.limits.recover_by_peer)
                 limits.too_many!(wait) if wait
@@ -87,7 +87,7 @@ module Sesam
             # Whether `name` may be mailed once more, by the window
             # and by the day; the ask counted by both where it may.
             def name_counted?(name)
-                key = "recover-name:#{name}"
+                key = limits.recover_name_key(name)
                 counts = { sesam.throttle => sesam.limits.recover_by_name,
                            sesam.recovery_daily => sesam.limits.recover_by_day }
                 counted_by_all?(key, counts)

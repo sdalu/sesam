@@ -44,7 +44,9 @@ module Sesam
             # address (Limits#counted): nil or false for none
             # found, kept counted.
             def lookup_counted(&)
-                counts = { lookup_key => sesam.limits.lookups_by_peer }
+                counts = {
+                    limits.lookup_key => sesam.limits.lookups_by_peer
+                }
                 limits.counted(counts, &)
             end
 
@@ -123,8 +125,6 @@ module Sesam
             def closed!
                 sesam_request.refuse(404, :invitation_closed, "token")
             end
-
-            def lookup_key = "invite:#{limits.sign_in_peer}"
         end
     end
 end

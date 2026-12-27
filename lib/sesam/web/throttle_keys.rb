@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+module Sesam
+    module Web
+        # Every key failures are counted under (Settings#throttle,
+        # Settings#recovery_daily), one method a key's shape, the only
+        # place it is spelled: a prefix forgotten from every address
+        # (Throttle#clear_prefix!) is the same builder's with no address,
+        # so that a key and the prefix clearing it cannot drift apart.
+        # A name is counted whatever its case, as it signs in. Part of
+        # Limits.
+        module ThrottleKeys
+            # A sign-in's tries of `name` from `peer`, this caller's
+            # unless given ("" for the prefix of every address). A name
+            # that is no user's name is counted as one, so that the body
+            # cannot make keys of any length.
+            def try_key(name, peer = sign_in_peer)
+                tried = Users::NAME.match?(name) ? name.downcase : "?"
+                "try:#{tried}@#{peer}"
+            end
+
+            # A second proof's tries of `name` from `peer`, as #try_key.
+            def second_key(name, peer = sign_in_peer)
+                "second:#{name.downcase}@#{peer}"
+            end
+
+            # A second proof's tries of `name` from anywhere.
+            def second_name_key(name) = "second:#{name.downcase}"
+
+            # A confirmation's tries of `name` by the credential `held`
+            # (Limits#confirm_limit).
+            def confirm_key(name, held) = "confirm:#{name.downcase}:#{held}"
+
+            # What this caller's address failed or asked: sign-ins,
+            # passkey sign-ins, sign-in challenges, invitation lookups,
+            # links asked for.
+            def peer_key = "peer:#{sign_in_peer}"
+            def passkey_peer_key = "passkey:#{sign_in_peer}"
+            def challenge_peer_key = "challenge:#{sign_in_peer}"
+            def lookup_key = "invite:#{sign_in_peer}"
+            def recover_peer_key = "recover:#{sign_in_peer}"
+
+            # The links mailed `name` (RecoveryRoutes).
+            def recover_name_key(name) = "recover-name:#{name}"
+
+            # The codes sent `name` for `why` (CodeRoutes).
+            def sends_key(name, why) = "send:#{why}:#{name.downcase}"
+
+            # The guesses at the code the token `sent` names.
+            def guesses_key(sent) = "code:#{sent}"
+
+            # The client counted: behind a trusted proxy, the one it
+            # forwarded (Access#client); over IPv6, its /64
+            # (Networks.counted).
+            def sign_in_peer
+                Networks.counted(sesam.access.client(sesam_request.env))
+            end
+        end
+    end
+end

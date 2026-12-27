@@ -563,10 +563,13 @@ rather than guessing where its hops end.
 
 Counting failures by name alone would let anyone knowing a name lock
 its owner out from anywhere; the keys are the caller's to build (a
-name with an address, an address). An IPv6 address counts as its
-/64: a subscriber is given one whole and picks a source address in it
-at will, so counting the address alone would give a guesser a fresh
-count at every try. In memory: for an application in
+name with an address, an address). sesam's are built in one place
+(Web::ThrottleKeys), one method a key's shape, and a prefix forgotten
+from every address is the same method's with no address: a key spelled
+twice could drift from the prefix meant to clear it. An IPv6 address
+counts as its /64: a subscriber is given one whole and picks a source
+address in it at will, so counting the address alone would give a
+guesser a fresh count at every try. In memory: for an application in
 one process, a restart costs a guesser one window; N processes
 multiply every limit by N. The counters (the throttle, and the day's
 count of links mailed a name) are settings, so an application served

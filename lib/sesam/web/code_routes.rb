@@ -67,12 +67,20 @@ module Sesam
             def code_holds?(name, code, sent, why, store)
                 found = code_open(name, sent, why, store) or
                     return false
-                key = guesses_key(sent)
+                guessed(sent) { code_is?(code, *found) } or return false
+                !tokens.spend!("code.#{why}", sent, store:, held:).nil?
+            end
+
+            # The block, a guess at the code `sent` names, counted
+            # against its guesses first: whether it held, false without
+            # it where they are out; a right one taken back.
+            def guessed(sent)
+                key = limits.guesses_key(sent)
                 now = Throttle.now
                 return false if sesam.throttle.attempt!(key, guesses, now:)
-                return false unless code_is?(code, *found)
-                sesam.throttle.release!(key, now)
-                !tokens.spend!("code.#{why}", sent, store:, held:).nil?
+                held = yield
+                sesam.throttle.release!(key, now) if held
+                held
             end
 
             # A new code for `name`, `why` (:second, :confirm),
@@ -94,17 +102,17 @@ module Sesam
             # Counted by name and why: who holds the password spends
             # none of the owner's confirmations' codes.
             def code_sends!(name, why)
-                key = "send:#{why}:#{name.downcase}"
+                key = limits.sends_key(name, why)
                 wait = sesam.throttle.attempt!(key, sesam.limits.codes_sent)
                 limits.too_many!(wait) if wait
             end
 
-            def guesses_key(sent) = "code:#{sent}"
             def guesses = sesam.limits.code_guesses
 
             # Whether the code `sent` names took its guesses.
             def guessed_out?(sent)
-                !sesam.throttle.retry_in(guesses_key(sent), guesses).nil?
+                key = limits.guesses_key(sent)
+                !sesam.throttle.retry_in(key, guesses).nil?
             end
 
             # The token of the purpose "code.WHY" naming the code.
