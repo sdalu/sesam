@@ -92,25 +92,32 @@ module Sesam
             end
 
             # A change with a purpose (sesam's, or the application's
-            # given to sesam_confirm!) withdraws the user's
-            # recovery links with it (Users#recovery_withdrawn!): one
-            # mailed before must not undo what was just set.
-            # Its notice is queued for the commit (Request#notice!), in
-            # the store held: a store that is a lock is taken once.
+            # given to sesam_confirm!) withdraws the user's recovery
+            # links with it (#withdraw). Its notice is queued for the
+            # commit (Request#notice!), in the store held: a store that
+            # is a lock is taken once.
             def run(store)
                 guard!(store)
                 result = @request.holding(@name, @gens) { yield store }
-                if @purpose
-                    @request.settings.users_in(store)
-                            .recovery_withdrawn!(@name)
-                end
+                withdraw(store) if @purpose
                 @request.hook(:sesam_changed, self, store)
                 notice(store) if @purpose
                 result
             end
 
+            # The user's recovery links withdrawn (Users#recovery_withdrawn!):
+            # one mailed before must not undo what was just set. A block
+            # that removed the user (Users#remove) took them with the
+            # user: there is none left to withdraw.
+            def withdraw(store)
+                users = @request.settings.users_in(store)
+                users.recovery_withdrawn!(@name) if users.exists?(@name)
+            end
+
             # The notice of the change's purpose, delivered once `store`
-            # keeps it.
+            # keeps it, the user's name all it carries: one the block
+            # removed is told too, the change being kept and its purpose
+            # the application's word.
             def notice(store)
                 store.after_commit { @request.notice!(@name, @purpose) }
             end

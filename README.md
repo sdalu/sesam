@@ -961,7 +961,9 @@ and sends no mail; it gives the pieces:
   name is answered. Given a `purpose`, the block is a change of it as
   sesam's are: `sesam_changed` sees it, the user's recovery links are
   withdrawn with it, and `sesam_notify(name, purpose)` is told once it
-  is kept; without one, none of these. A proof refused runs no block,
+  is kept; without one, none of these. A block may remove the user
+  (`Users#remove`, which takes their links with them): the change is
+  answered and told alike. A proof refused runs no block,
   and a refusal in the block keeps neither the change nor the proof
   spent, nor tells anything. Where the
   user's account moved after the caller's credential was checked
