@@ -135,13 +135,23 @@ module Sesam
 
             # What confirms a change of `name`'s (sesam_confirm! not
             # told), among `usable` (what they can give, "fresh" a recent
-            # sign-in of their own): any one of those returned. By
-            # default what they can give that is asked by default
+            # sign-in of their own): any one of those returned. `purpose`
+            # is the change's (:password_set, :passkey_added,
+            # :passkey_removed, :totp_added, :totp_removed; nil for the
+            # application's own). By default, an app's removal asks the
+            # app alone where it can be given (a lost device is an
+            # administrator's invitation): the password, which a guesser
+            # may hold, must not take off the second proof. Otherwise
+            # what they can give that is asked by default
             # (Proof#default?, not a mailed code) and that a body carries
             # (Proof#field, not a fresh sign-in), but an app where their
             # password can be asked instead; a fresh sign-in only where
             # nothing else remains.
-            def sesam_confirm_by(_name, usable)
+            def sesam_confirm_by(_name, usable, purpose)
+                totp = Proofs::Totp.kind
+                if purpose == :totp_removed && usable.include?(totp)
+                    return [totp]
+                end
                 asked = usable.select { Proofs[it].default?(:confirm) }
                 proved = asked.select { Proofs[it].field(:confirm) }
                 if proved.include?(Proofs::Password.kind)

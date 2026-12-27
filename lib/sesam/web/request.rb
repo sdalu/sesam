@@ -103,6 +103,17 @@ module Sesam
                 who
             end
 
+            # A user changing a way in (a password, a passkey, an app):
+            # by a session of their own (#user!), never a key, 403
+            # session_required else: a key left in a script must not
+            # move the account's way back in.
+            def session_user!
+                user!.tap { refuse(403, :session_required) if key? }
+            end
+
+            # Whether the caller came by a key.
+            def key? = @caller&.how == "key"
+
             # The caller by their own proof (not the LAN, not a
             # session given on their behalf), given at most `within`
             # seconds ago (Settings#fresh_for unless said). 403

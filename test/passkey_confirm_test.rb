@@ -15,12 +15,14 @@ class PasskeyConfirmTest < Minitest::Test
     end
 
     # bruno has a key and no password: the key adds no passkey, so it
-    # never becomes a passkey sign-in and a fresh proof.
+    # never becomes a passkey sign-in and a fresh proof. A key changes
+    # no way in (session_required).
     def test_a_key_adds_no_passkey
         key = { "HTTP_AUTHORIZATION" => "Bearer #{BRUNO}" }
         assert_equal 403, call(:post, "/passkeys/challenge", {}, **key)
-        assert_equal "proof_required", reply["code"]
-        assert_equal 422, add_with_a_sign_in_challenge(key)
+        assert_equal "session_required", reply["code"]
+        assert_equal 403, add_with_a_sign_in_challenge(key)
+        assert_equal "session_required", reply["code"]
         assert_no_passkey_for("bruno")
         assert_equal 403, call(:post, "/confirm", {}, **key)
     end

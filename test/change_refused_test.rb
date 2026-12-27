@@ -49,10 +49,11 @@ class ChangeRefusedTest < Minitest::Test
     end
 
     def test_an_app_removed_rolled_back_is_refused
-        Sesam::Totps.new(@store).enrol("alice",
-                                       TOTP.seal("alice", TOTP.generate))
+        secret = TOTP.generate
+        Sesam::Totps.new(@store).enrol("alice", TOTP.seal("alice", secret))
         refusing
-        assert_refused call(:delete, "/totp", { current: PASSWORD })
+        assert_refused call(:delete, "/totp",
+                            { totp: TOTP.code(secret, TOTP.step) })
         refute_nil Sesam::Totps.new(@store).of("alice")
     end
 

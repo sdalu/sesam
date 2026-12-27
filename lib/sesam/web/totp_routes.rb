@@ -26,7 +26,7 @@ module Sesam
             # until a first code proves the app holds it: nothing is
             # kept before.
             def totp_secret
-                sesam_totp_none!(sesam_request.user!)
+                sesam_totp_none!(sesam_request.session_user!)
                 name = sesam_request.confirm!(sesam_request.body)
                 totp = sesam_totp!
                 secret = totp.generate
@@ -39,7 +39,7 @@ module Sesam
             # given (`totp`), and that step spent.
             def totp_enrol
                 asking = sesam_request
-                name = asking.user!
+                name = asking.session_user!
                 sealed = sesam_totp_pending!(name)
                 step = sesam_totp_step(name, sealed, asking.body["totp"])
                 asking.refuse(403, :second_refused, "totp") unless step
@@ -52,7 +52,7 @@ module Sesam
             # Confirmed once an app is found to remove: a change that
             # cannot be made spends no proof.
             def totp_remove
-                name = sesam_request.user!
+                name = sesam_request.session_user!
                 sesam_totp_some!(name)
                 confirm.changed!(sesam_request.body,
                                  :totp_removed) do |user, store|

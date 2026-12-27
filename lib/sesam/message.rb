@@ -18,6 +18,8 @@ module Sesam
                        "invitation link",
         proof_required: "this needs you to have signed in yourself, " \
                         "just now: sign in again",
+        session_required: "this change needs a signed-in session, not " \
+                          "a key",
         confirmation_required: "this needs your %{by} to confirm it is you",
         cross_origin: "a write from another origin is refused",
         change_refused: "the application refused this change",

@@ -62,8 +62,19 @@ module Sesam
             def caller!(given, by:, within:)
                 body!(given)
                 name = sesam_request.user!
-                sesam.store { confirmed!(it, name, given, by:, within:) }
+                sesam.store do |store|
+                    confirmed!(store, name, given, confirmation(store, by),
+                               within)
+                end
                 name
+            end
+
+            # The caller's name, confirmed as #caller! does, by a session
+            # of their own (Request#session_user!): for a way in about to
+            # change, which a key changes none of.
+            def way_in_caller!(given)
+                sesam_request.session_user!
+                caller!(given, by: nil, within: sesam.fresh_for)
             end
 
             # The block's value, the caller confirmed as #caller! does and
@@ -77,8 +88,9 @@ module Sesam
                 change = Change.new(sesam_request, sesam_request.user!,
                                     purpose)
                 change.commit do |store|
+                    kinds = confirmation(store, by, purpose)
                     change.proved(confirmed!(store, change.user, given,
-                                             by:, within:))
+                                             kinds, within))
                     yield change.user, store
                 end
             end
@@ -87,12 +99,14 @@ module Sesam
             # the caller, which every check here reads: a store that is a
             # lock is taken once): the kinds any one of which does, in
             # order, among what they can give (#confirm_usable), as `by`
-            # says or the application (sesam_confirm_by); [] where nothing
-            # can (the LAN, a marked session, a key with nothing beside
-            # it).
-            def confirmation(store, by = nil)
+            # says or the application (sesam_confirm_by, told the change's
+            # `purpose`, a Change's: nil for the application's own); []
+            # where nothing can (the LAN, a marked session, a key with
+            # nothing beside it).
+            def confirmation(store, by = nil, purpose = nil)
                 usable = confirm_usable(store)
-                asked = by || sesam_confirm_by(sesam_request.who, usable)
+                asked = by || sesam_confirm_by(sesam_request.who, usable,
+                                               purpose)
                 Array(asked).map(&:to_s) & usable
             end
 
@@ -124,10 +138,10 @@ module Sesam
             # gives the session again, newly stamped, and a stale one
             # held by someone else must not come out of it as a fresh
             # proof. A proof not given is no guess: it is not counted, so
-            # a page that forgot it spends no try.
-            # The proof held (Proof::Proved).
-            def confirmed!(store, name, given, by: nil, within: sesam.fresh_for)
-                kinds = confirmation(store, by)
+            # a page that forgot it spends no try. Any one of `kinds`
+            # (#confirmation) confirms; a fresh sign-in, within `within`
+            # seconds. The proof held (Proof::Proved).
+            def confirmed!(store, name, given, kinds, within)
                 sesam_request.refuse(403, :proof_required) if kinds.empty?
                 proofs = kinds.map { Proofs[it] }
                 held = held_of(store, name, proofs, given, within) and

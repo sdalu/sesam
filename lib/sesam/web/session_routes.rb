@@ -46,16 +46,12 @@ module Sesam
             # one: a session left open somewhere must not be enough to
             # take the account. Its other sessions end; this browser's
             # is given again, as it was given (a passkey's stays one).
-            # A key gets none: a key is given no session, and one given
-            # here would skip any second proof the user set up.
+            # A key changes none (Request#session_user!).
             def password_change
                 passwords!
-                name = sesam_request.user!
+                name = sesam_request.session_user!
                 changed_password(new_password)
-                admitted = sesam_request.caller
-                if admitted.how != "key"
-                    sesam_request.sign_in(name, how: admitted.renewed)
-                end
+                sesam_request.sign_in(name, how: sesam_request.caller.renewed)
                 sesam_notify(name, :password_set)
                 answer({ name: })
             end

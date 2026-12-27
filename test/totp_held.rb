@@ -17,7 +17,7 @@ module TotpHeld
         Sesam::Totps.new(@store).enrol("alice", TOTP.seal("alice", @secret))
     end
 
-    def code = TOTP.code(@secret, TOTP.step)
+    def code(ahead = 0) = TOTP.code(@secret, TOTP.step + ahead)
 
     def wrong
         taken = code

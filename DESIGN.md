@@ -552,7 +552,14 @@ nothing, and a guesser gains nothing from it.
 
 By default a confirmation asks a user who has a password for it, or
 a passkey of theirs, not their app's code; the app confirms a user
-with no password.
+with no password. Removing the app is the exception
+(`sesam_confirm_by` is told the change's purpose): it asks the app's
+own code, since the password is the first proof, and whoever guessed
+it must not take off the second one it guards; a lost device is an
+administrator's invitation. And no way in is changed by a key, the
+password given or not: a key is a script's credential, often stored
+where the user's session is not, and one left somewhere must not
+move the account's way back in (403 `session_required`).
 
 A first proof waiting for its second is a token, not a session nor a
 cookie: it signs nothing in, it lasts minutes, it is spent once, and

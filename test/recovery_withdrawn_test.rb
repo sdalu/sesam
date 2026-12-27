@@ -61,7 +61,7 @@ class RecoveryWithdrawnTest < Minitest::Test
 
     def test_an_app_removed_withdraws_a_recovery_link
         token = users.invite("alice", recovery: true)
-        assert_equal 200, call(:delete, "/totp", CURRENT)
+        assert_equal 200, call(:delete, "/totp", { totp: code(1) })
         assert_nil users.invitation(token), "the recovery link still opens"
     end
 

@@ -833,9 +833,11 @@ one's other sessions only takes access away: a user is enough.
   second proof, with the first's `pending` token
 - `PUT /session/password`: changes one's password, confirmed by the
   `current` one given (as `sesam_confirm!` does); other sessions end,
-  and a browser's is given again, as it came; a key gets none.
-  This and the `/passkeys` writes refuse a marked session (403,
-  `proof_required`), which may list the passkeys
+  and a browser's is given again, as it came.
+  This, the `/passkeys` writes and the `/totp` writes refuse a marked
+  session (403, `proof_required`), which may list the passkeys, and a
+  key (403, `session_required`): a way in is changed by a session, so
+  that a key left in a script never moves the account's way back in
 - `DELETE /session` (open): signs out
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls; the authenticator must verify its user (asked
@@ -862,8 +864,9 @@ one's other sessions only takes access away: a user is enough.
   (confirmed): a new secret, `{ secret, uri, pending }`, shown once,
   nothing kept; `POST /totp` `{ pending, totp }`: kept once its first
   code is right (a wrong one leaves `pending` open; 409 `totp_enrolled`
-  for a second app); `DELETE /totp` (confirmed, once an app is found:
-  404 `totp_none` first, no proof spent). A code serves once:
+  for a second app); `DELETE /totp` (confirmed by a code of the app
+  itself, not the password, once an app is found: 404 `totp_none`
+  first, no proof spent). A code serves once:
   its step is spent, at a sign-in and a confirmation alike
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it, and `second`, what its spend asks besides
@@ -1001,10 +1004,15 @@ registering sesam; sesam's own fills only what is missing:
   (`password`, `passkey`) asks besides, among `usable` (the proofs
   offered the user can give); `[]` signs in at once. By default, after
   a password, `usable` but a mailed code; after a passkey, nothing.
-- `sesam_confirm_by(name, usable)`: what confirms a change where
-  `sesam_confirm!` is not told, among `usable`; by default all but a
-  mailed code, and but `totp` where `password` is among them, and
-  `fresh` only where nothing else.
+- `sesam_confirm_by(name, usable, purpose)`: what confirms a change
+  where `sesam_confirm!` is not told, among `usable`; `purpose` the
+  change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
+  `:totp_added`, `:totp_removed`; `nil` for the application's own).
+  By default, for `:totp_removed`, `totp` alone where it is usable
+  (the password, which a guesser may hold, does not take the second
+  proof off; a lost device is an administrator's invitation);
+  otherwise all but a mailed code, and but `totp` where `password` is
+  among them, and `fresh` only where nothing else.
 - `sesam_send_code(name, code, why)`: hands a code over (mailed, to
   the address the application keeps), `why` `:second` or `:confirm`;
   true once it is. By default nil: no code is sent.

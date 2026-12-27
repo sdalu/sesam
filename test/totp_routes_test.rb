@@ -55,10 +55,13 @@ class TotpRoutesTest < Minitest::Test
         assert_equal 403, second(first_proof, taken)
     end
 
+    # By a code of its own: the password, which a guesser may hold,
+    # does not take the second proof off.
     def test_an_app_is_removed_confirmed
-        enrolled
+        secret = enrolled
         assert_equal 403, call(:delete, "/totp", {})
-        assert_equal 200, call(:delete, "/totp", { current: PASSWORD })
+        assert_equal 403, call(:delete, "/totp", { current: PASSWORD })
+        assert_equal 200, call(:delete, "/totp", { totp: code(secret, 1) })
         assert_equal [:notify, "alice", :totp_removed], @told.last
         assert_equal 404, call(:delete, "/totp", { current: PASSWORD })
         assert_equal "totp_none", reply["code"]

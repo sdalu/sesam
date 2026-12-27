@@ -59,12 +59,12 @@ module Sesam
             end
 
             # A passkey is a way in: confirmed as a password change
-            # is (sesam_confirm!), here, before the authenticator
+            # is (Confirm#way_in_caller!), here, before the authenticator
             # makes one that could not be registered. The ceremony is
             # this caller's alone. `discoverable` false in the body
             # registers a security key, offered by its id.
             def registration_options
-                name = sesam_request.confirm!(sesam_request.body)
+                name = confirm.way_in_caller!(sesam_request.body)
                 discoverable = sesam_request.body["discoverable"] != false
                 options = passkey_keys do |keys|
                     passkey!.registration_for(name, keys, discoverable:)
@@ -75,7 +75,7 @@ module Sesam
             end
 
             def passkey_add
-                name = sesam_request.user!
+                name = sesam_request.session_user!
                 id = registered(name, ceremony.credential,
                                 sesam_request.body["label"])
                 sesam_notify(name, :passkey_added)
@@ -89,7 +89,7 @@ module Sesam
             # brings its user back.
             def passkey_remove
                 id = params["id"].to_s
-                name = sesam_request.user!
+                name = sesam_request.session_user!
                 passkey_keys { passkey_known!(it, name, id) }
                 kept = passkey_removed(id)
                 sesam_notify(name, :passkey_removed)

@@ -16,7 +16,7 @@ class TotpConfirmTest < Minitest::Test
     def setup
         super
         @given = { proofs: %w[totp], totp: TOTP }
-        app.define_method(:sesam_confirm_by) do |_name, usable|
+        app.define_method(:sesam_confirm_by) do |_name, usable, _purpose|
             usable - %w[code fresh]
         end
     end
