@@ -21,15 +21,17 @@ module Sesam
             # and whom (`name`, none to sign in), so that no other
             # ceremony's answer, nor another caller's, is taken for it.
             # `gens`: the generations it is bound to, a confirmation's
-            # (Confirm#confirmed_gens), else `name`'s as they are now.
-            def remember(challenge, kind, name = "", gens: nil)
+            # (Confirm#confirmed_gens), else `name`'s as they are now;
+            # `proved`, that confirmation, carried before the challenge
+            # where given (CarriedProof).
+            def remember(challenge, kind, name = "", gens: nil, proved: nil)
                 session = sesam.session or
                     sesam_request.refuse(404, :sign_in_off)
                 purpose = "ceremony.#{kind}"
+                data = proved ? CarriedProof.wrap(proved, challenge) : challenge
                 response.set_cookie(
                     session.ceremony,
-                    session.ceremony_for(issued(purpose, name, challenge,
-                                                gens),
+                    session.ceremony_for(issued(purpose, name, data, gens),
                                          sesam.mount,
                                          Tokens.purpose(purpose).longest)
                 )

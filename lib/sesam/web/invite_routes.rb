@@ -87,14 +87,16 @@ module Sesam
                 part(SessionRoutes).password_refused!(e.said)
             end
 
-            # The invitation spent, in the Change of its user; its user,
-            # nil for none open. One spent meanwhile is closed, the
-            # change refused with nothing kept.
+            # The invitation spent, in the Change of its user, which
+            # records the second proof it took (InviteSecond#held!);
+            # its user, nil for none open. One spent meanwhile is
+            # closed, the change refused with nothing kept.
             def spent(purpose)
                 invite = with_users { it.invitation(token) } or
                     return nil
-                change(invite.user, purpose) do |store|
-                    part(InviteSecond).held!(invite, store)
+                change(invite.user, purpose) do |store, change|
+                    proved = part(InviteSecond).held!(invite, store)
+                    change.proved(proved) if proved
                     users = sesam.users_in(store, guarded: true)
                     users.accept_invitation(token) do |user, spent|
                         spend(store, users, spent) { yield store, user }

@@ -1192,7 +1192,10 @@ what is missing:
   handed the change (`Sesam::Web::Change`): its `name`, its `purpose`
   (`:password_set`, `:passkey_added`, `:passkey_removed`,
   `:totp_added`, `:totp_removed`; nil for `sesam_confirm!`'s), the
-  `proofs` that confirmed it (`kind`, `at`), their `how`, and the
+  `proofs` that confirmed it (`kind`, `at`: for a passkey or an app
+  added, the confirmation given at the first call, which its ceremony
+  or pending token carries; for an invitation, the second proof it
+  took, none where it asked none), their `how`, and the
   `client` (the caller, nil on a route open to all: an invitation),
   what an audit row records; on a SequelStore, `store.db` writes in
   it; by default nothing. A `store.rollback!` there

@@ -17,7 +17,8 @@ module Sesam
             # transaction, which spends the proof with the invitation):
             # nothing given, 403 confirmation_required saying by what,
             # uncounted; a wrong one refused as at a second step
-            # (Proof#bound), counted.
+            # (Proof#bound), counted. The proof held (Proof::Proved),
+            # nil where none is asked.
             def held!(invite, store)
                 proofs = asked(invite, store)
                 return if proofs.empty?
@@ -48,7 +49,7 @@ module Sesam
                 held = limits.bounded(name, bound) do
                     proof.holds?(name, sesam_request.body, :second, context)
                 end
-                sesam_request.refuse(403, bound.refusal) unless held
+                held || sesam_request.refuse(403, bound.refusal)
             end
         end
     end
