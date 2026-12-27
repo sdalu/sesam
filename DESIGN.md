@@ -295,7 +295,11 @@ Sequel's does: one rule for both stores, the refusals raising. An
 ArgumentError the block raises, a refusal of what a caller gave,
 reaches the caller as itself on both, though Sequel's sqlite adapter
 counts ArgumentError among the driver's errors: a caller's mistake is
-not the database's, which SequelStore still raises wrapped. A store
+not the database's, which SequelStore still raises wrapped. A
+transaction or savepoint of the application's own Sequel, around the
+store's or inside its block, wraps the ArgumentError as it passes, and
+it stays wrapped: SequelStore unwraps only what its own transaction
+wrapped. A store
 does not cascade: Users and Passkeys check that a user exists in the
 transaction that writes, and Users removes what was a user's itself,
 the same on either.

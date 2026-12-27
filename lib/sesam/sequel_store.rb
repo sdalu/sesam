@@ -82,7 +82,9 @@ module Sesam
         # Sequel's sqlite adapter counts ArgumentError among the driver's
         # errors and would wrap it as a Sequel::DatabaseError. One the
         # driver raises opening or ending the transaction, outside the
-        # block, stays wrapped, as does every other database error.
+        # block, stays wrapped, as does every other database error, and
+        # one a transaction or savepoint of the application's own Sequel
+        # wrapped as it passed, around this one or inside the block.
         def transaction(&)
             raised = []
             @db.transaction(**@begin) { inside(raised, &) }
