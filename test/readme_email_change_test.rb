@@ -9,9 +9,10 @@ require "web_support"
 # store (the example reads the application's table through store.db)
 # whichever store the suite runs on. The address asked is kept with
 # its revision in the confirmation's transaction, the link mailed once
-# that is kept; the link sets the address only where its revision is
-# still the newest asked, and withdraws the recovery links mailed to
-# the address it replaces.
+# that is kept; the link, spent as a change of :email_changed, sets the
+# address only where its revision is still the newest asked, withdraws
+# the recovery links mailed to the address it replaces, and the old
+# address is told by README's sesam_notify once it is kept.
 class ReadmeEmailChangeTest < Minitest::Test
     include WebSupport
 
@@ -41,9 +42,9 @@ class ReadmeEmailChangeTest < Minitest::Test
             TestApp.settings(built)
             TestApp.gate(built)
             TestApp.hooks(built, @told, @profiles)
-            mails = @mails
-            built.define_method(:mail) { |to, text| mails << [to, text] }
+            mailing(built, @mails)
             built.class_eval(EXAMPLE, "README.md")
+            notified(built, @told)
         end
     end
 
@@ -70,10 +71,14 @@ class ReadmeEmailChangeTest < Minitest::Test
                         "the ask's purpose not told"
     end
 
-    # The ask's purpose withdraws the links open then.
+    # The ask's purpose withdraws the links open then, asked once alice
+    # is signed in (a sign-in withdraws them too) and looked at before
+    # the link mailed is spent (so does the spend).
     def test_the_ask_withdraws_the_recovery_links_open_then
+        signed_in_as_alice
         link = users.invite("alice", recovery: true)
-        assert_equal 200, call(:post, "/email/confirm", { token: ask(NEW) })
+        assert_equal 202, call(:put, "/me/email",
+                               { current: PASSWORD, email: NEW })
         assert_nil users.invitation(link),
                    "a link mailed to the old address still opens"
     end
@@ -102,6 +107,22 @@ class ReadmeEmailChangeTest < Minitest::Test
 
     private
 
+    # The mail README's routes and hook send, written down.
+    def mailing(built, mails)
+        built.define_method(:mail) { |to, text| mails << [to, text] }
+    end
+
+    # README's sesam_notify, the example's own, written down before it
+    # runs, as TestApp.hooks's would be.
+    def notified(built, told)
+        built.prepend(Module.new do
+            define_method(:sesam_notify) do |name, kind|
+                told << [:notify, name, kind]
+                super(name, kind)
+            end
+        end)
+    end
+
     # A new address asked by alice, her password confirming it: the
     # token the link mailed carries.
     def ask(email)
@@ -118,6 +139,7 @@ class ReadmeEmailChangeTest < Minitest::Test
             String :address
             String :pending
             String :pending_address
+            String :previous
         end
         @store.db[:emails].insert(user: "alice", address: OLD)
     end

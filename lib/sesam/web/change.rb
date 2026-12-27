@@ -38,8 +38,9 @@ module Sesam
             # (sesam_confirm!), marked so (Own), nil for none: nil, or a
             # Symbol that is none of sesam's (KINDS), so that its change
             # never passes as one of sesam's to sesam_confirm_by,
-            # sesam_changed or sesam_notify; ArgumentError else.
-            def self.applications!(purpose)
+            # sesam_changed or sesam_notify; ArgumentError else, said
+            # as `by` (the helper given it) takes it.
+            def self.applications!(purpose, by: "sesam_confirm!")
                 said = case purpose
                        when *KINDS then "is sesam's own"
                        when nil then return
@@ -47,7 +48,7 @@ module Sesam
                        else "is not a Symbol"
                        end
                 raise ArgumentError,
-                      "sesam_confirm!: purpose #{purpose.inspect} #{said}"
+                      "#{by}: purpose #{purpose.inspect} #{said}"
             end
 
             # The Symbol a change carries for `purpose`: the

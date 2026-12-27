@@ -997,39 +997,48 @@ and sends no mail; it gives the pieces:
   for the caller is bound to the generations their credential was
   checked with, and a confirmation held, never read again: their
   sessions ended between the two leave a token that opens nothing.
-- `sesam_spend!(purpose, token) { |store, token| ... }`: the token
-  spent once, as `Tokens::Token` (`user`, `data`, `expires`), and the
-  block, where given, run with it in the spend's transaction: a
-  refusal there undoes the spend, the token still open, and the
-  application's change is kept only with it; 404 `token_closed` for
-  one used, lapsed, another purpose's, or withdrawn by the user's
-  sessions ended (a password reset withdraws a change asked for before
-  it) or by `Users#end_given!`.
-  Failed spends are counted by address.
+- `sesam_spend!(purpose, token, change: nil) { |store, token| ... }`:
+  the token spent once, as `Tokens::Token` (`user`, `data`,
+  `expires`), and the block, where given, run with it in the spend's
+  transaction: a refusal there undoes the spend, the token still
+  open, and the application's change is kept only with it; 404
+  `token_closed` for one used, lapsed, another purpose's, or withdrawn
+  by the user's sessions ended (a password reset withdraws a change
+  asked for before it) or by `Users#end_given!`.
+  Failed spends are counted by address. `change:` (a Symbol, the
+  application's own, refused as `sesam_confirm!`'s `purpose:` is; the
+  token's `purpose` is the String it was made for) runs the spend and
+  its block as a change of that kind for the token's user, as
+  `sesam_confirm!`'s block is: `sesam_changed` sees it, the user's
+  recovery links are withdrawn with it, and `sesam_notify(name,
+  change)` is told once it is kept. Like `sesam_confirm!`, it is then
+  never called in a transaction the application opened.
 
-`sesam_confirm!` changes the store, and never in a transaction the
-application opened: called inside one it raises `Sesam::Error` and
-keeps nothing, since what a refused proof spends alone (a passkey's
-ceremony) would be undone by its rollback. The application's work
-that belongs with it goes in its block, which runs in sesam's own
-transaction. `sesam_spend!` and `sesam_sign_in` run inside one: the
-spend is kept or undone with it, and the session cookie is set only
-once it is kept. In the example below the address asked and its
-revision are kept in the confirmation's transaction, a change of
-`:email_asked`, which withdraws the recovery links open then and
-tells `sesam_notify`, where the application defines it, once it is
-kept, and the token is made and mailed only once that is kept: a
-confirmation refused or rolled back mails and tells nothing. The
+`sesam_confirm!` (and `sesam_spend!` given `change:`) changes the store,
+and never in a transaction the application opened: called inside one it
+raises `Sesam::Error` and keeps nothing, since what a refused proof
+spends alone (a passkey's ceremony) would be undone by its rollback. The
+application's work that belongs with it goes in its block, which runs in
+sesam's own transaction. `sesam_spend!` without `change:` and
+`sesam_sign_in` run inside one: the spend is kept or undone with it, and
+the session cookie is set only once it is kept. In the example below the
+address asked and its revision are kept in the confirmation's
+transaction, a change of `:email_asked`, which withdraws the recovery
+links open then and tells `sesam_notify`, where the application defines
+it, once it is kept, and the token is made and mailed only once that is
+kept: a confirmation refused or rolled back mails and tells nothing. The
 token carries the revision; the spend's block sets the address only
 where that revision is still the newest asked, the update's count of
-rows saying so, so that an older link, still open, is refused (409)
-and stays unspent, even where a newer one is asked while it is
-spent. The same block
-withdraws the user's recovery links (`Users#recovery_withdrawn!`)
-asked since, mailed to the address being replaced, so that they open
-nothing after it. The example prints its mails, as a deployment
-never does: the server's output is a log, and a link printed there
-is a credential in it. The two routes, run whole in
+rows saying so, so that an older link, still open, is refused (409) and
+stays unspent, even where a newer one is asked while it is spent. The
+spend is a change of `:email_changed`, named for what it does: it
+withdraws the user's recovery links asked since, mailed to the address
+being replaced, so that they open nothing after it, and it keeps the
+address replaced as `previous`, which `sesam_notify` mails once the
+change is kept, on the outbox: a mail failing fails no answer over a
+change kept. The example prints its mails, as a deployment never does:
+the server's output is a log, and a link printed there is a credential
+in it. The two routes and the hook, run whole in
 [examples/email-change](examples/email-change):
 
 ```ruby
@@ -1053,19 +1062,26 @@ put("/me/email") do
 end
 
 post("/email/confirm") do
-    old = address = nil
-    sesam_spend!("email", sesam_body["token"]) do |store, token|
+    address = nil
+    sesam_spend!("email", sesam_body["token"],
+                 change: :email_changed) do |store, token|
         row = store.db[:emails].where(user: token.user)
-        old = row.get(:address)
         set = row.where(pending: token.data)          # still the newest
-                 .update(address: Sequel[:pending_address],
+                 .update(previous: Sequel[:address],
+                         address: Sequel[:pending_address],
                          pending: nil, pending_address: nil)
         sesam_refuse(409, :change_conflict) unless set == 1
         address = row.get(:address)
-        settings.sesam.users_in(store).recovery_withdrawn!(token.user)
+    end
+    sesam_answer({ email: address })
+end
+
+def sesam_notify(name, kind)                  # on the outbox, once kept
+    return unless kind == :email_changed
+    old = settings.sesam.store do |store|
+        store.db[:emails].where(user: name).get(:previous)
     end
     mail(old, "your address changed") if old         # the notice
-    sesam_answer({ email: address })
 end
 ```
 

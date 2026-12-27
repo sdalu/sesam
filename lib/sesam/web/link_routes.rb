@@ -58,9 +58,15 @@ module Sesam
             # lapsed, withdrawn or another purpose's. Given a block, the
             # block (given the store and the token) in the spend's
             # transaction: a block raising (a refusal) undoes the spend.
-            def token_spent!(purpose, token, &)
+            # Given `change` (the application's own kind, as
+            # Change.applications! takes it), both run as a Change of it
+            # for the token's user (#changed_spent).
+            def token_spent!(purpose, token, change: nil, &)
+                kind = Change.applications!(change, by: "sesam_spend!")
                 found = part(InviteRoutes).lookup_counted do
-                    spent(own(purpose), token, &)
+                    if kind then changed_spent(own(purpose), token, kind, &)
+                    else spent(own(purpose), token, &)
+                    end
                 end
                 found || token_closed!
             end
@@ -106,6 +112,21 @@ module Sesam
                         yield store, found if found && block_given?
                         found
                     end
+                end
+            end
+
+            # The token for `purpose`, spent if open, and the block, in
+            # a Change of `kind` for its user (Change#commit): what the
+            # change does with its kind (sesam_changed, the recovery
+            # links withdrawn, sesam_notify once kept) is kept only with
+            # the spend. The token read first names the user, and nil
+            # where it opens nothing; one spent meanwhile is closed, the
+            # change refused with nothing kept.
+            def changed_spent(purpose, token, kind, &)
+                found = store { tokens&.read(purpose, token.to_s, store: it) }
+                return nil unless found
+                change(found.user, kind) do |_store, _change|
+                    spent(purpose, token, &) || token_closed!
                 end
             end
 

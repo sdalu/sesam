@@ -15,9 +15,10 @@ require "sesam/web"
 # sesam's are, the address asked and its revision kept in the
 # confirmation's transaction), a token of the application's own
 # purpose mailed to the new address once that is kept, and spent
-# (sesam_spend!'s block) to set it, only where its revision is still
-# the newest asked, the recovery links asked since, mailed to the old
-# address, withdrawn.
+# (sesam_spend!'s block, a change of :email_changed, which withdraws
+# the recovery links asked since, mailed to the old address) to set
+# it, only where its revision is still the newest asked; the old
+# address, kept as `previous`, told by sesam_notify once that is kept.
 class EmailChangeApp < Sinatra::Base
     register Sesam::Web
 
@@ -51,18 +52,26 @@ class EmailChangeApp < Sinatra::Base
     end
 
     post("/email/confirm") do
-        old = address = nil
-        sesam_spend!("email", sesam_body["token"]) do |store, token|
+        address = nil
+        sesam_spend!("email", sesam_body["token"],
+                     change: :email_changed) do |store, token|
             row = store.db[:emails].where(user: token.user)
-            old = row.get(:address)
             set = row.where(pending: token.data) # still the newest
-                     .update(address: Sequel[:pending_address],
+                     .update(previous: Sequel[:address],
+                             address: Sequel[:pending_address],
                              pending: nil, pending_address: nil)
             sesam_refuse(409, :change_conflict) unless set == 1
             address = row.get(:address)
-            settings.sesam.users_in(store).recovery_withdrawn!(token.user)
+        end
+        sesam_answer({ email: address })
+    end
+
+    # The notice, on the outbox once the change is kept.
+    def sesam_notify(name, kind)
+        return unless kind == :email_changed
+        old = settings.sesam.store do |store|
+            store.db[:emails].where(user: name).get(:previous)
         end
         mail(old, "your address changed") if old # the notice
-        sesam_answer({ email: address })
     end
 end

@@ -35,6 +35,7 @@ store.db.create_table?(:emails) do # kept with the database
     String :address
     String :pending
     String :pending_address
+    String :previous # the address replaced, which the notice is mailed
 end
 users = Sesam::Users.new(store)
 unless users.named("alice") # a kept store keeps her as she is

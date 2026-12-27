@@ -110,8 +110,8 @@ module Sesam
                 part(LinkRoutes).token_issued(purpose, name, data:, seconds:)
             end
 
-            def spend!(purpose, token, &)
-                part(LinkRoutes).token_spent!(purpose, token, &)
+            def spend!(purpose, token, change: nil, &)
+                part(LinkRoutes).token_spent!(purpose, token, change:, &)
             end
 
             # `name` told `kind` (sesam_notify) by the outbox's workers
