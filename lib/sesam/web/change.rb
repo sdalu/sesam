@@ -53,9 +53,16 @@ module Sesam
 
             private
 
+            # A change of a way in (a purpose said) withdraws the user's
+            # recovery links with it (Users#recovery_withdrawn!): one
+            # mailed before must not undo what was just set.
             def run(store)
                 guard!(store)
                 result = yield store
+                if @purpose
+                    @request.settings.users_in(store)
+                            .recovery_withdrawn!(@user)
+                end
                 @request.hook(:sesam_changed, @user, store)
                 result
             end

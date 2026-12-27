@@ -84,6 +84,19 @@ module Sesam
                 @store.transaction { withdraw(found!(name), now) }
             end
 
+            # Withdraws `name`'s open recovery links (Invite#recovery),
+            # an administrator's invitation kept: what a change of their
+            # way in, or of the address recovery mails to, calls, so that
+            # a link mailed before opens nothing after. How many were
+            # open.
+            def recovery_withdrawn!(name, now: Time.now)
+                @store.transaction do
+                    open = open_invites(name, now).count { it[:recovery] }
+                    @store.delete(:invites, user: name.to_s, recovery: true)
+                    open
+                end
+            end
+
             private
 
             # What #issue is given: a token drawn once, kept through a

@@ -177,7 +177,13 @@ pending) and leaves their own sessions; `Users#end_sessions!(name)`
 ends both. Each writes a new random generation, so a session given
 the very millisecond before ends too, and a name removed and added
 again holds none of the old sessions. `Users#uninvite(name)`
-withdraws their open invitations, a mailed recovery link among them.
+withdraws their open invitations, a mailed recovery link among them;
+`Users#recovery_withdrawn!(name)` their recovery links alone, an
+administrator's invitation kept. sesam calls the latter in every
+change of a way in a user makes (a password set, a passkey or an
+app added or removed), in the change's transaction: a link mailed
+before opens nothing after. An application calls it when it changes
+the address recovery mails to.
 No one session or token is ended alone: none is stored.
 A cookie is Secure, HttpOnly, SameSite=Lax, its path the mount given.
 A forged, tampered or expired cookie reads as nil. Nothing on the
@@ -284,6 +290,7 @@ users.accept_invitation(token) do |name|  # spent once, the block in it
     users.password!(name, "a long enough password")
 end
 users.uninvite("alice")                # their open links, withdrawn
+users.recovery_withdrawn!("alice")     # their recovery links alone
 users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once

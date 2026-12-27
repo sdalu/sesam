@@ -326,8 +326,13 @@ generation gone, is refused (409 `change_conflict`) rather than kept
 over the first. The proof confirming it is checked and spent in
 that transaction too, so a proof is spent only with the change it
 confirmed; `sesam_confirm!`'s block puts the application's own
-change there. What follows a kept change (`sesam_notify`, a mail)
-runs off the request, in the Settings' `Sesam::Outbox`: a notice that
+change there. A change of a way in withdraws the user's recovery
+links in that transaction too (`Users#recovery_withdrawn!`): a link
+mailed before, to a mailbox that may not be the user's alone, would
+otherwise undo what they just set; an administrator's invitation is
+not the mailbox's, and stays. What follows a kept change
+(`sesam_notify`, a mail) runs off the request, in the Settings'
+`Sesam::Outbox`: a notice that
 fails after the change was kept must not answer it as failed, nor
 hold the answer while a mail goes out; its queue is bounded, so a
 flood of requests drops notices (said by their kind) rather than
