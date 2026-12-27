@@ -2,20 +2,32 @@
 
 require "web_support"
 
-# A link asked for from the sign-in screen (recovery): by a login name
-# or an email address, the same answer whether or not it names
-# anyone; an invitation made and handed to the application to mail
-# only for a user it can reach, and counted by address and by name.
-class RecoveryTest < Minitest::Test
+# What every recovery test sets up and asks alike: recovery on, alice
+# reachable by her address.
+module RecoveryAsking
     include WebSupport
-
-    ASKED = { "data" => { "asked" => true } }.freeze
 
     def setup
         super
         @given = { recovery: true }
         @profiles["alice"] = { email: "alice@example.org" }
     end
+
+    private
+
+    # Asked; what the tests read is written once the outbox ran
+    # (WebSupport#call).
+    def ask(who, peer: WAN) = call(:post, "/session/recover", { who: }, peer:)
+end
+
+# A link asked for from the sign-in screen (recovery): by a login name
+# or an email address, the same answer whether or not it names
+# anyone; an invitation made and handed to the application to mail
+# only for a user it can reach, and counted by address and by name.
+class RecoveryTest < Minitest::Test
+    include RecoveryAsking
+
+    ASKED = { "data" => { "asked" => true } }.freeze
 
     def test_off_unless_said
         @given = {}
@@ -130,6 +142,24 @@ class RecoveryTest < Minitest::Test
         assert_equal [true], reached
     end
 
+    private
+
+    # Asked, the status read as soon as it is answered.
+    def unwaited(who)
+        post("https://#{HOST}/session/recover", JSON.generate(who:),
+             from(WAN, "CONTENT_TYPE" => "application/json"))
+        last_response.status
+    end
+
+    def invited = @told.select { it.first == :invited }.map { it.drop(1) }
+end
+
+# A hand-over that does not return, failed or cut by the outbox's
+# timeout: its invitation withdrawn, so that no open link stands for
+# one maybe never mailed, which would hold back the next ask.
+class RecoveryHandOverTest < Minitest::Test
+    include RecoveryAsking
+
     # A hand-over that fails is said on the server's output, its
     # invitation withdrawn: no open link stands for one never mailed,
     # which would hold back the next ask. The answer was given already.
@@ -144,18 +174,31 @@ class RecoveryTest < Minitest::Test
                      "a failed hand-over left its invitation open"
     end
 
-    private
-
-    # Asked; what the tests read is written once the outbox ran
-    # (WebSupport#call).
-    def ask(who, peer: WAN) = call(:post, "/session/recover", { who: }, peer:)
-
-    # Asked, the status read as soon as it is answered.
-    def unwaited(who)
-        post("https://#{HOST}/session/recover", JSON.generate(who:),
-             from(WAN, "CONTENT_TYPE" => "application/json"))
-        last_response.status
+    # A hand-over the outbox cuts (outbox_timeout: Timeout's own
+    # exception, no StandardError) withdraws its invitation as a failed
+    # one does: the next ask mails a new link rather than finding the
+    # cut one open for recovery_for.
+    def test_a_hand_over_cut_by_the_outbox_s_timeout_leaves_no_invitation
+        @given = { recovery: true, outbox_timeout: 1 }
+        sent = cut_once
+        capture_io { ask("alice") }
+        assert_equal 0, @store.count(:invites),
+                     "a cut hand-over left its invitation open"
+        ask("alice")
+        assert_equal 2, sent.size, "the next ask mailed no new link"
     end
 
-    def invited = @told.select { it.first == :invited }.map { it.drop(1) }
+    private
+
+    # A hand-over waiting past the outbox's timeout the first time,
+    # instant after; the tokens it was given.
+    def cut_once
+        sent = []
+        never = Thread::Queue.new
+        app.define_method(:sesam_send_invitation) do |_, token|
+            sent << token
+            never.pop(timeout: 5) if sent.one?
+        end
+        sent
+    end
 end
