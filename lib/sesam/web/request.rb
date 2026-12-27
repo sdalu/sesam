@@ -71,7 +71,7 @@ module Sesam
             # session to give. `how` says how (Proofs::HOWS): an
             # application giving one on a user's behalf says "link" or
             # "as", and `by` whom, which marks it (Session::MARKED).
-            def sesam_sign_in(name, how:, by: nil)
+            def sign_in(name, how:, by: nil)
                 session = settings.session or refuse(404, :sign_in_off)
                 now = Time.now
                 @app.response.set_cookie(

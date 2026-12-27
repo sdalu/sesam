@@ -26,8 +26,8 @@ module Sesam
             # before the gate.
             def sesam_caller = sesam_request.caller
 
-            # The browser signed in as `name` (Request#sesam_sign_in).
-            def sesam_sign_in(...) = sesam_request.sesam_sign_in(...)
+            # The browser signed in as `name` (Request#sign_in).
+            def sesam_sign_in(...) = sesam_request.sign_in(...)
 
             # The caller's user name by a credential of their own, a key
             # or a session, for an application's rule of who may (an
