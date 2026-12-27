@@ -222,7 +222,8 @@ since an id is up to 1364 characters and two may differ by case alone,
 which MySQL's usual collation ignores; a passkey's counter made
 64-bit, since WebAuthn's is unsigned 32-bit and a signed 32-bit
 column refuses half of it; an index on `user` where a table has none,
-since every read and delete of a user's rows goes by it. The
+since every read and delete of a user's rows goes by it, and no
+second where a unique key on `user` is one already (`invites`). The
 migration that made moments integers converts a column only while it
 still holds a time: on a database whose DDL no transaction undoes
 (MySQL), a run stopped part way keeps what it did, and the next run

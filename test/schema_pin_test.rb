@@ -43,7 +43,7 @@ class SchemaPinTest < Minitest::Test
     }.freeze
 
     INDEXES = {
-        invites: [[[:digest], true], [[:user], false], [[:user], true]],
+        invites: [[[:digest], true], [[:user], true]],
         passkeys: [[[:user], false]],
         spent: [[[:expires_at], false]],
         user_keys: [[[:digest], true], [[:user], false]],

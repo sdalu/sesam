@@ -404,9 +404,10 @@ where a String would be `varchar(255)` (MySQL), an RSA key being
 longer; SQLite's table is left as it is. A passkey's `label` may be
 null, and the labels sesam once wrote as `unnamed` become null when
 migrated. A passkey's `sign_count` is a 64-bit integer, WebAuthn's
-counter being unsigned 32-bit, and `user_keys`, `invites` and
-`passkeys` are indexed on `user` (one index of the application's
-there already is kept, and no second made). Every moment
+counter being unsigned 32-bit, and `user_keys` and `passkeys` are
+indexed on `user` (one index of the application's there already is
+kept, and no second made); `invites` by its unique key on `user`
+alone (`invites_user_key`), one invitation per user. Every moment
 (`created_at`, an invitation's `expires_at` and `used_at`) is an
 integer, milliseconds since the epoch, read the same whatever Sequel
 timezone a process sets; sesam's objects give it back as a `Time`,
