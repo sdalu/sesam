@@ -8,10 +8,13 @@
 # application migrating its own database does; run otherwise, every
 # moment shifts by the offset between the two, and nothing here can
 # tell. Each column replaced in place: added, filled, the old dropped
-# (SQLite 3.35 or later), the new renamed, NOT NULL set back. A new
-# column there already is not added again: a run stopped after adding
-# it, on a database whose DDL no transaction undoes (MySQL), completes
-# on the next.
+# (SQLite 3.35 or later) and the new renamed together, NOT NULL set
+# back. Each column is converted only while it still holds a time (its
+# type in the schema), so a run stopped part way, on a database whose
+# DDL no transaction undoes (MySQL), completes on the next and converts
+# nothing twice: a table done is left as it is, a new column there
+# already is not added again, and one whose old column was dropped
+# before its rename is renamed.
 Sequel.migration do
     up do
         # Each table's key, its moments, and those that may be missing.
@@ -23,19 +26,30 @@ Sequel.migration do
             passkeys: [:id, %i[created_at], []]
         }
         tables.each do |table, (key, columns, optional)|
-            fresh = columns.to_h { [it, :"#{it}_ms"] }
-            missing = fresh.values - self[table].columns!
+            types = schema(table, reload: true)
+                    .to_h { |name, info| [name, info[:type]] }
+            # Still a time; dropped, its new column waiting for the name.
+            timed = columns.select { types[it] && types[it] != :integer }
+            waiting = columns.select { types[it].nil? }
+            fresh = timed.to_h { [it, :"#{it}_ms"] }
+            missing = fresh.values - types.keys
             alter_table(table) do
                 missing.each { add_column it, :Bignum }
             end
-            self[table].select(key, *columns).each do |row|
-                self[table].where(key => row[key]).update(
-                    fresh.to_h { |old, new| [new, row[old] && Sesam::Stamp.ms(row[old])] }
-                )
+            unless timed.empty?
+                self[table].select(key, *timed).each do |row|
+                    self[table].where(key => row[key]).update(
+                        fresh.to_h { |old, new| [new, row[old] && Sesam::Stamp.ms(row[old])] }
+                    )
+                end
+            end
+            (timed + waiting).each do |old|
+                alter_table(table) do
+                    drop_column old if timed.include?(old)
+                    rename_column :"#{old}_ms", old
+                end
             end
             alter_table(table) do
-                fresh.each_key { drop_column it }
-                fresh.each { |old, new| rename_column new, old }
                 (columns - optional).each { set_column_not_null it }
             end
         end
