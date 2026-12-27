@@ -5,9 +5,9 @@ require "delegate"
 require "test_helper"
 
 # A credential id is claimed through the store's key on it: a new one
-# inserted, one its owner registers again updated in place, never
-# deleted and inserted again (a moment where the id is free for
-# another user to take), and another user's refused, theirs untouched.
+# inserted, one registered already refused (Passkeys::Taken), whoever
+# holds it, its record untouched and never deleted (a moment where the
+# id is free for another user to take).
 class PasskeyClaimTest < Minitest::Test
     # A store that records the deletes it is asked for.
     class Spy < SimpleDelegator
@@ -32,11 +32,10 @@ class PasskeyClaimTest < Minitest::Test
         add("alice", "phone")
     end
 
-    def test_registered_again_it_is_updated_in_place
-        add("ALICE", "new phone")
-        refute_includes @spy.deletes, :passkeys,
-                        "the record was deleted and inserted"
-        assert_equal(["new phone"], @passkeys.of("alice").map(&:label))
+    def test_registered_again_it_is_refused_in_place
+        assert_raises(Sesam::Passkeys::Taken) { add("ALICE", "new phone") }
+        refute_includes @spy.deletes, :passkeys, "the record was deleted"
+        assert_equal(["phone"], @passkeys.of("alice").map(&:label))
     end
 
     def test_another_user_s_id_is_refused_theirs_kept

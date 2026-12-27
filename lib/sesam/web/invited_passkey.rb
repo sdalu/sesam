@@ -26,8 +26,8 @@ module Sesam
                                             sesam_request.body["label"])
                 status(201)
                 answer({ name: })
-            rescue *Web.unverified
-                invited_unverified!
+            rescue *Web.unverified, Passkeys::Taken => e
+                invited_unverified!(e)
             rescue Refused => e
                 invited_spent_alone! if e.code == :second_refused
                 raise
@@ -47,12 +47,12 @@ module Sesam
                 end
             end
 
-            # An answer that does not verify: 422, its ceremony spent
-            # alone (#invited_spent_alone!).
-            def invited_unverified!
+            # An answer that does not verify, or whose credential id is
+            # registered already (`error`): 422, its ceremony spent alone
+            # (#invited_spent_alone!).
+            def invited_unverified!(error)
                 invited_spent_alone!
-                sesam_request.refuse(422, :passkey_not_registered,
-                                     "credential")
+                part(PasskeyRoutes).unregistered!(error)
             end
 
             # An answer refused spends its ceremony on its own, as a

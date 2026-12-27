@@ -17,8 +17,11 @@ module Sesam
     # A passkey added, cleared or removed is a change of its user's way
     # in (Users#ways_changed!), in the write's transaction.
     class Passkeys
-        # A credential id another user holds.
+        # A passkey for no user, or a credential id registered already.
         class Error < Sesam::Error; end
+
+        # A credential id registered already, whoever holds it.
+        class Taken < Error; end
 
         TABLE = :passkeys
 
@@ -48,18 +51,20 @@ module Sesam
         # Whose credential `id` is, or nil.
         def owner_of(id) = @store.first(TABLE, id: id.to_s)&.[](:user)
 
-        # Registered again by its owner, an id replaces its record;
-        # Error for one another user holds (WebAuthn: a credential id is
-        # refused when already registered), which would take theirs.
-        # kept: what the record holds besides (Registered: public_key,
-        # sign_count, label, discoverable, true unless said). Claimed
-        # through the store's key on the id, else updated where it is
-        # the owner's: never deleted and inserted again, which would
-        # leave the id free between the two.
+        # A new credential `id` for `name`; Taken for one registered
+        # already, whoever holds it (WebAuthn: a credential id is
+        # refused when already registered), its record left as it is:
+        # replacing it would give its id another public key and a
+        # counter from zero. kept: what the record holds besides
+        # (Registered: public_key, sign_count, label, discoverable,
+        # true unless said). Claimed through the store's key on the id,
+        # so that of two registering one id, one wins.
         def add(name, id:, **kept)
             @store.transaction do
                 record = row(user!(name), id, kept)
-                kept!(record)
+                unless @store.claim(TABLE, record)
+                    raise Taken, "credential #{id} is registered already"
+                end
                 users.ways_changed!(record[:user])
             end
         end
@@ -75,28 +80,20 @@ module Sesam
 
         # After an assertion verified against `found` (its Registered as
         # read): whether its counter is now `sign_count`, written where
-        # the record still holds the counter it was verified against.
-        # false where it moved meanwhile (another assertion verified
-        # against the same counter won) or the key is gone. Never
-        # creates one.
+        # the record still holds the public key and the counter it was
+        # verified against. false where the counter moved meanwhile
+        # (another assertion verified against the same counter won), or
+        # the key is gone or another. Never creates one.
         def seen!(found, sign_count)
             @store.update(TABLE, { sign_count: sign_count.to_i },
                           user: found.user, id: found.id,
+                          public_key: found.public_key,
                           sign_count: found.sign_count) == 1
         end
 
         private
 
         def users = Users.new(@store, guarded: @guarded)
-
-        # `record` claimed, else updated where it is its user's.
-        def kept!(record)
-            return if @store.claim(TABLE, record)
-            mine = @store.update(TABLE, record.except(:id, :user),
-                                 id: record[:id], user: record[:user])
-            raise Error, "credential #{record[:id]} is another user's" unless
-                mine == 1
-        end
 
         # How many of `name`'s passkeys the block (given the name)
         # deleted, in one transaction with the change of their way in

@@ -42,11 +42,13 @@ class PasskeysTest < Minitest::Test
         assert_equal 1, @keys.of("alice").size
     end
 
-    # Registered again by its owner, an id replaces its record.
-    def test_registered_again_an_id_replaces_its_record
-        @keys.add("alice", id: "c1", public_key: "pk2", sign_count: 0,
-                           label: "tablet")
-        assert_equal ["tablet"], @keys.of("alice").map(&:label)
+    # Registered again by its owner, an id is refused, its record kept.
+    def test_registered_again_an_id_is_refused
+        assert_raises(Sesam::Passkeys::Taken) do
+            @keys.add("alice", id: "c1", public_key: "pk2", sign_count: 0,
+                               label: "tablet")
+        end
+        assert_equal ["phone"], @keys.of("alice").map(&:label)
     end
 
     def test_an_assertion_records_the_counter

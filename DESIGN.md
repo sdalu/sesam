@@ -336,6 +336,15 @@ on Android passes the resident-key requirement on to the phone only
 when credProps is asked for, and otherwise makes a passkey that
 registers but can never sign in.
 
+A credential id is registered once, whoever offers it again
+(`Passkeys::Taken`, 422 `passkey_registered`), as WebAuthn says:
+updating the record would give the id another public key and a
+counter from zero, and an assertion verified against the old record
+could then move the new one's counter. The counter's compare-and-set
+(`Passkeys#seen!`) names the public key verified against as well as
+the counter, so a record replaced by any other way is not moved
+either.
+
 A passkey signing in alone requires its authenticator to verify its
 user (a PIN, a finger), asked as "required" and checked on the
 answer: a device merely touched proves who holds it, which is a

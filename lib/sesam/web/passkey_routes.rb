@@ -100,6 +100,17 @@ module Sesam
                 sesam_request.refuse(404, :passkey_off)
             end
 
+            # 422 for a registration refused with `error`:
+            # passkey_registered for a credential id registered already
+            # (Passkeys::Taken), passkey_not_registered for an answer
+            # that does not verify.
+            def unregistered!(error)
+                if error.is_a?(Passkeys::Taken)
+                    sesam_request.refuse(422, :passkey_registered, "credential")
+                end
+                sesam_request.refuse(422, :passkey_not_registered, "credential")
+            end
+
             private
 
             # The passkeys kept once the caller's `id` is removed,
@@ -121,7 +132,8 @@ module Sesam
             end
 
             # The id the authenticator's answer registers, told the
-            # application; 422 for an answer that does not verify. The
+            # application; 422 for an answer that does not verify, or
+            # whose credential id is registered already. The
             # ceremony is spent once, whatever the answer: in the
             # Change it proves, so that a change refused or rolled back
             # leaves it as it was; for an answer refused, in a
@@ -135,9 +147,9 @@ module Sesam
                                        label:,
                                        discoverable: REGISTER.key(kind))
                 end
-            rescue *Web.unverified
+            rescue *Web.unverified, Passkeys::Taken => e
                 ceremony.spent_alone!(REGISTER.values, name)
-                sesam_request.refuse(422, :passkey_not_registered, "credential")
+                unregistered!(e)
             end
 
             # The block's change to `name`'s passkeys (given them and

@@ -116,8 +116,9 @@ module Sesam
         # The id registered; WebAuthn::Error when it does not verify,
         # an answer the gem cannot even read included, a passkey
         # (`discoverable`) whose authenticator did not verify its user
-        # among them, or when another user holds the credential
-        # (Passkeys::Error). What else the store raises propagates.
+        # among them, or for no user (Passkeys::Error); Passkeys::Taken
+        # for a credential id registered already. What else the store
+        # raises propagates.
         # kept: `label` (Passkey.label), `discoverable` (true unless
         # said).
         def register!(name, credential, challenge, keys, **kept)
@@ -129,6 +130,7 @@ module Sesam
                            **kept, label: Passkey.label(kept[:label]))
             verified.id
         rescue Passkeys::Error => e
+            raise if e.is_a?(Passkeys::Taken)
             raise WebAuthn::Error, "not registered (#{e.class})"
         end
 

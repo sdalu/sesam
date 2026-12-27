@@ -45,6 +45,7 @@ module Sesam
         passkey_refused: "passkey refused",
         passkey_unknown: "no such passkey",
         passkey_not_registered: "this passkey could not be registered",
+        passkey_registered: "this passkey is registered already",
         totp_enrolled: "an authenticator app is set up already",
         totp_none: "no authenticator app is set up",
         code_not_sent: "the code could not be sent: try again later",
