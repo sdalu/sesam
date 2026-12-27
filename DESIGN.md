@@ -575,13 +575,19 @@ application can reach (an invitation withdraws the one still open,
 which asking for nobody must not do), and none while the user holds
 an open invitation an administrator gave them: asking for a link must
 not withdraw what an administrator issued, often for what the mailbox
-cannot answer, nor tell that one is open. It is counted by address and,
-silently, by name: a few a window, and ten a day (both counts
-sesam's own, the Settings'), so that waiting out each window still
-does not mail someone without end. The invitation is kept in a short
-transaction and handed over after it commits: no mail waits inside a
-transaction, and one that fails leaves an unused invitation, which
-lapses, rather than a link mailed for an invitation never kept.
+cannot answer, nor tell that one is open. It makes none either while
+a recovery link mailed the user is still open: their mailbox holds
+one that works. It is counted by address and, silently, by name: a
+few a window, and ten a day (both counts sesam's own, the
+Settings'), so that waiting out each window still does not mail
+someone without end. The counts by name move only when a link is
+made, never for an ask over an open one: counted per ask, a stranger
+asking all day would spend the day's links and lock the user out of
+recovery, while counted per link the most they cause is one mail a
+link's life. The invitation is kept in a short transaction and
+handed over after it commits: no mail waits inside a transaction.
+One whose hand-over fails is withdrawn, rather than left open for
+nobody, where it would hold back the next ask until it lapses.
 
 A reset ends the user's other sessions unless the application says
 to keep them (`reset_sessions`); whether it also drops the passkeys

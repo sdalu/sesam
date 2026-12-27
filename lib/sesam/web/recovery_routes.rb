@@ -10,13 +10,15 @@ module Sesam
         # can reach (sesam_reachable?), an invitation lasting
         # recovery_for, kept, then handed over (sesam_send_invitation,
         # which mails the link), unless they hold an invitation an
-        # administrator gave them; for anyone else, nothing, and their
-        # open invitation stays theirs. Open to all; counted by address
-        # (429 past recover_by_peer) and, silently, by name
-        # (recover_by_name the throttle's window, recover_by_day a day:
-        # Settings#recovery_daily, Settings#limits),
-        # so that nobody is mailed without end, not even by someone
-        # waiting out each window.
+        # administrator gave them, or a recovery link still open, which
+        # their mailbox holds already; for anyone else, nothing, and
+        # their open invitation stays theirs. Open to all; counted by
+        # address (429 past recover_by_peer) and, silently, by name
+        # where a link is made (recover_by_name the throttle's window,
+        # recover_by_day a day: Settings#recovery_daily,
+        # Settings#limits), so that nobody is mailed without end, not
+        # even by someone waiting out each window, and asks over an
+        # open link spend none of the day's links.
         #
         # The request does the same work whoever is named: the shape
         # checked, the address counted, a Recover event delivered to
@@ -68,10 +70,13 @@ module Sesam
             # The user `who` names, reachable and not asked for too
             # often, handed a link: the invitation kept first, then
             # handed over. None while they hold an administrator's
-            # invitation, which a link would withdraw (Users#invite).
+            # invitation, which a link would withdraw (Users#invite),
+            # nor while a recovery link mailed them is open, the ask
+            # not counted then.
             def recovered(who)
                 name = named(who)
-                return unless name && name_counted?(name)
+                return unless name && !recovering?(name)
+                return unless name_counted?(name)
                 return unless sesam_reachable?(name)
                 token = invited(name) and handed_over(name, token)
             end
@@ -83,6 +88,8 @@ module Sesam
                 named = sesam_named(who)
                 login || named
             end
+
+            def recovering?(name) = with_users { it.recovering?(name) }
 
             # Whether `name` may be mailed once more, by the window
             # and by the day; the ask counted by both where it may.
@@ -127,11 +134,13 @@ module Sesam
             # server's output, the only one left to tell: by its class
             # and a random id to find it by, never its message, which
             # may hold an address or the link itself. The invitation
-            # stays, unused, to lapse.
+            # withdrawn: an open link nobody was handed would hold back
+            # the next ask (#recovered).
             def handed_over(name, token)
                 sesam_send_invitation(name, token)
             rescue StandardError => e
                 warn "sesam: no link for #{name}: #{Sesam.failure(e)}"
+                with_users { it.withdraw_invitation(token) }
             end
         end
     end

@@ -53,10 +53,14 @@ class RecoveryTest < Minitest::Test
         assert_in_delta 3600, lapse, 5
     end
 
-    # A name is asked for three times a window at most, silently: the
-    # answer the same, no more mail.
+    # A name is mailed three times a window at most, silently: the
+    # answer the same, no more mail. Each link is spent before the next
+    # ask, since none is made over one still open.
     def test_a_name_is_mailed_three_times_a_window
-        5.times { assert_equal 202, ask("alice", peer: "198.51.100.#{it}") }
+        5.times do |round|
+            assert_equal 202, ask("alice", peer: "198.51.100.#{round}")
+            invited.each { users.accept_invitation(it.last) }
+        end
         assert_equal 3, invited.size
     end
 
@@ -127,7 +131,8 @@ class RecoveryTest < Minitest::Test
     end
 
     # A hand-over that fails is said on the server's output, its
-    # invitation kept, unused, to lapse; the answer was given already.
+    # invitation withdrawn: no open link stands for one never mailed,
+    # which would hold back the next ask. The answer was given already.
     def test_a_hand_over_that_fails_is_said
         app.define_method(:sesam_send_invitation) do |*|
             raise IOError, "no mail"
@@ -135,8 +140,8 @@ class RecoveryTest < Minitest::Test
         assert_output(nil, /no link for alice: IOError/) do
             assert_equal 202, ask("alice")
         end
-        assert_equal 1, @store.count(:invites),
-                     "a failed hand-over took its invitation back"
+        assert_equal 0, @store.count(:invites),
+                     "a failed hand-over left its invitation open"
     end
 
     private

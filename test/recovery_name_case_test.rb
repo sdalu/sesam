@@ -4,7 +4,8 @@ require "web_support"
 
 # The links mailed a name are counted for the user whatever case the
 # application names them in: one naming them otherwise than their
-# login does not open three more a window.
+# login does not open three more a window. Each link is spent before
+# the next ask, since none is made over one still open.
 class RecoveryNameCaseTest < Minitest::Test
     include WebSupport
 
@@ -24,5 +25,8 @@ class RecoveryNameCaseTest < Minitest::Test
 
     private
 
-    def ask(who, peer) = call(:post, "/session/recover", { who: }, peer:)
+    def ask(who, peer)
+        call(:post, "/session/recover", { who: }, peer:)
+        @told.each { users.accept_invitation(it.last) if it.first == :invited }
+    end
 end

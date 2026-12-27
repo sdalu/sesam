@@ -334,6 +334,8 @@ users.accept_invitation(token) do |name|  # spent once, the block in it
 end
 users.uninvite("alice")                # their open links, withdrawn
 users.recovery_withdrawn!("alice")     # their recovery links alone
+users.recovering?("alice")             # => false: no recovery link open
+users.withdraw_invitation(token)       # that one, open or not: 0 or 1
 users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once
@@ -1114,11 +1116,15 @@ someone who exists would otherwise show in the time it takes. It is
 made only for a user the application can reach (`sesam_reachable?`),
 so that an open invitation of someone else's is never withdrawn in
 vain, and never while they hold one an administrator gave them,
-which the link would withdraw (the answer the same, nothing mailed);
-kept first, then handed over (`sesam_send_invitation`): a mail
-failing leaves an unused invitation, which lapses. An address asks 20
-times a window (429 after), a name is mailed 3 times a window and 10
-times a day (silently after).
+which the link would withdraw, nor while a recovery link mailed them
+is still open, which their mailbox holds (the answer the same,
+nothing mailed); kept first, then handed over
+(`sesam_send_invitation`): a mail failing withdraws it, so that no
+link nobody holds stands in the next one's way. An address asks 20
+times a window (429 after); a name is mailed 3 times a window and 10
+times a day (silently after), counted only when a link is made: asks
+over an open link count nothing, so that however many ask, a link
+comes again once the one mailed lapses.
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).
@@ -1331,9 +1337,9 @@ in English.
   browser at all: it calls as a program, as any LAN address may.
 - A link asked for is mailed after its invitation's transaction
   commits, off the request (Settings#outbox): no writer waits for the
-  mail, but a mail that fails leaves an invitation nobody was handed,
-  which lapses, the user's invitation open before it withdrawn, and
-  the failure said on the server's output alone.
+  mail, but a mail that fails leaves the user with no link (the one
+  made is withdrawn, and the invitation open before it was withdrawn
+  by it), the failure said on the server's output alone.
 - A JsonStore rewrites its whole file on each change and reads it
   whole in each transaction: made for a household's users, not
   thousands. Its lock holds between processes of one machine; a
