@@ -6,7 +6,9 @@ module Sesam
     # What follows a request's answer, off its thread (Settings#outbox):
     # a notice after a kept change (sesam_notify), run by WORKERS
     # threads, started at the first event (none for an application
-    # that never delivers one, and again in a process forked since).
+    # that never delivers one). A process forked since starts with
+    # none queued and none pending, its own workers at its first
+    # event: what the parent queued runs in the parent, once.
     # At most LIMIT events wait: one more is dropped, said on the
     # server's output by its kind alone, so that a flood of requests
     # makes no unbounded queue. A failure there is said by its class
@@ -24,25 +26,22 @@ module Sesam
         end
 
         def initialize
-            @queue = Queue.new
             @lock = Mutex.new
             @idle = ConditionVariable.new
-            @pending = 0
-            @workers = []
+            emptied
         end
 
         # `event` (Event, or anything answering kind and call)
         # queued, or dropped where LIMIT are waiting.
         def deliver(event)
             @lock.synchronize do
+                forked
                 if @pending >= LIMIT
                     warn "sesam: outbox full, #{event.kind} dropped"
                     return
                 end
-                @pending += 1
-                staffed
+                queued(event)
             end
-            @queue << event
             nil
         end
 
@@ -50,24 +49,45 @@ module Sesam
         # shutting down.
         def drain
             @lock.synchronize do
+                forked
                 @idle.wait(@lock) while @pending.positive?
             end
         end
 
         private
 
-        # WORKERS threads alive, a thread of a parent process (dead in
-        # a fork) replaced.
+        # Nothing queued, nothing pending, no worker, in this process.
+        def emptied
+            @queue = Queue.new
+            @pending = 0
+            @workers = []
+            @pid = Process.pid
+        end
+
+        # Emptied in a process forked since: the parent's events, and
+        # its workers (dead here), are the parent's.
+        def forked
+            emptied unless @pid == Process.pid
+        end
+
+        # `event` counted pending and queued, for a worker to run.
+        def queued(event)
+            @pending += 1
+            staffed
+            @queue << event
+        end
+
+        # WORKERS threads alive, each on this process's queue.
         def staffed
             @workers.select!(&:alive?)
             (WORKERS - @workers.size).times do
-                @workers << Thread.new { work }
+                @workers << Thread.new(@queue) { work(it) }
             end
         end
 
-        def work
+        def work(queue)
             loop do
-                event = @queue.pop
+                event = queue.pop
                 run(event)
                 @lock.synchronize do
                     @pending -= 1
