@@ -998,7 +998,9 @@ one's other sessions only takes access away: a user is enough.
   throttle's window passing nor a restart opens it again), three sent
   a name a window, a sign-in's and a confirmation's apart;
   it carries a keyed digest, never the
-  code. 422 `code_not_sent` where the application could not send it
+  code, and a sign-in's the keyed digest of its `pending` too: it
+  completes that pending sign-in alone. 422 `code_not_sent` where the
+  application could not send it
 - `GET /totp`: whether one's app is set up; `POST /totp/secret`
   (confirmed): a new secret, `{ secret, uri, pending }`, shown once,
   nothing kept; `POST /totp` `{ pending, totp }`: kept once its first

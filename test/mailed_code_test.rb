@@ -26,13 +26,15 @@ class MailedCodeTest < Minitest::Test
         assert_equal "password+code", reply.dig("data", "how")
     end
 
-    # The token carries a digest, never the code.
+    # The token carries a digest, never the code, and the digest of
+    # the pending token it was sent for.
     def test_the_token_does_not_carry_the_code
         sent = code_for(first_proof)
         stamped = Base64.urlsafe_decode64(sent.split(".").first)
         carried = stamped.split.first.split(":", 5)[4]
         data = Base64.urlsafe_decode64(carried)
-        assert_match(/\A[\w-]+:\h{64}\z/, data, "not a nonce and a digest")
+        assert_match(/\A[\w-]+:\h{64}:\h{64}\z/, data,
+                     "not a nonce, a digest and the pending's")
         refute_includes data, @sent.last[1]
     end
 
@@ -46,6 +48,19 @@ class MailedCodeTest < Minitest::Test
         end
         assert_equal 403, second(pending, sent, @sent.last[1])
         assert_equal "second_refused", reply["code"]
+    end
+
+    # A code sent for one pending sign-in completes no other, even of
+    # the same user: whoever holds another's pending token gains
+    # nothing from the code mailed for it.
+    def test_a_code_completes_its_own_pending_sign_in_alone
+        first = first_proof
+        sent = code_for(first)
+        code = @sent.last[1]
+        other = first_proof
+        assert_equal 403, second(other, sent, code),
+                     "a code sent for one pending sign-in completed another"
+        assert_equal 200, second(first, sent, code)
     end
 
     # A code made to confirm is no sign-in's.

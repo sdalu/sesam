@@ -11,7 +11,9 @@ module Sesam
         # caller gives it back with the `sent` token that names it.
         # Signed, not stored: the token carries the code's keyed digest,
         # never the code, so its holder cannot work it out, and serves
-        # once, for one purpose: a sign-in's code confirms nothing.
+        # once, for one purpose: a sign-in's code confirms nothing. A
+        # sign-in's carries the keyed digest of its pending token too: it
+        # completes that pending sign-in alone.
         class CodeRoutes < Part
             DIGITS = 6
 
@@ -115,10 +117,11 @@ module Sesam
             end
 
             # The token of the purpose a code for `why` waits on
-            # (Proofs::Code#purpose) naming the code.
+            # (Proofs::Code#purpose) naming the code and what it is sent
+            # for (#sent_for).
             def code_token(name, why, code)
                 nonce = SecureRandom.urlsafe_base64(12)
-                data = "#{nonce}:#{digest(nonce, code)}"
+                data = "#{nonce}:#{digest(nonce, code)}:#{sent_for(why)}"
                 store do |store|
                     tokens.issue(purpose(why), name, store:, data:)
                 end
@@ -141,13 +144,29 @@ module Sesam
             end
 
             # The nonce and digest `sent` carries, where it is a code
-            # for `why`, `name`'s, open (Tokens#read) and not guessed at
-            # past code_guesses; nil else.
+            # for `why`, `name`'s, open (Tokens#read), sent for what the
+            # body gives (#sent_for) and not guessed at past
+            # code_guesses; nil else.
             def code_open(name, sent, why, store)
                 return if guessed_out?(sent)
                 found = tokens&.read(purpose(why), sent, store:, held:)
-                nonce, digest = found&.data&.split(":", 2)
-                [nonce, digest] if found&.user == name && digest
+                nonce, digest, bound = found&.data&.split(":", 3)
+                [nonce, digest] if found&.user == name && sent_for?(why, bound)
+            end
+
+            # Whether `bound`, what a code's token carries, is what a code
+            # for `why` is sent for here (#sent_for): compared in constant
+            # time.
+            def sent_for?(why, bound)
+                !bound.nil? && OpenSSL.secure_compare(bound, sent_for(why))
+            end
+
+            # What a code for `why` is sent for: a sign-in's, the keyed
+            # digest of the body's pending token; a confirmation's,
+            # nothing ("").
+            def sent_for(why)
+                return "" unless why == :second
+                tokens.digest("#{own_proof.kind}.pending", part(Pending).token)
             end
         end
     end

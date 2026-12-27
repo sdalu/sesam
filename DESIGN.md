@@ -730,7 +730,10 @@ A code sent by mail is signed, not stored, as every other token is:
 its token carries the code's digest under a key of sesam's, never the
 code, so that whoever holds the token cannot find the code offline;
 it is made for one purpose, a sign-in or a confirmation, and serves
-once. Its guesses are counted in memory, but the last of them spends
+once. A sign-in's carries the digest of the pending token it was
+asked with, and completes that pending sign-in alone: the code is
+the second proof of one first proof, not of any that names the same
+user. Its guesses are counted in memory, but the last of them spends
 its token in the store, as a use would: six digits allow a million
 codes, and a count a restart forgets, or a window shorter than the
 code's life lets lapse, would give a guesser five more each time.

@@ -37,6 +37,9 @@ module Sesam
                 tokens.spend!("second", token, store:) or closed!
             end
 
+            # The pending token the body gives.
+            def token = sesam_request.body["pending"].to_s
+
             private
 
             # The pending token and the identity of its user, read
@@ -48,8 +51,6 @@ module Sesam
                 )
                 [found, identity] if identity
             end
-
-            def token = sesam_request.body["pending"].to_s
 
             def closed! = sesam_request.refuse(404, :pending_closed, "pending")
         end
