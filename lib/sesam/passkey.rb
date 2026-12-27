@@ -96,13 +96,14 @@ module Sesam
         # store's Passkeys. `discoverable`: stored by the authenticator,
         # so it can be offered later without being told whom we look for
         # (a passkey); false for a security key kept as a second factor,
-        # offered by its id, which most keys cannot store.
+        # offered by its id, which most keys cannot store. A passkey is
+        # a way in alone, so its authenticator must verify its user
+        # ("required", checked by #register!); a security key proves
+        # possession, verification only preferred.
         def registration_for(name, keys, discoverable: true)
             @party.options_for_registration(
                 user: { id: handle_for(name), name:, display_name: name },
-                authenticator_selection: { resident_key: resident(discoverable),
-                                           user_verification:
-                                               "preferred" },
+                authenticator_selection: selection(discoverable),
                 # Asked for, or Firefox on Android never passes the
                 # resident key on and the passkey cannot sign in.
                 extensions: { credProps: true },
@@ -113,12 +114,15 @@ module Sesam
         end
 
         # The id registered; WebAuthn::Error when it does not verify,
-        # an answer the gem cannot even read included, or when another
-        # user holds the credential (Passkeys::Error). What else the
-        # store raises propagates. kept: `label` (Passkey.label),
-        # `discoverable` (true unless said).
+        # an answer the gem cannot even read included, a passkey
+        # (`discoverable`) whose authenticator did not verify its user
+        # among them, or when another user holds the credential
+        # (Passkeys::Error). What else the store raises propagates.
+        # kept: `label` (Passkey.label), `discoverable` (true unless
+        # said).
         def register!(name, credential, challenge, keys, **kept)
-            verified = registration(credential, challenge)
+            verified = registration(credential, challenge,
+                                    kept.fetch(:discoverable, true))
             keys.add(name, id: verified.id,
                            public_key: verified.public_key,
                            sign_count: verified.sign_count,
@@ -177,13 +181,23 @@ module Sesam
 
         private
 
-        def resident(discoverable) = discoverable ? "required" : "discouraged"
+        # The authenticator a registration asks for: one storing the
+        # credential and verifying its user for a passkey, neither
+        # needed of a security key.
+        def selection(discoverable)
+            if discoverable
+                { resident_key: "required", user_verification: "required" }
+            else
+                { resident_key: "discouraged", user_verification: "preferred" }
+            end
+        end
 
-        # The gem's verified registration; WebAuthn::Error for an answer
+        # The gem's verified registration, its user verified where it
+        # is a passkey (`discoverable`); WebAuthn::Error for an answer
         # it cannot read.
-        def registration(credential, challenge)
+        def registration(credential, challenge, discoverable)
             @party.verify_registration(credential, challenge,
-                                       user_verification: false)
+                                       user_verification: discoverable)
         rescue *UNREADABLE => e
             raise WebAuthn::Error, "unreadable answer (#{e.class})"
         end

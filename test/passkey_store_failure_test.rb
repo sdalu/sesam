@@ -63,7 +63,7 @@ class PasskeyStoreFailureTest < Minitest::Test
 
     def register
         options = @passkey.registration_for("alice", @keys)
-        made = @client.create(challenge: options.challenge)
+        made = @client.create(challenge: options.challenge, user_verified: true)
         @passkey.register!("alice", made, options.challenge, @keys)
     end
 

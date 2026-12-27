@@ -15,7 +15,8 @@ class ConfirmRefusedSpentTest < Minitest::Test
         @client = WebAuthn::FakeClient.new(ORIGIN)
         signed_in_as_alice
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         call(:post, "/passkeys", { credential: made, label: "phone" })
         @id = Sesam::Passkeys.new(@store).of("alice").first.id
     end

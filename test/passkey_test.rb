@@ -178,7 +178,7 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
 
     def enrol(name = "alice", client: @client, label: "phone")
         options = @passkey.registration_for(name, @keys)
-        made = client.create(challenge: options.challenge)
+        made = client.create(challenge: options.challenge, user_verified: true)
         @passkey.register!(name, made, options.challenge, @keys, label:)
     end
 

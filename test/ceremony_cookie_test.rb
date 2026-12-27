@@ -27,7 +27,8 @@ class CeremonyCookieTest < Minitest::Test
     def test_a_registration_ends_with_its_user_s_sessions
         signed_in_as_alice
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         users.end_sessions!("alice")
         assert_equal 422, call(:post, "/passkeys", { credential: made },
                                "HTTP_COOKIE" => both_cookies)

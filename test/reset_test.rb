@@ -35,7 +35,8 @@ class ResetTest < Minitest::Test
         @given = { reset_passkeys: "drop" }
         token = users.invite("alice")
         call(:post, "/session/invite/challenge", { token: })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         assert_equal 201, call(:post, "/session/invite/passkey",
                                { token:, credential: made })
         ids = Sesam::Passkeys.new(@store).of("alice").map(&:id)

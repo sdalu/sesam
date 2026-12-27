@@ -41,6 +41,7 @@ class RegisterRefusedSpentTest < Minitest::Test
         call(:post, "/passkeys/challenge", { current: PASSWORD })
         ceremony = last_response.headers["set-cookie"][/sesam_ceremony=[^;]+/]
         other = Base64.urlsafe_encode64("x" * 32, padding: false)
-        [ceremony, WebAuthn::FakeClient.new(ORIGIN).create(challenge: other)]
+        [ceremony, WebAuthn::FakeClient.new(ORIGIN).create(challenge: other,
+                                                           user_verified: true)]
     end
 end

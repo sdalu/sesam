@@ -39,7 +39,8 @@ class PasskeyGarbledStepsTest < Minitest::Test
         define_method("test_an_invitation_s_passkey_with_#{field}_altered") do
             token = users.invite("alice")
             call(:post, "/session/invite/challenge", { token: })
-            made = @client.create(challenge: reply.dig("data", "challenge"))
+            made = @client.create(challenge: reply.dig("data", "challenge"),
+                                  user_verified: true)
             alter.call(made)
             refused(422, "passkey_not_registered") do
                 call(:post, "/session/invite/passkey",
@@ -85,7 +86,8 @@ class PasskeyGarbledStepsTest < Minitest::Test
     def registered
         signed_in_as_alice
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         call(:post, "/passkeys", { credential: made, label: "key" })
     end
 

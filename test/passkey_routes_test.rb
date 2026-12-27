@@ -93,7 +93,7 @@ class PasskeyRoutesTest < Minitest::Test
     def test_an_invitation_registers_a_passkey
         token = users.invite("alice")
         assert_equal 200, call(:post, "/session/invite/challenge", { token: })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = created(@client)
         assert_equal 201, call(:post, "/session/invite/passkey",
                                { token:, credential: made, label: "phone" })
         assert_equal 401, call(:get, "/secret")
@@ -104,7 +104,7 @@ class PasskeyRoutesTest < Minitest::Test
     def test_a_passkey_set_by_invitation_is_told
         token = users.invite("alice")
         call(:post, "/session/invite/challenge", { token: })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = created(@client)
         call(:post, "/session/invite/passkey", { token:, credential: made })
         assert_equal [[:changed, "alice", true],
                       [:notify, "alice", :passkey_added]], @told
@@ -132,7 +132,7 @@ class PasskeyRoutesTest < Minitest::Test
 
     def register(label = "phone")
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = created(@client)
         call(:post, "/passkeys", { credential: made, label: })
     end
 

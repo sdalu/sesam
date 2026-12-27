@@ -30,7 +30,8 @@ class WaysBoundTest < Minitest::Test
         value = cookie_env("alice")["HTTP_COOKIE"]
         set_cookie("#{value}; path=/; secure", URI("https://#{HOST}/"))
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         assert_equal 201, call(:post, "/passkeys", { credential: made }),
                      "a ceremony closed by the change that spends it"
     end

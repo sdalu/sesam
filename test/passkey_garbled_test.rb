@@ -48,7 +48,8 @@ class PasskeyGarbledTest < Minitest::Test
 
     def registration_answer
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        @client.create(challenge: reply.dig("data", "challenge"))
+        @client.create(challenge: reply.dig("data", "challenge"),
+                       user_verified: true)
     end
 
     def refused_at_sign_in

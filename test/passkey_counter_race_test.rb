@@ -33,7 +33,7 @@ class PasskeyCounterRaceTest < Minitest::Test
         @passkey = Sesam::Passkey.new(ORIGIN)
         @client = WebAuthn::FakeClient.new(ORIGIN)
         options = @passkey.registration_for("alice", @keys)
-        made = @client.create(challenge: options.challenge)
+        made = @client.create(challenge: options.challenge, user_verified: true)
         @passkey.register!("alice", made, options.challenge, @keys,
                            label: "phone")
     end

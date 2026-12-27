@@ -54,7 +54,8 @@ class ConfirmPasskeyTest < Minitest::Test
         assert_equal 200, call(:post, "/passkeys/challenge",
                                { credential: assertion })
         other = WebAuthn::FakeClient.new(ORIGIN)
-        made = other.create(challenge: reply.dig("data", "challenge"))
+        made = other.create(challenge: reply.dig("data", "challenge"),
+                            user_verified: true)
         assert_equal 201, call(:post, "/passkeys", { credential: made })
     end
 
@@ -62,7 +63,8 @@ class ConfirmPasskeyTest < Minitest::Test
 
     def register
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         call(:post, "/passkeys", { credential: made, label: "phone" })
     end
 

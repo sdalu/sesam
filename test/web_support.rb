@@ -96,6 +96,13 @@ module WebSupport
 
     def reply = JSON.parse(last_response.body)
 
+    # `client`'s answer to the registration options just answered, its
+    # user verified (a passkey registers only so).
+    def created(client)
+        client.create(challenge: reply.dig("data", "challenge"),
+                      user_verified: true)
+    end
+
     def signed_in_as_alice
         users.password!("alice", PASSWORD)
         call(:post, "/session/password", { name: "alice", password: PASSWORD })

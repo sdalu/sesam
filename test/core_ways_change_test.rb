@@ -117,7 +117,7 @@ class CoreWaysChangeTest < Minitest::Test
     def begun
         call(:post, "/passkeys/challenge", { current: PASSWORD })
         challenge = reply.dig("data", "challenge")
-        WebAuthn::FakeClient.new(ORIGIN).create(challenge:)
+        WebAuthn::FakeClient.new(ORIGIN).create(challenge:, user_verified: true)
     end
 
     def signed_in

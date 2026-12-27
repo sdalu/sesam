@@ -77,7 +77,8 @@ class ConfirmStoreOnceTest < Minitest::Test
 
     def registered
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         call(:post, "/passkeys", { credential: made, label: "phone" })
     end
 end

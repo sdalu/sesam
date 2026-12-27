@@ -36,13 +36,14 @@ class PasskeyUserVerifiedTest < Minitest::Test
         assert_equal "alice", reply.dig("data", "name")
     end
 
-    # Registration still only prefers it: a device without a PIN can
-    # still be kept, as a security key for a second proof.
-    def test_registration_prefers_user_verification
+    # A passkey's registration requires it too: one kept without it
+    # could never sign in (a security key, a second proof, is
+    # registered without: PasskeyRegistrationVerifiedTest).
+    def test_registration_requires_user_verification
         users.password!("alice", PASSWORD)
         call(:post, "/session/password", { name: "alice", password: PASSWORD })
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        assert_equal "preferred",
+        assert_equal "required",
                      reply.dig("data", "authenticatorSelection",
                                "userVerification")
     end
@@ -53,7 +54,8 @@ class PasskeyUserVerifiedTest < Minitest::Test
     def registered
         token = users.invite("alice")
         call(:post, "/session/invite/challenge", { token: })
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         call(:post, "/session/invite/passkey", { token:, credential: made })
         clear_cookies
     end

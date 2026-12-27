@@ -506,7 +506,10 @@ ceremony is the caller's to carry: sesam's routes carry it as a
 `ceremony.KIND` token (Tokens) in a cookie (Session#ceremony_for).
 `authenticate!` answers nil for a signature, challenge, origin or
 credential that is not right, and for a user handle returned that is
-not the credential's owner's; `register!` raises `WebAuthn::Error`.
+not the credential's owner's; `register!` raises `WebAuthn::Error`,
+for a passkey whose authenticator did not verify its user too (the
+options `registration_for` gives require it; a security key,
+`discoverable: false`, is registered without).
 What the store raises (`Passkeys#add`, `#seen!`, the lookup), and
 what sesam's own code raises while the gem verifies, propagate from
 both as they were rather than as a refused passkey: only what the

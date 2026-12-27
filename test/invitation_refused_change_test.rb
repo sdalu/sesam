@@ -25,7 +25,8 @@ class InvitationRefusedChangeTest < Minitest::Test
     def test_on_a_passkey
         client = WebAuthn::FakeClient.new(ORIGIN)
         call(:post, "/session/invite/challenge", { token: @token })
-        made = client.create(challenge: reply.dig("data", "challenge"))
+        made = client.create(challenge: reply.dig("data", "challenge"),
+                             user_verified: true)
         assert_equal 409, call(:post, "/session/invite/passkey",
                                { token: @token, credential: made })
         assert_refused

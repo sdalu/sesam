@@ -66,7 +66,8 @@ class PasskeyConfirmTest < Minitest::Test
         users.password!("alice", PASSWORD)
         jar_held("alice", ago: 0)
         challenge(PASSWORD)
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         jar_held("bruno", ago: 0, keep: true)
         assert_equal 422, call(:post, "/passkeys", { credential: made })
         assert_equal "ceremony_closed", reply["code"]
@@ -93,14 +94,16 @@ class PasskeyConfirmTest < Minitest::Test
 
     def register(current)
         challenge(current)
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         call(:post, "/passkeys", { credential: made, label: "phone" })
     end
 
     # An answer made for a sign-in's challenge, posted as a new passkey.
     def add_with_a_sign_in_challenge(headers)
         call(:post, "/session/challenge")
-        made = @client.create(challenge: reply.dig("data", "challenge"))
+        made = @client.create(challenge: reply.dig("data", "challenge"),
+                              user_verified: true)
         call(:post, "/passkeys", { credential: made }, **headers)
     end
 

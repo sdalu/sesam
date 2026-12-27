@@ -339,9 +339,13 @@ registers but can never sign in.
 A passkey signing in alone requires its authenticator to verify its
 user (a PIN, a finger), asked as "required" and checked on the
 answer: a device merely touched proves who holds it, which is a
-second proof's worth, not a way in. A security key given as a second
-proof is checked for possession only, and registration only prefers
-verification, so a key without a PIN can still be kept for that. The
+second proof's worth, not a way in. Its registration requires the
+same, asked as "required" and checked on the answer: a passkey kept
+without it could never sign in, and an invitation spent on it would
+leave the account with no way in. A security key given as a second
+proof (`discoverable: false`) is checked for possession only, and its
+registration only prefers verification, so a key without a PIN can
+still be kept for that. The
 two are two names (`authenticate!`, `possessed!`), not a flag on one:
 an application calling Passkey itself gets the person proved unless
 it names possession, so the weaker check is never the one a missing

@@ -46,7 +46,8 @@ class RecoveryWithdrawnTest < Minitest::Test
         token = users.invite("alice", recovery: true)
         client = WebAuthn::FakeClient.new(ORIGIN)
         call(:post, "/passkeys/challenge", CURRENT)
-        made = client.create(challenge: reply.dig("data", "challenge"))
+        made = client.create(challenge: reply.dig("data", "challenge"),
+                             user_verified: true)
         assert_equal 201, call(:post, "/passkeys", { credential: made })
         assert_nil users.invitation(token), "the recovery link still opens"
     end
