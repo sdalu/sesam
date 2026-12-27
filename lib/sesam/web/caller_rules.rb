@@ -38,6 +38,16 @@ module Sesam
                 refuse(409, :change_conflict)
             end
 
+            # The caller's generations, `gens`, where a change of their
+            # own was kept (Change#commit) after their credential was
+            # checked: renewed by that change, so a later change of the
+            # same request is guarded against what it left, never
+            # refused as a conflict with it.
+            def renewed!(name, gens)
+                return unless @caller&.gens && @caller.user == name
+                @caller = @caller.with(gens:)
+            end
+
             # Whether the caller came by a key.
             def key? = @caller&.how == "key"
 

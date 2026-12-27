@@ -978,7 +978,9 @@ and sends no mail; it gives the pieces:
   removed and added again), 409 `change_conflict` and nothing kept:
   of two changes of one user at once, one is kept, and a session
   never confirms against an account it did not prove. Without a
-  block, the confirmation is refused alike.
+  block, the confirmation is refused alike. A second change in the
+  same request is guarded against what the first left: the request
+  holds the caller's generations as the first renewed them.
 - `sesam_user!`: the caller's user name by a credential of their own,
   a key or a session, for the application's rule of who may (an
   administrator's routes); 403 `user_required` for the LAN, a caller

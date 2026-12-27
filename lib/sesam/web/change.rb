@@ -24,6 +24,9 @@ module Sesam
         # the second, its generation gone, is refused rather than kept
         # over the first; so is a change of an account replaced or reset
         # since the caller proved it, its generations no longer theirs.
+        # A change of the caller's own kept, the request holds their
+        # renewed generations (Request#renewed!), so that a second
+        # change in it is guarded against the first.
         class Change
             # The kinds sesam itself tells sesam_notify: its routes'
             # changes and a one-shot link spent.
@@ -93,6 +96,7 @@ module Sesam
                     store.transaction { [run(store, &)] }
                 end
                 @request.refuse(409, :change_refused) unless kept
+                @request.renewed!(@name, @gens.with(ways: @ways))
                 kept.first
             end
 
@@ -147,8 +151,9 @@ module Sesam
             # are all still the ones held; a refusal, which rolls the
             # transaction back, else.
             def guard!(store)
-                renewed = { ways_gen: Store.random_id }
-                taken = @gens && store.update(:users, renewed, **held)
+                @ways = Store.random_id
+                taken = @gens && store.update(:users, { ways_gen: @ways },
+                                              **held)
                 @request.refuse(409, :change_conflict) unless taken == 1
             end
 
