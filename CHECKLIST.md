@@ -2,7 +2,13 @@
 
 ## Gates
 
-- [ ] `bundle exec rake` passes: tests, then RuboCop.
+- [ ] `bin/gate-run.sh run && bin/gate-run.sh require` passes on the
+  index before each commit: both stores and RuboCop side by side
+  (.gate). Read a red run in the log it names; rerun only the failed
+  tests, then the full gate once.
+- [ ] Before a release: has the full gate passed under a test order
+  other than the last one (minitest prints its seed; `TESTOPTS="--seed
+  N" bundle exec rake` replays one)?
 - [ ] `gh run list -R sdalu/sesam -L 1` shows the pushed commit's gate
   passed on GitHub.
 - [ ] Does each application using sesam still pass its gate against
