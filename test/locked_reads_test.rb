@@ -1,0 +1,117 @@
+# frozen_string_literal: true
+
+require "delegate"
+
+require "web_support"
+
+# Where a check reads a user's row and a later write of the same
+# transaction depends on it, the read locks the row (Store#locked: a
+# SELECT ... FOR UPDATE on a database that has it; SQLite and JsonStore
+# serialize every write already, so the suite sees the ask, not the
+# lock). A key's identity is its key and its owner's row read in one
+# transaction: a key whose owner was removed and added again is
+# refused, never given the new account's generations.
+class LockedReadsTest < Minitest::Test
+    include WebSupport
+
+    # A store that writes down each locked read (table, and whether in
+    # a transaction), and runs `race` (once) as it reads the users
+    # table.
+    class Spy < SimpleDelegator
+        attr_reader :locks
+        attr_accessor :race
+
+        def initialize(store)
+            super
+            @locks = []
+        end
+
+        def locked(table, **)
+            @locks << [table, in_transaction?]
+            raced(table)
+            super
+        end
+
+        def first(table, **)
+            raced(table)
+            super
+        end
+
+        private
+
+        def raced(table)
+            ran = race
+            return unless table == :users && ran
+            self.race = nil
+            ran.call
+        end
+    end
+
+    def setup
+        super
+        @store = Spy.new(@store)
+        @given = {}
+    end
+
+    # Each read a later write depends on, and whether it locks the
+    # user's row inside a transaction.
+    SITES = {
+        identity: lambda { |t|
+            t.transaction { t.users.identity("alice", how: "password") }
+        },
+        gens: ->(t) { t.transaction { t.users.gens("alice") } },
+        invite: ->(t) { t.users.invite("alice", recovery: true) },
+        key: ->(t) { t.key_found(ALICE) },
+        token: lambda(&:token_spent)
+    }.freeze
+
+    def test_each_read_a_write_depends_on_locks_the_user_s_row
+        unlocked = SITES.reject do |_site, made|
+            @store.locks.clear
+            made.call(self)
+            @store.locks.include?([:users, true])
+        end
+        assert_empty unlocked.keys, "read without the user's row locked"
+    end
+
+    def test_a_confirmation_locks_the_caller_s_row_as_it_spends
+        signed_in_as_alice
+        @store.locks.clear
+        assert_equal 200, call(:post, "/passkeys/challenge",
+                               { current: PASSWORD })
+        assert_includes @store.locks, [:users, true],
+                        "the caller's generations read unlocked"
+    end
+
+    def test_a_key_whose_owner_was_added_again_is_refused
+        @store.race = lambda {
+            users.remove("alice")
+            users.add("alice")
+        }
+        assert_nil key_found(ALICE),
+                   "the old key was given the new account's generations"
+    end
+
+    def test_a_key_whose_owner_is_gone_is_refused
+        @store.__getobj__.delete(:users, name: "alice")
+        assert_nil key_found(ALICE), "a key admitted with no account"
+    end
+
+    def key_found(key)
+        Sesam::Credential.new(settings)
+                         .found_for(from(WAN, "HTTP_AUTHORIZATION" =>
+                                                  "Bearer #{key}"))
+    end
+
+    # A pending token for alice, spent: its generations checked.
+    def token_spent
+        tokens = settings.tokens
+        token = tokens.issue("second", "alice", store: @store)
+        @store.locks.clear
+        tokens.spend!("second", token, store: @store)
+    end
+
+    def transaction(&) = @store.transaction(&)
+
+    def users = Sesam::Users.new(@store)
+end

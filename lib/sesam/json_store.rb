@@ -39,6 +39,9 @@ module Sesam
 
         def count(table, **equal) = transaction { match(table, equal).size }
 
+        # #first: a transaction holds the document's lock whole already.
+        def locked(table, **) = first(table, **)
+
         def insert(table, row)
             transaction do
                 stored = copy(row.transform_keys(&:to_sym))

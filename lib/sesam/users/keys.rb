@@ -1,0 +1,60 @@
+# frozen_string_literal: true
+
+require "securerandom"
+
+module Sesam
+    class Users
+        # A user's API keys (Users): random, shown once, only their
+        # SHA-256 digest kept; a caller bearing one is its owner
+        # (Credential).
+        module Keys
+            # A new key for `name`: shown once, never again.
+            def key(name, label: nil, now: Time.now)
+                secret = SecureRandom.urlsafe_base64(36)
+                @store.transaction do
+                    name = found!(name)
+                    @store.insert(:user_keys,
+                                  { user: name, digest: digest(secret), label:,
+                                    created_at: Stamp.ms(now) })
+                end
+                secret
+            end
+
+            def keys_of(name)
+                name = found!(name)
+                @store.all(:user_keys, order: [:id], user: name).map do |row|
+                    Key.new(**Stamp.times(row.slice(*Key.members), :created_at))
+                end
+            end
+
+            def unkey(name, id)
+                name = found!(name)
+                gone = @store.delete(:user_keys, user: name, id: Integer(id))
+                return unless gone.zero?
+                raise Error.new(:key_unknown, name:, id: id.to_s)
+            rescue ArgumentError
+                raise Error.new(:key_id_malformed, id: id.to_s)
+            end
+
+            # Whose key `secret` is, or nil.
+            def key_owner(secret)
+                return nil if secret.to_s.empty?
+                get(:user_keys, :user, digest: digest(secret))
+            end
+
+            # The identity (Identity, how "key") of whose key `secret` is,
+            # or nil: the key and its owner's row read in one transaction,
+            # the row locked and the key read again under the lock, so that
+            # a key whose owner is gone, or was removed and added again,
+            # names no one, and the generations are that row's.
+            def key_identity(secret)
+                @store.transaction do
+                    owner = key_owner(secret) or next nil
+                    row = @store.locked(:users, name: owner)
+                    next nil unless row && key_owner(secret) == owner
+                    Identity.of(row, how: "key")
+                end
+            end
+        end
+    end
+end

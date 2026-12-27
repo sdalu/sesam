@@ -49,11 +49,13 @@ module Sesam
             env["HTTP_AUTHORIZATION"].to_s[BEARER, 1]
         end
 
+        # A key's user as Users#key_identity reads them: the key and
+        # its owner's row in one transaction, nil for an owner gone.
         def found(users, key, held)
-            owner = key && users.key_owner(key)
+            owner = key && users.key_identity(key)
             if owner
-                return Found.new(name: owner, how: "key", by: nil,
-                                 issued: nil, gens: users.gens(owner))
+                return Found.new(name: owner.name, how: "key", by: nil,
+                                 issued: nil, gens: owner.gens)
             end
             gens = held && valid(users, held) or return nil
             Found.new(**held.to_h.slice(:name, :how, :by, :issued), gens:)

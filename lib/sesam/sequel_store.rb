@@ -37,6 +37,10 @@ module Sesam
         def first(table, **equal) = rows(table, equal).first
         def count(table, **equal) = rows(table, equal).count
 
+        # FOR UPDATE, which Sequel leaves out on SQLite: a transaction
+        # there holds the write lock from its start (#initialize).
+        def locked(table, **equal) = rows(table, equal).for_update.first
+
         def insert(table, row)
             id = keyed(table) { rows(table, {}).insert(row) }
             NUMBERED.include?(table) ? id : nil

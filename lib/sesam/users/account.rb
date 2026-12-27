@@ -44,16 +44,19 @@ module Sesam
             end
 
             # `name`'s identity (Identity: name and generations from one
-            # read of their row, whatever its case), given `how`; nil for
-            # no such user.
+            # read of their row, whatever its case, the row locked
+            # (Store#locked) for what the transaction issues under it),
+            # given `how`; nil for no such user.
             def identity(name, how:, at: Time.now)
-                row = row_named(name) or return nil
+                row = row_locked(name) or return nil
                 Identity.of(row, how:, at:)
             end
 
-            # `name`'s generations (Gens), nil for no such user.
+            # `name`'s generations (Gens), nil for no such user; their row
+            # locked (Store#locked): what is checked against them is
+            # written in the same transaction.
             def gens(name)
-                row = @store.first(:users, name: name.to_s) or return nil
+                row = @store.locked(:users, name: name.to_s) or return nil
                 Gens.new(sessions: row[:sessions_gen], given: row[:given_gen],
                          ways: row[:ways_gen])
             end

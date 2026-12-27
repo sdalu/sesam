@@ -119,10 +119,12 @@ module Sesam
             # `name`'s invitations withdrawn and the one `row` says
             # (#issued) inserted, the block given its token, in one
             # transaction; false for a recovery link over an open
-            # invitation an administrator issued.
+            # invitation an administrator issued. The user's row locked
+            # first: another issuing for them waits, and the check
+            # holds until the withdrawal.
             def issue(name, row)
                 @store.transaction do
-                    name = found!(name)
+                    name = locked!(name)
                     next false if row[:recovery] && given?(name, row[:now])
                     withdraw(name, row[:now])
                     inserted(issued(name, **row))

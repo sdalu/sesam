@@ -14,6 +14,10 @@ module Sesam
     # - all(table, order: [], **equal): the rows, sorted by the columns
     #   of `order`, a nil first
     # - first(table, **equal), count(table, **equal)
+    # - locked(table, **equal): the first row, locked until the
+    #   transaction ends (SELECT ... FOR UPDATE where the database has
+    #   it; SQLite and JsonStore serialize every write already): the
+    #   read a later write of the same transaction depends on
     # - insert(table, row): the id the store gives a row of user_keys or
     #   invites (never given twice), nil for the other tables; Conflict
     #   where a key of the table (Store::KEYS) is taken

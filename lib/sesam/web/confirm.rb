@@ -46,10 +46,7 @@ module Sesam
                 body!(given)
                 name = sesam_request.user!
                 held = checking(name, given, by, purpose, within)
-                sesam_request.changing do |store|
-                    sesam_request.held!(store)
-                    store.transaction { spent_held!(name, held, store) }
-                end
+                spent_checked!(name, held)
                 name
             ensure
                 refused_spent
@@ -149,6 +146,18 @@ module Sesam
             end
 
             private
+
+            # The caller's generations checked (Request#held!), their
+            # row locked, and the proof `held` spent, in one transaction:
+            # a reset meanwhile waits, or is seen and refused.
+            def spent_checked!(name, held)
+                sesam_request.changing do |store|
+                    store.transaction do
+                        sesam_request.held!(store)
+                        spent_held!(name, held, store)
+                    end
+                end
+            end
 
             # `proof` refused, as `bound` says, and kept to spend what it
             # spends alone (#refused_spent) once its change rolled back.

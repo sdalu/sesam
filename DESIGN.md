@@ -387,6 +387,14 @@ session, a pending token) carries those generations, never ones
 read again after: a reset between the check and the cookie leaves a
 cookie already ended, and a session admitted before its account was
 removed and added again confirms nothing against the new one.
+Where a read of the user's row decides a write of the same
+transaction (their generations, an identity, a recovery link's
+check for an administrator's invitation, a key's owner), it locks
+the row (`Store#locked`, `FOR UPDATE` where the database has it), so
+a reset on another connection waits rather than landing between the
+two. A key and its owner's row are read in one transaction, the key
+read again under the lock, so that a key outlives no removal of its
+owner.
 The proof confirming it is checked and spent in that transaction
 too, so a proof is spent only with the change it confirmed;
 `sesam_confirm!`'s block puts the application's own change there.

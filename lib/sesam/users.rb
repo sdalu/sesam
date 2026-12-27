@@ -10,6 +10,7 @@ require "sesam/store"
 require "sesam/users/passwords"
 require "sesam/users/invitations"
 require "sesam/users/account"
+require "sesam/users/keys"
 
 module Sesam
     # Who may use the application, kept in a store (Sesam.store!, the
@@ -62,6 +63,7 @@ module Sesam
         include Invitations
         include Passwords
         include Account
+        include Keys
 
         # What is a user's, gone with them (#remove).
         OWNED = (Store::TABLES - %i[users spent]).freeze
@@ -139,41 +141,6 @@ module Sesam
             @store.all(:users, order: [:name]).map { row_of(it, now) }
         end
 
-        # --- API keys -----------------------------------------------
-
-        # A new key for `name`: shown once, never again.
-        def key(name, label: nil, now: Time.now)
-            secret = SecureRandom.urlsafe_base64(36)
-            @store.transaction do
-                name = found!(name)
-                @store.insert(:user_keys, { user: name, digest: digest(secret),
-                                            label:, created_at: Stamp.ms(now) })
-            end
-            secret
-        end
-
-        def keys_of(name)
-            name = found!(name)
-            @store.all(:user_keys, order: [:id], user: name).map do |row|
-                Key.new(**Stamp.times(row.slice(*Key.members), :created_at))
-            end
-        end
-
-        def unkey(name, id)
-            name = found!(name)
-            gone = @store.delete(:user_keys, user: name, id: Integer(id))
-            return unless gone.zero?
-            raise Error.new(:key_unknown, name:, id: id.to_s)
-        rescue ArgumentError
-            raise Error.new(:key_id_malformed, id: id.to_s)
-        end
-
-        # Whose key `secret` is, or nil.
-        def key_owner(secret)
-            return nil if secret.to_s.empty?
-            get(:user_keys, :user, digest: digest(secret))
-        end
-
         private
 
         # The row of `name`, added `now`: the key of its name, and a
@@ -208,6 +175,18 @@ module Sesam
         # file, and name a column in SQL.
         def found!(name)
             named(name) or raise Error.new(:user_unknown, name: name.to_s)
+        end
+
+        # #found!, the user's row locked (Store#locked) for a write of
+        # the transaction that depends on what was read.
+        def locked!(name)
+            row_locked(name)&.[](:name) or
+                raise Error.new(:user_unknown, name: name.to_s)
+        end
+
+        def row_locked(name)
+            key = Users.name_key(name) or return nil
+            @store.locked(:users, name_key: key)
         end
 
         def digest(secret) = OpenSSL::Digest.hexdigest("SHA256", secret.to_s)

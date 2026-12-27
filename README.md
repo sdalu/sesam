@@ -333,6 +333,7 @@ users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once
 users.key_owner(key)                                      # => "alice"
+users.key_identity(key)  # her Identity, key and row read together
 users.address!("alice", "192.0.2.7")   # a LAN caller named, not proved
 users.gens("alice")                    # => Gens(sessions, given, ways)
 users.end_sessions!("alice")           # her sessions and tokens end
@@ -343,14 +344,15 @@ Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey
 
 Users and Passkeys take a store, never a database given bare (an
 `Error` naming `SequelStore`). Both stores answer `all`, `first`,
-`count`, `insert`, `claim`, `update`, `delete`, `delete_before`,
-`transaction`, `rollback!`, `in_transaction?` and `after_commit`
-alike (lib/sesam/store.rb): a transaction opened inside another joins
-it, and a `rollback!` anywhere in it undoes the whole, which answers
-nil. `after_commit { }` runs its block once the outermost transaction
-keeps its writes, never where it keeps none (nor where a Sequel
-savepoint it was registered in rolls back alone), and at once outside
-one: the cookie and the notice a change gives wait there.
+`locked`, `count`, `insert`, `claim`, `update`, `delete`,
+`delete_before`, `transaction`, `rollback!`, `in_transaction?` and
+`after_commit` alike (lib/sesam/store.rb): a transaction opened
+inside another joins it, and a `rollback!` anywhere in it undoes
+the whole, which answers nil. `after_commit { }` runs its block once
+the outermost transaction keeps its writes, never where it keeps
+none (nor where a Sequel savepoint it was registered in rolls back
+alone), and at once outside one: the cookie and the notice a change
+gives wait there.
 Each holds the keys of `Sesam::Store::KEYS` (a user's key digest, an
 address, a passkey's id, one invitation per user...): `insert` on a
 taken one raises `Sesam::Conflict`, `claim` answers false and writes
@@ -1261,6 +1263,11 @@ in English.
 - Users are listed in the store's order: a JsonStore's by code point,
   a database's by its collation, so names differing in case may come
   in another order on each.
+- A read a later write depends on (a user's generations, an
+  identity, an invitation's check, a key's owner) locks the user's
+  row (`Store#locked`, `SELECT ... FOR UPDATE`), but the suite runs on
+  SQLite and JsonStore alone, which serialize every write: the
+  locking on PostgreSQL and MySQL is not exercised by it.
 
 - `sesam_same_origin!` takes the request's `Host` for the
   application's own, which only Sinatra's host authorization vouches
