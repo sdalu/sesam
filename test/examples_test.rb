@@ -228,3 +228,46 @@ class TotpExampleTest < Minitest::Test
         totp.code(secret, totp.step + ahead)
     end
 end
+
+# examples/recovery: a link asked by alice's address is mailed (printed)
+# to her, and spent on a new password, which then signs her in.
+class RecoveryExampleTest < Minitest::Test
+    include ExampleRun
+
+    NEW = "a new long password"
+
+    def setup
+        super
+        boot("recovery")
+    end
+
+    def test_a_link_asked_by_address_sets_a_new_password
+        token = mailed_to("alice@example.org")
+        call(:post, "/session/invite/check", { token: })
+        assert_equal "alice", reply.dig("data", "name"), "not alice's link"
+        assert_equal 200, call(:post, "/session/invite",
+                               { token:, password: NEW }),
+                     "the link not spent on a new password"
+        assert_equal 200, call(:post, "/session/password",
+                               { name: "alice", password: NEW }),
+                     "the new password does not sign alice in"
+    end
+
+    def test_a_link_asked_for_nobody_is_answered_alike
+        assert_equal 202, ask("carol@example.org")
+        assert_nil mailed, "a link mailed for nobody"
+    end
+
+    private
+
+    def ask(who) = call(:post, "/session/recover", { who: })
+
+    # The token of the link mailed for `who`, asked.
+    def mailed_to(who)
+        assert_equal 202, ask(who)
+        mailed.tap { refute_nil it, "no link mailed to #{who}" }
+    end
+
+    # The token of the link the example printed as its mail, if any.
+    def mailed = @said.string[%r{https?://\S+#(\S+)}, 1]
+end
