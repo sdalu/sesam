@@ -62,14 +62,21 @@ class SettingsTest < Minitest::Test
         end
     end
 
-    # Every way in where there is a session, keys alone where there is
-    # none, unless said.
+    # Every way in where there is a session (passkeys where a Passkey
+    # is given), keys alone where there is none, unless said.
     def test_what_is_accepted
         session = Sesam::Session.new("s" * 40, lifetime: 60)
-        assert_equal %w[key passkey password], settings(session:).accept.to_a
+        assert_equal %w[key password], settings(session:).accept.to_a
         assert_equal %w[key], settings.accept.to_a
         assert_equal %w[password],
                      settings(accept: %w[key password], session:).accept.sign_in
+    end
+
+    def test_passkeys_are_accepted_where_a_passkey_is_given
+        session = Sesam::Session.new("s" * 40, lifetime: 60)
+        passkey = Sesam::Passkey.new("https://app.example.org")
+        assert_equal %w[key passkey password],
+                     settings(session:, passkey:).accept.to_a
     end
 
     def test_an_accept_naming_nothing_known_is_refused

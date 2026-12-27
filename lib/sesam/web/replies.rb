@@ -32,25 +32,34 @@ module Sesam
             def values = @said.values
         end
 
-        # How the routes answer where the application says nothing: JSON,
-        # { data } on success, { error, field, code, values } on a
-        # refusal, both sent as application/json rather than Sinatra's
-        # text/html default.
+        # How the routes answer where the application declares nothing
+        # (`set :sesam_replies, Module`): JSON, { data } on success,
+        # { error, field, code, values } on a refusal, both sent as
+        # application/json rather than Sinatra's text/html default.
+        # Never a helper of the application's: a method of its own
+        # named `answer` is its own, and renders nothing of sesam's.
+        # A declared module's methods run as the application (its
+        # content_type, status); what it leaves out is rendered here.
         module Replies
-            # Where a request keeps its body once parsed: the body is read
-            # once, and every later call (the application's, then sesam's)
-            # returns that object.
-            BODY = "sesam.body"
+            # `replies`, the application's declared module, checked: a
+            # Module rendering only what sesam renders (a method of
+            # another name would be a renderer never called).
+            def self.declared(replies)
+                unless replies.is_a?(Module)
+                    raise Sesam::Error, "sesam: sesam_replies is a Module, " \
+                                        "not a #{replies.class}"
+                end
+                stray = replies.instance_methods(false) -
+                        instance_methods(false)
+                return replies if stray.empty?
+                raise Sesam::Error, "sesam: sesam_replies renders " \
+                                    "#{instance_methods(false).join(", ")}" \
+                                    ", not #{stray.join(", ")}"
+            end
 
             def answer(data)
                 content_type :json
                 JSON.generate({ data: })
-            end
-
-            # Every refusal sesam makes: `said`, a Message. Raises, so that
-            # the transaction it crosses rolls back.
-            def refuse(status, said, field = nil)
-                raise Refused.new(status, said, field)
             end
 
             # What a Refused answers (Sesam::Web.registered): the
@@ -61,51 +70,6 @@ module Sesam
                 status failed.status
                 JSON.generate({ error: failed.message, field: failed.field,
                                 code: failed.code, values: failed.values })
-            end
-
-            # The request's JSON object, {} for none, parsed once
-            # (request.env[BODY]); a body is JSON, said so (415 else): a
-            # page elsewhere can make a browser post text/plain, or a
-            # body of no type at all, without a preflight,
-            # application/json only after one no foreign origin passes.
-            # A request saying no type is taken only with nothing in it
-            # (curl -X POST); an empty body said to be something else is
-            # refused too: a form posted empty is still a form.
-            def parsed_body
-                request.env[BODY] ||= begin
-                    body, status, said = Replies.body_of(request)
-                    refuse(status, said, "body") if said
-                    body
-                end
-            end
-
-            # The request's body as parsed_body takes it: [object], or
-            # [nil, status, Message] for its refusal. A module function, not
-            # a helper: Sesam::Web.missing hands over the public
-            # helpers alone.
-            def self.body_of(request)
-                text = request.body.read.to_s
-                unless request.media_type == "application/json" ||
-                       typeless_empty?(request, text)
-                    return [nil, 415, Message.new(code: :body_not_said_json)]
-                end
-                json_object(text)
-            end
-
-            # Nothing said and nothing sent: Rack may have read a typeless
-            # body as a form already, which its length still tells.
-            def self.typeless_empty?(request, text)
-                request.media_type.nil? && text.empty? &&
-                    request.content_length.to_i.zero?
-            end
-
-            def self.json_object(text)
-                return [{}] if text.strip.empty?
-                body = JSON.parse(text)
-                return [body] if body.is_a?(Hash)
-                [nil, 422, Message.new(code: :body_not_object)]
-            rescue JSON::ParserError
-                [nil, 422, Message.new(code: :body_not_json)]
             end
         end
 

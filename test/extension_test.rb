@@ -23,7 +23,7 @@ class ExtensionTest < Minitest::Test
         assert_equal({}, app.new!.sesam_profile("alice"))
     end
 
-    # Neither /secret nor its gate defines its own answer or refuse, so
+    # Neither /secret nor its gate declares its own rendering, so
     # both must carry sesam's own Content-Type, not Sinatra's text/html
     # default for an untyped body.
     def test_default_replies_are_json

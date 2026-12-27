@@ -2,20 +2,30 @@
 
 module Sesam
     module Web
-        # One request as sesam sees it, kept in its env (KEY), never in
-        # the application's instance variables, which are its own: the
-        # caller the gate admitted, the body read once, the Settings and
-        # the store. sesam's routes call it directly, so that a method of
+        # One request as sesam sees it, kept in its env (KEY) by the
+        # application instance that made it, never in the application's
+        # instance variables, which are its own: the caller the gate
+        # admitted, the body read once, the Settings and the store.
+        # Another application seeing the same env (Rack::Cascade, a
+        # middleware) has its own, with its own Settings and gate.
+        # sesam's routes call it directly, so that a method of
         # the application's named as one of Api's changes no route of
         # sesam's. It reaches the application through request, response,
-        # headers, settings, its Replies (refuse, parsed_body) and Hooks.
+        # headers, settings, the Replies it declares and its Hooks.
         class Request
-            # Where a request keeps its Request.
+            include CallerRules
+            include Signing
+
+            # Where a request keeps its Requests, one an application
+            # instance.
             KEY = "sesam.request"
 
             # The Request of `app`'s current request, made at its first
-            # call.
-            def self.of(app) = app.request.env[KEY] ||= new(app)
+            # call: `app`'s own, the instance compared by identity.
+            def self.of(app)
+                kept = app.request.env[KEY] ||= {}.compare_by_identity
+                kept[app] ||= new(app)
+            end
 
             # The caller whole (Access::Caller): nil before the gate.
             attr_reader :caller
@@ -24,12 +34,36 @@ module Sesam
                 @app = app
             end
 
-            def settings = @app.settings.sesam
+            # The application's Settings (`set :sesam`); Sesam::Error
+            # naming the setting where it is none.
+            def settings
+                given = @app.settings.sesam
+                return given if given.is_a?(Settings)
+                raise Sesam::Error, "sesam: set :sesam to a Sesam::Settings " \
+                                    "(it is a #{given.class})"
+            end
 
             def store(&) = settings.store(&)
 
-            # The request's body (Replies#parsed_body), read once.
-            def body = @body ||= reach(:parsed_body)
+            # The block given the store, for a change of sesam's (a
+            # confirmation's spends, a Change, a token spent): never in
+            # a transaction the caller opened, Sesam::Error there, since
+            # what the change gives (a cookie, a notice) would outlive
+            # that transaction's rollback.
+            def changing
+                store do |opened|
+                    if opened.in_transaction?
+                        raise Sesam::Error, "sesam: a change inside a " \
+                                            "caller's transaction"
+                    end
+                    yield opened
+                end
+            end
+
+            # The request's body (Body.of), read once a request and
+            # kept in its env (Body::KEY): every application seeing the
+            # env reads the same bytes by the same rules.
+            def body = @body ||= env[Body::KEY] ||= Body.of(http)
 
             # Who is calling: a user's name, lan:ADDR, or nil before the
             # gate.
@@ -53,79 +87,15 @@ module Sesam
                 @same_origin = true
             end
 
-            # The caller as their credential says, nil for one refused,
-            # read again: a route open to all (signing out) reads it
-            # without refusing anyone.
-            def read_caller
-                @caller = settings.access.caller_for(env)
-                @caller = nil if @caller.refused?
-                @caller
-            end
-
             # Whether the route asked is one of sesam's open to all
             # (Web.open?).
             def open? = Web.open?(http.request_method, http.path_info)
-
-            # The browser signed in as `name`: a session (the name, signed;
-            # no secret in it) scoped to the mount; 404 where there is no
-            # session to give. `how` says how (Proofs::HOWS): an
-            # application giving one on a user's behalf says "link" or
-            # "as", and `by` whom, which marks it (Session::MARKED).
-            def sign_in(name, how:, by: nil)
-                session = settings.session or refuse(404, :sign_in_off)
-                now = Time.now
-                @app.response.set_cookie(
-                    session.cookie, cookie_of(session, name, how:, by:, now:)
-                )
-                @caller = Access::Caller.new(verdict: :credential, name:,
-                                             user: name, how:, by:,
-                                             issued: Stamp.ms(now))
-            end
 
             # Who the caller is and how they came, as GET /session says
             # it.
             def came
                 { name: who, via: @caller.verdict.to_s, how: @caller.how,
                   by: @caller.by }
-            end
-
-            # Whether the caller came by a credential (a key, a session).
-            def credential? = @caller&.verdict == :credential
-
-            # A user, not the LAN: a password and a passkey belong to
-            # one. To change one (`proof`), by their own proof: a
-            # session given on their behalf (a link, someone acting as
-            # them) reads them but changes neither. A route the gate
-            # was not run for has no caller: no user either.
-            def user!(proof: true)
-                refuse(403, :user_required) unless credential?
-                refuse(403, :proof_required) if proof && @caller.marked?
-                who
-            end
-
-            # A user changing a way in (a password, a passkey, an app):
-            # by a session of their own (#user!), never a key, 403
-            # session_required else: a key left in a script must not
-            # move the account's way back in.
-            def session_user!
-                user!.tap { refuse(403, :session_required) if key? }
-            end
-
-            # Whether the caller came by a key.
-            def key? = @caller&.how == "key"
-
-            # The caller by their own proof (not the LAN, not a
-            # session given on their behalf), given at most `within`
-            # seconds ago (Settings#fresh_for unless said). 403
-            # proof_required else; a key gives no moment, so it is
-            # never fresh. Not enough for a change of a way in, where
-            # a password is asked of whoever has one (#confirm!).
-            def fresh!(within: settings.fresh_for)
-                name = user!
-                issued = @caller.issued
-                fresh = issued && issued >= Stamp.ms(Time.now - within)
-                refuse(403, :proof_required) unless fresh
-                name
             end
 
             # The caller's name, confirmed for a sensitive change, as
@@ -161,14 +131,18 @@ module Sesam
             # request's thread: a notice failing (a mail) fails no
             # answer.
             def notify(name, kind)
-                work = -> { hook(:sesam_notify, name, kind) }
+                work = Detached.later(detached, :hook, :sesam_notify,
+                                      name, kind)
                 settings.outbox.deliver(Outbox::Event.new(kind: :notify, work:))
             end
 
             # A refusal sesam makes, the Message made here, checked
-            # against MESSAGES, then handed to the application's refuse.
+            # against MESSAGES, raised as sesam's own Refused: never a
+            # method of the application's, which might return and let
+            # the refused caller through. The application renders it
+            # (Replies#refusal), and that alone.
             def refuse(status, code, field = nil, **values)
-                reach(:refuse, status, Message.new(code:, values:), field)
+                raise Refused.new(status, Message.new(code:, values:), field)
             end
 
             # A route of sesam's answered: the gate run (#same_origin!,
@@ -184,10 +158,16 @@ module Sesam
             # Ceremony, Confirm, a route set), made once.
             def part(kind) = (@parts ||= {})[kind] ||= kind.new(self)
 
-            # What a Part reaches of the application: its answer
-            # (Replies#answer), the status, headers and response, the
-            # params, and its hooks (Hooks), its own where it has one.
-            def answer(data) = reach(:answer, data)
+            # This request without its body, for the outbox (Detached).
+            def detached = Detached.of(@app)
+
+            # What a Part reaches of the application: its answer and its
+            # refusal as it renders them (#render), the status, headers
+            # and response, the params, and its hooks (Hooks), its own
+            # where it has one.
+            def answer(data) = render(:answer, data)
+
+            def refusal(failed) = render(:refusal, failed)
 
             def status(code) = @app.status(code)
 
@@ -214,17 +194,19 @@ module Sesam
 
             private
 
-            # `name`'s session cookie, given under their generations as
-            # they are now (Users#gens).
-            def cookie_of(session, name, now:, **marked)
-                gens = settings.with_users { it.gens(name) }
-                session.cookie_for(name, settings.mount, gens:, now:, **marked)
-            end
-
             # A method of the application's (a helper, public or not),
             # called as a Method: __send__ hands a splatted argument whole
             # to a method defined from a block naming `it` (Ruby 3.4).
             def reach(name, ...) = @app.method(name).call(...)
+
+            # `name` (answer, refusal) rendered by the application's
+            # declared module (Replies.declared), run as the application
+            # (its content_type, status), else by Replies.
+            def render(name, ...)
+                replies = Replies.declared(@app.settings.sesam_replies)
+                replies = Replies unless replies.method_defined?(name)
+                replies.instance_method(name).bind_call(@app, ...)
+            end
         end
     end
 end

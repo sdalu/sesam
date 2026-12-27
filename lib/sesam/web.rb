@@ -9,7 +9,11 @@ end
 
 require "sesam"
 require "sesam/web/replies"
+require "sesam/web/body"
+require "sesam/web/caller_rules"
+require "sesam/web/signing"
 require "sesam/web/request"
+require "sesam/web/detached"
 require "sesam/web/api"
 require "sesam/web/part"
 require "sesam/web/change"
@@ -32,14 +36,17 @@ require "sesam/web/link_routes"
 module Sesam
     # The sign-in routes and the gate's helpers, as a Sinatra extension:
     # `register Sesam::Web` in the application, `set :sesam,` its
-    # Settings, and, for its own routes, `same_origin!` then
-    # `admit! unless sesam_open?` in a before filter: sesam's routes run
-    # both themselves (Request#run), each once a request.
+    # Settings, and, for its own routes, `sesam_same_origin!` then
+    # `sesam_admit! unless sesam_open?` in a before filter: sesam's
+    # routes run both themselves (Request#run), each once a request.
+    # Every helper it adds is named sesam_*.
     #
-    # What the application may define, else sesam's default is used
-    # (Replies, Hooks): `answer`, `refuse` (handed a Message, raising: a
-    # refusal must roll back the transaction it crosses), `refusal` (what
-    # a Refused answers), `parsed_body`, and the hooks
+    # How answers and refusals render is declared, never guessed from
+    # a name: `set :sesam_replies,` a module defining `answer` and
+    # `refusal` (what a Refused answers: a refusal is always sesam's
+    # own Refused, raised, so that it rolls back the transaction it
+    # crosses), else Replies. What the application may define, else
+    # sesam's default is used (Hooks), are the hooks
     # `sesam_changed(name, store)` (in the transaction where a user changed
     # their way in), `sesam_notify(name, kind)` (after it,
     # :password_set, :passkey_added, :passkey_removed, :totp_added,
@@ -56,10 +63,14 @@ module Sesam
 
         def self.registered(app)
             app.set :sesam, nil unless app.respond_to?(:sesam)
-            app.helpers(missing(app, Replies), missing(app, Hooks))
+            app.set :sesam_replies, Replies unless
+                app.respond_to?(:sesam_replies)
+            app.helpers missing(app, Hooks)
             clashes!(app)
             app.helpers Api
-            app.error(Refused) { refusal(env["sinatra.error"]) }
+            app.error(Refused) do
+                Request.of(self).refusal(env["sinatra.error"])
+            end
             SETS.each { draw(app, it) }
         end
 
@@ -108,7 +119,9 @@ module Sesam
                                 "#{taken.join(", ")}, sesam's own (Web::Api)"
         end
 
-        # `defaults`' methods the app does not have yet, as a module.
+        # `defaults`' methods the app does not have yet, as a module:
+        # the hooks, each named sesam_*, so that a method of the
+        # application's by that name is its hook and nothing else.
         def self.missing(app, defaults)
             methods = defaults.instance_methods(false).reject do |name|
                 app.method_defined?(name) || app.private_method_defined?(name)

@@ -26,12 +26,12 @@ module Sesam
             # until a first code proves the app holds it: nothing is
             # kept before.
             def totp_secret
-                sesam_totp_none!(sesam_request.session_user!)
+                totp_none!(sesam_request.session_user!)
                 name = sesam_request.confirm!(sesam_request.body)
-                totp = sesam_totp!
+                totp = totp!
                 secret = totp.generate
                 answer({ secret:, uri: totp.uri(name, secret),
-                         pending: sesam_totp_pending(name, totp, secret) })
+                         pending: totp_pending(name, totp, secret) })
             end
 
             # The secret `pending` carries enrolled (a token of the
@@ -40,10 +40,10 @@ module Sesam
             def totp_enrol
                 asking = sesam_request
                 name = asking.session_user!
-                sealed = sesam_totp_pending!(name)
-                step = sesam_totp_step(name, sealed, asking.body["totp"])
+                sealed = totp_pending!(name)
+                step = totp_step(name, sealed, asking.body["totp"])
                 asking.refuse(403, :second_refused, "totp") unless step
-                sesam_totp_enrolled!(name, sealed, step)
+                totp_enrolled!(name, sealed, step)
                 sesam_notify(name, :totp_added)
                 status(201)
                 answer({ enrolled: true })
@@ -53,7 +53,7 @@ module Sesam
             # cannot be made spends no proof.
             def totp_remove
                 name = sesam_request.session_user!
-                sesam_totp_some!(name)
+                totp_some!(name)
                 confirm.changed!(sesam_request.body,
                                  :totp_removed) do |user, store|
                     removed = sesam.totps_in(store).remove(user)
@@ -72,9 +72,9 @@ module Sesam
             def holds?(name, code, store = nil)
                 enrolled = totps(store) { it.of(name) } or
                     return false
-                step = sesam_totp_step(name, enrolled.secret, code) or
+                step = totp_step(name, enrolled.secret, code) or
                     return false
-                resealed = sesam_totp!.resealed(name, enrolled.secret)
+                resealed = totp!.resealed(name, enrolled.secret)
                 totps(store) { it.spend!(enrolled, step, resealed:) }
             end
 
@@ -82,7 +82,7 @@ module Sesam
             # (a store that is a lock is taken once), else in one
             # opened for them.
             def totps(store = nil)
-                sesam_totp!
+                totp!
                 return yield sesam.totps_in(store) if store
                 sesam.store { yield sesam.totps_in(it) }
             end
@@ -92,15 +92,15 @@ module Sesam
             # The step `code` was made for, under the secret `sealed`
             # holds for `name`; nil for none, or a secret that does
             # not open.
-            def sesam_totp_step(name, sealed, code)
-                totp = sesam_totp!
+            def totp_step(name, sealed, code)
+                totp = totp!
                 secret = totp.unseal(name, sealed) or return nil
                 totp.step_of(secret, code)
             end
 
             # The pending enrolment's token, carrying `secret` sealed
             # for `name`.
-            def sesam_totp_pending(name, totp, secret)
+            def totp_pending(name, totp, secret)
                 data = totp.seal(name, secret)
                 sesam.store do |store|
                     tokens.issue("totp", name, store:, data:)
@@ -109,7 +109,7 @@ module Sesam
 
             # The sealed secret the body's pending enrolment carries,
             # for `name`, not spent yet; 404 pending_closed else.
-            def sesam_totp_pending!(name)
+            def totp_pending!(name)
                 found = sesam.store do |store|
                     tokens&.read("totp", totp_token, store:)
                 end
@@ -119,7 +119,7 @@ module Sesam
 
             # The pending enrolment spent in `store`, once its code was
             # right: a code mistyped leaves it open.
-            def sesam_totp_pending_spent!(store)
+            def totp_pending_spent!(store)
                 return if tokens.spend!("totp", totp_token, store:)
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
@@ -129,9 +129,9 @@ module Sesam
             # `sealed` kept as `name`'s, its first `step` and the
             # pending enrolment spent with it, in one Change; 409 where
             # they enrolled meanwhile.
-            def sesam_totp_enrolled!(name, sealed, step)
+            def totp_enrolled!(name, sealed, step)
                 change(name, :totp_added) do |store|
-                    sesam_totp_pending_spent!(store)
+                    totp_pending_spent!(store)
                     totps = sesam.totps_in(store)
                     totps.spend!(totps.enrol(name, sealed), step)
                 end
@@ -140,18 +140,18 @@ module Sesam
             end
 
             # 404 totp_none where `name` has no app set up.
-            def sesam_totp_some!(name)
+            def totp_some!(name)
                 return if totps { it.of(name) }
                 sesam_request.refuse(404, :totp_none)
             end
 
-            def sesam_totp_none!(name)
+            def totp_none!(name)
                 return unless totps { it.of(name) }
                 sesam_request.refuse(409, :totp_enrolled)
             end
 
             # 404 where TOTP is no proof here.
-            def sesam_totp!
+            def totp!
                 sesam.totp || sesam_request.refuse(404, :totp_off)
             end
         end

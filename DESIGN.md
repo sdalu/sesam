@@ -359,15 +359,23 @@ A profile (`sesam_profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
 name answered as `name` would pass for the login.
 
-An application's helpers are its own: sesam fills only the ones it
-lacks, whichever is registered first, so an API with its own
-envelope (`answer`, `refuse`) keeps it on sesam's routes. The route
+Every helper sesam adds to the application is named `sesam_`, and
+an application's own methods are its own: one named `answer` is
+not taken for sesam's renderer because of its name. An API with its
+own envelope declares it (`set :sesam_replies, Module`, its
+`answer` and `refusal`), and keeps it on sesam's routes; the hooks,
+each named `sesam_`, are filled only where the application lacks
+them, whichever is registered first. The route
 paths are fixed: a front and a schema describe them, and a prefix is
 where the application mounts its API.
 
 What sesam keeps of a request (the caller the gate admitted, the
 body read once) is a `Web::Request` in its env, never an instance
 variable of the application's, whose instance variables are its own.
+It is kept by the application instance that made it: two
+applications seeing one env (Rack::Cascade, one used as a
+middleware) each have their own, so the second runs its own gate
+with its own Settings rather than taking the first's admission.
 The application calls sesam through `Web::Api`, each method handed to
 that Request; sesam's routes call the Request directly, so that a
 method of the application's named as one of Api's changes no route
@@ -392,8 +400,11 @@ own requests; the cookies' names are the Session's.
 
 A refusal is an exception (`Refused`), not Sinatra's `halt`: a halt is
 a throw, and a store commits a transaction a throw leaves, so an
-invitation spent inside one would stay spent behind a 422. An
-application's own `refuse` must raise as well. It is a
+invitation spent inside one would stay spent behind a 422. sesam
+raises its own and never calls the application to refuse: a method
+of the application's that returned instead of raising would let the
+refused caller through, so rendering (`refusal`) is all the
+application changes. It is a
 `Sinatra::Error`, the one kind whose `http_status` Sinatra answers
 with: any other exception is a server error to it, dumped on the
 server's output and, in development, shown as an exception page in
@@ -445,12 +456,13 @@ someone's translation later.
 
 sesam keeps no other language and no locale: a table per language
 would be sesam choosing the application's words, and a gem for it a
-dependency for a household's few sentences. The application's `refuse`
-is handed the Message, never a String, because both known applications
-replace `refuse` with their own, and a check that lived only in
-sesam's default would never run for them; the routes make the Message
-first (`Web::Request#refuse`, which the application's `sesam_refuse`
-hands its calls to), which no application replaces.
+dependency for a household's few sentences. The application's
+`refusal` is handed the Refused and its Message, never a String,
+because both known applications render refusals their own way, and
+a check that lived only in sesam's default would never run for them;
+the routes make the Message first (`Web::Request#refuse`, which the
+application's `sesam_refuse` hands its calls to), which no
+application replaces.
 
 ## Recovery: an invitation, asked for or given
 
@@ -597,9 +609,10 @@ after the current one (`Sesam::Seal`): a sealed value names its key
 by an id derived from it, so it opens under that key without trying
 each, and the code that succeeds seals it again under the current
 one, so the store moves to the new key as its users sign in, with no
-migration (which could not reseal: it holds no key). A value sealed
-before keys had ids is opened by trying each key, and resealed the
-same way. It is written on OpenSSL rather than a gem: a
+migration (which could not reseal: it holds no key). Only that
+format (v2) is read: no store holds a value of an earlier one, TOTP
+never having been in a release before it. It is written on OpenSSL
+rather than a gem: a
 score of lines against a dependency the owner would have to install.
 Each step accepted is kept, and none of it or before it counts again,
 at a sign-in or a confirmation alike: a code seen over a shoulder is

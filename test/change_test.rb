@@ -82,7 +82,7 @@ class ChangeTest < Minitest::Test
             name = sesam_confirm!(sesam_body, within: 60) do |user, store|
                 told << [:block, user, store.in_transaction?]
             end
-            answer({ name: })
+            sesam_answer({ name: })
         end
     end
 end

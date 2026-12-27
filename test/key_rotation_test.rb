@@ -72,15 +72,15 @@ class KeyRotationTest < Minitest::Test
         assert_equal ["v2", 11], [version, id.size]
     end
 
-    # A secret sealed before keys had ids (v1: the same ciphertext, no
-    # id) opens under whichever key it is, and is resealed.
-    def test_a_secret_sealed_without_a_key_id_opens_and_is_resealed
+    # A value of a format without a key id (v1: the same ciphertext, no
+    # id) is no sealed value: sesam reads v2 alone, and none was ever
+    # kept in a release.
+    def test_a_secret_sealed_without_a_key_id_is_not_opened
         totp = Sesam::Totp.new(OLD, issuer: "app")
         _, _, *parts = totp.seal("ann", "ABCDEFGH").split(".")
         unnamed = ["v1", *parts].join(".")
-        rotated = Sesam::Totp.new([NEW, OLD], issuer: "app")
-        assert_equal "ABCDEFGH", rotated.unseal("ann", unnamed)
-        assert_equal "v2", rotated.resealed("ann", unnamed).split(".").first
+        assert_nil totp.unseal("ann", unnamed), "a v1 value was opened"
+        assert_nil totp.resealed("ann", unnamed), "a v1 value was resealed"
     end
 
     def test_no_secret_at_all_is_refused

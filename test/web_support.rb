@@ -123,11 +123,11 @@ module WebSupport
         # carrying ?data=, spent by POST /email/confirm.
         def self.token_routes(app)
             app.post("/email/ask/:name") do
-                answer({ token: sesam_token("email", params["name"],
-                                            data: params["data"].to_s) })
+                sesam_answer({ token: sesam_token("email", params["name"],
+                                                  data: params["data"].to_s) })
             end
             app.post("/email/confirm") do
-                answer(sesam_spend!("email", sesam_body["token"]).to_h)
+                sesam_answer(sesam_spend!("email", sesam_body["token"]).to_h)
             end
         end
 
@@ -135,21 +135,23 @@ module WebSupport
         # and confirming their caller (POST /confirm, the body's
         # current).
         def self.proof_routes(app)
-            app.post("/proof") { answer({ name: sesam_fresh!(within: 60) }) }
+            app.post("/proof") do
+                sesam_answer({ name: sesam_fresh!(within: 60) })
+            end
             app.post("/confirm") do
-                answer({ name: sesam_confirm!(sesam_body,
-                                              within: 60) })
+                sesam_answer({ name: sesam_confirm!(sesam_body,
+                                                    within: 60) })
             end
         end
 
         def self.routes(app)
-            app.get("/secret") { answer({ who: }) }
+            app.get("/secret") { sesam_answer({ who: sesam_who }) }
             app.post("/as/:name") do
-                sesam_sign_in(params["name"], how: "as", by: who)
-                answer({ name: params["name"] })
+                sesam_sign_in(params["name"], how: "as", by: sesam_who)
+                sesam_answer({ name: params["name"] })
             end
             app.post("/link/:name") do
-                answer({ token: sesam_link(params["name"]) })
+                sesam_answer({ token: sesam_link(params["name"]) })
             end
         end
 
@@ -168,8 +170,8 @@ module WebSupport
         # who is calling, but on the routes open to all.
         def self.gate(app)
             app.before do
-                same_origin!
-                admit! unless sesam_open?
+                sesam_same_origin!
+                sesam_admit! unless sesam_open?
             end
         end
 

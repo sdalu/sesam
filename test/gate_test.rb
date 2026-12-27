@@ -31,7 +31,7 @@ class GateTest < Minitest::Test
             register Sesam::Web
             set :sesam, sesam
             TestApp.settings(self)
-            post("/open") { answer({ name: sesam_fresh! }) }
+            post("/open") { sesam_answer({ name: sesam_fresh! }) }
         end
         assert_equal 403, call(:post, "/open")
         assert_equal "user_required", reply["code"]

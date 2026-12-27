@@ -25,8 +25,8 @@ class WebApiTest < Minitest::Test
     def test_sesam_body_is_the_body_read_once
         @app = build do
             post("/body") do
-                answer({ same: sesam_body.equal?(parsed_body),
-                         body: sesam_body })
+                sesam_answer({ same: sesam_body.equal?(sesam_body),
+                               body: sesam_body })
             end
         end
         assert_equal 200, call(:post, "/body", { a: 1 }, peer: LAN)
@@ -38,33 +38,41 @@ class WebApiTest < Minitest::Test
     # instance variables, which are the application's.
     def test_the_request_lives_in_the_env
         @app = build do
-            get("/ivars") { answer(instance_variables.grep(/sesam|caller/)) }
+            get("/ivars") do
+                sesam_answer(instance_variables.grep(/sesam|caller/))
+            end
         end
         assert_equal 200, call(:get, "/ivars", peer: LAN)
         assert_equal [], reply["data"], "no ivar of sesam's on the app"
-        assert_kind_of Sesam::Web::Request,
-                       last_request.env["sesam.request"],
+        assert_kept_in_env
+    end
+
+    # The env's Requests, one an application instance: here one.
+    def assert_kept_in_env
+        kept = last_request.env["sesam.request"].values
+        assert_equal 1, kept.size, "one Request for the one application"
+        assert_kind_of Sesam::Web::Request, kept.first,
                        "the request is kept in env"
     end
 
-    # An application's `who` of its own, defined after registering:
+    # An application's `sesam_who` of its own, defined after registering:
     # sesam's GET /session still names the caller as the gate admitted.
     def test_an_application_s_who_changes_no_route_of_sesam_s
-        @app = build { define_method(:who) { "someone else" } }
+        @app = build { define_method(:sesam_who) { "someone else" } }
         assert_equal 200, call(:get, "/session", peer: LAN)
         assert_equal "lan:#{LAN}", reply.dig("data", "name"),
-                     "sesam's route calls the request, not the app's who"
+                     "sesam's route calls the request, not the app's sesam_who"
     end
 
     # One defined before registering: refused at once, naming it.
     def test_registering_over_an_application_s_own_raises
         failed = assert_raises(Sesam::Error) do
             Class.new(Sinatra::Base) do
-                helpers(Module.new { def who = "mine" })
+                helpers(Module.new { def sesam_who = "mine" })
                 register Sesam::Web
             end
         end
-        assert_match(/who/, failed.message, "register names the clash")
+        assert_match(/sesam_who/, failed.message, "register names the clash")
     end
 
     # A private one too: sesam's own private name (sesam_request) would
@@ -83,12 +91,12 @@ class WebApiTest < Minitest::Test
     end
 
     # What registering adds to the application's instances, public or
-    # private: Api's, Replies', Hooks', and nothing else.
+    # private: Api's and Hooks', and nothing else (Replies is declared).
     SURFACE = %i[
-        admit! same_origin! sesam_open? who sesam_caller sesam_sign_in
+        sesam_admit! sesam_same_origin! sesam_open? sesam_who sesam_caller
+        sesam_sign_in
         sesam_user! sesam_fresh! sesam_confirm! sesam_link sesam_token
-        sesam_spend! sesam_refuse sesam_body sesam_request
-        answer refuse refusal parsed_body
+        sesam_spend! sesam_refuse sesam_body sesam_answer sesam_request
         sesam_changed sesam_notify sesam_second_by sesam_confirm_by
         sesam_send_code sesam_profile sesam_named sesam_reachable?
         sesam_send_invitation sesam_recovery_asked
@@ -99,7 +107,7 @@ class WebApiTest < Minitest::Test
         app = Class.new(Sinatra::Base) { register Sesam::Web }
         added = methods_of(app) - methods_of(bare)
         assert_equal SURFACE.sort, added.sort,
-                     "register adds exactly Api, Replies and Hooks"
+                     "register adds exactly Api and Hooks"
     end
 
     private

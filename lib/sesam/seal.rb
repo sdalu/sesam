@@ -22,11 +22,6 @@ module Sesam
         # nonce, the ciphertext and the tag, base64url, dot-separated.
         SEALED = "v2"
 
-        # A value sealed before keys had ids: the nonce, the ciphertext
-        # and the tag. Opened by trying each key, and resealed as SEALED
-        # as any under a previous key.
-        UNNAMED = "v1"
-
         # What a key's id is derived with: the first ID_BYTES of the
         # HMAC under the secret.
         KEY_ID = "sesam key id"
@@ -99,16 +94,13 @@ module Sesam
             nil
         end
 
-        # The keys a value of `version` may be under (its named one for
-        # SEALED, taking the id off `parts`, every one for UNNAMED); nil
-        # for none, or parts of the wrong count.
+        # The key a value of `version` is under, the one its id names,
+        # taking the id off `parts`; nil for another format (SEALED
+        # alone is read), or parts of the wrong count.
         def keys_for(version, parts)
-            if version == SEALED && parts.size == 4
-                id = parts.shift
-                @keys.select { it[0] == id }
-            elsif version == UNNAMED && parts.size == 3
-                @keys
-            end
+            return unless version == SEALED && parts.size == 4
+            id = parts.shift
+            @keys.select { it[0] == id }
         end
 
         def opened(key, data, (nonce, sealed, tag))

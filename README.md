@@ -12,7 +12,7 @@ are optional.
 ┌──────────────────────────────────────────────┐
 │ the host application                         │
 │                                              │
-│ answer · refuse · refusal · parsed_body      │
+│ sesam_replies: answer · refusal              │
 │ sesam_changed · sesam_notify · sesam_profile │
 │ sesam_named · sesam_reachable?               │
 │ sesam_send_invitation                        │
@@ -157,11 +157,13 @@ To rotate the secret, give `[current, *previous]` in its place:
 cookies and tokens are signed under the current one and read under
 any, so no one is signed out; drop the previous one once the longest
 session it signed has lapsed (`lifetime`). A mailed code's digest is
-under the current secret alone: a code sent just before the rotation
-is asked again. `Sesam::Totp.new` takes the same: a sealed app secret
-names its key, opens under whichever it is, and is sealed again under
-the current one at its next code accepted, so the previous key is
-dropped once every enrolment has served a code since.
+under the current secret alone (`Tokens#digest`): a code sent just
+before the rotation is refused, and the user asks for another; it
+lasts minutes, so nothing more is lost. `Sesam::Totp.new` takes the
+same: a sealed app secret names its key, opens under whichever it
+is, and is sealed again under the current one at its next code
+accepted, so the previous key is dropped once every enrolment has
+served a code since.
 
 A session says how it was given (`how`, one `Session.how?` takes): by
 its user's own proof, `password` or `passkey` (the proofs playing
@@ -620,8 +622,10 @@ everything it checks in the one store it yields), an `app` that is
 not ASCII letters, digits and `-` from a letter (it names a header, a
 realm and an env key), `accept` empty or naming anything but `key`,
 `passkey` and `password` (every way in unless given where there is a
-session, keys alone where there is none; a password or a passkey
-named with no session is refused), `reserved` that is not an Array of
+session, passkeys only where a `passkey` is given, keys alone where
+there is none; a password or a passkey named with no session is
+refused, and passkeys named with no `passkey`: nothing the sign-in
+header advertises answers 404), `reserved` that is not an Array of
 Strings, a `mount` neither empty nor a path from `/` of a URI path's
 characters but `;` and `,` (Rack writes it into Set-Cookie as given),
 a passkey given that neither `accept` nor `proofs` names or that is
@@ -653,34 +657,43 @@ class App < Sinatra::Base
     register Sesam::Web
     set :sesam, SESAM
     before do
-        same_origin!
-        admit! unless sesam_open?
+        sesam_same_origin!
+        sesam_admit! unless sesam_open?
     end
-    get("/secret") { answer({ who: }) }
+    get("/secret") { sesam_answer({ who: sesam_who }) }
 end
 ```
 
-What the application calls of sesam is `Sesam::Web::Api`: `admit!`,
-`same_origin!`, `sesam_open?`, `who`, `sesam_caller`, `sesam_sign_in`,
-`sesam_user!`, `sesam_fresh!`, `sesam_confirm!`, `sesam_link`,
-`sesam_token`, `sesam_spend!`, `sesam_refuse` (a refusal by one of
-sesam's codes) and `sesam_body` (the request's body, read once: the
-object `parsed_body` gives), with one private name, `sesam_request`.
-These names are sesam's: registering over an application that already
-defines one, public or private, raises `Sesam::Error`, and sesam's own
-routes never call the application's methods by them, so one defined
-later changes the application's routes alone. Registering adds no
-other method to the application than these and the defaults of the
-ones it may define (below) that it lacks: sesam's routes and their
-helpers are objects of sesam's own.
+`set :sesam` takes the `Sesam::Settings`; an application that leaves
+it unset, or sets anything else, raises `Sesam::Error` saying so at
+its first request.
 
-sesam's own routes run the gate themselves: `same_origin!`, then
-`admit!` unless the route is open to all (signing in, an invitation,
+What the application calls of sesam is `Sesam::Web::Api`, every name
+`sesam_`: `sesam_admit!`, `sesam_same_origin!`, `sesam_open?`,
+`sesam_who`, `sesam_caller`, `sesam_sign_in`, `sesam_user!`,
+`sesam_fresh!`, `sesam_confirm!`, `sesam_link`, `sesam_token`,
+`sesam_spend!`, `sesam_refuse` (a refusal by one of sesam's codes),
+`sesam_body` (the request's body, read once) and `sesam_answer` (an
+answer rendered as sesam's are), with one private name,
+`sesam_request`. These names are sesam's: registering over an
+application that already defines one, public or private, raises
+`Sesam::Error`, and sesam's own routes never call the application's
+methods by them, so one defined later changes the application's
+routes alone. Registering adds no other method to the application
+than these and the defaults of the hooks it may define (below) that
+it lacks: sesam's routes and their helpers are objects of sesam's
+own, and a method of the application's named `answer` or `refusal`
+is its own.
+
+sesam's own routes run the gate themselves: `sesam_same_origin!`,
+then `sesam_admit!` unless the route is open to all (signing in, an
+invitation,
 a link, recovery, signing out; `sesam_open?` says which). Each runs
 once a request, whoever asks first, so the before filter above, which
 gates the application's own routes, costs sesam's nothing.
 
-`same_origin!` refuses (403) a write a browser makes for a page of
+`sesam_same_origin!` refuses (403) a write a browser makes for a
+page of
 another origin, on every route, open or not: a page elsewhere must not
 drive a LAN browser into acting, nor sign it in as someone else. Over
 https the browser says so in `Sec-Fetch-Site`, and only `same-origin`
@@ -698,11 +711,13 @@ not read.
 No page can set either header, and a program sends neither and
 passes. This holds for the application's own routes too, HTML forms
 among them, so a LAN-trusting application needs no form token of its
-own against current browsers. `admit!` refuses an unknown caller
+own against current browsers. `sesam_admit!` refuses an unknown
+caller
 with a 401, `WWW-Authenticate: Bearer realm="app"` and
 `X-App-Sign-In` listing the browser's ways in
 (`password passkey`, empty for none, with `recover` where a link may
-be asked for); `who` is the caller's name, a label for an audit:
+be asked for); `sesam_who` is the caller's name, a label for an
+audit:
 it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
 `sesam_user!` instead. `sesam_caller` is the
@@ -712,7 +727,9 @@ a marked session, and the session's `issued` moment, for an
 application's own rules (a change of a way in asks `sesam_confirm!`).
 `sesam_sign_in(name, how:, by: nil)` gives the browser a session; an
 application giving one on a user's behalf marks it (`how: "as"` or
-`"link"`).
+`"link"`). The session is the user's that `name` finds, under the
+spelling kept ("ALICE" signs in alice); a name nobody holds raises
+`Users::Error` (`user_unknown`).
 
 To sign in as someone (an administrator seeing what a user sees), the
 application's own route, behind its own rule of who may, gives a
@@ -722,9 +739,9 @@ are left alone, and `DELETE /session` ends it:
 ```ruby
 post("/admin/as/:name") do
     halt 403 unless admin?(sesam_user!) # the application's rule
-    audit("#{who} as #{params["name"]}")
-    sesam_sign_in(params["name"], how: "as", by: who)
-    answer({ name: params["name"] })
+    audit("#{sesam_who} as #{params["name"]}")
+    sesam_sign_in(params["name"], how: "as", by: sesam_who)
+    sesam_answer({ name: params["name"] })
 end
 ```
 
@@ -734,7 +751,8 @@ again after, or act from a private window.
 
 A one-shot link signs its user in once, for a guest who should not
 have to invent a password, or a device the administrator hands over:
-the application's own code makes it (`sesam_link(name, by: who)`, a
+the application's own code makes it
+(`sesam_link(name, by: sesam_who)`, a
 token, `Users::Error` for no such user), never a route of sesam's and
 never recovery, and carries it after the `#` of a link to its page,
 which posts it to `POST /session/link`. Spent, it gives a session
@@ -751,7 +769,7 @@ process's clock is refused by it.
 post("/admin/link/:name") do
     halt 403 unless admin?(sesam_user!) # the application's rule
     token = sesam_link(params["name"])
-    answer({ link: "https://app.example.org/welcome##{token}" })
+    sesam_answer({ link: "https://app.example.org/welcome##{token}" })
 end
 ```
 
@@ -828,9 +846,16 @@ and sends no mail; it gives the pieces:
   it) or by `Users#end_given!`.
   Failed spends are counted by address.
 
+`sesam_confirm!` and `sesam_spend!` change the store, and never in a
+transaction the application opened: called inside one they raise
+`Sesam::Error` and keep nothing, since what they give (a cookie, a
+notice) would outlive its rollback. The application's work that
+belongs with them goes in `sesam_confirm!`'s block, which runs in
+sesam's own transaction.
+
 ```ruby
 put("/me/email") do
-    body = parsed_body
+    body = sesam_body
     name = sesam_confirm!(body)            # its current, or a fresh proof
     address = body["email"].to_s
     token = sesam_token("email", name, data: address)
@@ -839,11 +864,11 @@ put("/me/email") do
 end
 
 post("/email/confirm") do
-    found = sesam_spend!("email", parsed_body["token"])
+    found = sesam_spend!("email", sesam_body["token"])
     old = addresses[found.user]                      # the application's store
     addresses[found.user] = found.data
     mail(old, "your address changed") if old         # the notice
-    answer({ email: found.data })
+    sesam_answer({ email: found.data })
 end
 ```
 
@@ -992,29 +1017,43 @@ password matched (at sign-in, or as the current one in a change) or a
 passkey of theirs, from that address; an invitation or a link spent,
 from every address, since it is often opened on another device. An
 address's own count (20) is never forgotten: a reset does not lift
-it. A way not accepted answers 404 on its routes.
+it. A way not accepted answers 404 on its routes; every passkey
+route, the listing and the deletion among them, answers 404
+`passkey_off` where no `passkey` is given.
 
-What the application may define, as helper modules, before or after
-registering sesam; sesam's own fills only what is missing:
+How sesam's answers and refusals render is declared, never taken
+from a method's name: `set :sesam_replies, MyReplies`, a module
+defining either or both of these, each run as the application (its
+`content_type`, `status`); what it leaves out is sesam's
+(`Sesam::Web::Replies`), and a method of another name raises
+`Sesam::Error` at the first answer or refusal:
 
 - `answer(data)`: every answer; by default `{"data": …}`.
-- `refuse(status, said, field = nil)`: every refusal sesam makes,
-  `said` a `Sesam::Message`; by default raises
-  `Sesam::Web::Refused`. An application's own must raise too, never
-  `halt`, or a refusal inside a transaction commits it, and raise a
-  `Sinatra::Error` carrying its `http_status`, or Sinatra takes it for
-  a server error. Its own refusals are its own: sesam's default takes a
-  Message and nothing else (`TypeError`).
 - `refusal(failed)`: what a `Refused` answers; by default
   `{"error", "field", "code", "values"}`, the English beside the code
-  and values (`{}` for none); the one place to translate when the
-  application keeps sesam's `refuse`.
-- `parsed_body`: reading a body; by default the JSON object, parsed
-  once and kept in `request.env["sesam.body"]`, so that every later
-  call, the application's then sesam's, returns the same object; 415
-  for a body said to be anything but `application/json`, an empty one
-  too, and for one said to be nothing unless it is empty; 422 for one
-  that is no object.
+  and values (`{}` for none); the one place to translate. Every
+  refusal sesam makes raises its own `Sesam::Web::Refused`
+  (`status`, `said`, a `Sesam::Message`, and `field`), whatever the
+  application defines: rendering it is all an application changes,
+  so no method of its own can let a refused caller through. A
+  `Refused` carries a Message and nothing else (`TypeError`).
+
+The body is sesam's to read (`sesam_body`): the JSON object, parsed
+once and kept in `request.env["sesam.body"]`, so that every later
+call, the application's then sesam's, returns the same object; 415
+for a body said to be anything but `application/json`, an empty one
+too, and for one said to be nothing unless it is empty; 422 for one
+that is no object. It is read at most 64 KiB (`Web::Body::MAX`): 413
+`body_too_large` past it, a `Content-Length` saying more refused
+before any read, and the read stopping there whatever it says. Every
+string in it, key or value at any depth, is valid UTF-8 free of NUL,
+else 422 `body_not_text`: what a route hands a regex or the store is
+text.
+
+The hooks the application may define, as helper modules, before or
+after registering sesam, each named `sesam_`; sesam's own fills only
+what is missing:
+
 - `sesam_changed(name, store)`: in the store's transaction where a
   user's way in changed (or the block of `sesam_confirm!` ran); on a SequelStore, `store.db` writes in it
   (an audit row); by default nothing. A `store.rollback!` there
@@ -1067,8 +1106,13 @@ registering sesam; sesam's own fills only what is missing:
 These four run after the answer, on the outbox's workers: a
 thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
-itself. A failure of `sesam_send_invitation` is said on the server's
-output by the exception's class and a random id
+itself: its headers and env, never its body. Each runs on a copy of
+the request without it (`rack.input` empty, `sesam_body` `{}`), so
+no password or credential outlives the answer in a queued event;
+what a hook needs of the body is handed to it (recovery's `who`).
+`sesam_notify` runs on such a copy too. A failure of
+`sesam_send_invitation` is said on the server's output by the
+exception's class and a random id
 (`sesam: no link for alice: IOError (id 9f2c41d07a6b3e85)`), never by
 its message, which may hold an address or the link itself: the
 application logs more in its own hooks. A test waits for them with
@@ -1080,7 +1124,7 @@ Every refusal a person may read is a code of `Sesam::MESSAGES`, with
 its English there and its values named (`%{shortest}`): a
 `Sesam::Message`, `code` and `values`, its `to_s` the English. The
 routes answer the code and values beside the English, and hand the
-application's `refuse` the Message itself, so a page in another
+application's `refusal` the Message itself, so a page in another
 language translates by code and places the values where its own words
 want them; it never matches on the English, which may be reworded. A
 `Users::Error` carries one too (`said`), for what an administrator
@@ -1122,15 +1166,17 @@ in English.
   a database's by its collation, so names differing in case may come
   in another order on each.
 
-- `same_origin!` takes the request's `Host` for the application's own,
-  which only Sinatra's host authorization vouches for, and outside
+- `sesam_same_origin!` takes the request's `Host` for the
+  application's own, which only Sinatra's host authorization vouches
+  for, and outside
   development Sinatra permits every host unless told
   (`set :host_authorization, permitted_hosts: [...]`). Without it, a
   page served under a name that resolves to the application (DNS
   rebinding) passes as the application's own; nothing in the request
   can tell it apart, and such a page could read the answers anyway.
 - A browser that sends neither `Sec-Fetch-Site` nor `Origin` on a
-  write (none current does) passes `same_origin!` as a program does.
+  write (none current does) passes `sesam_same_origin!` as a program
+  does.
   A server on the same host whose address is on the LAN needs no
   browser at all: it calls as a program, as any LAN address may.
 - A link asked for is mailed after its invitation's transaction

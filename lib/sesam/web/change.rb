@@ -44,7 +44,7 @@ module Sesam
             # (store.rollback! in sesam_changed): nothing is said done
             # that was not kept.
             def commit(&)
-                kept = @request.store do |store|
+                kept = @request.changing do |store|
                     store.transaction { [run(store, &)] }
                 end
                 @request.refuse(409, :change_refused) unless kept

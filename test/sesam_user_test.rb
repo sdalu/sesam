@@ -13,7 +13,7 @@ class SesamUserTest < Minitest::Test
 
     def setup
         super
-        app.get("/user") { answer({ name: sesam_user! }) }
+        app.get("/user") { sesam_answer({ name: sesam_user! }) }
     end
 
     def test_a_key_names_its_user

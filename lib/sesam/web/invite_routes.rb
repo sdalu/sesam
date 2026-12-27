@@ -44,10 +44,10 @@ module Sesam
             end
 
             # The block, a lookup by the body's token, counted by
-            # address (Limits#sesam_counted): nil or false for none
+            # address (Limits#counted): nil or false for none
             # found, kept counted.
             def lookup_counted(&)
-                limits.sesam_counted({ lookup_key => BY_LOOKUP }, &)
+                limits.counted({ lookup_key => BY_LOOKUP }, &)
             end
 
             def token = sesam_request.body["token"].to_s
@@ -80,7 +80,7 @@ module Sesam
             def accepted(purpose, &)
                 name = lookup_counted { spent(purpose, &) } || closed!
                 limits.tries_forgotten_everywhere!(name)
-                limits.sesam_second_forgotten_everywhere!(name)
+                limits.second_forgotten_everywhere!(name)
                 name
             rescue Users::Error => e
                 part(SessionRoutes).password_refused!(e.said)

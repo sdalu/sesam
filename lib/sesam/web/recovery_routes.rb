@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "securerandom"
-
 module Sesam
     module Web
         # A link asked for from the sign-in screen, where the settings
@@ -64,7 +62,8 @@ module Sesam
 
             # What `who` names handed a link by the outbox's workers.
             def recovering(who)
-                work = -> { recovered(who) }
+                later = sesam_request.detached.part(RecoveryRoutes)
+                work = Detached.later(later, :recovered, who)
                 sesam.outbox.deliver(Outbox::Event.new(kind: :recover, work:))
             end
 
@@ -134,8 +133,7 @@ module Sesam
             def handed_over(name, token)
                 sesam_send_invitation(name, token)
             rescue StandardError => e
-                warn "sesam: no link for #{name}: #{e.class} " \
-                     "(id #{SecureRandom.hex(8)})"
+                warn "sesam: no link for #{name}: #{Sesam.failure(e)}"
             end
         end
     end
