@@ -35,6 +35,20 @@ module Sesam
                 raise Error, "throttle: answering #{THROTTLE.join(", ")}"
             end
 
+            # The throttle, where codes are mailed (proofs "code"),
+            # counting a code's guesses (Throttle#window) for as long as
+            # the code lives at the least: a count lapsing first would
+            # let the guesses start again.
+            def code_window!(throttle, proofs)
+                return unless proofs.offers?("code")
+                lives = %w[code.second code.confirm]
+                        .map { Tokens.purpose(it).longest }.max
+                window = throttle.window if throttle.respond_to?(:window)
+                return if window.is_a?(Numeric) && window >= lives
+                raise Error, "throttle: a window of #{lives} seconds at " \
+                             "the least, the life of a mailed code"
+            end
+
             # The app's Totp where proofs offers totp; one given where
             # it does not is a setting that does nothing.
             def totp_of(given, proofs)

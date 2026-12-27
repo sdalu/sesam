@@ -20,6 +20,12 @@ module Sesam
                 proved if context.code_holds?(user, body[field(role)],
                                               body["sent"], role)
             end
+
+            # A refused code's token, spent alone once its guesses are
+            # out: closed for good, whatever the throttle forgets.
+            def refused(user, role, context)
+                context.code_refused(user, role)
+            end
         end
     end
 end

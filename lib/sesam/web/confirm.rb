@@ -44,6 +44,10 @@ module Sesam
             def code_holds?(name, code, sent, why)
                 @request.part(CodeRoutes).holds?(name, code, sent, why)
             end
+
+            def code_refused(name, why)
+                @request.part(CodeRoutes).refused_spent!(name, why)
+            end
         end
 
         # Who the caller is by their own proof, for what only they may

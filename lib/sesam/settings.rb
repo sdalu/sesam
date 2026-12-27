@@ -156,6 +156,7 @@ module Sesam
             @proofs = proofs_of(set[:proofs], @session)
             @passkey = passkey_of(set[:passkey], @accept, @proofs, @session)
             @totp = totp_of(set[:totp], @proofs)
+            code_window!(@throttle, @proofs)
             @proofs.each do |proof|
                 said = proof.wants(self) and raise Error, said
             end

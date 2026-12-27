@@ -637,7 +637,10 @@ characters but `;` and `,` (Rack writes it into Set-Cookie as given),
 a passkey given that neither `accept` nor `proofs` names or that is
 not a `Sesam::Passkey`, a `session` not a `Sesam::Session`, a
 `throttle` not answering `attempt!`, `release!`, `retry_in`, `clear!`
-and `clear_prefix!`, a `totp` given where `proofs` names no `totp`,
+and `clear_prefix!` (and, where `proofs` names `code`, answering a
+`window` of ten minutes at the least, a mailed code's life, so its
+guesses are counted while it lives), a `totp` given where `proofs`
+names no `totp`,
 `fresh_for` or `recovery_for` not a whole number of seconds more than
 0, and `recovery` true with no session (a link signing in to
 nothing). The caller is, in order:
@@ -939,8 +942,10 @@ one's other sessions only takes access away: a user is enough.
 - `POST /session/second/code` (open), `POST /session/confirm/code`: a
   code made and handed to `sesam_send_code`, 202 `{ sent }`, the token
   to give back with it: ten minutes, once, for its own purpose (a
-  confirmation's signs no one in), closed after five wrong guesses,
-  three sent a name a window, a sign-in's and a confirmation's apart;
+  confirmation's signs no one in), closed for good after five wrong
+  guesses (the last spends its token in the store, so neither the
+  throttle's window passing nor a restart opens it again), three sent
+  a name a window, a sign-in's and a confirmation's apart;
   it carries a keyed digest, never the
   code. 422 `code_not_sent` where the application could not send it
 - `GET /totp`: whether one's app is set up; `POST /totp/secret`

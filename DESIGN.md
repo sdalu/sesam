@@ -641,6 +641,12 @@ A code sent by mail is signed, not stored, as every other token is:
 its token carries the code's digest under a key of sesam's, never the
 code, so that whoever holds the token cannot find the code offline;
 it is made for one purpose, a sign-in or a confirmation, and serves
-once. sesam sends nothing and keeps no address: the application hands
-the code over, and says when one is asked at all, since a mailbox is
-the way back in for an account that recovers by mail.
+once. Its guesses are counted in memory, but the last of them spends
+its token in the store, as a use would: six digits allow a million
+codes, and a count a restart forgets, or a window shorter than the
+code's life lets lapse, would give a guesser five more each time.
+The throttle is therefore refused where codes are offered and its
+window is shorter than a code lives. sesam sends nothing and keeps
+no address: the application hands the code over, and says when one
+is asked at all, since a mailbox is the way back in for an account
+that recovers by mail.

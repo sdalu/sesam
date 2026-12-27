@@ -51,12 +51,28 @@ module Sesam
                 end
             end
 
+            # A refused code's token (the body's `sent`, `name`'s for
+            # `why`), spent alone once its guesses are out: in the store,
+            # outside the transaction the refusal rolled back, so that no
+            # window passing and no restart forgetting the count opens
+            # it again.
+            def refused_spent!(name, why)
+                sent = sesam_request.body["sent"].to_s
+                return unless sesam.throttle.retry_in(guesses_key(sent),
+                                                      GUESSES)
+                store do |store|
+                    found = tokens.read("code.#{why}", sent, store:, held:)
+                    next unless found&.user == name
+                    tokens.spend!("code.#{why}", sent, store:, held:)
+                end
+            end
+
             private
 
             def code_holds?(name, code, sent, why, store)
                 found = code_open(name, sent, why, store) or
                     return false
-                key = "code:#{sent}"
+                key = guesses_key(sent)
                 now = Throttle.now
                 return false if sesam.throttle.attempt!(key, GUESSES, now:)
                 return false unless code_is?(code, *found)
@@ -88,6 +104,8 @@ module Sesam
                 limits.too_many!(wait) if wait
             end
 
+            def guesses_key(sent) = "code:#{sent}"
+
             # The token of the purpose "code.WHY" naming the code.
             def code_token(name, why, code)
                 nonce = SecureRandom.urlsafe_base64(12)
@@ -108,7 +126,7 @@ module Sesam
             # for `why`, `name`'s, open (Tokens#read) and not guessed at
             # past GUESSES; nil else.
             def code_open(name, sent, why, store)
-                return if sesam.throttle.retry_in("code:#{sent}", GUESSES)
+                return if sesam.throttle.retry_in(guesses_key(sent), GUESSES)
                 found = tokens&.read("code.#{why}", sent, store:, held:)
                 nonce, digest = found&.data&.split(":", 2)
                 [nonce, digest] if found&.user == name && digest
