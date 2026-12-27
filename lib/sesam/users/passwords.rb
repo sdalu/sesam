@@ -28,18 +28,33 @@ module Sesam
 
             # Whether `password` is `name`'s, whatever its case; false for
             # no such user or no password, after as much work as a real
-            # check.
+            # check, and the same reads: one, of the row by its name's
+            # key. A right password kept at another cost than
+            # Password::COST is kept again at it.
             def password_match?(name, password)
-                found = named(name)
-                kept = found && get(:users, :password, name: found)
+                row = row_named(name)
+                kept = row&.[](:password)
                 return Password.match?(password, DECOY) && false unless kept
-                Password.match?(password, kept)
+                matched = Password.match?(password, kept)
+                rehash(row, password) if matched
+                matched
             end
 
             # What an unknown name is checked against, so that it takes the
             # time a known one does.
             DECOY = Password.digest("not a password, ever")
             private_constant :DECOY
+
+            private
+
+            # `row`'s password digested again at Password::COST where it
+            # is at another, in one update where it is still as read: a
+            # password set meanwhile stays.
+            def rehash(row, password)
+                return if Password.current?(row[:password])
+                @store.update(:users, { password: Password.digest(password) },
+                              name: row[:name], password: row[:password])
+            end
         end
     end
 end

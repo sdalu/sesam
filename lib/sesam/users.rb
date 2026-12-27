@@ -80,7 +80,10 @@ module Sesam
         # is one person's whatever case it is typed in (#add refuses two
         # that differ by case alone), found by the key of the name in
         # lower case. Read from the row, never `name` itself.
-        def named(name) = get(:users, :name, name_key: name.to_s.downcase)
+        def named(name) = row_named(name)&.[](:name)
+
+        # The user's row for `name`, whatever its case (#named), or nil.
+        def row_named(name) = @store.first(:users, name_key: name.to_s.downcase)
 
         def names = @store.all(:users, order: [:name]).map { it[:name] }
 
