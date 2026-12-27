@@ -40,10 +40,10 @@ module Sesam
             def totp_enrol
                 asking = sesam_request
                 name = asking.session_user!
-                sealed = totp_pending!(name)
+                proved, sealed = totp_pending!(name)
                 step = totp_step(name, sealed, asking.body["totp"])
                 asking.refuse(403, :second_refused, "totp") unless step
-                totp_enrolled!(name, sealed, step)
+                totp_enrolled!(name, sealed, step, proved)
                 status(201)
                 answer({ enrolled: true })
             end
@@ -68,11 +68,25 @@ module Sesam
             # alike, a code serves once. A secret under a previous key
             # is resealed under the current one. In the request's store.
             def holds?(name, code)
-                enrolled = totps { it.of(name) } or
-                    return false
-                step = totp_step(name, enrolled.secret, code) or
-                    return false
-                resealed = totp!.resealed(name, enrolled.secret)
+                held = step_held(name, code) or return false
+                step_spent!(held)
+            end
+
+            # The enrolment of `name`'s whose app made `code`, and its
+            # step, checked and not spent (#step_spent! spends it); nil
+            # for none.
+            def step_held(name, code)
+                enrolled = totps { it.of(name) } or return nil
+                step = totp_step(name, enrolled.secret, code) or return nil
+                [enrolled, step]
+            end
+
+            # The step #step_held found spent, the secret resealed where
+            # it was under a previous key; false where it was used or
+            # the enrolment changed meanwhile. In the request's store.
+            def step_spent!(held)
+                enrolled, step = held
+                resealed = totp!.resealed(enrolled.user, enrolled.secret)
                 totps { it.spend!(enrolled, step, resealed:) }
             end
 
@@ -94,23 +108,26 @@ module Sesam
             end
 
             # The pending enrolment's token, carrying `secret` sealed
-            # for `name`, bound to the generations its confirmation held
+            # for `name` after the confirmation (Confirm#confirmed,
+            # CarriedProof), bound to the generations it held
             # (Confirm#confirmed_gens).
             def totp_pending(name, totp, secret)
-                data = totp.seal(name, secret)
+                data = CarriedProof.wrap(confirm.confirmed,
+                                         totp.seal(name, secret))
                 gens = confirm.confirmed_gens
                 store do |store|
                     tokens.issue("totp", name, store:, data:, gens:)
                 end
             end
 
-            # The sealed secret the body's pending enrolment carries,
-            # for `name`, not spent yet; 404 pending_closed else.
+            # The confirmation and the sealed secret the body's pending
+            # enrolment carries (CarriedProof), for `name`, not spent
+            # yet; 404 pending_closed else.
             def totp_pending!(name)
                 found = store do |store|
                     tokens&.read("totp", totp_token, store:, held:)
                 end
-                return found.data if found&.user == name
+                return CarriedProof.unwrap(found.data) if found&.user == name
                 sesam_request.refuse(404, :pending_closed, "pending")
             end
 
@@ -124,10 +141,12 @@ module Sesam
             def totp_token = sesam_request.body["pending"].to_s
 
             # `sealed` kept as `name`'s, its first `step` and the
-            # pending enrolment spent with it, in one Change; 409 where
-            # they enrolled meanwhile.
-            def totp_enrolled!(name, sealed, step)
-                change(name, :totp_added) do |store|
+            # pending enrolment spent with it, in one Change recording
+            # the confirmation `proved`; 409 where they enrolled
+            # meanwhile.
+            def totp_enrolled!(name, sealed, step, proved)
+                change(name, :totp_added) do |store, change|
+                    change.proved(proved)
                     totp_pending_spent!(store)
                     totps = sesam.totps_in(store, guarded: true)
                     totps.spend!(totps.enrol(name, sealed), step)

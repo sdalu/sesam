@@ -108,6 +108,18 @@ module Sesam
                 end
             end
 
+            # Whether `name` holds an open recovery link
+            # (Invite#recovery): one mailed them that still works.
+            def recovering?(name, now: Time.now)
+                open_invites(found!(name), now).any? { it[:recovery] }
+            end
+
+            # Withdraws the invitation `token` is, open or not: what a
+            # link never handed over leaves. How many were: 1 or 0.
+            def withdraw_invitation(token)
+                @store.delete(:invites, digest: digest(token))
+            end
+
             private
 
             # What #issue is given: a token drawn once, kept through a

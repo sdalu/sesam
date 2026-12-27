@@ -43,8 +43,25 @@ module Sesam
             # (Settings#limits). Spent in the
             # request's store (Request#store).
             def holds?(name, code, sent, why)
-                store do |held|
-                    code_holds?(name, code, sent.to_s, why, held)
+                code_held?(name, code, sent, why) && code_spent!(sent, why)
+            end
+
+            # Whether `code` is the one `sent` names, as #holds? checks
+            # it, its guess counted, its token not spent (#code_spent!).
+            def code_held?(name, code, sent, why)
+                store do |store|
+                    found = code_open(name, sent.to_s, why, store) or
+                        next false
+                    guessed(sent.to_s) { code_is?(code, *found) }
+                end
+            end
+
+            # The token `sent` for `why` spent; false where it was
+            # meanwhile. In the request's store.
+            def code_spent!(sent, why)
+                store do |store|
+                    !tokens.spend!(purpose(why), sent.to_s, store:,
+                                                            held:).nil?
                 end
             end
 
@@ -64,13 +81,6 @@ module Sesam
             end
 
             private
-
-            def code_holds?(name, code, sent, why, store)
-                found = code_open(name, sent, why, store) or
-                    return false
-                guessed(sent) { code_is?(code, *found) } or return false
-                !tokens.spend!(purpose(why), sent, store:, held:).nil?
-            end
 
             # The block, a guess at the code `sent` names, counted
             # against its guesses first: whether it held, false without

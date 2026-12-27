@@ -38,14 +38,27 @@ class InvitationSecondTest < Minitest::Test
                                { pending:, totp: taken })
     end
 
-    # Wrong codes are counted as a second step's: past the limit, 429.
-    def test_wrong_codes_are_counted
+    # Wrong codes are counted by the invitation: the fifth withdraws
+    # it, as a mailed code's last guess spends its token.
+    def test_five_wrong_codes_withdraw_the_invitation
         token = users.invite("alice", recovery: true)
-        Sesam::Settings::LIMITS[:second_by_name].times do
-            assert_equal 403, invited_password(token, totp: wrong)
-        end
-        assert_equal 429, invited_password(token, totp: code)
-        refute_nil users.invitation(token)
+        5.times { assert_equal 403, invited_password(token, totp: wrong) }
+        assert_nil users.invitation(token), "the invitation is still open"
+        assert_equal 404, invited_password(token, totp: code)
+        assert_equal "invitation_closed", reply["code"]
+    end
+
+    # Wrong codes at an invitation are not the sign-in's: its owner's
+    # second step is not locked by them.
+    def test_wrong_codes_lock_no_sign_in
+        users.password!("alice", PASSWORD)
+        token = users.invite("alice", recovery: true)
+        5.times { invited_password(token, totp: wrong) }
+        call(:post, "/session/password", { name: "alice", password: PASSWORD })
+        pending = reply.dig("data", "pending")
+        assert_equal 200, call(:post, "/session/second",
+                               { pending:, totp: code }),
+                     "the invitation's wrong codes locked the sign-in"
     end
 
     def test_the_check_says_what_follows

@@ -32,6 +32,25 @@ module Sesam
                                                     body["sent"], role)
             end
 
+            # A code its token sent for `role`, checked before the
+            # change's transaction (its guess counted), as an app's is
+            # (Totp#checked); the token spent by #spent!, inside it.
+            def checked(user, body, role, context)
+                sent = body["sent"]
+                held = prover_in(context).code_held?(user, body[field(role)],
+                                                     sent, role)
+                Sent.new(sent:, role:) if held
+            end
+
+            def spent!(checked, _store, context)
+                proved if prover_in(context).code_spent!(checked.sent,
+                                                         checked.role)
+            end
+
+            # A code checked (#checked): the token it was sent with,
+            # and for what.
+            Sent = Data.define(:sent, :role)
+
             # A refused code's token, spent alone once its guesses are
             # out: closed for good, whatever the throttle forgets.
             def refused(user, role, context)

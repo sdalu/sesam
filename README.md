@@ -338,6 +338,8 @@ users.accept_invitation(token) do |name|  # spent once, the block in it
 end
 users.uninvite("alice")                # their open links, withdrawn
 users.recovery_withdrawn!("alice")     # their recovery links alone
+users.recovering?("alice")             # => false: no recovery link open
+users.withdraw_invitation(token)       # that one, open or not: 0 or 1
 users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once
@@ -635,10 +637,14 @@ An invitation whose reset keeps the user's app (`reset_totp`: a
 recovery link's by default, any invitation's where `keep`) is spent
 only with a code of that app in the same body (`totp`), at
 `POST /session/invite` and `POST /session/invite/passkey` alike,
-checked, counted and spent as a second step's: none given, 403
+checked and spent as a second step's: none given, 403
 `confirmation_required` (`by: "totp"`); a wrong one, 403
-`second_refused`, the invitation still open. The mailbox alone then
-sets no way in that signs in past the app. A passkey the user holds
+`second_refused`, the invitation still open. Wrong ones are counted
+by the invitation (`second_by_try`) and by address, not by the
+user's name: the fifth withdraws the invitation (404
+`invitation_closed` after), and the owner's own sign-in is not
+locked by them. The mailbox alone then sets no way in that signs in
+past the app. A passkey the user holds
 is not asked (a link is how a lost one is replaced), nor a mailed
 code (the mailbox again).
 
@@ -1018,8 +1024,11 @@ one's other sessions only takes access away: a user is enough.
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls; the authenticator must verify its user (asked
   `required`), or the answer is 403 `passkey_refused`. An answer
-  altered in any field is that refusal too, never an error, as it is
-  422 `passkey_not_registered` wherever a passkey is registered
+  altered in any field is that refusal too, never an error, whatever
+  the webauthn gem raises on it (counted, its ceremony spent), as it
+  is 422 `passkey_not_registered` wherever a passkey is registered;
+  what sesam's own code raises meanwhile (the store's failure, a bug)
+  is raised as it was
 - `GET /passkeys`, `POST /passkeys/challenge`, `POST /passkeys`,
   `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
   the challenge, removing one on the DELETE, each by its body's
@@ -1131,11 +1140,15 @@ someone who exists would otherwise show in the time it takes. It is
 made only for a user the application can reach (`sesam_reachable?`),
 so that an open invitation of someone else's is never withdrawn in
 vain, and never while they hold one an administrator gave them,
-which the link would withdraw (the answer the same, nothing mailed);
-kept first, then handed over (`sesam_send_invitation`): a mail
-failing leaves an unused invitation, which lapses. An address asks 20
-times a window (429 after), a name is mailed 3 times a window and 10
-times a day (silently after).
+which the link would withdraw, nor while a recovery link mailed them
+is still open, which their mailbox holds (the answer the same,
+nothing mailed); kept first, then handed over
+(`sesam_send_invitation`): a mail failing withdraws it, so that no
+link nobody holds stands in the next one's way. An address asks 20
+times a window (429 after); a name is mailed 3 times a window and 10
+times a day (silently after), counted only when a link is made: asks
+over an open link count nothing, so that however many ask, a link
+comes again once the one mailed lapses.
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).
@@ -1163,7 +1176,8 @@ link spent forgets nothing). An
 address's own count (20) is never forgotten: a reset does not lift
 it. A way not accepted answers 404 on its routes; every passkey
 route, the listing and the deletion among them, answers 404
-`passkey_off` where no `passkey` is given.
+`passkey_off` where no `passkey` is given, before anything else: a
+registration's confirmation is then neither checked nor counted.
 
 How sesam's answers and refusals render is declared, never taken
 from a method's name: `set :sesam_replies, MyReplies`, a module
@@ -1181,6 +1195,15 @@ defining either or both of these, each run as the application (its
   application defines: rendering it is all an application changes,
   so no method of its own can let a refused caller through. A
   `Refused` carries a Message and nothing else (`TypeError`).
+
+Every answer of a sesam route says `Cache-Control: no-store`, its
+refusals (401, 403, 404, 409, 413, 415, 422, 429) included, and
+those the application's own filters raise before the route runs (the
+gate it calls itself): what a sign-in, a session or a secret answers
+is kept by no cache on the way, nor the browser's. It is set on the
+final answer, by Rack middleware sesam adds (`Sesam::Web::NoStore`),
+so a declared renderer, or an after filter, cannot drop it. The
+application's own routes keep its own cache policy.
 
 The body is sesam's to read (`sesam_body`): the JSON object, parsed
 once and kept in `request.env["sesam.body"]`, so that every later
@@ -1203,7 +1226,10 @@ what is missing:
   handed the change (`Sesam::Web::Change`): its `name`, its `purpose`
   (`:password_set`, `:passkey_added`, `:passkey_removed`,
   `:totp_added`, `:totp_removed`; nil for `sesam_confirm!`'s), the
-  `proofs` that confirmed it (`kind`, `at`), their `how`, and the
+  `proofs` that confirmed it (`kind`, `at`: for a passkey or an app
+  added, the confirmation given at the first call, which its ceremony
+  or pending token carries; for an invitation, the second proof it
+  took, none where it asked none), their `how`, and the
   `client` (the caller, nil on a route open to all: an invitation),
   what an audit row records; on a SequelStore, `store.db` writes in
   it; by default nothing. A `store.rollback!` there
@@ -1215,13 +1241,21 @@ what is missing:
   `:totp_removed`, and `:link_spent` for a one-shot link spent; by
   default nothing. Told once the change
   is kept, off the request's thread, by the outbox
-  (`settings.sesam.outbox`, a `Sesam::Outbox`: two workers, at
-  most 100 events waiting, one more dropped and said by its kind). A
+  (`settings.sesam.outbox`, a `Sesam::Outbox`). Recovery asks wait
+  in a queue of their own, the notices and the rest in another, each
+  with two workers and at most 100 events waiting, one more dropped
+  and said by its kind (`sesam: outbox full, recover dropped`): a
+  burst of recovery asks drops recovery asks, never a notice, which
+  only a flood of kept changes could drop. An event running past
+  `outbox_timeout` seconds (30 unless given) is ended, said as a
+  failure of `Timeout::Error`, its worker free for the next. A
   failure there is said on the server's output by its class and an
   id (`sesam: notify failed: IOError (id 9f2c41d07a6b3e85)`), and the
   change, kept, is answered as made. `outbox.drain` waits for what
-  was delivered: a test reads what it was told after it, a server
-  shutting down calls it.
+  was delivered (`drain(within: 5)` no longer than that): a test
+  reads what it was told after it. At exit the process waits for
+  what is queued, 5 seconds at most: what is still waiting then is
+  lost, said by nothing.
 - `sesam_second_by(name, first, usable)`: what a sign-in by `first`
   (`password`, `passkey`) asks besides, among `usable` (the proofs
   offered the user can give); `[]` signs in at once. By default, after
@@ -1351,9 +1385,9 @@ in English.
   browser at all: it calls as a program, as any LAN address may.
 - A link asked for is mailed after its invitation's transaction
   commits, off the request (Settings#outbox): no writer waits for the
-  mail, but a mail that fails leaves an invitation nobody was handed,
-  which lapses, the user's invitation open before it withdrawn, and
-  the failure said on the server's output alone.
+  mail, but a mail that fails leaves the user with no link (the one
+  made is withdrawn, and the invitation open before it was withdrawn
+  by it), the failure said on the server's output alone.
 - A JsonStore rewrites its whole file on each change and reads it
   whole in each transaction: made for a household's users, not
   thousands. Its lock holds between processes of one machine; a

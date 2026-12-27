@@ -46,7 +46,7 @@ module Sesam
                 body!(given)
                 name = sesam_request.user!
                 held = checking(name, given, by, purpose, within)
-                spent_checked!(name, held)
+                @confirmed = spent_checked!(name, held)
                 name
             ensure
                 refused_spent
@@ -58,6 +58,11 @@ module Sesam
             # bound to them, never to ones read again: a reset between
             # the two leaves a token no later read accepts.
             def confirmed_gens = sesam_request.caller.gens
+
+            # The proof a confirmation (#caller!) held (Proof::Proved):
+            # what a change made at a later call records
+            # (CarriedProof).
+            attr_reader :confirmed
 
             # The caller's name, confirmed as #caller! does, by a session
             # of their own (Request#session_user!): for a way in about to

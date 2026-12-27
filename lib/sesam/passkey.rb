@@ -38,27 +38,18 @@ module Sesam
         # An origin no browser would sign at.
         class Error < Sesam::Error; end
 
-        # What reading or verifying an answer the gem cannot read
-        # raises: Ruby's own errors on a field of the wrong shape, the
-        # gem's checks raised as plain RuntimeError ("invalid type",
-        # "invalid id"), truncated binary data (IOError, EOFError among
-        # them), and the families of the libraries it decodes and
-        # verifies with (CBOR, COSE, BinData, OpenSSL, the attestation
-        # formats). Rescued around the gem's work on the answer alone:
-        # what sesam's own code raises inside it is Carried.
-        UNREADABLE = [
-            ArgumentError, TypeError, NoMethodError, KeyError, IOError,
-            RuntimeError, JSON::ParserError, CBOR::UnpackError,
-            CBOR::TypeError, COSE::Error, BinData::ValidityError,
-            OpenSSL::OpenSSLError, OpenSSL::SignatureAlgorithm::Error,
-            TPM::KeyAttestation::Error, AndroidKeyAttestation::Error,
-            SafetyNetAttestation::Error
-        ].freeze
-
         # A failure of sesam's own inside the gem's verification (the
         # callback looking the credential up: the store's, or a bug of
         # sesam's), carried past the rescue of what the gem raises, and
-        # raised again as it was (its cause).
+        # raised again as it was (its cause). Anything else raised
+        # while the gem reads or verifies an answer is the answer's:
+        # Ruby's own errors on a field of the wrong shape or size
+        # (TypeError, IndexError, RangeError), the gem's checks raised
+        # as plain RuntimeError, truncated binary data, the families of
+        # the libraries it decodes and verifies with (CBOR, COSE,
+        # BinData, OpenSSL, the attestation formats), and whatever a
+        # later release adds: a refused answer (#unreadable!), since
+        # nothing an answer holds may make a 500.
         class Carried < StandardError; end
 
         # An origin: https and a host, else http on localhost, which
@@ -199,12 +190,22 @@ module Sesam
 
         # The gem's verified registration, its user verified where it
         # is a passkey (`discoverable`); WebAuthn::Error for an answer
-        # it cannot read.
+        # it cannot read, or fails on otherwise (#unreadable!).
         def registration(credential, challenge, discoverable)
             @party.verify_registration(credential, challenge,
                                        user_verification: discoverable)
-        rescue *UNREADABLE => e
-            raise WebAuthn::Error, "unreadable answer (#{e.class})"
+        rescue Carried
+            raise
+        rescue StandardError => e
+            unreadable!(e)
+        end
+
+        # WebAuthn::Error for `error`, which the gem raised on an answer:
+        # one it raises on purpose as it is, any other as unreadable,
+        # by its class.
+        def unreadable!(error)
+            raise error if error.is_a?(WebAuthn::Error)
+            raise WebAuthn::Error, "unreadable answer (#{error.class})"
         end
 
         # Stable, opaque, derived rather than stored: the same on every

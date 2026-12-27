@@ -6,7 +6,8 @@ require "web_support"
 # (Settings::LIMITS recover_by_day), besides three times a throttle's window:
 # past that, the same answer, no more mail, so that nobody is mailed
 # without end by someone waiting out each window. Time passes on the
-# throttles' clock (Throttle.now).
+# throttles' clock (Throttle.now); each link is spent before the next
+# ask, since none is made over one still open.
 class RecoveryDailyTest < Minitest::Test
     include WebSupport
 
@@ -46,9 +47,13 @@ class RecoveryDailyTest < Minitest::Test
     private
 
     # Asked from an address of its own each time, so that the count by
-    # address plays no part; the hand-over waited for (WebSupport#call).
+    # address plays no part; the hand-over waited for (WebSupport#call),
+    # and the link spent.
     def ask(who, round)
-        call(:post, "/session/recover", { who: }, peer: "198.51.100.#{round}")
+        status = call(:post, "/session/recover", { who: },
+                      peer: "198.51.100.#{round}")
+        @told.each { users.accept_invitation(it.last) if it.first == :invited }
+        status
     end
 
     def mailed = @told.count { it.first == :invited }

@@ -27,11 +27,13 @@ class RecoveryGivenTest < Minitest::Test
         assert_empty @told.select { it.first == :invited }, "a link was mailed"
     end
 
-    # A recovery link of theirs is replaced, as the newest always is.
-    def test_a_recovery_link_is_replaced
-        users.invite("alice", recovery: true)
+    # A recovery link of theirs still open is left alone, nothing
+    # mailed: their mailbox holds one that works.
+    def test_an_open_recovery_link_is_left_alone
+        link = users.invite("alice", recovery: true)
         call(:post, "/session/recover", { who: "alice" })
-        assert_equal(1, @told.count { it.first == :invited })
+        refute_nil users.invitation(link), "the open link was replaced"
+        assert_equal(0, @told.count { it.first == :invited })
     end
 
     # An administrator's invitation issued while the link is being

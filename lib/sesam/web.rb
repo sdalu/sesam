@@ -22,6 +22,7 @@ require "sesam/web/change"
 require "sesam/web/gate"
 require "sesam/web/throttle_keys"
 require "sesam/web/limits"
+require "sesam/web/carried_proof"
 require "sesam/web/ceremony"
 require "sesam/web/confirm_spend"
 require "sesam/web/confirm"
@@ -39,6 +40,7 @@ require "sesam/web/invited_passkey"
 require "sesam/web/invite_routes"
 require "sesam/web/recovery_routes"
 require "sesam/web/link_routes"
+require "sesam/web/no_store"
 
 module Sesam
     # The sign-in routes and the gate's helpers, as a Sinatra extension:
@@ -76,10 +78,17 @@ module Sesam
             app.helpers missing(app, Hooks)
             clashes!(app)
             app.helpers Api
+            routes(app)
+        end
+
+        # sesam's routes on `app`, its refusals rendered, and every
+        # answer of theirs kept by no cache (NoStore).
+        def self.routes(app)
             app.error(Refused) do
                 Request.of(self).refusal(env["sinatra.error"])
             end
             SETS.each { draw(app, it) }
+            app.use NoStore
         end
 
         # Whether `verb` and `path` are one of sesam's routes open to all

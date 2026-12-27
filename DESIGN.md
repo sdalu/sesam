@@ -125,14 +125,16 @@ scrypt, and a new password's, are run before; a passkey's assertion
 is verified against the record and challenge as read, its ceremony
 and counter spent inside, refused where either moved), so no write
 lock waits out a KDF or a signature; a cheap kind (an app's code, a
-mailed one) defers the whole of its check to #spent!. An open route
+mailed one) is checked before too, its guess counted, and only spent
+inside (its step, its token), so that a wrong one is refused before
+anything costly is made for the change. An open route
 runs no KDF before it has found and counted what the request spends:
 an invitation's new password is hashed once its token is found open,
 outside the spend's transaction, which finds it again. A changed
 password is hashed the same way, after its confirmation's proofs are
 checked and before the change's transaction (Confirm#changed!'s
-`prepare:`), so a wrong current password, or a caller the throttle
-refuses, costs no hash of the new one.
+`prepare:`), so a wrong current password, a wrong code, or a caller
+the throttle refuses, costs no hash of the new one.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user
@@ -447,10 +449,17 @@ the Change holds stay the ones it compared. What follows a kept change
 (`sesam_notify`, a mail) runs off the request, in the Settings'
 `Sesam::Outbox`: a notice that
 fails after the change was kept must not answer it as failed, nor
-hold the answer while a mail goes out; its queue is bounded, so a
-flood of requests drops notices (said by their kind) rather than
-growing without end. It is the core's, using the standard library
-alone, and the core's Settings makes it (with its Services):
+hold the answer while a mail goes out; its queues are bounded, so a
+flood of requests drops events (said by their kind) rather than
+growing without end. Recovery asks, which anyone may send, wait in a
+queue of their own with workers of their own: a burst of them, open
+to all, must never drop or delay a security notice, which only a
+kept change sends. An event running past `outbox_timeout` is ended,
+so that one hanging mailer does not take a worker for good; at exit
+the process waits a few seconds for what is queued, bounded so that
+a mailer gone silent cannot hold a shutdown. It is the core's, using
+the standard library alone, and the core's Settings makes it (with
+its Services):
 `require "sesam"` loads nothing of the web layer.
 A profile (`sesam_profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
@@ -579,13 +588,19 @@ application can reach (an invitation withdraws the one still open,
 which asking for nobody must not do), and none while the user holds
 an open invitation an administrator gave them: asking for a link must
 not withdraw what an administrator issued, often for what the mailbox
-cannot answer, nor tell that one is open. It is counted by address and,
-silently, by name: a few a window, and ten a day (both counts
-sesam's own, the Settings'), so that waiting out each window still
-does not mail someone without end. The invitation is kept in a short
-transaction and handed over after it commits: no mail waits inside a
-transaction, and one that fails leaves an unused invitation, which
-lapses, rather than a link mailed for an invitation never kept.
+cannot answer, nor tell that one is open. It makes none either while
+a recovery link mailed the user is still open: their mailbox holds
+one that works. It is counted by address and, silently, by name: a
+few a window, and ten a day (both counts sesam's own, the
+Settings'), so that waiting out each window still does not mail
+someone without end. The counts by name move only when a link is
+made, never for an ask over an open one: counted per ask, a stranger
+asking all day would spend the day's links and lock the user out of
+recovery, while counted per link the most they cause is one mail a
+link's life. The invitation is kept in a short transaction and
+handed over after it commits: no mail waits inside a transaction.
+One whose hand-over fails is withdrawn, rather than left open for
+nobody, where it would hold back the next ask until it lapses.
 
 A reset ends the user's other sessions unless the application says
 to keep them (`reset_sessions`); whether it also drops the passkeys
@@ -618,11 +633,15 @@ again once.
 What a reset does not strip, its spend asks for: an app the reset
 keeps is asked at the spend, its code beside the token, as a second
 step asks it, else the mailbox alone would register a passkey that
-signs in past the app. A kind says so of itself
-(`Proof#guards_invitation?`): the app does; a passkey does not, since
-a link is how a lost one is replaced, and asking it would leave a
-user who lost it nothing to recover with; a mailed code does not,
-being the mailbox again.
+signs in past the app. Its wrong codes are counted by the invitation,
+not by the user's name as a sign-in's second step counts them:
+whoever holds a link would otherwise lock its owner's sign-in; and
+past a few the invitation is withdrawn, as a mailed code's token is
+spent, so that no window passing gives a guesser more. A kind says so
+of itself (`Proof#guards_invitation?`): the app does; a passkey does
+not, since a link is how a lost one is replaced, and asking it would
+leave a user who lost it nothing to recover with; a mailed code does
+not, being the mailbox again.
 
 ## Forwarded, not X-Forwarded-For
 

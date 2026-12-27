@@ -47,15 +47,19 @@ module Sesam
             # is (Confirm#way_in_caller!), here, before the authenticator
             # makes one that could not be registered. The ceremony is
             # this caller's alone. `discoverable` false in the body
-            # registers a security key, offered by its id.
+            # registers a security key, offered by its id. With passkeys
+            # off, 404 before the confirmation is checked or spent.
             def registration_options
+                passkey!
                 name = confirm.way_in_caller!(sesam_request.body,
                                               :passkey_added)
                 discoverable = sesam_request.body["discoverable"] != false
                 answer(registration_begun(name, discoverable).as_json)
             end
 
+            # With passkeys off, 404 before anything is read.
             def passkey_add
+                passkey!
                 name = sesam_request.session_user!
                 id = registered(name, ceremony.credential,
                                 sesam_request.body["label"])
@@ -110,13 +114,14 @@ module Sesam
 
             # The registration options for `name`, their ceremony
             # remembered, bound to the generations the confirmation held
-            # (Confirm#confirmed_gens).
+            # (Confirm#confirmed_gens) and carrying it (Confirm#confirmed).
             def registration_begun(name, discoverable)
                 options = passkey_keys do |keys|
                     passkey!.registration_for(name, keys, discoverable:)
                 end
                 ceremony.remember(options.challenge, REGISTER[discoverable],
-                                  name, gens: confirm.confirmed_gens)
+                                  name, gens: confirm.confirmed_gens,
+                                        proved: confirm.confirmed)
                 options
             end
 
@@ -145,11 +150,11 @@ module Sesam
             # Change it proves, so that a change refused or rolled back
             # leaves it as it was; for an answer refused, in a
             # transaction of its own, so that its cookie, saved, cannot
-            # try again.
+            # try again. The Change records the confirmation the
+            # ceremony carries.
             def registered(name, credential, label)
-                passkey_written(name) do |keys|
-                    kind, challenge = ceremony.recalled_as!(REGISTER.values,
-                                                            name)
+                passkey_written(name) do |keys, change|
+                    kind, challenge = recalled_proved!(name, change)
                     passkey!.register!(name, credential, challenge, keys,
                                        label:,
                                        discoverable: REGISTER.key(kind))
@@ -159,11 +164,21 @@ module Sesam
                 unregistered!(e)
             end
 
+            # The registration ceremony kept for `name`, spent: its kind
+            # and its challenge, the confirmation it carries recorded by
+            # `change`.
+            def recalled_proved!(name, change)
+                kind, data = ceremony.recalled_as!(REGISTER.values, name)
+                proved, challenge = CarriedProof.unwrap(data)
+                change.proved(proved)
+                [kind, challenge]
+            end
+
             # The block's change to `name`'s passkeys (given them and
-            # the store), a Change (Change#commit).
+            # the Change), a Change (Change#commit).
             def passkey_written(name)
-                change(name, :passkey_added) do |store|
-                    yield sesam.passkeys_in(store, guarded: true), store
+                change(name, :passkey_added) do |store, change|
+                    yield sesam.passkeys_in(store, guarded: true), change
                 end
             end
         end

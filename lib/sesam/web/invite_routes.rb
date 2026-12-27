@@ -89,22 +89,33 @@ module Sesam
                 # (Request#gone!): no password of theirs was refused.
                 raise if e.said.code == :user_unknown
                 part(SessionRoutes).password_refused!(e.said)
+            ensure
+                part(InviteSecond).withdrawn_if_guessed_out!(token)
             end
 
-            # The invitation spent, in the Change of its user; its user,
-            # nil for none open. One spent meanwhile is closed, the
-            # change refused with nothing kept.
+            # The invitation spent, in the Change of its user, which
+            # records the second proof it took (InviteSecond#held!);
+            # its user, nil for none open. One spent meanwhile is
+            # closed, the change refused with nothing kept.
             def spent(purpose)
                 sesam_request.acting_for!(:invitation)
                 invite = with_users { it.invitation(token) } or
                     return nil
-                change(invite.user, purpose) do |store|
-                    part(InviteSecond).held!(invite, store)
+                change(invite.user, purpose) do |store, change|
+                    second_recorded!(invite, store, change)
                     users = sesam.users_in(store, guarded: true)
                     users.accept_invitation(token) do |user, spent|
                         spend(store, users, spent) { yield store, user }
                     end || closed!
                 end
+            end
+
+            # The second proof the invitation took, where it asks one
+            # (InviteSecond#held!), checked in its spend's transaction and
+            # recorded on its Change for sesam_changed.
+            def second_recorded!(invite, store, change)
+                proved = part(InviteSecond).held!(invite, store)
+                change.proved(proved) if proved
             end
 
             # `password` hashed, outside the spend's transaction, once
