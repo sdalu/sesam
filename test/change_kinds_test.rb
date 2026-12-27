@@ -9,20 +9,28 @@ require "sesam/web"
 # word and what was done (`:passkey_added`, `:link_spent`): every such
 # Symbol in the web layer is in the list, and every one of the list is
 # named there, so a route given a new kind cannot leave it open to an
-# application's change; README's list of them is the same, and so are
+# application's change. A proof names the kind of the change it
+# confirms alone (`:totp_removed`), and each it names is in the list
+# too. README's list of them is the same, and so are
 # its lists of the kinds sesam_changed and sesam_confirm_by are handed
 # by the routes (all but :link_spent, which changes no way in).
 class ChangeKindsTest < Minitest::Test
     WEB = File.expand_path("../lib/sesam/web", __dir__)
+    PROOFS = File.expand_path("../lib/sesam/proofs", __dir__)
     NAMED = /(?<![\w:]):([a-z]+_(?:set|added|removed|ended|spent))\b/
 
-    def named
-        Dir["#{WEB}/**/*.rb"].flat_map { File.read(it).scan(NAMED) }
+    def named(dir = WEB)
+        Dir["#{dir}/**/*.rb"].flat_map { File.read(it).scan(NAMED) }
                              .flatten.uniq.sort
     end
 
     def test_every_kind_named_in_the_web_layer_is_listed
         assert_empty named - kinds, "a kind of sesam's missing from KINDS"
+    end
+
+    def test_every_kind_a_proof_names_is_listed
+        assert_empty named(PROOFS) - kinds,
+                     "a kind a proof names missing from KINDS"
     end
 
     def test_every_listed_kind_is_named_in_the_web_layer
