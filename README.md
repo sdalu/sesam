@@ -855,12 +855,17 @@ spelling kept ("ALICE" signs in alice); a name nobody holds raises
 To sign in as someone (an administrator seeing what a user sees), the
 application's own route, behind its own rule of who may, gives a
 marked session and writes its own audit line; the user's own sessions
-are left alone, and `DELETE /session` ends it:
+are left alone, and `DELETE /session` ends it. Its guard asks the
+administrator's own proof, given just now (`sesam_fresh!`), not any
+session or key of theirs, since what it gives is a way into another's
+account; the name, the caller's to write, goes into the audit line
+quoted (`inspect`), so that a line break in it writes no line of its
+own:
 
 ```ruby
 post("/admin/as/:name") do
-    halt 403 unless admin?(sesam_user!) # the application's rule
-    audit("#{sesam_who} as #{params["name"]}")
+    halt 403 unless admin?(sesam_fresh!) # the application's rule
+    audit("#{sesam_who} as #{params["name"].inspect}")
     sesam_sign_in(params["name"], how: "as", by: sesam_who)
     sesam_answer({ name: params["name"] })
 end
@@ -892,7 +897,7 @@ transaction holds the store, not before it waited for it.
 
 ```ruby
 post("/admin/link/:name") do
-    halt 403 unless admin?(sesam_user!) # the application's rule
+    halt 403 unless admin?(sesam_fresh!) # the application's rule
     token = sesam_link(params["name"])
     sesam_answer({ link: "https://app.example.org/welcome##{token}" })
 end

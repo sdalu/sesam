@@ -819,6 +819,33 @@ class ReadmeExamplesTest < Minitest::Test
         end
     end
 
+    # README's administrator routes (sign in as someone, a one-shot link
+    # for someone): each gives a way into another's account, so its
+    # guard asks the administrator's own proof, given just now
+    # (sesam_fresh!), not any session or key of theirs; the name the
+    # caller wrote goes into the audit line quoted, so that no line
+    # break in it writes a line of its own.
+    ADMIN = README.split("```ruby\n")
+                  .select { it.start_with?("post(\"/admin/") }
+                  .map { it.split("```").first }.freeze
+
+    def test_the_administrator_samples_ask_a_fresh_proof
+        assert_equal 2, ADMIN.size, "an administrator sample not found"
+        ADMIN.each do |sample|
+            assert_match(/halt 403 unless admin\?\(sesam_fresh!\)/, sample,
+                         "an administrator sample guarded by any session")
+        end
+    end
+
+    def test_the_audit_line_quotes_the_name
+        audits = ADMIN.flat_map { it.scan(/^\s*audit\(.*$/) }
+        refute_empty audits, "no audit line in the administrator samples"
+        audits.each do |line|
+            assert_match(/params\["name"\]\.inspect/, line,
+                         "the audit line writes the name unquoted")
+        end
+    end
+
     private
 
     # Its lines of code, stripped, comments and blank lines left out.
