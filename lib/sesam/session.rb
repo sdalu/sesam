@@ -79,7 +79,9 @@ module Sesam
         # secret (Tokens).
         attr_reader :cookie, :ceremony, :tokens
 
-        # secret: a String of 32 bytes or more (ArgumentError else);
+        # secret: a String of 32 bytes or more, or [current, *previous]
+        # of them (Signed.secrets; ArgumentError else): cookies are
+        # signed under the current one and read under any;
         # lifetime: in seconds; marked_for: a marked session's, MARKED_FOR
         # or lifetime unless given, the shorter (ArgumentError for one
         # given longer than lifetime: a marked session outliving any
@@ -88,8 +90,8 @@ module Sesam
         # everyone out).
         def initialize(secret, lifetime:, marked_for: nil,
                        cookie: "sesam_session", ceremony: "sesam_ceremony")
-            @key      = OpenSSL::HMAC.digest("SHA256", Signed.secret(secret),
-                                             COOKIE_KEY)
+            @keys = Signed.secrets(secret)
+                          .map { OpenSSL::HMAC.digest("SHA256", it, COOKIE_KEY) }
             @tokens   = Tokens.new(secret)
             @lifetime = lifetime
             @marked_for = marked_for_of(marked_for, lifetime)
@@ -189,8 +191,8 @@ module Sesam
 
         def cookie_in(env, name) = Rack::Request.new(env).cookies[name].to_s
 
-        def stamp(value, expiry) = Signed.stamp(value, expiry, @key)
+        def stamp(value, expiry) = Signed.stamp(value, expiry, @keys.first)
 
-        def unstamp(offered, now) = Signed.unstamp(offered, now, @key)
+        def unstamp(offered, now) = Signed.unstamp(offered, now, @keys)
     end
 end

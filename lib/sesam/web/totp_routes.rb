@@ -66,14 +66,16 @@ module Sesam
 
             # Whether `code` is `name`'s app's, for a step not used
             # yet, which it spends: at a sign-in and a confirmation
-            # alike, a code serves once. In `store` where one is held
-            # open.
+            # alike, a code serves once. A secret under a previous key
+            # is resealed under the current one. In `store` where one is
+            # held open.
             def holds?(name, code, store = nil)
                 enrolled = totps(store) { it.of(name) } or
                     return false
-                step = sesam_totp_step(name, enrolled.secret, code)
-                !step.nil? &&
-                    totps(store) { it.spend!(enrolled, step) }
+                step = sesam_totp_step(name, enrolled.secret, code) or
+                    return false
+                resealed = sesam_totp!.resealed(name, enrolled.secret)
+                totps(store) { it.spend!(enrolled, step, resealed:) }
             end
 
             # The enrolments, in `store` where the caller holds one open

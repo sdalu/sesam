@@ -31,6 +31,17 @@ module Sesam
             secret.b.freeze
         end
 
+        # The secrets `given` is, current first, each as #secret makes
+        # it: one String, or an Array [current, *previous], so that a
+        # secret rotates without signing anyone out (what is made is
+        # under the current one, what is read under any).
+        # ArgumentError for an empty Array or a secret #secret refuses.
+        def secrets(given)
+            list = given.is_a?(Array) ? given : [given]
+            raise ArgumentError, "secret: [current, *previous]" if list.empty?
+            list.map { secret(it) }.freeze
+        end
+
         def stamp(value, expiry, key)
             payload = Base64.urlsafe_encode64("#{value} #{expiry.to_i}",
                                               padding: false)
@@ -39,15 +50,16 @@ module Sesam
 
         # The value (UTF-8), or nil: forged, tampered with, expired or
         # not text alike.
-        def unstamp(offered, now, key) = opened(offered, now, key)&.first
+        def unstamp(offered, now, keys) = opened(offered, now, keys)&.first
 
         # The value (as #unstamp) and its expiry (a Time), or nil, for
-        # an offer not of the WIRE alphabet too.
-        def opened(offered, now, key)
+        # an offer not of the WIRE alphabet too; signed under `keys`, one
+        # key or a list of them, any of which is taken.
+        def opened(offered, now, keys)
             wire = offered.to_s.b
             return nil unless WIRE.match?(wire)
             payload, mac = wire.split(".", 2)
-            return nil unless signed?(payload, mac, key)
+            return nil unless Array(keys).any? { signed?(payload, mac, it) }
             value, expiry = decode(payload)
             [value, Time.at(expiry)] if value && expiry > now.to_i
         end

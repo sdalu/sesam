@@ -51,9 +51,11 @@ module Sesam
         # A token read back: whose, with what, lasting until when.
         Token = Data.define(:user, :data, :expires)
 
-        # secret: a String of 32 bytes or more (ArgumentError else).
+        # secret: a String of 32 bytes or more, or [current, *previous]
+        # of them (Signed.secrets; ArgumentError else): tokens are signed
+        # under the current one and read under any.
         def initialize(secret)
-            @secret = Signed.secret(secret)
+            @secrets = Signed.secrets(secret)
             freeze
         end
 
@@ -78,7 +80,7 @@ module Sesam
             gens = bound(kind, user, store) or
                 raise ArgumentError, "user: #{user.inspect} is none"
             Signed.stamp(payload(user, gens, data), now + seconds,
-                         key(kind))
+                         keys(kind).first)
         end
 
         # The token for `purpose` (Token), or nil: forged, lapsed,
@@ -86,7 +88,7 @@ module Sesam
         # spent, alike. Spends nothing.
         def read(purpose, token, store:, now: Time.now)
             kind = Tokens.purpose(purpose)
-            opened = Signed.opened(token, now, key(kind)) or return nil
+            opened = Signed.opened(token, now, keys(kind)) or return nil
             value, expires = opened
             user, gens, _nonce, carried = value.split(":", 4)
             return nil if carried.nil? || bound(kind, user, store) != gens
@@ -111,9 +113,11 @@ module Sesam
 
         # A keyed digest of `text` for `purpose` (hex), for what a token
         # carries that its holder must not read back (a mailed code):
-        # under a key of its own, never a stamp's.
+        # under a key of its own, never a stamp's, from the current
+        # secret alone: what carries a digest lasts minutes, and one made
+        # before a rotation is asked again.
         def digest(purpose, text)
-            under = OpenSSL::HMAC.digest("SHA256", @secret,
+            under = OpenSSL::HMAC.digest("SHA256", @secrets.first,
                                          "sesam token #{purpose}.digest")
             OpenSSL::HMAC.hexdigest("SHA256", under, text)
         end
@@ -154,8 +158,10 @@ module Sesam
             Base64.urlsafe_decode64(carried).force_encoding("UTF-8")
         end
 
-        def key(kind)
-            OpenSSL::HMAC.digest("SHA256", @secret, "sesam token #{kind.name}")
+        # The keys of `kind`'s tokens, the current secret's first.
+        def keys(kind)
+            purpose = "sesam token #{kind.name}"
+            @secrets.map { OpenSSL::HMAC.digest("SHA256", it, purpose) }
         end
     end
 end

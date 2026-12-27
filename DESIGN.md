@@ -29,7 +29,10 @@ session, so a user's sessions end by a generation kept with the user
 count, checked by whoever reads the session. Random, not a moment nor
 a counter: a session given the millisecond its user's sessions end
 would pass a moment compared, and a counter would start over for a
-name removed and added again, reviving its old cookies.
+name removed and added again, reviving its old cookies. The secret
+rotates as a list, current first: what is signed is under the current
+one and what is read may be under any, so a rotation signs no one
+out, and the previous one is dropped once its cookies have lapsed.
 
 A session says how it was given: by its user's proof (a password, a
 passkey) or on their behalf (a one-shot link, an administrator acting
@@ -547,7 +550,14 @@ or a key is. It is sealed (AES-256-GCM) under a key derived from one
 the application gives TOTP alone, with the user's name bound in, so
 that a copy of the store opens nothing and a row moved to another
 user opens for no one; rotating the session's secret leaves every
-enrolment as it was. It is written on OpenSSL rather than a gem: a
+enrolment as it was. Rotating TOTP's own is giving the previous key
+after the current one (`Sesam::Seal`): a sealed value names its key
+by an id derived from it, so it opens under that key without trying
+each, and the code that succeeds seals it again under the current
+one, so the store moves to the new key as its users sign in, with no
+migration (which could not reseal: it holds no key). A value sealed
+before keys had ids is opened by trying each key, and resealed the
+same way. It is written on OpenSSL rather than a gem: a
 score of lines against a dependency the owner would have to install.
 Each step accepted is kept, and none of it or before it counts again,
 at a sign-in or a confirmation alike: a code seen over a shoulder is

@@ -151,6 +151,16 @@ outlive the process. The token service is the session's, made from
 that secret under a key of its own (`Settings#tokens`, nil where no
 session is given).
 
+To rotate the secret, give `[current, *previous]` in its place:
+cookies and tokens are signed under the current one and read under
+any, so no one is signed out; drop the previous one once the longest
+session it signed has lapsed (`lifetime`). A mailed code's digest is
+under the current secret alone: a code sent just before the rotation
+is asked again. `Sesam::Totp.new` takes the same: a sealed app secret
+names its key, opens under whichever it is, and is sealed again under
+the current one at its next code accepted, so the previous key is
+dropped once every enrolment has served a code since.
+
 A session says how it was given (`how`, one `Session.how?` takes): by
 its user's own proof, `password` or `passkey` (the proofs playing
 `first` in `Proofs::ALL`), followed by a second one where the
