@@ -80,6 +80,7 @@ class ConfirmKindsCountedTest < Minitest::Test
     # The application sends codes, and a mailed one confirms too: those
     # sent.
     def codes_confirming
+        app.remove_method(:sesam_confirm_by)
         app.define_method(:sesam_confirm_by) do |_, usable, _|
             usable - %w[fresh]
         end
