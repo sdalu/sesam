@@ -42,8 +42,14 @@ class WebApiTest < Minitest::Test
         end
         assert_equal 200, call(:get, "/ivars", peer: LAN)
         assert_equal [], reply["data"], "no ivar of sesam's on the app"
-        assert_kind_of Sesam::Web::Request,
-                       last_request.env["sesam.request"],
+        assert_kept_in_env
+    end
+
+    # The env's Requests, one an application instance: here one.
+    def assert_kept_in_env
+        kept = last_request.env["sesam.request"].values
+        assert_equal 1, kept.size, "one Request for the one application"
+        assert_kind_of Sesam::Web::Request, kept.first,
                        "the request is kept in env"
     end
 

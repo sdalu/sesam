@@ -2,20 +2,29 @@
 
 module Sesam
     module Web
-        # One request as sesam sees it, kept in its env (KEY), never in
-        # the application's instance variables, which are its own: the
-        # caller the gate admitted, the body read once, the Settings and
-        # the store. sesam's routes call it directly, so that a method of
+        # One request as sesam sees it, kept in its env (KEY) by the
+        # application instance that made it, never in the application's
+        # instance variables, which are its own: the caller the gate
+        # admitted, the body read once, the Settings and the store.
+        # Another application seeing the same env (Rack::Cascade, a
+        # middleware) has its own, with its own Settings and gate.
+        # sesam's routes call it directly, so that a method of
         # the application's named as one of Api's changes no route of
         # sesam's. It reaches the application through request, response,
         # headers, settings, its Replies (refuse, parsed_body) and Hooks.
         class Request
-            # Where a request keeps its Request.
+            include CallerRules
+
+            # Where a request keeps its Requests, one an application
+            # instance.
             KEY = "sesam.request"
 
             # The Request of `app`'s current request, made at its first
-            # call.
-            def self.of(app) = app.request.env[KEY] ||= new(app)
+            # call: `app`'s own, the instance compared by identity.
+            def self.of(app)
+                kept = app.request.env[KEY] ||= {}.compare_by_identity
+                kept[app] ||= new(app)
+            end
 
             # The caller whole (Access::Caller): nil before the gate.
             attr_reader :caller
@@ -87,45 +96,6 @@ module Sesam
             def came
                 { name: who, via: @caller.verdict.to_s, how: @caller.how,
                   by: @caller.by }
-            end
-
-            # Whether the caller came by a credential (a key, a session).
-            def credential? = @caller&.verdict == :credential
-
-            # A user, not the LAN: a password and a passkey belong to
-            # one. To change one (`proof`), by their own proof: a
-            # session given on their behalf (a link, someone acting as
-            # them) reads them but changes neither. A route the gate
-            # was not run for has no caller: no user either.
-            def user!(proof: true)
-                refuse(403, :user_required) unless credential?
-                refuse(403, :proof_required) if proof && @caller.marked?
-                who
-            end
-
-            # A user changing a way in (a password, a passkey, an app):
-            # by a session of their own (#user!), never a key, 403
-            # session_required else: a key left in a script must not
-            # move the account's way back in.
-            def session_user!
-                user!.tap { refuse(403, :session_required) if key? }
-            end
-
-            # Whether the caller came by a key.
-            def key? = @caller&.how == "key"
-
-            # The caller by their own proof (not the LAN, not a
-            # session given on their behalf), given at most `within`
-            # seconds ago (Settings#fresh_for unless said). 403
-            # proof_required else; a key gives no moment, so it is
-            # never fresh. Not enough for a change of a way in, where
-            # a password is asked of whoever has one (#confirm!).
-            def fresh!(within: settings.fresh_for)
-                name = user!
-                issued = @caller.issued
-                fresh = issued && issued >= Stamp.ms(Time.now - within)
-                refuse(403, :proof_required) unless fresh
-                name
             end
 
             # The caller's name, confirmed for a sensitive change, as

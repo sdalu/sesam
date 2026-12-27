@@ -368,6 +368,10 @@ where the application mounts its API.
 What sesam keeps of a request (the caller the gate admitted, the
 body read once) is a `Web::Request` in its env, never an instance
 variable of the application's, whose instance variables are its own.
+It is kept by the application instance that made it: two
+applications seeing one env (Rack::Cascade, one used as a
+middleware) each have their own, so the second runs its own gate
+with its own Settings rather than taking the first's admission.
 The application calls sesam through `Web::Api`, each method handed to
 that Request; sesam's routes call the Request directly, so that a
 method of the application's named as one of Api's changes no route
