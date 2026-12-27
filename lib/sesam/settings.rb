@@ -28,7 +28,7 @@ module Sesam
         # Each setting but `store`, as it is unless given.
         DEFAULTS = { lan: [], proxies: [], accept: nil, mount: "",
                      session: nil, passkey: nil, throttle: nil,
-                     recovery_daily: nil, limits: {},
+                     recovery_daily: nil, outbox_timeout: 30, limits: {},
                      reserved: [], app: "sesam", reset_passkeys: "keep",
                      reset_keys: "drop", reset_sessions: "end",
                      recovery: false, recovery_for: 3600,
@@ -131,11 +131,13 @@ module Sesam
         private
 
         # The counters, each checked (Checks#counter_of), with the
-        # outbox (Services).
+        # outbox (Services), whose events end past outbox_timeout
+        # seconds, a whole number: one hanging never holds a worker.
         def services!(set)
             @services = Services.new(
                 throttle: counter_of(set, :throttle, 900),
-                recovery_daily: counter_of(set, :recovery_daily, 86_400)
+                recovery_daily: counter_of(set, :recovery_daily, 86_400),
+                outbox_timeout: seconds!(set, :outbox_timeout)
             )
         end
 

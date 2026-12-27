@@ -443,10 +443,17 @@ the Change holds stay the ones it compared. What follows a kept change
 (`sesam_notify`, a mail) runs off the request, in the Settings'
 `Sesam::Outbox`: a notice that
 fails after the change was kept must not answer it as failed, nor
-hold the answer while a mail goes out; its queue is bounded, so a
-flood of requests drops notices (said by their kind) rather than
-growing without end. It is the core's, using the standard library
-alone, and the core's Settings makes it (with its Services):
+hold the answer while a mail goes out; its queues are bounded, so a
+flood of requests drops events (said by their kind) rather than
+growing without end. Recovery asks, which anyone may send, wait in a
+queue of their own with workers of their own: a burst of them, open
+to all, must never drop or delay a security notice, which only a
+kept change sends. An event running past `outbox_timeout` is ended,
+so that one hanging mailer does not take a worker for good; at exit
+the process waits a few seconds for what is queued, bounded so that
+a mailer gone silent cannot hold a shutdown. It is the core's, using
+the standard library alone, and the core's Settings makes it (with
+its Services):
 `require "sesam"` loads nothing of the web layer.
 A profile (`sesam_profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display

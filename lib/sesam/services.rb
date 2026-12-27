@@ -8,14 +8,15 @@ module Sesam
     # change at every failure counted (`throttle`, `recovery_daily`:
     # Throttle unless the application gave its own), and the outbox,
     # which runs what follows an answer off the request's thread
-    # (Outbox). One for each Settings, so one an application.
+    # (Outbox), each event ended past `outbox_timeout` seconds. One
+    # for each Settings, so one an application.
     class Services
         attr_reader :throttle, :recovery_daily, :outbox
 
-        def initialize(throttle:, recovery_daily:)
+        def initialize(throttle:, recovery_daily:, outbox_timeout:)
             @throttle = throttle
             @recovery_daily = recovery_daily
-            @outbox = Outbox.new
+            @outbox = Outbox.new(timeout: outbox_timeout)
             freeze
         end
     end

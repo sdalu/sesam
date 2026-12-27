@@ -1,21 +1,34 @@
 # frozen_string_literal: true
 
+require "timeout"
+
+require "sesam/outbox/lane"
+
 module Sesam
     # What follows a request's answer, off its thread (Settings#outbox):
-    # a notice after a kept change (sesam_notify), run by WORKERS
-    # threads, started at the first event (none for an application
-    # that never delivers one). A process forked since starts with
-    # none queued and none pending, its own workers at its first
-    # event: what the parent queued runs in the parent, once.
-    # At most LIMIT events wait: one more is dropped, said on the
-    # server's output by its kind alone, so that a flood of requests
-    # makes no unbounded queue. A failure there is said by its class
-    # and a random id to find it by, never its message, which may
-    # hold an address or a link: the request was answered already,
-    # and a change kept is never answered as failed.
+    # a notice after a kept change (sesam_notify), and a recovery ask
+    # (kind :recover), each kind of APART in a lane of its own and every
+    # other kind in the main one (Lane), so that a burst of recovery
+    # asks neither fills the notices' bound nor holds their workers.
+    # Each lane is run by WORKERS threads, started at its first event
+    # (none for an application that never delivers one). A process
+    # forked since starts with none queued and none pending, its own
+    # workers at its first event: what the parent queued runs in the
+    # parent, once. At most LIMIT events wait in a lane: one more is
+    # dropped, said on the server's output by its kind alone, so that a
+    # flood of requests makes no unbounded queue. An event running past
+    # `timeout` seconds is ended (Timeout::Error), its slot released
+    # for the next. A failure there is said by its class and a random
+    # id to find it by, never its message, which may hold an address
+    # or a link: the request was answered already, and a change kept
+    # is never answered as failed. At exit, the process waits
+    # EXIT_WAIT seconds at most for what is queued.
     class Outbox
         WORKERS = 2
         LIMIT = 100
+        TIMEOUT = 30
+        EXIT_WAIT = 5
+        APART = %i[recover].freeze
 
         # Work for the workers: what it is (`kind`, a Symbol, all that
         # is said of it), and the callable doing it.
@@ -23,32 +36,38 @@ module Sesam
             def call = work.call
         end
 
-        def initialize
+        attr_reader :timeout
+
+        def initialize(timeout: TIMEOUT)
+            @timeout = timeout
             @lock = Mutex.new
             @idle = ConditionVariable.new
             emptied
         end
 
         # `event` (Event, or anything answering kind and call)
-        # queued, or dropped where LIMIT are waiting.
+        # queued in its lane, or dropped where LIMIT are waiting there.
         def deliver(event)
             @lock.synchronize do
                 forked
-                if @pending >= LIMIT
-                    warn "sesam: outbox full, #{event.kind} dropped"
-                    return
-                end
-                queued(event)
+                exits
+                lane = lane_of(event.kind)
+                lane.queued(event) unless dropped?(lane, event)
             end
             nil
         end
 
-        # Every event delivered done: for tests, and for a server
-        # shutting down.
-        def drain
+        # Every event delivered done, or `within` seconds passed where
+        # given: for tests, and for a server shutting down.
+        def drain(within: nil)
+            until_at = within && (clock + within)
             @lock.synchronize do
                 forked
-                @idle.wait(@lock) while @pending.positive?
+                while pending.positive?
+                    left = until_at && (until_at - clock)
+                    break if left && left <= 0
+                    @idle.wait(@lock, left)
+                end
             end
         end
 
@@ -56,11 +75,19 @@ module Sesam
 
         # Nothing queued, nothing pending, no worker, in this process.
         def emptied
-            @queue = Queue.new
-            @pending = 0
-            @workers = []
+            @lanes = {}
             @pid = Process.pid
         end
+
+        # A bounded drain at this process's exit, asked for once, at its
+        # first event: an outbox never delivered to waits for nothing.
+        def exits
+            return if @exits == @pid
+            @exits = @pid
+            at_exit { drain(within: EXIT_WAIT) }
+        end
+
+        def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
         # Emptied in a process forked since: the parent's events, and
         # its workers (dead here), are the parent's.
@@ -68,41 +95,36 @@ module Sesam
             emptied unless @pid == Process.pid
         end
 
-        # `event` counted pending and queued, for a worker to run.
-        def queued(event)
-            @pending += 1
-            staffed
-            @queue << event
+        def lane_of(kind)
+            key = APART.include?(kind) ? kind : :main
+            @lanes[key] ||= Lane.new { |lane, event| run(lane, event) }
         end
 
-        # WORKERS threads alive, each on this process's queue.
-        def staffed
-            @workers.select!(&:alive?)
-            (WORKERS - @workers.size).times do
-                @workers << Thread.new(@queue) { work(it) }
-            end
+        def pending = @lanes.each_value.sum(&:pending)
+
+        # Whether `event` finds its lane full, said so.
+        def dropped?(lane, event)
+            return false unless lane.full?
+            warn "sesam: outbox full, #{event.kind} dropped"
+            true
         end
 
-        def work(queue)
-            loop { run(queue.pop) }
-        end
-
-        # An event run, whatever it raised: its slot released, so that
-        # drain never waits on it; a signal or an exit still ends the
-        # worker (staffed replaces it at the next event), its slot
-        # released all the same.
-        def run(event)
-            event.call
+        # An event run, whatever it raised or however long it ran: its
+        # slot released, so that drain never waits on it; a signal or
+        # an exit still ends the worker (its lane replaces it at the
+        # next event), its slot released all the same.
+        def run(lane, event)
+            Timeout.timeout(@timeout) { event.call }
         rescue StandardError, ScriptError => e
             warn "sesam: #{event.kind} failed: #{Sesam.failure(e)}"
         ensure
-            released
+            released(lane)
         end
 
-        def released
+        def released(lane)
             @lock.synchronize do
-                @pending -= 1
-                @idle.broadcast if @pending.zero?
+                lane.released
+                @idle.broadcast if pending.zero?
             end
         end
     end

@@ -1204,13 +1204,21 @@ what is missing:
   `:totp_removed`, and `:link_spent` for a one-shot link spent; by
   default nothing. Told once the change
   is kept, off the request's thread, by the outbox
-  (`settings.sesam.outbox`, a `Sesam::Outbox`: two workers, at
-  most 100 events waiting, one more dropped and said by its kind). A
+  (`settings.sesam.outbox`, a `Sesam::Outbox`). Recovery asks wait
+  in a queue of their own, the notices and the rest in another, each
+  with two workers and at most 100 events waiting, one more dropped
+  and said by its kind (`sesam: outbox full, recover dropped`): a
+  burst of recovery asks drops recovery asks, never a notice, which
+  only a flood of kept changes could drop. An event running past
+  `outbox_timeout` seconds (30 unless given) is ended, said as a
+  failure of `Timeout::Error`, its worker free for the next. A
   failure there is said on the server's output by its class and an
   id (`sesam: notify failed: IOError (id 9f2c41d07a6b3e85)`), and the
   change, kept, is answered as made. `outbox.drain` waits for what
-  was delivered: a test reads what it was told after it, a server
-  shutting down calls it.
+  was delivered (`drain(within: 5)` no longer than that): a test
+  reads what it was told after it. At exit the process waits for
+  what is queued, 5 seconds at most: what is still waiting then is
+  lost, said by nothing.
 - `sesam_second_by(name, first, usable)`: what a sign-in by `first`
   (`password`, `passkey`) asks besides, among `usable` (the proofs
   offered the user can give); `[]` signs in at once. By default, after
