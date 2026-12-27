@@ -31,9 +31,7 @@ module Sesam
             # verifies its user (a PIN, a finger): a device merely
             # touched proves who holds it, not who they are.
             def sign_in_options
-                options = passkey_sign_in!.authentication(
-                    user_verification: "required"
-                )
+                options = passkey_sign_in!.authentication
                 ceremony.remember(options.challenge, "sign_in")
                 answer(options.as_json)
             end
@@ -127,8 +125,7 @@ module Sesam
                 sesam.store do |store|
                     passkey_sign_in!.authenticate!(
                         credential, ceremony.recalled!("sign_in", "", store),
-                        sesam.passkeys_in(store),
-                        user_verification: true, stored: true
+                        sesam.passkeys_in(store), stored: true
                     )
                 end
             end

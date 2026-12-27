@@ -16,9 +16,7 @@ module Sesam
                 name = sesam_request.user!
                 passkey_proof!
                 ids = passkey_keys { it.of(name).map(&:id) }
-                options = passkey!.authentication(
-                    allow: ids, user_verification: "required"
-                )
+                options = passkey!.authentication(allow: ids)
                 ceremony.remember(options.challenge, "confirm", name)
                 answer(options.as_json)
             end
@@ -32,10 +30,11 @@ module Sesam
                 return false unless credential.is_a?(Hash)
                 challenge = ceremony.recalled!(purpose, name, store)
                 passkey_keys(store) do |keys|
-                    passkey!.authenticate!(
-                        credential, challenge, keys,
-                        user_verification: purpose == "confirm"
-                    )
+                    if purpose == "confirm"
+                        passkey!.authenticate!(credential, challenge, keys)
+                    else
+                        passkey!.possessed!(credential, challenge, keys)
+                    end
                 end == name
             end
 

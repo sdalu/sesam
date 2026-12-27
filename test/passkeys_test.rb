@@ -50,7 +50,7 @@ class PasskeysTest < Minitest::Test
     end
 
     def test_an_assertion_records_the_counter
-        @keys.seen("alice", "c1", 7)
+        assert @keys.seen!(@keys.find("alice", "c1"), 7)
         assert_equal 7, @keys.find("alice", "c1").sign_count
     end
 

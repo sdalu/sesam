@@ -8,7 +8,7 @@ class JsonStoreTest < Minitest::Test
 
     # Each table takes rows in, hands them out, changes and drops them.
     def test_round_trip_on_each_table
-        Sesam::JsonStore::TABLES.each do |table|
+        Sesam::Store::TABLES.each do |table|
             @store.insert(table, { name: "b", rank: 1 })
             @store.insert(table, { name: "a", rank: 2 })
             @store.insert(table, { name: "c", rank: nil })

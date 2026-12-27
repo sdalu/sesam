@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "securerandom"
-
 module Sesam
     # What follows a request's answer, off its thread (Settings#outbox):
     # a notice after a kept change (sesam_notify), run by WORKERS
@@ -96,8 +94,7 @@ module Sesam
         def run(event)
             event.call
         rescue StandardError, ScriptError => e
-            warn "sesam: #{event.kind} failed: #{e.class} " \
-                 "(id #{SecureRandom.hex(8)})"
+            warn "sesam: #{event.kind} failed: #{Sesam.failure(e)}"
         ensure
             released
         end

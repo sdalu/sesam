@@ -10,17 +10,19 @@ class TotpSealShapeTest < Minitest::Test
     def encode(bytes) = Base64.urlsafe_encode64(bytes, padding: false)
 
     def test_a_tag_cut_to_one_byte_opens_for_no_value
-        version, nonce, text, = totp.seal("alice", totp.generate).split(".")
+        version, id, nonce, text, = totp.seal("alice", totp.generate)
+                                        .split(".")
         opened = (0..255).filter_map do |byte|
             totp.unseal("alice",
-                        [version, nonce, text, encode(byte.chr)].join("."))
+                        [version, id, nonce, text, encode(byte.chr)].join("."))
         end
         assert_empty opened, "a one-byte tag opened a secret"
     end
 
     def test_a_short_nonce_opens_nothing
-        version, _, text, tag = totp.seal("alice", totp.generate).split(".")
-        assert_nil totp.unseal("alice",
-                               [version, encode("n" * 8), text, tag].join("."))
+        version, id, _, text, tag = totp.seal("alice", totp.generate)
+                                        .split(".")
+        assert_nil totp.unseal("alice", [version, id, encode("n" * 8), text,
+                                         tag].join("."))
     end
 end

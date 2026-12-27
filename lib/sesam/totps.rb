@@ -44,14 +44,17 @@ module Sesam
 
         # Whether `step` was not used yet for `enrolled` (an Enrolled,
         # the one its code was checked against), a later one than any
-        # before; used from now on. Two at once, one wins: the update is
-        # where the user, the id and the last step read are still so.
-        def spend!(enrolled, step)
+        # before; used from now on, the secret kept as `resealed` where
+        # given (Totp#resealed: under the current key). Two at once, one
+        # wins: the update is where the user, the id and the last step
+        # read are still so.
+        def spend!(enrolled, step, resealed: nil)
             mine = { user: enrolled.user, id: enrolled.id }
+            kept = { last_step: step, **({ secret: resealed } if resealed) }
             @store.transaction do
                 row = @store.first(TABLE, **mine)
                 next false unless row && step > row[:last_step].to_i
-                @store.update(TABLE, { last_step: step },
+                @store.update(TABLE, kept,
                               **mine, last_step: row[:last_step]) == 1
             end
         end

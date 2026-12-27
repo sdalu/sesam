@@ -1,9 +1,11 @@
 # frozen_string_literal: true
 
-require "base64"
 require "openssl"
 require "securerandom"
 require "uri"
+
+require "sesam/opaque"
+require "sesam/seal"
 
 module Sesam
     # Time-based one-time codes (RFC 6238) as an authenticator app makes
@@ -16,8 +18,13 @@ module Sesam
     # application keeps as it keeps a Session's, with the user's name
     # as associated data, so a row moved to another user opens for no
     # one. The key given is TOTP's own: rotating a Session's secret
-    # leaves every enrolment as it was.
+    # leaves every enrolment as it was. Rotating TOTP's is giving
+    # [current, *previous]: a sealed secret names the key it is under
+    # (Seal), opens under whichever that is, and is resealed under the
+    # current one at its next code accepted (#resealed).
     class Totp
+        include Opaque
+
         BASE32 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 
         # A shared secret's length, in bytes (160 bits, RFC 4226's
@@ -28,25 +35,13 @@ module Sesam
         # off, a code typed as it turns.
         DRIFT = 1
 
-        # A sealed secret: its format's version, then the nonce, the
-        # ciphertext and the tag, base64url, dot-separated.
-        SEALED = "v1"
-
-        # GCM's nonce and tag, in bytes: a shorter tag would be guessed
-        # in a few tries, so nothing else opens.
-        NONCE = 12
-        TAG = 16
-
         attr_reader :issuer, :period, :digits
 
-        # secret: 32 bytes or more, kept as a Session's is; issuer: the
-        # name the app shows the code under.
+        # secret: a String of 32 bytes or more, or [current, *previous]
+        # of them (Signed.secrets; ArgumentError else), kept as a
+        # Session's is; issuer: the name the app shows the code under.
         def initialize(secret, issuer:, period: 30, digits: 6)
-            unless secret.to_s.bytesize >= 32
-                raise ArgumentError, "secret: 32 bytes or more"
-            end
-            @key = OpenSSL::HMAC.digest("SHA256", secret.to_s,
-                                        "sesam totp seal")
+            @seal = Seal.new(secret, "sesam totp seal")
             @issuer = issuer.to_s
             @period, @digits = shaped(Integer(period), Integer(digits))
             freeze
@@ -67,28 +62,18 @@ module Sesam
             "otpauth://totp/#{label}?#{query}"
         end
 
-        # `base32` sealed for `name`'s row.
-        def seal(name, base32)
-            cipher = OpenSSL::Cipher.new("aes-256-gcm").encrypt
-            cipher.key = @key
-            nonce = cipher.random_iv
-            cipher.auth_data = name.to_s
-            sealed = cipher.update(base32.to_s) + cipher.final
-            [SEALED, *[nonce, sealed, cipher.auth_tag].map { encode(it) }]
-                .join(".")
-        end
+        # `base32` sealed for `name`'s row, under the current key
+        # (Seal#seal).
+        def seal(name, base32) = @seal.seal(name, base32)
 
         # The base32 secret `kept` holds for `name`, or nil: tampered
-        # with, cut short, sealed under another key, or another user's.
-        def unseal(name, kept)
-            version, *parts = kept.to_s.split(".")
-            return nil unless version == SEALED && parts.size == 3
-            nonce, sealed, tag = parts.map { decode(it) }
-            return nil unless nonce.bytesize == NONCE && tag.bytesize == TAG
-            opened(name, nonce, sealed, tag)
-        rescue ArgumentError, OpenSSL::Cipher::CipherError
-            nil
-        end
+        # with, cut short, sealed under no key of these, or another
+        # user's.
+        def unseal(name, kept) = @seal.unseal(name, kept)
+
+        # `kept` sealed again for `name` under the current key, or nil:
+        # sealed under it already, or not opening (#unseal).
+        def resealed(name, kept) = @seal.resealed(name, kept)
 
         # The code for `base32` at step `step` (RFC 4226's HOTP).
         def code(base32, step)
@@ -137,18 +122,5 @@ module Sesam
             raise ArgumentError, "digits: 6 to 8" unless (6..8).cover?(digits)
             [period, digits]
         end
-
-        def opened(name, nonce, sealed, tag)
-            cipher = OpenSSL::Cipher.new("aes-256-gcm").decrypt
-            cipher.key = @key
-            cipher.iv = nonce
-            cipher.auth_tag = tag
-            cipher.auth_data = name.to_s
-            cipher.update(sealed) + cipher.final
-        end
-
-        def encode(bytes) = Base64.urlsafe_encode64(bytes, padding: false)
-
-        def decode(text) = Base64.urlsafe_decode64(text)
     end
 end

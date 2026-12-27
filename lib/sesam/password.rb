@@ -54,6 +54,10 @@ module Sesam
             false
         end
 
+        # Whether `kept` is a hash at COST, which a right password need
+        # not be digested again for.
+        def current?(kept) = parsed(kept)&.last == COST
+
         # The salt, the hash and the cost `kept` holds, or nil.
         def parsed(kept)
             kind, *cost, salt, hash = kept.to_s.split("$", -1)

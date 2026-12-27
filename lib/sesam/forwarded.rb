@@ -18,6 +18,13 @@ module Sesam
         # it outside quotes, an unterminated quote running to the end.
         REST = /(?:[^",]|"(?:[^"\\]|\\.)*")*/m
 
+        # A node's port (RFC 7239 section 6): digits, or an obfuscated
+        # one, "_" and a name.
+        PORT = /\A(?:\d{1,5}|_[A-Za-z0-9._-]+)\z/
+
+        # A bracketed IPv6 and what follows it.
+        BRACKETED = /\A\[([^\]]+)\](?::(.*))?\z/m
+
         module_function
 
         # The `for` of each hop, as an address: quotes, an IPv6's
@@ -75,11 +82,21 @@ module Sesam
             nil
         end
 
-        # "1.2.3.4", "1.2.3.4:80", "[2001:db8::1]:4711" => the address.
+        # "1.2.3.4", "1.2.3.4:80", "[2001:db8::1]:4711" => the address;
+        # "" for anything but nothing or a PORT after it (a malformed
+        # hop). A bare IPv6, colons and all, is kept whole.
         def node(value)
             text = value.strip
-            return text[/\A\[([^\]]+)\]/, 1].to_s if text.start_with?("[")
-            text.count(":") == 1 ? text.split(":").first : text
+            return bracketed(text) if text.start_with?("[")
+            return text unless text.count(":") == 1
+            address, port = text.split(":", 2)
+            PORT.match?(port) ? address : ""
+        end
+
+        def bracketed(text)
+            found = BRACKETED.match(text) or return ""
+            address, port = found.captures
+            port.nil? || PORT.match?(port) ? address : ""
         end
     end
 end

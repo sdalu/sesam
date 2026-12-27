@@ -34,7 +34,7 @@ class PasskeyStoreFailureTest < Minitest::Test
 
     def test_a_failed_seen_propagates
         register
-        failing(:seen)
+        failing(:seen!)
         assert_raises(Down, "a store failure was answered as a refusal") do
             sign_in
         end
@@ -69,7 +69,7 @@ class PasskeyStoreFailureTest < Minitest::Test
 
     def sign_in
         options = @passkey.authentication
-        got = @client.get(challenge: options.challenge)
+        got = @client.get(challenge: options.challenge, user_verified: true)
         @passkey.authenticate!(got, options.challenge, @keys)
     end
 end

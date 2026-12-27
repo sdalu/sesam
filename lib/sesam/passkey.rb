@@ -13,6 +13,7 @@ rescue LoadError
 end
 
 require "sesam"
+require "sesam/passkey/assertion"
 
 module Sesam
     # The WebAuthn half of who is calling, beside a password and an
@@ -32,6 +33,8 @@ module Sesam
     # and the credential's id says whose it is. A user removed takes
     # their passkeys along.
     class Passkey
+        include Assertion
+
         # An origin no browser would sign at.
         class Error < Sesam::Error; end
 
@@ -41,7 +44,8 @@ module Sesam
         # "invalid id"), truncated binary data (IOError, EOFError among
         # them), and the families of the libraries it decodes and
         # verifies with (CBOR, COSE, BinData, OpenSSL, the attestation
-        # formats). StoreFailed is none of them.
+        # formats). Rescued around the gem's work on the answer alone:
+        # what sesam's own code raises inside it is Carried.
         UNREADABLE = [
             ArgumentError, TypeError, NoMethodError, KeyError, IOError,
             RuntimeError, JSON::ParserError, CBOR::UnpackError,
@@ -51,10 +55,11 @@ module Sesam
             SafetyNetAttestation::Error
         ].freeze
 
-        # A store's failure inside the gem's verification (the lookup
-        # it calls back for), carried past the rescue of what the gem
-        # raises, and raised again as it was (its cause).
-        class StoreFailed < StandardError; end
+        # A failure of sesam's own inside the gem's verification (the
+        # callback looking the credential up: the store's, or a bug of
+        # sesam's), carried past the rescue of what the gem raises, and
+        # raised again as it was (its cause).
+        class Carried < StandardError; end
 
         # An origin: https and a host, else http on localhost, which
         # browsers count as secure; no path.
@@ -123,36 +128,48 @@ module Sesam
             raise WebAuthn::Error, "not registered (#{e.class})"
         end
 
-        # The options for navigator.credentials.get. No allow-list to
-        # sign in (`allow` nil): naming the credentials we accept would
-        # tell anybody which users exist. A user already known (a
-        # second factor, a confirmation) is offered their own ids, so a
-        # key that stores none still answers. `user_verification`:
-        # "required" where the assertion proves the person, not only
-        # the device.
-        def authentication(allow: nil, user_verification: "preferred")
-            @party.options_for_authentication(allow:, user_verification:)
+        # The options for navigator.credentials.get proving the person,
+        # their authenticator verifying them (a PIN, a finger): to sign
+        # in, or to confirm. No allow-list to sign in (`allow` nil):
+        # naming the credentials we accept would tell anybody which
+        # users exist. A user already known (a confirmation) is offered
+        # their own ids, so a key that stores none still answers.
+        def authentication(allow: nil)
+            @party.options_for_authentication(allow:,
+                                              user_verification: "required")
         end
 
-        # The user this assertion proves, or nil: a signature that does
-        # not verify, a credential nobody here registered, a challenge
-        # not ours, are all one ordinary refusal; so is one the
-        # authenticator did not verify its user for, where
-        # `user_verification` asks it; one whose user handle names
-        # another user than the credential's owner; and, to sign in
-        # (`stored`), one returning no user handle, or a security key,
-        # which is a second factor and no way in alone, whatever its
-        # authenticator kept.
-        # What the store raises propagates.
-        def authenticate!(credential, challenge, keys,
-                          user_verification: false, stored: false)
-            name, verified = verify(credential, challenge, keys,
-                                    user_verification:, stored:)
-            return nil unless name
-            keys.seen(name, verified.id, verified.sign_count)
-            name
-        rescue StoreFailed => e
-            raise e.cause
+        # The options for a second step, which proves possession of a
+        # device of the user's alone: their own ids, user verification
+        # not asked, so a security key without a PIN answers.
+        def possession(allow:)
+            @party.options_for_authentication(allow:,
+                                              user_verification: "discouraged")
+        end
+
+        # The user this assertion proves, the person verified by their
+        # authenticator, or nil: a signature that does not verify, a
+        # credential nobody here registered, a challenge not ours, are
+        # all one ordinary refusal; so is one the authenticator did not
+        # verify its user for; one whose user handle names another user
+        # than the credential's owner; and, to sign in (`stored`), one
+        # returning no user handle, or a security key, which is a
+        # second factor and no way in alone, whatever its authenticator
+        # kept; and one whose record's counter moved, or which was
+        # removed, since it was read (Passkeys#seen!). What the store
+        # raises propagates.
+        def authenticate!(credential, challenge, keys, stored: false)
+            checked(credential, challenge, keys, user_verification: true,
+                                                 stored:)
+        end
+
+        # The user this assertion proves possession of a device of, as
+        # #authenticate! refuses, but for user verification, not asked
+        # (#possession): a second step's, after a first proof of the
+        # person.
+        def possessed!(credential, challenge, keys)
+            checked(credential, challenge, keys, user_verification: false,
+                                                 stored: false)
         end
 
         # A label is shown to its owner alone (Label).
@@ -171,22 +188,6 @@ module Sesam
             raise WebAuthn::Error, "unreadable answer (#{e.class})"
         end
 
-        # The user and the verified credential; nil when the signature,
-        # the challenge, the origin or the credential is not ours, or
-        # the answer is unreadable. A store's failure is StoreFailed.
-        def verify(credential, challenge, keys, user_verification:, stored:)
-            name = nil
-            verified, = @party.verify_authentication(
-                credential, challenge, user_verification:
-            ) do |offered|
-                name, record = registered!(offered, keys, stored)
-                record
-            end
-            [name, verified]
-        rescue WebAuthn::Error, *UNREADABLE
-            nil
-        end
-
         # Stable, opaque, derived rather than stored: the same on every
         # device and after every restart. A digest, not the name,
         # since the authenticator keeps it and may show it; base64url,
@@ -198,39 +199,6 @@ module Sesam
         # The handle's bytes, as the authenticator returns them.
         def raw_handle_for(name)
             OpenSSL::Digest.digest("SHA256", "#{@handle}#{name}")
-        end
-
-        # Whose credential `offered` is, and the record whose public key
-        # checks the signature: the signature proves an authenticator
-        # answered, not that this deployment ever agreed to trust it.
-        def registered!(offered, keys, stored)
-            name, found = looked_up(keys, offered.id)
-            raise WebAuthn::Error, "unregistered credential" unless found
-            if stored && !found.discoverable
-                raise WebAuthn::Error, "a security key signs no one in"
-            end
-            owned!(name, offered.raw_user_handle, stored)
-            [name, found]
-        end
-
-        # The owner of credential `id` and its record, or nils; what the
-        # store raises carried as StoreFailed.
-        def looked_up(keys, id)
-            name = keys.owner_of(id)
-            [name, name && keys.find(name, id)]
-        rescue StandardError
-            raise StoreFailed, "the store failed"
-        end
-
-        # The user handle returned names the credential's owner; to sign
-        # in (`stored`) it is there, as a discoverable credential always
-        # returns it. A security key kept as a second proof may return
-        # none.
-        def owned!(name, handle, stored)
-            return if handle.nil? && !stored
-            return if handle && OpenSSL.secure_compare(handle,
-                                                       raw_handle_for(name))
-            raise WebAuthn::Error, "a user handle not the owner's"
         end
     end
 

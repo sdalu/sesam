@@ -6,7 +6,7 @@ module Sesam
     # kept signs nothing; the private half never leaves the authenticator.
     #
     # `sign_count` is the authenticator's own counter, the last one
-    # seen (#seen): the webauthn gem refuses an assertion whose counter
+    # seen (#seen!): the webauthn gem refuses an assertion whose counter
     # does not grow past it (SignCountVerificationError, so
     # Passkey#authenticate! answers nil), since one repeated or going
     # back means two authenticators answer for one credential; unless
@@ -71,11 +71,16 @@ module Sesam
             of(name)
         end
 
-        # After an assertion: never creates one, since a credential not
-        # registered was refused before this.
-        def seen(name, id, sign_count)
+        # After an assertion verified against `found` (its Registered as
+        # read): whether its counter is now `sign_count`, written where
+        # the record still holds the counter it was verified against.
+        # false where it moved meanwhile (another assertion verified
+        # against the same counter won) or the key is gone. Never
+        # creates one.
+        def seen!(found, sign_count)
             @store.update(TABLE, { sign_count: sign_count.to_i },
-                          user: name.to_s, id: id.to_s)
+                          user: found.user, id: found.id,
+                          sign_count: found.sign_count) == 1
         end
 
         private

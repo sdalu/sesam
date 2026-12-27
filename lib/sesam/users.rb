@@ -5,6 +5,7 @@ require "securerandom"
 
 require "sesam/message"
 require "sesam/password"
+require "sesam/store"
 require "sesam/users/passwords"
 require "sesam/users/invitations"
 require "sesam/users/account"
@@ -35,7 +36,19 @@ module Sesam
             end
         end
 
-        NAME = /\A[a-z0-9][a-z0-9_.-]{0,31}\z/i
+        # A user's name: ASCII letters and digits, then _ . - too. The
+        # ranges are explicit and the match minds case, since one that
+        # does not would take a character whose case folds to an ASCII
+        # letter (U+212A KELVIN SIGN, U+017F LONG S) for that letter.
+        NAME = /\A[A-Za-z0-9][A-Za-z0-9_.-]{0,31}\z/
+
+        # The key a name is found by: in lower case, ASCII; nil for a
+        # name not ASCII, which is no user's (#downcase would fold
+        # U+212A to k, and find kate's row for one written with it).
+        def self.name_key(name)
+            text = name.to_s
+            text.downcase if text.ascii_only?
+        end
 
         Key = Data.define(:id, :user, :label, :created_at)
 
@@ -50,7 +63,7 @@ module Sesam
         include Account
 
         # What is a user's, gone with them (#remove).
-        OWNED = %i[user_keys user_addresses invites passkeys totps].freeze
+        OWNED = (Store::TABLES - %i[users spent]).freeze
 
         Row = Data.define(:name, :password, :created_at, :keys, :passkeys,
                           :invite, :addresses)
@@ -65,7 +78,7 @@ module Sesam
         # `name` as a user's name; Error for one malformed or reserved.
         def self.name!(name, reserved: [])
             text = name.to_s
-            unless NAME.match?(text)
+            unless text.ascii_only? && NAME.match?(text)
                 raise Error.new(:user_name_malformed, name: text)
             end
             if reserved.include?(text.downcase)
@@ -80,7 +93,13 @@ module Sesam
         # is one person's whatever case it is typed in (#add refuses two
         # that differ by case alone), found by the key of the name in
         # lower case. Read from the row, never `name` itself.
-        def named(name) = get(:users, :name, name_key: name.to_s.downcase)
+        def named(name) = row_named(name)&.[](:name)
+
+        # The user's row for `name`, whatever its case (#named), or nil.
+        def row_named(name)
+            key = Users.name_key(name) or return nil
+            @store.first(:users, name_key: key)
+        end
 
         def names = @store.all(:users, order: [:name]).map { it[:name] }
 
@@ -157,7 +176,8 @@ module Sesam
         # The row of `name`, added `now`: the key of its name, and a
         # generation of each kind of its own (Store.random_id).
         def fresh(name, now)
-            { name:, name_key: name.downcase, created_at: Stamp.ms(now),
+            { name:, name_key: Users.name_key(name),
+              created_at: Stamp.ms(now),
               sessions_gen: Store.random_id, given_gen: Store.random_id,
               ways_gen: Store.random_id }
         end

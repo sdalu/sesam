@@ -103,10 +103,13 @@ Naming/PredicatePrefix:   # was Naming/PredicateName before RuboCop 1.76
 Naming/PredicateMethod:
   Enabled: true
   # A store's claim (lib/sesam/store.rb) is an insert answering whether
-  # it took the row: named for the write it does, not as a question.
+  # it took the row, and Passkeys#seen! an update answering whether the
+  # counter verified against was still the record's: each named for the
+  # write it does, not as a question.
   AllowedMethods:
     - call
     - claim
+    - seen!
 
 # --- nil checks: prefer &. safe navigation over `if x && x.method` -----------
 Style/SafeNavigation:

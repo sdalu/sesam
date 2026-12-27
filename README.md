@@ -94,7 +94,9 @@ are optional.
   and what an application offers besides the ways in (`proofs`,
   `Settings#proofs`), each wanting what it says
 - `Sesam::Spent`: challenges and tokens spent, kept in the store
-  (table `spent`, their SHA-256) until they would have lapsed
+  (table `spent`, their SHA-256) until they would have lapsed, and a
+  skew (`Spent::SKEW`, 5 minutes) past it, so that a process whose
+  clock is behind finds them spent too
 - `Sesam::Settings`: what the application tells sesam: its store,
   networks, what it accepts, its Session and Passkey
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
@@ -151,6 +153,16 @@ outlive the process. The token service is the session's, made from
 that secret under a key of its own (`Settings#tokens`, nil where no
 session is given).
 
+To rotate the secret, give `[current, *previous]` in its place:
+cookies and tokens are signed under the current one and read under
+any, so no one is signed out; drop the previous one once the longest
+session it signed has lapsed (`lifetime`). A mailed code's digest is
+under the current secret alone: a code sent just before the rotation
+is asked again. `Sesam::Totp.new` takes the same: a sealed app secret
+names its key, opens under whichever it is, and is sealed again under
+the current one at its next code accepted, so the previous key is
+dropped once every enrolment has served a code since.
+
 A session says how it was given (`how`, one `Session.how?` takes): by
 its user's own proof, `password` or `passkey` (the proofs playing
 `first` in `Proofs::ALL`), followed by a second one where the
@@ -201,8 +213,10 @@ Sesam::Forwarded.fors('for=192.0.2.60, for="[2001:db8::17]:4711"')
 ```
 
 A comma or a semicolon inside a quoted value splits nothing, and a hop
-whose element is malformed (an unterminated quote, a parameter twice)
-names no address (`""`), as one without a `for` does.
+whose element is malformed (an unterminated quote, a parameter twice),
+or whose address is followed by anything but a port (digits, or an
+obfuscated `_name`), names no address (`""`), as one without a `for`
+does.
 
 Through two trusted proxies, the header grows left to right as each
 one forwards; the application walks it from the right:
@@ -377,7 +391,9 @@ letters, digits and `_ . -`, which is what makes its case one rule in
 every language, and it is found whatever its case: `named` gives the
 spelling kept, a sign-in is under it, a passkey and an app are kept
 under it (`Passkeys#add`, `Totps#enrol`), and failures under one name
-in any case are counted as one. What `Users` refuses is a
+in any case are counted as one. A name holding anything but ASCII is
+malformed and finds no user, even one whose case folds to an ASCII
+letter (U+212A KELVIN SIGN is no `k`). What `Users` refuses is a
 `Users::Error`, whose
 `said` is the Message ([What sesam says](#what-sesam-says)).
 
@@ -461,13 +477,20 @@ ceremony is the caller's to carry: sesam's routes carry it as a
 `authenticate!` answers nil for a signature, challenge, origin or
 credential that is not right, and for a user handle returned that is
 not the credential's owner's; `register!` raises `WebAuthn::Error`.
-What the store raises (`Passkeys#add`, `#seen`, the lookup)
-propagates from both, as the store's failure rather than a refused
-passkey. `stored: true`, as `POST /session` passes it, refuses a
-security key (a second factor, no way in alone) and wants a user
-handle returned; `POST /session` also asks the user's verification
-and requires it (`authentication(user_verification: "required")`,
-`authenticate!(…, user_verification: true)`).
+What the store raises (`Passkeys#add`, `#seen!`, the lookup), and
+what sesam's own code raises while the gem verifies, propagate from
+both as they were rather than as a refused passkey: only what the
+gem and its decoders raise on the answer is a refusal. `stored:
+true`, as `POST /session` passes it, refuses a security key (a second
+factor, no way in alone) and wants a user handle returned.
+
+`authentication` and `authenticate!` prove the person: the options
+require their authenticator to verify them (a PIN, a finger), and the
+check refuses an assertion it did not, with nothing to say otherwise.
+A second step after a first proof wants possession of a device alone,
+which is its own pair of calls: `possession(allow: ids)` for the
+options (user verification not asked, so a security key without a PIN
+answers) and `possessed!(credential, challenge, keys)` for the check.
 A label is text, cut at 60 graphemes and 255 code points (one grapheme
 may be many), never inside a grapheme, spaces and invisible marks at
 either end dropped; none given, or nothing left, is none (nil), for
@@ -719,8 +742,10 @@ marked `link`, by whom, and tells the application
 (`sesam_notify(name, :link_spent)`). It lasts 15 minutes
 (`Tokens::PURPOSES`, `link`), is spent once, and is withdrawn when the
 user's sessions are ended, or what was given on their behalf. What is
-spent is kept in the store until it lapses, so neither another
-process nor a restart opens it again.
+spent is kept in the store until it lapses and a skew past it, so
+neither another process (its clock a little behind) nor a restart
+opens it again. A token issued more than the skew ahead of a
+process's clock is refused by it.
 
 ```ruby
 post("/admin/link/:name") do
@@ -1123,5 +1148,3 @@ in English.
   case alone at the same moment may both be let in: the check reads
   before it writes, and only SQLite and a JsonStore run one
   transaction at a time.
-- On MySQL, a passkey's credential id is `varchar(255)`, which an
-  authenticator making longer ids would not fit.

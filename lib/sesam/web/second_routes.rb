@@ -39,9 +39,7 @@ module Sesam
                 second_kind!(kinds, Proofs::Passkey.kind)
                 passkeys = part(PasskeyRoutes)
                 ids = passkeys.passkey_keys { it.of(name).map(&:id) }
-                options = passkeys.passkey!.authentication(
-                    allow: ids, user_verification: "discouraged"
-                )
+                options = passkeys.passkey!.possession(allow: ids)
                 ceremony.remember(options.challenge, "second", name)
                 answer(options.as_json)
             end

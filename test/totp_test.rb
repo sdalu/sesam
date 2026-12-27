@@ -62,9 +62,9 @@ class TotpTest < Minitest::Test
 
     # `sealed` with its ciphertext's first character another.
     def tampered(sealed)
-        version, nonce, text, tag = sealed.split(".")
+        version, id, nonce, text, tag = sealed.split(".")
         other = text[0] == "A" ? "B" : "A"
-        [version, nonce, other + text[1..], tag].join(".")
+        [version, id, nonce, other + text[1..], tag].join(".")
     end
 
     # Settings no code could follow are refused at once, not at a
