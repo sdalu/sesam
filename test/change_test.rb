@@ -76,6 +76,24 @@ class ChangeTest < Minitest::Test
         assert_equal :email_asked, change_of("alice", own).purpose
     end
 
+    # A kind of sesam's marked as the application's (by a caller of
+    # its own) still never passes as the application's.
+    def test_a_kind_of_sesam_s_marked_as_the_application_s_is_refused
+        own = Sesam::Web::Change.const_get(:Own).new(:password_set)
+        refused = assert_raises(ArgumentError) do
+            Sesam::Web::Change.purposed!(own)
+        end
+        assert_match(/sesam's own/, refused.message,
+                     "refused for another reason")
+    end
+
+    # The mark is Change's alone: only .applications! makes it.
+    def test_the_application_s_mark_is_change_s_alone
+        assert_raises(NameError, "Change::Own reachable outside Change") do
+            Sesam::Web::Change::Own
+        end
+    end
+
     def test_the_confirmation_s_block_runs_in_its_transaction
         signed_in_as_alice
         changing

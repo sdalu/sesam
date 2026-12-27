@@ -42,8 +42,10 @@ module Sesam
                      FalseClass].freeze
 
             # An application's own purpose, as .applications! marks it
-            # for a Change to take.
+            # for a Change to take: Change's alone, so that nothing else
+            # marks a purpose.
             Own = Data.define(:purpose)
+            private_constant :Own
 
             # `purpose` as an application's own change may carry it
             # (sesam_confirm!), marked so (Own), nil for none: nil, or a
@@ -63,12 +65,16 @@ module Sesam
             end
 
             # The Symbol a change carries for `purpose`: the
-            # application's own where marked (Own), else nil or one of
+            # application's own where marked (Own) and still none of
+            # KINDS (.applications!), so that no caller makes a kind of
+            # sesam's pass as an application's; else nil or one of
             # KINDS, so that a route of sesam's naming a kind the list
             # lacks fails at once rather than passing as an
             # application's; ArgumentError else.
             def self.purposed!(purpose)
-                return purpose.purpose if purpose.is_a?(Own)
+                if purpose.is_a?(Own)
+                    return applications!(purpose.purpose, by: "Change").purpose
+                end
                 return purpose if purpose.nil? || KINDS.include?(purpose)
                 raise ArgumentError,
                       "Change: purpose #{purpose.inspect} is no kind of " \
