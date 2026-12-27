@@ -25,7 +25,8 @@ class ProofRegistryTest < Minitest::Test
 
     # What still names one, and why: a code's own refusal where the
     # application sent none (the prover's route), and the change an
-    # invitation spent on a password is (its purpose, a way in set).
+    # invitation spent on a password is (the change's kind, a way in
+    # set).
     STILL = { "code_routes.rb" => [":code_not_sent"],
               "invite_routes.rb" => [":password_set"] }.freeze
 
