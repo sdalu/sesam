@@ -25,6 +25,7 @@ class NoticeDataTest < Minitest::Test
             end
             telling_route(built)
             object_route(built)
+            purposeless_route(built)
         end
     end
 
@@ -58,6 +59,16 @@ class NoticeDataTest < Minitest::Test
         error = assert_raises(Sesam::Error) { call(:get, "/tell-outside") }
         assert_match(/sesam_confirm!/, error.message,
                      "the error does not say where it may be called")
+    end
+
+    # A change with no purpose tells no notice: there is nothing to
+    # carry what its block would tell.
+    def test_telling_in_a_change_without_a_purpose_raises
+        error = assert_raises(Sesam::Error) do
+            call(:post, "/own/tell-none", { current: PASSWORD })
+        end
+        assert_match(/purpose:/, error.message,
+                     "the error does not say a purpose is needed")
     end
 
     # A sesam kind's notice, handed to a hook taking two parameters
@@ -97,6 +108,13 @@ class NoticeDataTest < Minitest::Test
             sesam_confirm!(sesam_body, purpose: :noted) do
                 sesam_tell(plain: Object.new)
             end
+        end
+    end
+
+    # POST /own/tell-none: a change with no purpose whose block tells.
+    def purposeless_route(built)
+        built.post("/own/tell-none") do
+            sesam_confirm!(sesam_body) { sesam_tell(said: "nowhere") }
         end
     end
 
