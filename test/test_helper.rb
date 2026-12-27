@@ -5,6 +5,23 @@ require "tmpdir"
 
 require "minitest/autorun"
 
+require "sesam/password"
+
+# scrypt at the shipped cost takes some tens of milliseconds a hash,
+# most of the suite's time: the suite hashes at the cheapest cost
+# Password::BOUNDS allows, set before sesam loads so that every reader
+# of COST (DECOY, a rehash) sees it. The shipped one is kept as
+# SHIPPED_COST for the test that pins it; a hash pinned at its own cost
+# still checks at that cost.
+module Sesam
+    module Password
+        SHIPPED_COST = COST
+        remove_const(:COST)
+        COST = { N: BOUNDS[:N].min, r: BOUNDS[:r].min,
+                 p: BOUNDS[:p].min }.freeze
+    end
+end
+
 require "sesam"
 require "sesam/sequel"
 

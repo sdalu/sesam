@@ -18,9 +18,19 @@ class PasswordTest < Minitest::Test
         refute Password.match?("a long enough passwore", KEPT)
     end
 
+    # The suite hashes at a cheaper cost (test_helper.rb): the shipped
+    # one is pinned here, and written as it is named.
+    def test_the_shipped_cost_is_named_in_its_hash
+        assert_equal({ N: 2**14, r: 8, p: 1 }, Password::SHIPPED_COST)
+        kept = Password.digest(GIVEN, cost: Password::SHIPPED_COST)
+        assert_match(/\Ascrypt\$16384\$8\$1\$[^$]+\$[^$]+\z/, kept)
+        assert Password.match?(GIVEN, kept)
+    end
+
     def test_the_hash_names_its_cost_and_holds_no_password
         kept = Password.digest(GIVEN)
-        assert_match(/\Ascrypt\$16384\$8\$1\$[^$]+\$[^$]+\z/, kept)
+        cost = Password::COST.values_at(:N, :r, :p).join("\\$")
+        assert_match(/\Ascrypt\$#{cost}\$[^$]+\$[^$]+\z/, kept)
         refute_includes kept, "long enough"
         assert Password.match?(GIVEN, kept)
     end

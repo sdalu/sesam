@@ -14,7 +14,8 @@ class UserPasswordsTest < Minitest::Test
 
     def test_passwords_are_kept_as_scrypt_hashes
         kept = @store.first(:users, name: "alice")[:password]
-        assert_match(/\Ascrypt\$16384\$8\$1\$/, kept)
+        cost = Sesam::Password::COST.values_at(:N, :r, :p).join("\\$")
+        assert_match(/\Ascrypt\$#{cost}\$/, kept)
         refute_includes kept, "long enough"
         assert @users.password_match?("alice", "a long enough password")
         refute @users.password_match?("alice", "a long enough passwore")
