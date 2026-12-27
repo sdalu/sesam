@@ -38,6 +38,18 @@ module Sesam
                 proved if prover_in(context).holds?(user, body[field(role)])
             end
 
+            # The code checked before the change's transaction, which
+            # it costs nothing to: a wrong one refused before the
+            # change's making (Web::Confirm#changed!'s prepare:). Its
+            # step is spent by #spent!, inside it.
+            def checked(user, body, role, context)
+                prover_in(context).step_held(user, body[field(role)])
+            end
+
+            def spent!(checked, _store, context)
+                proved if prover_in(context).step_spent!(checked)
+            end
+
             # An enrolment the reset keeps guards the invitation: a
             # mailbox alone would otherwise pass over it.
             def guards_invitation?(invite, settings)

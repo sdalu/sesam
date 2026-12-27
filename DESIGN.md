@@ -125,14 +125,16 @@ scrypt, and a new password's, are run before; a passkey's assertion
 is verified against the record and challenge as read, its ceremony
 and counter spent inside, refused where either moved), so no write
 lock waits out a KDF or a signature; a cheap kind (an app's code, a
-mailed one) defers the whole of its check to #spent!. An open route
+mailed one) is checked before too, its guess counted, and only spent
+inside (its step, its token), so that a wrong one is refused before
+anything costly is made for the change. An open route
 runs no KDF before it has found and counted what the request spends:
 an invitation's new password is hashed once its token is found open,
 outside the spend's transaction, which finds it again. A changed
 password is hashed the same way, after its confirmation's proofs are
 checked and before the change's transaction (Confirm#changed!'s
-`prepare:`), so a wrong current password, or a caller the throttle
-refuses, costs no hash of the new one.
+`prepare:`), so a wrong current password, a wrong code, or a caller
+the throttle refuses, costs no hash of the new one.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user

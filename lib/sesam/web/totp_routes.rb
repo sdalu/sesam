@@ -68,11 +68,25 @@ module Sesam
             # alike, a code serves once. A secret under a previous key
             # is resealed under the current one. In the request's store.
             def holds?(name, code)
-                enrolled = totps { it.of(name) } or
-                    return false
-                step = totp_step(name, enrolled.secret, code) or
-                    return false
-                resealed = totp!.resealed(name, enrolled.secret)
+                held = step_held(name, code) or return false
+                step_spent!(held)
+            end
+
+            # The enrolment of `name`'s whose app made `code`, and its
+            # step, checked and not spent (#step_spent! spends it); nil
+            # for none.
+            def step_held(name, code)
+                enrolled = totps { it.of(name) } or return nil
+                step = totp_step(name, enrolled.secret, code) or return nil
+                [enrolled, step]
+            end
+
+            # The step #step_held found spent, the secret resealed where
+            # it was under a previous key; false where it was used or
+            # the enrolment changed meanwhile. In the request's store.
+            def step_spent!(held)
+                enrolled, step = held
+                resealed = totp!.resealed(enrolled.user, enrolled.secret)
                 totps { it.spend!(enrolled, step, resealed:) }
             end
 
