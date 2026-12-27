@@ -1,0 +1,38 @@
+# frozen_string_literal: true
+
+# A change of mail address, confirmed: alice, signed in, asks for a
+# new address (PUT /me/email {current, email}, her password confirming
+# it; 202), and a link is mailed (printed) to it; its token posted
+# (POST /email/confirm {token}) sets the address and tells the old
+# one. README's two routes, run whole: test/readme_email_change_test.rb
+# runs README's copy. On Sequel alone, the addresses being a table of
+# the application's database, made after sesam's. Run it from a
+# bundle holding sesam, sinatra, sequel, sqlite3, rackup and a server:
+# `bundle exec rackup examples/email-change/config.ru`. For a real
+# deployment: mail instead of printing, the link to the
+# application's own page; throttle the asks (sesam counts the wrong
+# passwords alone); set SESSION_SECRET, keep the database, and name
+# the hosts (as examples/lan-and-keys does).
+
+require_relative "../support"
+require_relative "app"
+
+store = SesamExample.sequel
+store.db.create_table(:emails) do
+    String :user, primary_key: true
+    String :address
+    String :pending
+    String :pending_address
+end
+users = Sesam::Users.new(store)
+users.add("alice")
+users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+store.db[:emails].insert(user: "alice", address: "alice@example.org")
+
+EmailChangeApp.set :sesam, Sesam::Settings.new(
+    store:, accept: %w[password],
+    session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
+                                lifetime: 7 * 86_400)
+)
+
+run EmailChangeApp

@@ -319,3 +319,38 @@ class LanAndKeysExampleTest < Minitest::Test
         call(verb, path, host:, **headers, **proxied)
     end
 end
+
+# examples/email-change: alice asks for a new address, her password
+# confirming it; the link mailed to it sets it, and the old one is told.
+# On a Sequel store whatever the suite runs on: the example keeps its
+# addresses in a table of the database.
+class EmailChangeExampleTest < Minitest::Test
+    include ExampleRun
+
+    NEW = "alice@new.example.org"
+
+    def setup
+        super
+        boot("email-change")
+        signed_in_as_alice
+    end
+
+    def test_a_link_mailed_to_the_new_address_sets_it
+        assert_equal 202, call(:put, "/me/email",
+                               { current: password, email: NEW }),
+                     "the change not asked"
+        token = @said.string[/mail to #{NEW}: \S+#(\S+)/o, 1]
+        assert_equal 200, call(:post, "/email/confirm", { token: }),
+                     "the link did not set the address"
+        assert_equal NEW, reply.dig("data", "email")
+        assert_match(/mail to alice@example.org: your address changed/,
+                     @said.string, "the old address not told")
+    end
+
+    def test_a_change_unconfirmed_is_refused
+        assert_equal 403, call(:put, "/me/email", { email: NEW }),
+                     "a change asked without the password"
+        assert_equal "confirmation_required", reply["code"]
+        refute_match(/mail to #{NEW}/o, @said.string, "a link mailed")
+    end
+end
