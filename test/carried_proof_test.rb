@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "minitest/mock"
+
 require "web_support"
 
 # A token carrying no proof before its data (a bare challenge or sealed
@@ -40,5 +42,30 @@ class CarriedProofTest < Minitest::Test
         assert_equal 404, call(:post, "/totp", { pending:, totp: "000000" }),
                      "a pending enrolment carrying no proof not refused"
         assert_equal "pending_closed", reply["code"]
+    end
+end
+
+# A passkey's registration whose ceremony carries no proof (its bare
+# challenge, as a ceremony issued before CarriedProof wrapped it) is
+# closed: 422 ceremony_closed, nothing registered, never a 500.
+class CarriedProofPasskeyTest < Minitest::Test
+    include WebSupport
+
+    def setup
+        super
+        @client = WebAuthn::FakeClient.new(ORIGIN)
+    end
+
+    def test_a_registration_carrying_no_proof_is_closed
+        signed_in_as_alice
+        bare = ->(_proved, challenge) { challenge }
+        Sesam::Web::CarriedProof.stub(:wrap, bare) do
+            call(:post, "/passkeys/challenge", { current: PASSWORD })
+        end
+        assert_equal 422, call(:post, "/passkeys",
+                               { credential: created(@client), label: "k" }),
+                     "a ceremony carrying no proof not refused as closed"
+        assert_equal "ceremony_closed", reply["code"]
+        assert_equal 0, @store.count(:passkeys), "a passkey registered"
     end
 end
