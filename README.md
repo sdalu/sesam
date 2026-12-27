@@ -1332,7 +1332,10 @@ env holding only these keys of the request's (`Web::Detached::KEPT`):
 `HTTP_X_FORWARDED_SSL`, `HTTP_X_FORWARDED_SCHEME`,
 `HTTP_X_FORWARDED_PORT` (so that `url()` builds the request's own
 link behind a proxy), `HTTP_ACCEPT_LANGUAGE`, `HTTP_USER_AGENT`,
-`rack.errors` and `rack.logger`. No `Authorization`
+`rack.errors` and `rack.logger`. `url()` is only as trusted as the
+request's `Host`, which the asker writes: a link mailed to a user is
+built from the application's configured base URL, never from the
+request (examples/recovery's `APP_URL`). No `Authorization`
 header, no cookie, no session: no password, key or cookie outlives
 the answer in a queued event. What a hook needs of the body is
 handed to it (recovery's `who`). `sesam_notify` runs on such an
