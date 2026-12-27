@@ -1055,7 +1055,11 @@ give a way in want `sesam_confirm!` before them when a user asks for
 themselves: a key minted for oneself (`Users#key`), as a new mail
 address does. Ending one's sessions (`Users#end_sessions!`) wants it
 too, as `DELETE /sessions` does: a stolen cookie alone must not sign
-its owner out of every browser.
+its owner out of every browser. Prefer that route: an application's
+own one confirmed by `sesam_confirm!` also takes a key (refuse it with
+`sesam_caller.how == "key"`), tells `sesam_changed` no purpose and
+`sesam_notify` nothing, and leaves the recovery links open
+(`Users#recovery_withdrawn!` closes them).
 
 - `GET /session`: who is calling: name, via, how and by (as
   `sesam_caller` says), the profile, password set, what confirming
@@ -1067,10 +1071,12 @@ its owner out of every browser.
 - `PUT /session/password`: changes one's password, confirmed by the
   `current` one given (as `sesam_confirm!` does); other sessions end,
   and a browser's is given again, as it came.
-  This, the `/passkeys` writes and the `/totp` writes refuse a marked
-  session (403, `proof_required`), which may list the passkeys, and a
-  key (403, `session_required`): a way in is changed by a session, so
-  that a key left in a script never moves the account's way back in
+  This, `DELETE /sessions`, the `/passkeys` writes and the `/totp`
+  writes refuse a marked session (403, `proof_required`), which may
+  list the passkeys, and a key (403, `session_required`): a way in is
+  changed by a session, so that a key left in a script never moves
+  the account's way back in. A LAN caller with no session is 403
+  `user_required` there
 - `DELETE /session` (open): signs out this browser only: a copy of
   its cookie stays valid until it lapses or the user's sessions are
   ended (`DELETE /sessions`, or `Users#end_sessions!`)
@@ -1084,7 +1090,12 @@ its owner out of every browser.
   it also withdraws the user's recovery links and renews their ways
   generation, so a link mailed before, a second step, a ceremony or a
   mailed code pending closes. A browser on a trusted network keeps
-  being admitted by its address once its cookie is dropped
+  being admitted by its address once its cookie is dropped. The
+  user's API keys stay: `Users#unkey` ends them. A session given by a
+  one-shot link cannot do it (a marked session). Its confirmation is
+  counted by the session, as every confirmation is: one who holds a
+  copy of the cookie can make it answer 429 for a while, which the
+  owner passes by signing in again and calling from the new session
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls; the authenticator must verify its user (asked
   `required`), or the answer is 403 `passkey_refused`. An answer
