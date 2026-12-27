@@ -122,13 +122,14 @@ module Sesam
 
             # The confirmation and the sealed secret the body's pending
             # enrolment carries (CarriedProof), for `name`, not spent
-            # yet; 404 pending_closed else.
+            # yet; 404 pending_closed else, for one carrying no
+            # confirmation too.
             def totp_pending!(name)
                 found = store do |store|
                     tokens&.read("totp", totp_token, store:, held:)
                 end
-                return CarriedProof.unwrap(found.data) if found&.user == name
-                sesam_request.refuse(404, :pending_closed, "pending")
+                carried = CarriedProof.unwrap(found.data) if found&.user == name
+                carried or sesam_request.refuse(404, :pending_closed, "pending")
             end
 
             # The pending enrolment spent in `store`, once its code was

@@ -13,9 +13,15 @@ module Sesam
                 "#{proved.kind}:#{Stamp.ms(proved.at)}:#{data}"
             end
 
-            # The proof `text` carries (#wrap) and the data after it.
+            # KIND:MS:DATA, as #wrap writes it.
+            CARRIED = /\A(\w+):(\d+):(.*)\z/m
+
+            # The proof `text` carries (#wrap) and the data after it;
+            # nil for a text carrying none (a bare challenge or sealed
+            # secret), which its caller refuses as closed.
             def self.unwrap(text)
-                kind, ms, data = text.split(":", 3)
+                kind, ms, data = CARRIED.match(text.to_s)&.captures
+                return nil unless kind
                 [Proof::Proved.new(kind:, at: Stamp.time(Integer(ms))), data]
             end
         end

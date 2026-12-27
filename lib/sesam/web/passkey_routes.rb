@@ -166,10 +166,11 @@ module Sesam
 
             # The registration ceremony kept for `name`, spent: its kind
             # and its challenge, the confirmation it carries recorded by
-            # `change`.
+            # `change`; 422 ceremony_closed for one carrying none.
             def recalled_proved!(name, change)
                 kind, data = ceremony.recalled_as!(REGISTER.values, name)
-                proved, challenge = CarriedProof.unwrap(data)
+                proved, challenge = CarriedProof.unwrap(data) ||
+                                    ceremony.ceremony_closed!
                 change.proved(proved)
                 [kind, challenge]
             end
