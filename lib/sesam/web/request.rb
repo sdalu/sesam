@@ -131,7 +131,8 @@ module Sesam
             # request's thread: a notice failing (a mail) fails no
             # answer.
             def notify(name, kind)
-                work = -> { hook(:sesam_notify, name, kind) }
+                work = Detached.later(detached, :hook, :sesam_notify,
+                                      name, kind)
                 settings.outbox.deliver(Outbox::Event.new(kind: :notify, work:))
             end
 
@@ -156,6 +157,9 @@ module Sesam
             # The request's collaborator of `kind` (a Part: Limits,
             # Ceremony, Confirm, a route set), made once.
             def part(kind) = (@parts ||= {})[kind] ||= kind.new(self)
+
+            # This request without its body, for the outbox (Detached).
+            def detached = Detached.of(@app)
 
             # What a Part reaches of the application: its answer and its
             # refusal as it renders them (#render), the status, headers

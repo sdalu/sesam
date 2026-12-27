@@ -62,7 +62,8 @@ module Sesam
 
             # What `who` names handed a link by the outbox's workers.
             def recovering(who)
-                work = -> { recovered(who) }
+                later = sesam_request.detached.part(RecoveryRoutes)
+                work = Detached.later(later, :recovered, who)
                 sesam.outbox.deliver(Outbox::Event.new(kind: :recover, work:))
             end
 

@@ -1106,8 +1106,13 @@ what is missing:
 These four run after the answer, on the outbox's workers: a
 thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
-itself. A failure of `sesam_send_invitation` is said on the server's
-output by the exception's class and a random id
+itself: its headers and env, never its body. Each runs on a copy of
+the request without it (`rack.input` empty, `sesam_body` `{}`), so
+no password or credential outlives the answer in a queued event;
+what a hook needs of the body is handed to it (recovery's `who`).
+`sesam_notify` runs on such a copy too. A failure of
+`sesam_send_invitation` is said on the server's output by the
+exception's class and a random id
 (`sesam: no link for alice: IOError (id 9f2c41d07a6b3e85)`), never by
 its message, which may hold an address or the link itself: the
 application logs more in its own hooks. A test waits for them with
