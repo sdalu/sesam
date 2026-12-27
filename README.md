@@ -98,7 +98,9 @@ are optional.
   skew (`Spent::SKEW`, 5 minutes) past it, so that a process whose
   clock is behind finds them spent too
 - `Sesam::Settings`: what the application tells sesam: its store,
-  networks, what it accepts, its Session and Passkey
+  networks, what it accepts, its Session and Passkey, its limits;
+  frozen, the running counters and outbox held apart
+  (`Sesam::Services`)
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
   the application itself, or refused
 - `Sesam::Web`: the gate's helpers and the sign-in routes
@@ -1057,7 +1059,14 @@ Failed sign-ins are counted by name and address (5) and by address
 (20), refused passkey sign-ins by address (20, before the answer is
 checked, so one past the limit spends nothing), sign-in challenges
 issued by address (60), failed invitation lookups by address (20), an
-IPv6 address counted by its /64, over the Throttle's window. Past
+IPv6 address counted by its /64, over the Throttle's window. Each
+limit here is a setting, these numbers unless given: `limits:` takes a
+Hash over `Sesam::Settings::LIMITS`' keys (`sign_in_by_try`,
+`sign_in_by_peer`, `passkey_by_peer`, `challenges_by_peer`,
+`second_by_try`, `second_by_name`, `confirm_by_credential`,
+`lookups_by_peer`, `code_guesses`, `codes_sent`, `recover_by_peer`,
+`recover_by_name`, `recover_by_day`), each a whole number more than 0;
+another key or value is refused when the Settings is made. Past
 them, 429, saying in `Retry-After` and in `values.seconds` how long
 until one more try is let through: the window at most, shrinking as
 the failures lapse.

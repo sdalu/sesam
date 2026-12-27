@@ -12,8 +12,9 @@ module Sesam
         # which mails the link), unless they hold an invitation an
         # administrator gave them; for anyone else, nothing, and their
         # open invitation stays theirs. Open to all; counted by address
-        # (429 past BY_PEER) and, silently, by name (BY_NAME the
-        # throttle's window, BY_DAY a day: Settings#recovery_daily),
+        # (429 past recover_by_peer) and, silently, by name
+        # (recover_by_name the throttle's window, recover_by_day a day:
+        # Settings#recovery_daily, Settings#limits),
         # so that nobody is mailed without end, not even by someone
         # waiting out each window.
         #
@@ -26,10 +27,6 @@ module Sesam
         # its time only for a user who exists, and an answer that
         # waited for it would tell who does.
         class RecoveryRoutes < Part
-            BY_PEER = 20
-            BY_NAME = 3
-            BY_DAY = 10
-
             ROUTES = [Route.open_to_all(:post, "/session/recover",
                                         :recover)].freeze
 
@@ -44,10 +41,11 @@ module Sesam
 
             private
 
-            # Each ask counted by address: past BY_PEER, 429.
+            # Each ask counted by address: past recover_by_peer, 429.
             def asked!
                 peer = "recover:#{limits.sign_in_peer}"
-                wait = sesam.throttle.attempt!(peer, BY_PEER)
+                wait = sesam.throttle.attempt!(peer,
+                                               sesam.limits.recover_by_peer)
                 limits.too_many!(wait) if wait
             end
 
@@ -90,8 +88,8 @@ module Sesam
             # and by the day; the ask counted by both where it may.
             def name_counted?(name)
                 key = "recover-name:#{name}"
-                counts = { sesam.throttle => BY_NAME,
-                           sesam.recovery_daily => BY_DAY }
+                counts = { sesam.throttle => sesam.limits.recover_by_name,
+                           sesam.recovery_daily => sesam.limits.recover_by_day }
                 counted_by_all?(key, counts)
             end
 

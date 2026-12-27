@@ -14,7 +14,7 @@ class PasswordKeepsSecondLockTest < Minitest::Test
     def test_a_password_confirmation_lifts_no_second_lockout
         users.password!("alice", PASSWORD)
         pending = first_proof
-        Sesam::Web::Limits::SECOND_BY_NAME.times do
+        Sesam::Settings::LIMITS[:second_by_name].times do
             assert_equal 403, second(pending, wrong)
         end
         assert_equal 200, call(:post, "/confirm", { current: PASSWORD }, **KEY)

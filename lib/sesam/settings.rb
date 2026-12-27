@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
+require "sesam/services"
 require "sesam/settings/checks"
+require "sesam/settings/limits"
 require "sesam/settings/way_checks"
-require "sesam/outbox"
 
 module Sesam
     # What an application tells sesam, in one place: where its users are
@@ -13,20 +14,21 @@ module Sesam
     # Passkey it made, the Throttle counting failures, the names no user
     # may take (`reserved`), and the application's name (`app`), which
     # names the realm of a 401, its sign-in header, and the requests it
-    # makes to itself; and the day's count of links asked for a name
-    # (`recovery_daily`), a Throttle over a day unless given, as the
-    # throttle is: either is replaceable by one that processes share.
-    # It makes the application's `outbox` (Outbox), which runs what
-    # follows an answer off the request's thread: one for each
-    # Settings, so one an application.
+    # makes to itself; and the limits each route counts against
+    # (`limits`, LIMITS unless given). Frozen once made. What runs
+    # while the application serves is held apart (Services): the
+    # Throttle counting failures (`throttle`), the day's count of links
+    # asked for a name (`recovery_daily`), each one the application may
+    # give, shared between its processes, and the `outbox`.
     class Settings
         include Checks
+        include LimitChecks
         include WayChecks
 
         # Each setting but `store`, as it is unless given.
         DEFAULTS = { lan: [], proxies: [], accept: nil, mount: "",
                      session: nil, passkey: nil, throttle: nil,
-                     recovery_daily: nil,
+                     recovery_daily: nil, limits: {},
                      reserved: [], app: "sesam", reset_passkeys: "keep",
                      reset_keys: "drop", reset_sessions: "end",
                      recovery: false, recovery_for: 3600,
@@ -48,11 +50,11 @@ module Sesam
         # Explicit ranges minding case: see Users::NAME.
         APP = /\A[A-Za-z][A-Za-z0-9-]*\z/
 
-        attr_reader :accept, :mount, :session, :passkey, :throttle,
+        attr_reader :accept, :mount, :session, :passkey,
                     :reset_passkeys, :reset_sessions, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
-                    :proofs, :totp, :reset_totp, :reset_keys, :outbox,
-                    :recovery_daily, :reset_password
+                    :proofs, :totp, :reset_totp, :reset_keys,
+                    :reset_password, :limits
 
         # given: DEFAULTS' keys; another is refused, as is a value no
         # gate could work with (Checks). throttle: a quarter of an
@@ -62,14 +64,22 @@ module Sesam
         def initialize(store:, **given)
             @store = store_of(store)
             set = settings!(given)
+            services!(set)
             network!(set)
             ways!(set)
             recovery!(set)
             fresh!(set)
             @access = Access.new(self)
-            @outbox = Outbox.new
+            @limits = limits_of(set[:limits])
             freeze
         end
+
+        # The running services (Services), which the configuration's
+        # freezing leaves counting: the counters failures are counted
+        # by (`throttle`, `recovery_daily`), and the outbox.
+        def throttle = @services.throttle
+        def recovery_daily = @services.recovery_daily
+        def outbox = @services.outbox
 
         # The token service (Tokens): the Session's, made from its secret
         # (one secret signs cookies and tokens, each under a key of its
@@ -116,6 +126,15 @@ module Sesam
 
         private
 
+        # The counters, each checked (Checks#counter_of), with the
+        # outbox (Services).
+        def services!(set)
+            @services = Services.new(
+                throttle: counter_of(set, :throttle, 900),
+                recovery_daily: counter_of(set, :recovery_daily, 86_400)
+            )
+        end
+
         # Who is where: the LAN, the proxies, the application's name.
         def network!(set)
             @lan     = Networks.of(set[:lan], "lan")
@@ -129,7 +148,6 @@ module Sesam
             @session  = session_of(set[:session])
             @accept   = accept_of(set[:accept], @session, set[:passkey])
             @mount    = mount_of(set[:mount])
-            @throttle = counter_of(set, :throttle, 900)
             proofs!(set)
         end
 
@@ -146,7 +164,6 @@ module Sesam
             @reset_sessions = one_of!(set, :reset_sessions, SESSION_RESETS)
             @recovery = recovery_of(set[:recovery], @session)
             @recovery_for = seconds!(set, :recovery_for)
-            @recovery_daily = counter_of(set, :recovery_daily, 86_400)
         end
 
         # What may be asked besides the ways in (Proofs, each wanting
@@ -158,7 +175,7 @@ module Sesam
             @proofs = proofs_of(set[:proofs], @session)
             @passkey = passkey_of(set[:passkey], @accept, @proofs, @session)
             @totp = totp_of(set[:totp], @proofs)
-            code_window!(@throttle, @proofs)
+            code_window!(throttle, @proofs)
             @proofs.each do |proof|
                 said = proof.wants(self) and raise Error, said
             end

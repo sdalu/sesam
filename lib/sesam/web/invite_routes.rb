@@ -11,9 +11,6 @@ module Sesam
         class InviteRoutes < Part
             include InvitedPasskey
 
-            # Lookups failed from one address a window.
-            BY_LOOKUP = 20
-
             ROUTES = [Route.open_to_all(:post, "/session/invite/check",
                                         :invitation_read),
                       Route.open_to_all(:post, "/session/invite",
@@ -47,7 +44,8 @@ module Sesam
             # address (Limits#counted): nil or false for none
             # found, kept counted.
             def lookup_counted(&)
-                limits.counted({ lookup_key => BY_LOOKUP }, &)
+                counts = { lookup_key => sesam.limits.lookups_by_peer }
+                limits.counted(counts, &)
             end
 
             def token = sesam_request.body["token"].to_s

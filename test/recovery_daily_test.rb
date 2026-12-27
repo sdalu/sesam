@@ -3,7 +3,7 @@
 require "web_support"
 
 # A name is mailed a link ten times a day at most
-# (RecoveryRoutes::BY_DAY), besides three times a throttle's window:
+# (Settings::LIMITS recover_by_day), besides three times a throttle's window:
 # past that, the same answer, no more mail, so that nobody is mailed
 # without end by someone waiting out each window. Time passes on the
 # throttles' clock (Throttle.now).

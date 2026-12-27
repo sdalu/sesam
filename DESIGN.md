@@ -333,7 +333,14 @@ routes need a framework, and are a Sinatra extension, loaded on its
 own like passkeys. One Settings object carries everything the gate
 and the routes read, built once; an unknown key in it is refused
 rather than ignored, a typo being a setting silently left at its
-default.
+default. It is frozen once made, and what changes while the
+application serves is held apart from it (Services: the counters and
+the outbox), so that freezing the configuration does not pretend to
+freeze them, and an application can give its own counters. Every
+limit a route counts against is a setting too (`limits:`), each
+today's value unless given, checked as the others are: a limit
+written as a constant in a route could not be tuned or tested without
+editing sesam.
 
 sesam reaches users through a store, or a callable yielding one: the
 application decides how it opens and locks it, and sesam builds Users
@@ -372,8 +379,8 @@ fails after the change was kept must not answer it as failed, nor
 hold the answer while a mail goes out; its queue is bounded, so a
 flood of requests drops notices (said by their kind) rather than
 growing without end. It is the core's, using the standard library
-alone, and the core's Settings makes it: `require "sesam"` loads
-nothing of the web layer.
+alone, and the core's Settings makes it (with its Services):
+`require "sesam"` loads nothing of the web layer.
 A profile (`sesam_profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
 name answered as `name` would pass for the login.

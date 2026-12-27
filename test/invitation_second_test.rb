@@ -41,7 +41,7 @@ class InvitationSecondTest < Minitest::Test
     # Wrong codes are counted as a second step's: past the limit, 429.
     def test_wrong_codes_are_counted
         token = users.invite("alice", recovery: true)
-        Sesam::Web::Limits::SECOND_BY_NAME.times do
+        Sesam::Settings::LIMITS[:second_by_name].times do
             assert_equal 403, invited_password(token, totp: wrong)
         end
         assert_equal 429, invited_password(token, totp: code)

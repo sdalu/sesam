@@ -10,7 +10,7 @@ require "web_support"
 class CodeGuessesSpentTest < Minitest::Test
     include WebSupport
 
-    GUESSES = Sesam::Web::CodeRoutes::GUESSES
+    GUESSES = Sesam::Settings::LIMITS[:code_guesses]
 
     def setup
         super

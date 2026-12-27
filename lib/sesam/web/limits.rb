@@ -10,50 +10,29 @@ module Sesam
         # /64, which one subscriber holds whole. A try is counted before
         # it is checked (#counted), so that tries at once are let
         # through the limit at most, and taken back once it held.
+        # Each limit is the settings' (Settings#limits).
         class Limits < Part
-            # Failures a window: a name from one address, any name from
-            # one address.
-            BY_TRY = 5
-            BY_PEER = 20
-
-            # Refused passkey sign-ins a window from one client, and
-            # sign-in challenges issued to one: looser, since an honest
-            # browser asks one at every page showing the sign-in, and
-            # most are never answered.
-            PASSKEY_BY_PEER = 20
-            CHALLENGES_BY_PEER = 60
-
-            # Failures of a second proof (SecondRoutes) a window: a name from
-            # one address, a name from anywhere. A name alone is counted
-            # here, unlike a sign-in: only who holds the first proof can
-            # raise it, and the password must not reset it.
-            SECOND_BY_TRY = 5
-            SECOND_BY_NAME = 5
-
-            # Wrong proofs at a confirmation a window from one credential
-            # (#confirm_limit), whatever addresses it is sent from.
-            CONFIRM_BY_CREDENTIAL = 5
-
             # The block, a check of `name`'s password, counted as a
             # sign-in by name and address and by address (#counted).
             def sign_in_counted(name, &)
-                counts = { try_key(name) => BY_TRY, peer_key => BY_PEER }
+                counts = { try_key(name) => bounds.sign_in_by_try,
+                           peer_key => bounds.sign_in_by_peer }
                 counted(counts, &)
             end
 
             # The block, a check of a passkey's answer signing in,
-            # counted by client (#counted): past PASSKEY_BY_PEER refused
+            # counted by client (#counted): past passkey_by_peer refused
             # a window, 429 before the answer is checked, so that it
             # spends nothing in the store.
             def passkey_counted(&)
-                counted({ passkey_peer_key => PASSKEY_BY_PEER }, &)
+                counted({ passkey_peer_key => bounds.passkey_by_peer }, &)
             end
 
             # A sign-in challenge issued, counted by client: 429 past
-            # CHALLENGES_BY_PEER a window.
+            # challenges_by_peer a window.
             def challenge_counted!
                 key = challenge_peer_key
-                wait = sesam.throttle.attempt!(key, CHALLENGES_BY_PEER)
+                wait = sesam.throttle.attempt!(key, bounds.challenges_by_peer)
                 too_many!(wait) if wait
             end
 
@@ -109,7 +88,7 @@ module Sesam
                 counts = bound_counted(name, bound)
                 named = {}
                 if bound.keys == :second
-                    named[second_name_key(name)] = SECOND_BY_NAME
+                    named[second_name_key(name)] = bounds.second_by_name
                 end
                 return counted(counts.merge(named), &) if bound.limit == :name
                 counted(counts.merge(confirm_limit(name)), named, &)
@@ -137,13 +116,14 @@ module Sesam
 
             # A confirmation of `name`'s counted by the credential that
             # asks it: a session by its moment, a key as one. A session
-            # or a key left somewhere then guesses CONFIRM_BY_CREDENTIAL
+            # or a key left somewhere then guesses confirm_by_credential
             # times a window, however many addresses it is sent from,
             # and the owner's other sessions are not held up by it.
             def confirm_limit(name)
                 admitted = sesam_request.caller
                 held = admitted.how == "key" ? "key" : admitted.issued
-                { "confirm:#{name.downcase}:#{held}" => CONFIRM_BY_CREDENTIAL }
+                { "confirm:#{name.downcase}:#{held}" =>
+                      bounds.confirm_by_credential }
             end
 
             def second_name_key(name) = "second:#{name.downcase}"
@@ -174,17 +154,20 @@ module Sesam
                 Networks.counted(sesam.access.client(sesam_request.env))
             end
 
+            # The limits counted against (Settings#limits).
+            def bounds = sesam.limits
+
             private
 
             # A proof's tries by name and address, as a sign-in's or a
             # second's (Bound#keys), and by address.
             def bound_counted(name, bound)
                 counted = if bound.keys == :second
-                              { second_key(name) => SECOND_BY_TRY }
+                              { second_key(name) => bounds.second_by_try }
                           else
-                              { try_key(name) => BY_TRY }
+                              { try_key(name) => bounds.sign_in_by_try }
                           end
-                counted.merge(peer_key => BY_PEER)
+                counted.merge(peer_key => bounds.sign_in_by_peer)
             end
 
             # Each of `counted` counted at `now`, each of `checked` looked

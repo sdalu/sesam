@@ -12,8 +12,8 @@ require "web_support"
 class PasskeySignInLimitsTest < Minitest::Test
     include WebSupport
 
-    FAILURES = Sesam::Web::Limits::PASSKEY_BY_PEER
-    CHALLENGES = Sesam::Web::Limits::CHALLENGES_BY_PEER
+    FAILURES = Sesam::Settings::LIMITS[:passkey_by_peer]
+    CHALLENGES = Sesam::Settings::LIMITS[:challenges_by_peer]
     ELSEWHERE = "203.0.113.8"
 
     def setup

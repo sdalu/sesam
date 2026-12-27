@@ -13,11 +13,6 @@ module Sesam
         # never the code, so its holder cannot work it out, and serves
         # once, for one purpose: a sign-in's code confirms nothing.
         class CodeRoutes < Part
-            # Guesses a code takes before it closes, and codes sent a
-            # name a window.
-            GUESSES = 5
-            SENDS = 3
-
             DIGITS = 6
 
             ROUTES = [Route.open_to_all(:post, "/session/second/code",
@@ -43,7 +38,8 @@ module Sesam
 
             # Whether `code` is the one `sent` names, for `name` and
             # `why`, still open: spent if so. Each wrong one counts
-            # against the token, closed past GUESSES. Spent in the
+            # against the token, closed past code_guesses
+            # (Settings#limits). Spent in the
             # request's store (Request#store).
             def holds?(name, code, sent, why)
                 store do |held|
@@ -58,8 +54,7 @@ module Sesam
             # it again.
             def refused_spent!(name, why)
                 sent = sesam_request.body["sent"].to_s
-                return unless sesam.throttle.retry_in(guesses_key(sent),
-                                                      GUESSES)
+                return unless guessed_out?(sent)
                 store do |store|
                     found = tokens.read("code.#{why}", sent, store:, held:)
                     next unless found&.user == name
@@ -74,7 +69,7 @@ module Sesam
                     return false
                 key = guesses_key(sent)
                 now = Throttle.now
-                return false if sesam.throttle.attempt!(key, GUESSES, now:)
+                return false if sesam.throttle.attempt!(key, guesses, now:)
                 return false unless code_is?(code, *found)
                 sesam.throttle.release!(key, now)
                 !tokens.spend!("code.#{why}", sent, store:, held:).nil?
@@ -82,7 +77,7 @@ module Sesam
 
             # A new code for `name`, `why` (:second, :confirm),
             # handed to the application; 202 with its `sent` token.
-            # 429 past SENDS a window; 422 code_not_sent where the
+            # 429 past codes_sent a window; 422 code_not_sent where the
             # application could not.
             def code_sent!(name, why)
                 code_sends!(name, why)
@@ -100,11 +95,17 @@ module Sesam
             # none of the owner's confirmations' codes.
             def code_sends!(name, why)
                 key = "send:#{why}:#{name.downcase}"
-                wait = sesam.throttle.attempt!(key, SENDS)
+                wait = sesam.throttle.attempt!(key, sesam.limits.codes_sent)
                 limits.too_many!(wait) if wait
             end
 
             def guesses_key(sent) = "code:#{sent}"
+            def guesses = sesam.limits.code_guesses
+
+            # Whether the code `sent` names took its guesses.
+            def guessed_out?(sent)
+                !sesam.throttle.retry_in(guesses_key(sent), guesses).nil?
+            end
 
             # The token of the purpose "code.WHY" naming the code.
             def code_token(name, why, code)
@@ -124,9 +125,9 @@ module Sesam
 
             # The nonce and digest `sent` carries, where it is a code
             # for `why`, `name`'s, open (Tokens#read) and not guessed at
-            # past GUESSES; nil else.
+            # past code_guesses; nil else.
             def code_open(name, sent, why, store)
-                return if sesam.throttle.retry_in(guesses_key(sent), GUESSES)
+                return if guessed_out?(sent)
                 found = tokens&.read("code.#{why}", sent, store:, held:)
                 nonce, digest = found&.data&.split(":", 2)
                 [nonce, digest] if found&.user == name && digest
