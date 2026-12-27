@@ -31,6 +31,6 @@
   round? It is the one place the release number is written. The
   owner makes every tag: propose the number, do not tag.
 - [ ] Do the release notes name every breaking change since the last
-  tag (`git log --oneline LAST_TAG..`), each with what an application
-  moving its pin changes? An application adapts when it moves its pin,
-  from the notes.
+  tag, read off the log since that tag, each with what an application
+  moving its pin changes? An application adapts when it moves its
+  pin, from the notes.
