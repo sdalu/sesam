@@ -14,9 +14,11 @@ module Sesam
         # The ways a browser signs in, in the order a screen offers them.
         SIGN_IN = %w[password passkey].freeze
 
-        # given: some of ALL; none, or another word, is refused.
+        # given: some of ALL; none, or another word, is refused. Each
+        # copied and frozen: the caller's String changed after changes
+        # nothing here.
         def initialize(given = ALL)
-            ways = Array(given).map(&:to_s).uniq
+            ways = Array(given).map { -it.to_s }.uniq
             unless ways.any? && (ways - ALL).empty?
                 raise Error, "accept: any of #{ALL.join(", ")}"
             end

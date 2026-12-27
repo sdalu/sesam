@@ -1,0 +1,32 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# A String given to the settings is copied and frozen where it is
+# taken: the caller changing theirs afterwards changes nothing sesam
+# holds, and what sesam holds cannot be changed through it.
+class SettingsStringsCopiedTest < Minitest::Test
+    STORE = ->(&block) { block.call(TestStore.fresh) }
+    SECRET = "s" * 40
+
+    def test_a_string_given_to_the_settings_changes_nothing_after
+        given = { app: +"shop", mount: +"/app", reset_password: +"keep" }
+        ways = [+"key"]
+        made = Sesam::Settings.new(store: STORE, accept: ways, **given)
+        [*given.values, *ways].each { it << "x" }
+        held = [made.app, made.mount, made.reset_password, *made.accept.to_a]
+        assert_equal %w[shop /app keep key], held,
+                     "a string given changed what the settings hold"
+        assert held.all?(&:frozen?), "a string held is not frozen"
+    end
+
+    def test_a_cookie_s_name_given_changes_nothing_after
+        cookie = +"shop_session"
+        ceremony = +"shop_ceremony"
+        session = Sesam::Session.new(SECRET, lifetime: 60, cookie:, ceremony:)
+        [cookie, ceremony].each { it << "x" }
+        assert_equal %w[shop_session shop_ceremony],
+                     [session.cookie, session.ceremony],
+                     "a cookie's name given changed the session's"
+    end
+end

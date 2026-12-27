@@ -88,7 +88,8 @@ module Sesam
         # given longer than lifetime: a marked session outliving any
         # other is a mistake, not a wish to shorten). cookie, ceremony:
         # the cookies' names, the application's own (a name changed signs
-        # everyone out).
+        # everyone out), each a frozen copy: the caller's String changed
+        # after changes nothing here.
         def initialize(secret, lifetime:, marked_for: nil,
                        cookie: "sesam_session", ceremony: "sesam_ceremony")
             @keys = Signed.secrets(secret)
@@ -96,8 +97,8 @@ module Sesam
             @tokens   = Tokens.new(secret)
             @lifetime = lifetime
             @marked_for = marked_for_of(marked_for, lifetime)
-            @cookie   = cookie
-            @ceremony = ceremony
+            @cookie   = -cookie.to_s
+            @ceremony = -ceremony.to_s
             freeze
         end
 

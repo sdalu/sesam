@@ -77,10 +77,12 @@ module Sesam
                 raise Error, "#{key}: seconds, a whole number more than 0"
             end
 
-            # set[key], one of `allowed` (compared as text where they are).
+            # set[key], one of `allowed` (compared as text where they
+            # are, then a frozen copy: the caller's String changed after
+            # changes nothing here).
             def one_of!(set, key, allowed)
                 given = set[key]
-                given = given.to_s if allowed.all?(String)
+                given = -given.to_s if allowed.all?(String)
                 return given if allowed.include?(given)
                 raise Error, "#{key}: one of #{allowed.join(", ")}"
             end
@@ -97,9 +99,10 @@ module Sesam
 
             # The cookie path: none (the whole site), or a path from "/"
             # (MOUNT); any other would be a cookie no browser sends
-            # back, or one whose Set-Cookie it ends.
+            # back, or one whose Set-Cookie it ends. A frozen copy, as
+            # every String taken here.
             def mount_of(given)
-                mount = given.to_s
+                mount = -given.to_s
                 return mount if mount.empty? || MOUNT.match?(mount)
                 raise Error,
                       "mount: empty or a path from /, not #{mount.inspect}"
@@ -107,9 +110,10 @@ module Sesam
 
             # The application's name, which names a header, a realm and an
             # env key: ASCII letters, digits and -, from a letter. An
-            # underscore would make a header some proxies drop.
+            # underscore would make a header some proxies drop. A frozen
+            # copy.
             def app_of(given)
-                name = given.to_s
+                name = -given.to_s
                 return name if APP.match?(name)
                 raise Error, "app: ASCII letters, digits and -, from a " \
                              "letter, not #{name.inspect}"
