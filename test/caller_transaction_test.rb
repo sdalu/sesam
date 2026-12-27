@@ -2,18 +2,18 @@
 
 require "web_support"
 
-# No change of sesam's runs inside a transaction the caller opened:
-# its effects (a cookie, a notice) would escape that transaction's
-# rollback. A confirmation, a change and a token's spend each raise
-# Sesam::Error there, and keep nothing; outside one they run.
+# No confirmation nor change of sesam's runs inside a transaction the
+# caller opened: what a refused proof spends alone, and a change's
+# rollback, would escape it. Each raises Sesam::Error there, and keeps
+# nothing; outside one they run. A token's spend runs there
+# (test/after_commit_effects_test.rb).
 class CallerTransactionTest < Minitest::Test
     include WebSupport
 
     # Routes doing sesam's work inside a transaction of their own.
     WRAPPED = {
         "/wrapped/confirm" => -> { sesam_confirm!(sesam_body) },
-        "/wrapped/change" => -> { sesam_confirm!(sesam_body) { nil } },
-        "/wrapped/spend" => -> { sesam_spend!("email", "x") }
+        "/wrapped/change" => -> { sesam_confirm!(sesam_body) { nil } }
     }.freeze
 
     def app
@@ -34,10 +34,6 @@ class CallerTransactionTest < Minitest::Test
 
     def test_a_change_in_a_caller_s_transaction_raises
         assert_inside("/wrapped/change")
-    end
-
-    def test_a_spend_in_a_caller_s_transaction_raises
-        assert_inside("/wrapped/spend")
     end
 
     def test_outside_one_a_change_runs

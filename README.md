@@ -322,9 +322,12 @@ Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey
 Users and Passkeys take a store, never a database given bare (an
 `Error` naming `SequelStore`). Both stores answer `all`, `first`,
 `count`, `insert`, `claim`, `update`, `delete`, `delete_before`,
-`transaction`, `rollback!` and `in_transaction?` alike
-(lib/sesam/store.rb): a transaction opened inside another joins it,
-and a `rollback!` anywhere in it undoes the whole, which answers nil.
+`transaction`, `rollback!`, `in_transaction?` and `after_commit`
+alike (lib/sesam/store.rb): a transaction opened inside another joins
+it, and a `rollback!` anywhere in it undoes the whole, which answers
+nil. `after_commit { }` runs its block once the outermost transaction
+keeps its writes, never where it keeps none, and at once outside one:
+the cookie and the notice a change gives wait there.
 Each holds the keys of `Sesam::Store::KEYS` (a user's key digest, an
 address, a passkey's id, one invitation per user...): `insert` on a
 taken one raises `Sesam::Conflict`, `claim` answers false and writes
@@ -846,12 +849,14 @@ and sends no mail; it gives the pieces:
   it) or by `Users#end_given!`.
   Failed spends are counted by address.
 
-`sesam_confirm!` and `sesam_spend!` change the store, and never in a
-transaction the application opened: called inside one they raise
-`Sesam::Error` and keep nothing, since what they give (a cookie, a
-notice) would outlive its rollback. The application's work that
-belongs with them goes in `sesam_confirm!`'s block, which runs in
-sesam's own transaction.
+`sesam_confirm!` changes the store, and never in a transaction the
+application opened: called inside one it raises `Sesam::Error` and
+keeps nothing, since what a refused proof spends alone (a passkey's
+ceremony) would be undone by its rollback. The application's work
+that belongs with it goes in its block, which runs in sesam's own
+transaction. `sesam_spend!` and `sesam_sign_in` run inside one: the
+spend is kept or undone with it, and the session cookie is set only
+once it is kept.
 
 ```ruby
 put("/me/email") do

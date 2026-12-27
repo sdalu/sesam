@@ -78,6 +78,10 @@ module Sesam
 
         def in_transaction? = @db.in_transaction?
 
+        # Sequel's own: run once the outermost transaction commits (a
+        # savepoint's too), dropped on its rollback; at once outside one.
+        def after_commit(&) = @db.after_commit(&)
+
         def rollback!
             raise Error, "rollback! outside a transaction" unless
                 in_transaction?

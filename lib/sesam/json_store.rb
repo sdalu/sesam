@@ -5,6 +5,7 @@ require "monitor"
 require "sesam/store"
 require "sesam/json_store/disk"
 require "sesam/json_store/keys"
+require "sesam/json_store/transactions"
 
 module Sesam
     # sesam's seven tables as one JSON document at a path (a store:
@@ -14,6 +15,8 @@ module Sesam
     # by rename, so it cannot carry the lock), and writes it back only if
     # something changed.
     class JsonStore
+        include Transactions
+
         IDS = %i[user_keys invites].freeze
 
         def initialize(path)
@@ -80,54 +83,7 @@ module Sesam
             end
         end
 
-        # A transaction inside another joins it: no savepoint, so a
-        # rollback undoes the outermost one whole.
-        def transaction(&)
-            @monitor.synchronize { @doc ? yield : outermost(&) }
-        end
-
-        def in_transaction? = @monitor.mon_owned? && !@doc.nil?
-
-        def rollback!
-            unless in_transaction?
-                raise Error, "rollback! outside a transaction"
-            end
-            raise Rollback
-        end
-
         private
-
-        def outermost(&)
-            flags = File::RDWR | File::CREAT
-            File.open("#{@path}.lock", flags, 0o600) do |lock|
-                lock.flock(File::LOCK_EX)
-                run(&)
-            end
-        end
-
-        # Kept on every way out but an exception: a block left early
-        # (return, break, throw) keeps its writes, as Sequel does; a
-        # rollback or an error, none.
-        def run
-            @doc = Disk.read(@path)
-            before = Marshal.load(Marshal.dump(@doc))
-            yield
-        rescue Rollback
-            @doc = nil
-        rescue Exception # rubocop:disable Lint/RescueException
-            @doc = nil
-            raise
-        ensure
-            settle(before)
-        end
-
-        # Out of the transaction before writing: a write that fails must
-        # not leave the next call taking itself for a nested one.
-        def settle(before)
-            doc = @doc
-            @doc = nil
-            Disk.write(@path, doc) unless doc.nil? || doc == before
-        end
 
         def rows(table)
             unless Store::TABLES.include?(table)

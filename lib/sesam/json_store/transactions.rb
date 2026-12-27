@@ -1,0 +1,89 @@
+# frozen_string_literal: true
+
+require "monitor"
+
+require "sesam/json_store/disk"
+
+module Sesam
+    class JsonStore
+        # A document's transactions: the outermost read fresh under an
+        # exclusive flock on the sidecar PATH.lock and the store's
+        # monitor, written back only if something changed, then what
+        # waited for its commit run; one inside another joins it.
+        # JsonStore holds @path, @monitor and @doc (the document while a
+        # transaction is open).
+        module Transactions
+            # A transaction inside another joins it: no savepoint, so a
+            # rollback undoes the outermost one whole.
+            def transaction(&)
+                @monitor.synchronize { @doc ? yield : committed(&) }
+            end
+
+            def in_transaction? = @monitor.mon_owned? && !@doc.nil?
+
+            # The block run once the outermost transaction keeps its writes,
+            # dropped where it keeps none; at once outside a transaction.
+            def after_commit(&block)
+                return block.call unless in_transaction?
+                @after << block
+                nil
+            end
+
+            def rollback!
+                unless in_transaction?
+                    raise Error, "rollback! outside a transaction"
+                end
+                raise Rollback
+            end
+
+            private
+
+            # The outermost transaction, then what was queued for its commit
+            # (#after_commit), run where it kept its writes, once the lock is
+            # let go: a block opening a transaction of its own takes the lock
+            # afresh.
+            def committed(&)
+                @after = []
+                @kept = false
+                outermost(&)
+            ensure
+                after = @after
+                @after = nil
+                after.each(&:call) if @kept
+            end
+
+            def outermost(&)
+                flags = File::RDWR | File::CREAT
+                File.open("#{@path}.lock", flags, 0o600) do |lock|
+                    lock.flock(File::LOCK_EX)
+                    run(&)
+                end
+            end
+
+            # Kept on every way out but an exception: a block left early
+            # (return, break, throw) keeps its writes, as Sequel does; a
+            # rollback or an error, none.
+            def run
+                @doc = Disk.read(@path)
+                before = Marshal.load(Marshal.dump(@doc))
+                yield
+            rescue Rollback
+                @doc = nil
+            rescue Exception # rubocop:disable Lint/RescueException
+                @doc = nil
+                raise
+            ensure
+                settle(before)
+            end
+
+            # Out of the transaction before writing: a write that fails must
+            # not leave the next call taking itself for a nested one.
+            def settle(before)
+                doc = @doc
+                @doc = nil
+                Disk.write(@path, doc) unless doc.nil? || doc == before
+                @kept = !doc.nil?
+            end
+        end
+    end
+end

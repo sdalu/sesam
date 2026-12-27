@@ -45,11 +45,15 @@ module Sesam
 
             def store(&) = settings.store(&)
 
-            # The block given the store, for a change of sesam's (a
-            # confirmation's spends, a Change, a token spent): never in
-            # a transaction the caller opened, Sesam::Error there, since
-            # what the change gives (a cookie, a notice) would outlive
-            # that transaction's rollback.
+            # The block given the store, for a confirmation's spends and
+            # a Change: never in a transaction the caller opened,
+            # Sesam::Error there. What they give beyond the store (a
+            # cookie, a notice) waits for the commit (Store#after_commit),
+            # but a refused proof spends what it spends alone
+            # (Proof#refused) as the refusal leaves, which the caller's
+            # rollback would undo, and a change the application rolls
+            # back is told only by the outermost transaction (409
+            # change_refused).
             def changing
                 store do |opened|
                     if opened.in_transaction?
@@ -127,13 +131,14 @@ module Sesam
             end
 
             # `name` told `kind` (sesam_notify) by the outbox's workers
-            # (Settings#outbox), once the change is kept and off the
-            # request's thread: a notice failing (a mail) fails no
-            # answer.
+            # (Settings#outbox), once the change is kept
+            # (Store#after_commit) and off the request's thread: a
+            # notice failing (a mail) fails no answer.
             def notify(name, kind)
                 work = Detached.later(detached, :hook, :sesam_notify,
                                       name, kind)
-                settings.outbox.deliver(Outbox::Event.new(kind: :notify, work:))
+                event = Outbox::Event.new(kind: :notify, work:)
+                store { it.after_commit { settings.outbox.deliver(event) } }
             end
 
             # A refusal sesam makes, the Message made here, checked

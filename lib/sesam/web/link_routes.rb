@@ -82,9 +82,10 @@ module Sesam
                 end
             end
 
-            # The token for `purpose`, spent if open; nil else.
+            # The token for `purpose`, spent if open; nil else. In a
+            # transaction of the caller's it is kept or undone with it.
             def spent(purpose, token)
-                sesam_request.changing do |store|
+                sesam.store do |store|
                     tokens&.spend!(purpose, token.to_s, store:)
                 end
             end
