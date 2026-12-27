@@ -1370,8 +1370,9 @@ what is missing:
   `sesam_confirm!` ran),
   handed the change (`Sesam::Web::Change`): its `name`, its `purpose`
   (`:password_set`, `:passkey_added`, `:passkey_removed`,
-  `:totp_added`, `:totp_removed`, `:sessions_ended`; for
-  `sesam_confirm!`'s, the `purpose:` it was given, nil for none), the
+  `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
+  application's own, the `purpose:` `sesam_confirm!` was given or the
+  `change:` `sesam_spend!` was, nil for none), the
   `proofs` that confirmed it (`kind`, `at`: for a passkey or an app
   added, the confirmation given at the first call, which its ceremony
   or pending token carries; for an invitation, the second proof it

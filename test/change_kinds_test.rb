@@ -9,7 +9,9 @@ require "sesam/web"
 # word and what was done (`:passkey_added`, `:link_spent`): every such
 # Symbol in the web layer is in the list, and every one of the list is
 # named there, so a route given a new kind cannot leave it open to an
-# application's change; README's list of them is the same.
+# application's change; README's list of them is the same, and so are
+# its lists of the kinds sesam_changed and sesam_confirm_by are handed
+# by the routes (all but :link_spent, which changes no way in).
 class ChangeKindsTest < Minitest::Test
     WEB = File.expand_path("../lib/sesam/web", __dir__)
     NAMED = /(?<![\w:]):([a-z]+_(?:set|added|removed|ended|spent))\b/
@@ -33,13 +35,30 @@ class ChangeKindsTest < Minitest::Test
         assert_equal kinds, readme_listed, "README's list is not KINDS"
     end
 
+    def test_the_readme_hooks_list_the_routes_kinds
+        routes = kinds - %w[link_spent]
+        %w[sesam_changed sesam_confirm_by].each do |hook|
+            assert_equal routes, hook_listed(hook),
+                         "README's #{hook} list is not KINDS but link_spent"
+        end
+    end
+
     private
+
+    # The kinds README's entry for `hook` lists, the first run of them
+    # up to its "; for" that turns to the application's own.
+    def hook_listed(hook)
+        entry = readme[/^- `#{hook}\(.*?(?=^- `)/m].to_s
+        listed = entry[/\((`:[a-z_]+`.*?); for/m, 1]
+        listed.to_s.scan(/`:([a-z_]+)`/).flatten.sort
+    end
+
+    def readme = File.read(File.expand_path("../README.md", __dir__))
 
     # The kinds README lists after "One of sesam's own", up to the
     # pointer to KINDS that closes the list.
     def readme_listed
-        text = File.read(File.expand_path("../README.md", __dir__))
-        listed = text[/One of sesam's own \((.*?): the list is/m, 1]
+        listed = readme[/One of sesam's own \((.*?): the list is/m, 1]
         listed.to_s.scan(/`:([a-z_]+)`/).flatten.sort
     end
 

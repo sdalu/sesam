@@ -104,8 +104,9 @@ module Sesam
             # What confirms a change of `name`'s (sesam_confirm! not
             # told), among `usable` (what they can give, "fresh" a recent
             # sign-in of their own): any one of those returned. `purpose`
-            # is the change's (one of Change::KINDS; the application's
-            # own as sesam_confirm! is given it, nil for none). By
+            # is the change's: one of the routes' kinds (Change::KINDS but
+            # :link_spent, which no confirmation asks), the application's
+            # own as sesam_confirm! is given it, nil for none. By
             # default, a change a kind alone confirms
             # (Proof#confirms_alone?: an app's removal, a lost device
             # being an administrator's invitation) asks it alone
