@@ -52,6 +52,13 @@ module Sesam
                 refused_spent
             end
 
+            # The generations a confirmation (#caller!) held: the
+            # caller's, as Request#held! found them still theirs in the
+            # transaction spending its proof. A token issued after it is
+            # bound to them, never to ones read again: a reset between
+            # the two leaves a token no later read accepts.
+            def confirmed_gens = sesam_request.caller.gens
+
             # The caller's name, confirmed as #caller! does, by a session
             # of their own (Request#session_user!): for a way in about to
             # change, which a key changes none of, `purpose` saying which

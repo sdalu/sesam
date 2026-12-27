@@ -20,13 +20,16 @@ module Sesam
             # what it is for (`kind`: sign_in, register, invited...)
             # and whom (`name`, none to sign in), so that no other
             # ceremony's answer, nor another caller's, is taken for it.
-            def remember(challenge, kind, name = "")
+            # `gens`: the generations it is bound to, a confirmation's
+            # (Confirm#confirmed_gens), else `name`'s as they are now.
+            def remember(challenge, kind, name = "", gens: nil)
                 session = sesam.session or
                     sesam_request.refuse(404, :sign_in_off)
                 purpose = "ceremony.#{kind}"
                 response.set_cookie(
                     session.ceremony,
-                    session.ceremony_for(issued(purpose, name, challenge),
+                    session.ceremony_for(issued(purpose, name, challenge,
+                                                gens),
                                          sesam.mount,
                                          Tokens.purpose(purpose).longest)
                 )
@@ -93,10 +96,11 @@ module Sesam
                 session.ceremony_in(sesam_request.env)
             end
 
-            # A token for `purpose` naming `name`, carrying `challenge`.
-            def issued(purpose, name, challenge)
+            # A token for `purpose` naming `name`, carrying `challenge`,
+            # bound to `gens` where given (Tokens#issue).
+            def issued(purpose, name, challenge, gens)
                 store do |store|
-                    tokens.issue(purpose, name, store:, data: challenge)
+                    tokens.issue(purpose, name, store:, data: challenge, gens:)
                 end
             end
 

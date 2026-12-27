@@ -52,12 +52,7 @@ module Sesam
                 name = confirm.way_in_caller!(sesam_request.body,
                                               :passkey_added)
                 discoverable = sesam_request.body["discoverable"] != false
-                options = passkey_keys do |keys|
-                    passkey!.registration_for(name, keys, discoverable:)
-                end
-                ceremony.remember(options.challenge, REGISTER[discoverable],
-                                  name)
-                answer(options.as_json)
+                answer(registration_begun(name, discoverable).as_json)
             end
 
             def passkey_add
@@ -112,6 +107,18 @@ module Sesam
             end
 
             private
+
+            # The registration options for `name`, their ceremony
+            # remembered, bound to the generations the confirmation held
+            # (Confirm#confirmed_gens).
+            def registration_begun(name, discoverable)
+                options = passkey_keys do |keys|
+                    passkey!.registration_for(name, keys, discoverable:)
+                end
+                ceremony.remember(options.challenge, REGISTER[discoverable],
+                                  name, gens: confirm.confirmed_gens)
+                options
+            end
 
             # The passkeys kept once the caller's `id` is removed,
             # confirmed in the same Change (Confirm#changed!).

@@ -148,6 +148,10 @@ all: the MAC, the expiry, the purpose, the user there, the bound
 generations equal, and not spent. A token spent inside a Change is
 held to the generations that Change compared, before its own
 renewal of the user's ways: it closes nothing it spends itself.
+A token issued right after a confirmation (a register ceremony, a
+pending TOTP enrolment) is bound to the generations that
+confirmation held (`Confirm#confirmed_gens`), never to ones read
+again: a reset between the two gives a token no later read accepts.
 A token is signed, not stored: no table of tokens, no meeting with
 invitations, whose newest withdraws the others and whose spending sets
 a way in. It is signed under a key derived from the secret and its

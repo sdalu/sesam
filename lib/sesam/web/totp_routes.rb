@@ -94,11 +94,13 @@ module Sesam
             end
 
             # The pending enrolment's token, carrying `secret` sealed
-            # for `name`.
+            # for `name`, bound to the generations its confirmation held
+            # (Confirm#confirmed_gens).
             def totp_pending(name, totp, secret)
                 data = totp.seal(name, secret)
+                gens = confirm.confirmed_gens
                 store do |store|
-                    tokens.issue("totp", name, store:, data:)
+                    tokens.issue("totp", name, store:, data:, gens:)
                 end
             end
 
