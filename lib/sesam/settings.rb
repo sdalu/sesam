@@ -48,10 +48,11 @@ module Sesam
                     :proofs, :totp, :reset_totp, :reset_keys, :outbox,
                     :recovery_daily
 
-        # given: DEFAULTS' keys; another is refused. throttle: a
-        # quarter of an hour's unless given. passkey: kept only where
-        # passkeys are accepted, and refused without a session (a passkey
-        # signs in to a session).
+        # given: DEFAULTS' keys; another is refused, as is a value no
+        # gate could work with (Checks). throttle: a quarter of an
+        # hour's unless given. passkey: kept only where passkeys are
+        # accepted, and refused without a session (a passkey signs in
+        # to a session).
         def initialize(store:, **given)
             @store = store_of(store)
             set = settings!(given)
@@ -120,10 +121,10 @@ module Sesam
 
         # The ways in, and what keeps a browser's.
         def ways!(set)
-            @session  = set[:session]
+            @session  = session_of(set[:session])
             @accept   = accept_of(set[:accept], @session)
             @mount    = mount_of(set[:mount])
-            @throttle = set[:throttle] || Throttle.new(window: 900)
+            @throttle = throttle_of(set[:throttle])
             proofs!(set)
         end
 
@@ -136,10 +137,8 @@ module Sesam
             @reset_passkeys = one_of!(set, :reset_passkeys, RESETS)
             @reset_keys = one_of!(set, :reset_keys, RESETS)
             @reset_sessions = one_of!(set, :reset_sessions, SESSION_RESETS)
-            @recovery = one_of!(set, :recovery, [true, false])
-            @recovery_for = set[:recovery_for]
-            return if @recovery_for.is_a?(Integer) && @recovery_for.positive?
-            raise Error, "recovery_for: seconds, a whole number more than 0"
+            @recovery = recovery_of(set[:recovery], @session)
+            @recovery_for = seconds!(set, :recovery_for)
         end
 
         # What may be asked besides the ways in (Proofs, each wanting
@@ -150,7 +149,7 @@ module Sesam
         def proofs!(set)
             @proofs = proofs_of(set[:proofs], @session)
             @passkey = passkey_of(set[:passkey], @accept, @proofs, @session)
-            @totp = set[:totp] if @proofs.offers?("totp")
+            @totp = totp_of(set[:totp], @proofs)
             @proofs.each do |proof|
                 said = proof.wants(self) and raise Error, said
             end
@@ -162,9 +161,7 @@ module Sesam
         # sensitive change (sesam_confirm!), or what an application
         # asks sesam_fresh! for.
         def fresh!(set)
-            @fresh_for = Integer(set[:fresh_for])
-            raise Error, "fresh_for: seconds, more than 0" unless
-                @fresh_for.positive?
+            @fresh_for = seconds!(set, :fresh_for)
         end
 
         def settings!(given)

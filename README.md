@@ -565,9 +565,16 @@ not ASCII letters, digits and `-` from a letter (it names a header, a
 realm and an env key), `accept` empty or naming anything but `key`,
 `passkey` and `password` (every way in unless given where there is a
 session, keys alone where there is none; a password or a passkey
-named with no session is refused), `reserved` that is not an Array of Strings,
-a `mount` neither empty nor a path from `/`, and a passkey given that
-neither `accept` nor `proofs` names. The caller is, in order:
+named with no session is refused), `reserved` that is not an Array of
+Strings, a `mount` neither empty nor a path from `/` of a URI path's
+characters but `;` and `,` (Rack writes it into Set-Cookie as given),
+a passkey given that neither `accept` nor `proofs` names or that is
+not a `Sesam::Passkey`, a `session` not a `Sesam::Session`, a
+`throttle` not answering `attempt!`, `release!`, `retry_in`, `clear!`
+and `clear_prefix!`, a `totp` given where `proofs` names no `totp`,
+`fresh_for` or `recovery_for` not a whole number of seconds more than
+0, and `recovery` true with no session (a link signing in to
+nothing). The caller is, in order:
 the user a Bearer key or a session names (a key only where `key` is
 accepted, a query string never); a LAN caller, named for the user
 known at that address if any (a name, not a proof); a request carrying

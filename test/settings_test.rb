@@ -3,6 +3,7 @@
 require "ipaddr"
 
 require "test_helper"
+require "sesam/passkey"
 
 # What an application tells sesam, refused when no gate could work
 # with it.
@@ -80,7 +81,7 @@ class SettingsTest < Minitest::Test
     # A passkey ends in a session: none to give, no passkey; passkeys
     # not accepted, none either, and one given is refused.
     def test_a_passkey_wants_a_session_and_to_be_accepted
-        passkey = Object.new
+        passkey = Sesam::Passkey.new("https://app.example.org")
         assert_raises(Sesam::Settings::Error) { settings(passkey:) }
         session = Sesam::Session.new("s" * 40, lifetime: 60)
         assert_same passkey, settings(passkey:, session:).passkey
@@ -93,7 +94,7 @@ class SettingsTest < Minitest::Test
     # proof not offered, or without a session, is refused.
     def test_proofs_are_checked
         assert_empty settings.proofs
-        passkey = Object.new
+        passkey = Sesam::Passkey.new("https://app.example.org")
         session = Sesam::Session.new("s" * 40, lifetime: 60)
         kept = settings(passkey:, session:, accept: %w[password],
                         proofs: %w[passkey])
@@ -120,7 +121,8 @@ class SettingsTest < Minitest::Test
         assert_equal "keep", settings.reset_passkeys
         assert_raises(Sesam::Settings::Error) { settings(reset_passkeys: "all") }
         refute settings.recovery
-        assert_equal 3600, settings(recovery: true).recovery_for
+        session = Sesam::Session.new("s" * 40, lifetime: 60)
+        assert_equal 3600, settings(recovery: true, session:).recovery_for
         assert_raises(Sesam::Settings::Error) { settings(recovery: "yes") }
     end
 end

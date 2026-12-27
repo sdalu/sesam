@@ -1,0 +1,76 @@
+# frozen_string_literal: true
+
+require "test_helper"
+
+# Settings refused when given, as Settings::Checks says, rather than
+# at the request they would first reach: a throttle that does not
+# count, a session or a passkey of another kind, an app's Totp nothing
+# offers, a freshness that is not whole seconds, a recovery link that
+# signs in to nothing, and a mount that would end the cookie's Path.
+class SettingsFailEarlyTest < Minitest::Test
+    STORE = ->(&block) { block.call(TestStore.fresh) }
+
+    # What sesam asks of a throttle.
+    class Counting
+        def attempt!(*, **) = nil
+        def release!(*) = nil
+        def retry_in(*, **) = nil
+        def clear!(*) = nil
+        def clear_prefix!(*) = nil
+    end
+
+    def settings(**) = Sesam::Settings.new(store: STORE, **)
+
+    def session = Sesam::Session.new("s" * 40, lifetime: 3600)
+
+    def refused(key, value, **)
+        error = assert_raises(Sesam::Settings::Error,
+                              "#{key}: #{said(value)} was taken") do
+            settings(key => value, **)
+        end
+        assert_match(/\A#{key}: /, error.message)
+    end
+
+    # A value as a failure says it: an object by its class alone, its
+    # state (a secret) unsaid.
+    def said(value)
+        plain = [String, Numeric, NilClass, TrueClass, FalseClass]
+        plain.any? { value.is_a?(it) } ? value.inspect : value.class.name
+    end
+
+    def test_a_throttle_answers_what_sesam_asks_of_it
+        [5, false, Object.new].each { refused(:throttle, it) }
+        counting = Counting.new
+        assert_same counting, settings(throttle: counting).throttle
+    end
+
+    def test_a_session_is_a_session
+        ["x", Object.new].each { refused(:session, it) }
+    end
+
+    def test_a_passkey_kept_is_a_passkey
+        refused(:passkey, "x", session:, proofs: %w[passkey])
+    end
+
+    def test_an_app_s_totp_nothing_offers_is_refused
+        totp = Sesam::Totp.new("t" * 32, issuer: "app")
+        refused(:totp, totp, session:)
+    end
+
+    def test_fresh_for_is_whole_seconds_more_than_zero
+        [1.9, nil, "abc", "600", 0, -1].each { refused(:fresh_for, it) }
+        assert_equal 60, settings(fresh_for: 60).fresh_for
+    end
+
+    def test_a_recovery_link_wants_a_session
+        refused(:recovery, true)
+        assert settings(recovery: true, session:).recovery
+    end
+
+    def test_a_mount_holds_a_path_s_characters_alone
+        ["/a;Domain=evil", "/a,b", "/a b", "/a\tb", "/a\nb", "/é"].each do |bad|
+            refused(:mount, bad)
+        end
+        assert_equal "/app-1/x_y.z~", settings(mount: "/app-1/x_y.z~").mount
+    end
+end
