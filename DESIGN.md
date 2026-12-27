@@ -111,7 +111,7 @@ a mailed one) is one word in `confirm`, not a new signature for every
 application. Each is a kind of the proof registry (Sesam::Proofs, one
 file in lib/sesam/proofs), which says where a body carries it
 (Proof#field, #extras), whether it is asked by default (#default?,
-#asks_second?, #behind_way_in?, #confirms_alone?), whether it
+#asks_second?, #gives_way?, #preferred?, #confirms_alone?), whether it
 confirms as a way in (#way_in?), how its tries are counted (#bound,
 read by one routine, Web::Limits#bounded), what proves it (#holds?,
 through its prover: #prover names the web's route set that asks it,
@@ -761,7 +761,9 @@ from that address too, as a sign-in by it does.
 
 By default a confirmation asks a user who has a password for it, or
 a passkey of theirs, not their app's code; the app confirms a user
-with no password. Removing the app is the exception
+with no password, beside their passkey: the app gives way to a
+password alone (Proof#preferred?), a preference of the password's,
+not of every way in. Removing the app is the exception
 (`sesam_confirm_by` is told the change's kind): it asks the app's
 own code, since the password is the first proof, and whoever guessed
 it must not take off the second one it guards; a lost device is an

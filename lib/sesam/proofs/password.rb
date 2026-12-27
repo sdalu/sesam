@@ -18,6 +18,10 @@ module Sesam
 
             def way_in? = true
 
+            # Asked instead of an app at a confirmation (Totp#gives_way?):
+            # the preference is the password's, not every way in's.
+            def preferred? = true
+
             # A password guessed must not be enough: what a user set up
             # besides is asked after it.
             def asks_second? = true

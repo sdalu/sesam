@@ -115,7 +115,8 @@ module Sesam
             # they can give that is asked by default (Proof#default?, not
             # a mailed code) and that a body carries (Proof#field, not a
             # fresh sign-in), but an app where their password can be
-            # asked instead (Proof#behind_way_in?); a fresh sign-in only
+            # asked instead (Proof#gives_way?, Proof#preferred?: a
+            # passkey sets no app aside); a fresh sign-in only
             # where nothing else remains.
             def sesam_confirm_by(_name, usable, kind)
                 proofs = usable.map { Proofs[it] }
@@ -123,7 +124,7 @@ module Sesam
                 return [own.kind] if own
                 asked = proofs.select { it.default?(:confirm) }
                 proved = asked.select { it.field(:confirm) }
-                proved.reject!(&:behind_way_in?) if proved.any?(&:way_in?)
+                proved.reject!(&:gives_way?) if proved.any?(&:preferred?)
                 (proved.empty? ? asked : proved).map(&:kind)
             end
 

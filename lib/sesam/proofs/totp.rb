@@ -26,8 +26,9 @@ module Sesam
             def off = :totp_off
 
             # A password, which a guesser may hold, is asked instead where
-            # it can be: an app is what it must not pass over.
-            def behind_way_in? = true
+            # it can be (Password#preferred?): an app is what it must not
+            # pass over.
+            def gives_way? = true
 
             # An app's removal asks the app alone: the password must not
             # take off the second proof (a lost device is an

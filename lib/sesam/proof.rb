@@ -82,8 +82,14 @@ module Sesam
         def asks_second? = false
 
         # Whether, at a confirmation by default (Hooks#sesam_confirm_by),
-        # it gives way to a way in that can be asked instead (#way_in?).
-        def behind_way_in? = false
+        # it gives way to a kind preferred to it (#preferred?) that can
+        # be asked instead.
+        def gives_way? = false
+
+        # Whether, at a confirmation by default, it is asked instead of
+        # a kind giving way (#gives_way?), where both can be given: a
+        # way in does not make a kind preferred (#way_in?).
+        def preferred? = false
 
         # Whether `change`, a change's kind (one taking it off), is
         # confirmed by default by it alone where it can be given
