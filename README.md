@@ -1024,7 +1024,12 @@ once and kept in `request.env["sesam.body"]`, so that every later
 call, the application's then sesam's, returns the same object; 415
 for a body said to be anything but `application/json`, an empty one
 too, and for one said to be nothing unless it is empty; 422 for one
-that is no object.
+that is no object. It is read at most 64 KiB (`Web::Body::MAX`): 413
+`body_too_large` past it, a `Content-Length` saying more refused
+before any read, and the read stopping there whatever it says. Every
+string in it, key or value at any depth, is valid UTF-8 free of NUL,
+else 422 `body_not_text`: what a route hands a regex or the store is
+text.
 
 The hooks the application may define, as helper modules, before or
 after registering sesam, each named `sesam_`; sesam's own fills only

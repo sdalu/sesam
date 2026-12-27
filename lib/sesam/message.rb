@@ -58,6 +58,8 @@ module Sesam
         body_not_said_json: "body: Content-Type application/json",
         body_not_json: "body: not JSON",
         body_not_object: "body: a JSON object",
+        body_too_large: "body: at most %{most} bytes",
+        body_not_text: "body: text only (UTF-8, no NUL)",
         password_missing: "password: needed",
         credential_missing: "credential: the authenticator's answer, " \
                             "an object",

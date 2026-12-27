@@ -9,6 +9,7 @@ end
 
 require "sesam"
 require "sesam/web/replies"
+require "sesam/web/body"
 require "sesam/web/caller_rules"
 require "sesam/web/request"
 require "sesam/web/api"

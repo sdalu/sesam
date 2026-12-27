@@ -37,16 +37,10 @@ module Sesam
 
             def store(&) = settings.store(&)
 
-            # The request's body (Replies.body_of), read once a request
-            # and kept in its env (Replies::BODY): every application
-            # seeing the env reads the same bytes by the same rules.
-            def body
-                @body ||= env[Replies::BODY] ||= begin
-                    parsed, status, said = Replies.body_of(http)
-                    raise Refused.new(status, said, "body") if said
-                    parsed
-                end
-            end
+            # The request's body (Body.of), read once a request and
+            # kept in its env (Body::KEY): every application seeing the
+            # env reads the same bytes by the same rules.
+            def body = @body ||= env[Body::KEY] ||= Body.of(http)
 
             # Who is calling: a user's name, lan:ADDR, or nil before the
             # gate.
