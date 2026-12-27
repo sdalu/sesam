@@ -106,7 +106,8 @@ module Sesam
             # sign-in of their own): any one of those returned. `purpose`
             # is the change's (:password_set, :passkey_added,
             # :passkey_removed, :totp_added, :totp_removed,
-            # :sessions_ended; nil for the application's own). By
+            # :sessions_ended; the application's own as sesam_confirm!
+            # is given it, nil for none). By
             # default, a change a kind alone confirms
             # (Proof#confirms_alone?: an app's removal, a lost device
             # being an administrator's invitation) asks it alone

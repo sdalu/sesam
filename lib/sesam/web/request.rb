@@ -86,13 +86,16 @@ module Sesam
             # The caller's name, confirmed for a sensitive change, as
             # Confirm#caller! rules; given a block, the change it makes
             # (given the name and the store) in the confirmation's
-            # transaction (Confirm#changed!).
-            def confirm!(given, by: nil, within: settings.fresh_for)
+            # transaction (Confirm#changed!), a Change of `purpose`, the
+            # application's own (Change.applications!).
+            def confirm!(given, by: nil, within: settings.fresh_for,
+                         purpose: nil)
+                Change.applications!(purpose)
                 confirm = part(Confirm)
-                return confirm.caller!(given, by:, within:) unless
+                return confirm.caller!(given, by:, within:, purpose:) unless
                     block_given?
                 name = nil
-                confirm.changed!(given, by:, within:) do |user, store|
+                confirm.changed!(given, purpose, by:, within:) do |user, store|
                     name = user
                     yield user, store
                 end

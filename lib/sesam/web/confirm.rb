@@ -40,8 +40,8 @@ module Sesam
             # confirmation_required, saying by what, uncounted. The LAN
             # and a marked session are refused (Request#user!), as is a
             # caller nothing can confirm (proof_required). `purpose` is
-            # what sesam_confirm_by is told: the change's, nil for the
-            # application's own.
+            # what sesam_confirm_by is told: the change's, the
+            # application's own as sesam_confirm! is given it.
             def caller!(given, by:, within:, purpose: nil)
                 body!(given)
                 name = sesam_request.user!
@@ -104,7 +104,8 @@ module Sesam
             # lock is taken once): the kinds any one of which does, in
             # order, among what they can give (#confirm_usable), as `by`
             # says or the application (sesam_confirm_by, told the change's
-            # `purpose`, a Change's: nil for the application's own); []
+            # `purpose`, a Change's: the application's own as
+            # sesam_confirm! is given it, nil for none); []
             # where nothing can (the LAN, a marked session, a key with
             # nothing beside it).
             def confirmation(store, by = nil, purpose = nil)

@@ -7,7 +7,8 @@ module Sesam
         # as sesam_changed is handed it: the
         # user's name as kept (`name`: Users#named, never a body's
         # spelling), what the change is (`purpose`: the kind
-        # sesam_notify is told, nil for the application's own), the
+        # sesam_notify is told; the application's own as
+        # sesam_confirm! is given it, nil where it gives none), the
         # proofs that confirmed it (Proof::Proved, as Confirm checks
         # them), the caller (`client`, nil on a route open to all) and
         # the user's generations (`gens`): the caller's, as their
@@ -24,6 +25,26 @@ module Sesam
         # over the first; so is a change of an account replaced or reset
         # since the caller proved it, its generations no longer theirs.
         class Change
+            # The kinds sesam itself tells sesam_notify: its routes'
+            # changes and a one-shot link spent.
+            KINDS = %i[password_set passkey_added passkey_removed totp_added
+                       totp_removed sessions_ended link_spent].freeze
+
+            # `purpose` as an application's own change may carry it
+            # (sesam_confirm!): nil, or a Symbol that is none of sesam's
+            # (KINDS), so that its change never passes as one of sesam's
+            # to sesam_confirm_by, sesam_changed or sesam_notify;
+            # ArgumentError else.
+            def self.applications!(purpose)
+                said = case purpose
+                       when *KINDS then "is sesam's own"
+                       when Symbol, nil then return
+                       else "is not a Symbol"
+                       end
+                raise ArgumentError,
+                      "sesam_confirm!: purpose #{purpose.inspect} #{said}"
+            end
+
             attr_reader :name, :purpose, :proofs, :client
 
             def initialize(request, name, purpose = nil)
@@ -70,7 +91,8 @@ module Sesam
                 end
             end
 
-            # A change of sesam's (a purpose said) withdraws the user's
+            # A change with a purpose (sesam's, or the application's
+            # given to sesam_confirm!) withdraws the user's
             # recovery links with it (Users#recovery_withdrawn!): one
             # mailed before must not undo what was just set.
             # Its notice is queued for the commit (Request#notice!), in
