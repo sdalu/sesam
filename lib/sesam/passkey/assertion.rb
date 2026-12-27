@@ -48,19 +48,30 @@ module Sesam
             # The record verified against (Registered) and the verified
             # credential; nil when the signature, the challenge, the
             # origin or the credential is not ours, or the answer is
-            # unreadable. What sesam's own code raises in the callback is
-            # Carried.
+            # unreadable (#answered).
             def verify(credential, challenge, keys, user_verification:,
                        stored:)
                 found = nil
-                verified, = @party.verify_authentication(
-                    credential, challenge, user_verification:
-                ) do |offered|
+                verified = answered(credential, challenge,
+                                    user_verification) do |offered|
                     found = registered!(offered.id, offered.raw_user_handle,
                                         keys, stored)
                 end
-                [found, verified]
-            rescue WebAuthn::Error, *UNREADABLE
+                verified && [found, verified]
+            end
+
+            # The gem's verified credential, the block its callback; nil
+            # for an answer it refuses or fails on, whatever it raises
+            # (a StandardError). What sesam's own code raises in the
+            # callback is Carried, raised again.
+            def answered(credential, challenge, user_verification, &)
+                verified, = @party.verify_authentication(
+                    credential, challenge, user_verification:, &
+                )
+                verified
+            rescue Carried
+                raise
+            rescue StandardError
                 nil
             end
 
