@@ -40,6 +40,12 @@ rotates as a list, current first: what is signed is under the current
 one and what is read may be under any, so a rotation signs no one
 out, and the previous one is dropped once its cookies have lapsed.
 
+Signing out drops one browser's cookie and nothing more: a copy made
+elsewhere counts until it lapses. Signing out everywhere (`DELETE
+/sessions`) renews the sessions generation, and is confirmed as a
+change of a way in is: a stolen cookie alone must not sign the real
+user out of every browser they use.
+
 A session says how it was given: by its user's proof (a password, a
 passkey) or on their behalf (a one-shot link, an administrator acting
 as them), and then by whom. An application can give a session from

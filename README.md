@@ -1070,7 +1070,16 @@ one's other sessions only takes access away: a user is enough.
   session (403, `proof_required`), which may list the passkeys, and a
   key (403, `session_required`): a way in is changed by a session, so
   that a key left in a script never moves the account's way back in
-- `DELETE /session` (open): signs out
+- `DELETE /session` (open): signs out this browser only: a copy of
+  its cookie stays valid until it lapses or the user's sessions are
+  ended (`DELETE /sessions`, or `Users#end_sessions!`)
+- `DELETE /sessions`: signs the user out everywhere, this browser
+  included: every session of theirs ends (`Users#end_sessions!`) and
+  this browser's cookie is dropped; 200 `{ name }`. A change,
+  confirmed by its body as `sesam_confirm!` says (purpose
+  `:sessions_ended`, the same 403 codes as the other changes when
+  the proof is missing or wrong), refused to a key (403,
+  `session_required`), 401 without a session
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls; the authenticator must verify its user (asked
   `required`), or the answer is 403 `passkey_refused`. An answer
@@ -1278,10 +1287,12 @@ after registering sesam, each named `sesam_`; sesam's own fills only
 what is missing:
 
 - `sesam_changed(change, store)`: in the store's transaction where a
-  user's way in changed (or the block of `sesam_confirm!` ran),
+  user's way in changed or their sessions ended (or the block of
+  `sesam_confirm!` ran),
   handed the change (`Sesam::Web::Change`): its `name`, its `purpose`
   (`:password_set`, `:passkey_added`, `:passkey_removed`,
-  `:totp_added`, `:totp_removed`; nil for `sesam_confirm!`'s), the
+  `:totp_added`, `:totp_removed`, `:sessions_ended`; nil for
+  `sesam_confirm!`'s), the
   `proofs` that confirmed it (`kind`, `at`: for a passkey or an app
   added, the confirmation given at the first call, which its ceremony
   or pending token carries; for an invitation, the second proof it
@@ -1293,8 +1304,9 @@ what is missing:
   given, no `sesam_notify`, and an invitation it was spent on still
   open.
 - `sesam_notify(name, kind)`: after it, `:password_set`,
-  `:passkey_added`, `:passkey_removed`, `:totp_added` and
-  `:totp_removed`, and `:link_spent` for a one-shot link spent; by
+  `:passkey_added`, `:passkey_removed`, `:totp_added`,
+  `:totp_removed` and `:sessions_ended`, and `:link_spent` for a
+  one-shot link spent; by
   default nothing. Told once the change
   is kept, off the request's thread, by the outbox
   (`settings.sesam.outbox`, a `Sesam::Outbox`). Recovery asks wait
@@ -1322,7 +1334,8 @@ what is missing:
 - `sesam_confirm_by(name, usable, purpose)`: what confirms a change
   where `sesam_confirm!` is not told, among `usable`; `purpose` the
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
-  `:totp_added`, `:totp_removed`; `nil` for the application's own).
+  `:totp_added`, `:totp_removed`, `:sessions_ended`; `nil` for the
+  application's own).
   By default, for `:totp_removed`, `totp` alone where it is usable
   (the password, which a guesser may hold, does not take the second
   proof off; a lost device is an administrator's invitation);
