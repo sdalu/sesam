@@ -1159,7 +1159,8 @@ link spent forgets nothing). An
 address's own count (20) is never forgotten: a reset does not lift
 it. A way not accepted answers 404 on its routes; every passkey
 route, the listing and the deletion among them, answers 404
-`passkey_off` where no `passkey` is given.
+`passkey_off` where no `passkey` is given, before anything else: a
+registration's confirmation is then neither checked nor counted.
 
 How sesam's answers and refusals render is declared, never taken
 from a method's name: `set :sesam_replies, MyReplies`, a module
