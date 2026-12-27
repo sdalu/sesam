@@ -12,7 +12,8 @@ module Sesam
     # and, made from what an application offers besides the ways in
     # (Settings `proofs`), the kinds offered, in the order given, which
     # is what Settings#proofs answers. A new kind is one file in
-    # sesam/proofs and one entry in ALL.
+    # sesam/proofs and one entry in ALL, and its prover on the web
+    # (Proof#prover) where a body carries it.
     class Proofs
         include Enumerable
 
@@ -57,6 +58,27 @@ module Sesam
         # The kinds an application may offer: those playing a second
         # proof, each ending in a session.
         def self.offerable = ALL.select { it.plays?(:second) }.map(&:kind)
+
+        # The kinds confirming as a way in does (Proof#way_in?), among
+        # the ways `accept` (Settings#accept) takes, each a Proof.
+        def self.ways_in(accept)
+            ALL.map(&:new).select { it.way_in? && accept.include?(it.kind) }
+        end
+
+        # The kinds confirming by the session alone (no field: a fresh
+        # sign-in), each a Proof.
+        def self.of_session
+            ALL.map(&:new).select do |proof|
+                proof.plays?(:confirm) && proof.field(:confirm).nil?
+            end
+        end
+
+        # The kind whose prover (Proof#prover) is `name`, a Proof; nil
+        # for none.
+        def self.proved_by(name) = ALL.map(&:new).find { it.prover == name }
+
+        # The token purposes the kinds wait on (Proof#purposes), in order.
+        def self.purposes = ALL.flat_map { it.new.purposes }
 
         # What a session given by its user's own proof may say it was
         # given by (Session): a first proof alone, or followed by a

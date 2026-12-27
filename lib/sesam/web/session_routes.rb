@@ -5,12 +5,14 @@ module Sesam
         # How a browser becomes a user: who it is now (GET /session), a
         # password, a passkey (PasskeyRoutes), and signing out; an invitation
         # (InviteRoutes) sets a password or registers a passkey and signs
-        # no one in.
+        # no one in. A password as a proof is PasswordProof's.
         #
         # Failures are counted (Limits); what was wrong is never said.
         # A password set or changed ends the user's other sessions
         # (Users#end_sessions!).
         class SessionRoutes < Part
+            include PasswordProof
+
             ROUTES = [Route.new(:get, "/session", :whoami),
                       Route.open_to_all(:post, "/session/password",
                                         :password_sign_in),

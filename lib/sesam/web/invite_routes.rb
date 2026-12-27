@@ -112,6 +112,9 @@ module Sesam
                   second: part(InviteSecond).kinds(invite) }
             end
 
+            # Each kind's reset (Proof#reset), then the API keys', the
+            # one reset of no proof kind: a key is a credential a caller
+            # holds, not a proof a body gives.
             def spend(store, users, invite)
                 user = invite.user
                 Proofs::ALL.each { it.new.reset(invite, store, sesam) }

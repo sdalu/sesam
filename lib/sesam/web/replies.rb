@@ -91,11 +91,11 @@ module Sesam
             # asks besides, among `usable` (the proofs offered they can
             # give, Settings#proofs): any one of those returned
             # completes it, in their order; none, a session at once. By
-            # default, after a password, whatever they can give that is
-            # asked by default (Proof#default?, not a mailed code): what
-            # a user set up is asked for.
+            # default, after a password (Proof#asks_second?), whatever
+            # they can give that is asked by default (Proof#default?, not
+            # a mailed code): what a user set up is asked for.
             def sesam_second_by(_name, first, usable)
-                return [] unless first == Proofs::Password.kind
+                return [] unless Proofs[first]&.asks_second?
                 usable.select { Proofs[it].default?(:second) }
             end
 
@@ -104,26 +104,24 @@ module Sesam
             # sign-in of their own): any one of those returned. `purpose`
             # is the change's (:password_set, :passkey_added,
             # :passkey_removed, :totp_added, :totp_removed; nil for the
-            # application's own). By default, an app's removal asks the
-            # app alone where it can be given (a lost device is an
-            # administrator's invitation): the password, which a guesser
-            # may hold, must not take off the second proof. Otherwise
-            # what they can give that is asked by default
-            # (Proof#default?, not a mailed code) and that a body carries
-            # (Proof#field, not a fresh sign-in), but an app where their
-            # password can be asked instead; a fresh sign-in only where
-            # nothing else remains.
+            # application's own). By default, a change a kind alone
+            # confirms (Proof#confirms_alone?: an app's removal, a lost
+            # device being an administrator's invitation) asks it alone
+            # where it can be given: the password, which a guesser may
+            # hold, must not take off the second proof. Otherwise what
+            # they can give that is asked by default (Proof#default?, not
+            # a mailed code) and that a body carries (Proof#field, not a
+            # fresh sign-in), but an app where their password can be
+            # asked instead (Proof#behind_way_in?); a fresh sign-in only
+            # where nothing else remains.
             def sesam_confirm_by(_name, usable, purpose)
-                totp = Proofs::Totp.kind
-                if purpose == :totp_removed && usable.include?(totp)
-                    return [totp]
-                end
-                asked = usable.select { Proofs[it].default?(:confirm) }
-                proved = asked.select { Proofs[it].field(:confirm) }
-                if proved.include?(Proofs::Password.kind)
-                    proved -= [Proofs::Totp.kind]
-                end
-                proved.empty? ? asked : proved
+                proofs = usable.map { Proofs[it] }
+                own = proofs.find { it.confirms_alone?(purpose) }
+                return [own.kind] if own
+                asked = proofs.select { it.default?(:confirm) }
+                proved = asked.select { it.field(:confirm) }
+                proved.reject!(&:behind_way_in?) if proved.any?(&:way_in?)
+                (proved.empty? ? asked : proved).map(&:kind)
             end
 
             # A code for `name` (`why`: :second, :confirm) handed over

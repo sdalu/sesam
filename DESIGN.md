@@ -93,12 +93,23 @@ password, a passkey assertion verified with its user, an app's code,
 a mailed one) is one word in `confirm`, not a new signature for every
 application. Each is a kind of the proof registry (Sesam::Proofs, one
 file in lib/sesam/proofs), which says where a body carries it
-(Proof#field, #extras), whether it is asked by default (#default?),
-how its tries are counted (#bound, read by one routine,
-Web::Limits#bounded), what proves it (#holds?, through the web's
-Web::ProofContext) and what a reset does to it (#reset): the
-confirmation, the second step and the hooks' defaults read these
-rather than naming kinds. A confirmation takes #holds? in two
+(Proof#field, #extras), whether it is asked by default (#default?,
+#asks_second?, #behind_way_in?, #confirms_alone?), whether it
+confirms as a way in (#way_in?), how its tries are counted (#bound,
+read by one routine, Web::Limits#bounded), what proves it (#holds?,
+through its prover: #prover names the web's route set that asks it,
+with a challenge or a code sent, and checks and spends it), the token
+purposes it waits on (#purposes, which Tokens::PURPOSES takes in),
+the refusal of its routes where it is not offered (#off), and what a
+reset does to it (#reset): the confirmation, the second step, the
+hooks' defaults and an invitation's resets read these rather than
+naming kinds (test/proof_registry_test.rb holds them to it). API
+keys are the one reset of no kind: a key is a credential a caller
+holds, not a proof a body gives. A new kind is its file and its
+entry in Proofs::ALL, and, where a body carries it, its prover (a
+route set in Web::SETS), the setting its reset reads where it has
+one (Settings `reset_*`, and its check), and the message codes it
+says (Sesam::MESSAGES). A confirmation takes #holds? in two
 halves: #checked before the change's transaction, writing nothing,
 then #spent! inside it. A costly kind splits there (a password's
 scrypt, and a new password's, are run before; a passkey's assertion

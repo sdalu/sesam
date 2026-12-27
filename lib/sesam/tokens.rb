@@ -5,6 +5,7 @@ require "openssl"
 require "securerandom"
 
 require "sesam/opaque"
+require "sesam/proofs"
 require "sesam/signed"
 require "sesam/spent"
 require "sesam/stamp"
@@ -37,10 +38,13 @@ module Sesam
         # An application's purpose: "app." and a word ("app.email").
         APP = /\Aapp\.[a-z][a-z0-9_-]{0,59}\z/
 
+        # sesam's purposes: a link, a pending second proof, those each
+        # proof kind waits on (Proof#purposes), and the ceremonies, one
+        # per role a passkey answers in (Ceremony).
         PURPOSES = [
             ["link", 900, :given],
-            *%w[second totp code.second code.confirm]
-                .map { [it, 600, :ways] },
+            ["second", 600, :ways],
+            *Proofs.purposes,
             ["ceremony.sign_in", 300, :none],
             *%w[register register_key confirm second invited]
                 .map { ["ceremony.#{it}", 300, :ways] }

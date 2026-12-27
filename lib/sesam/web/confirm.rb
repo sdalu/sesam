@@ -2,52 +2,17 @@
 
 module Sesam
     module Web
-        # What a Proof checks through (Proof#holds?): the web's side of
-        # each kind's check, in the request's store (Request#store: the
-        # one it holds open, if any).
+        # What a Proof checks through (Proof#holds?): its prover, the
+        # request's Part that Proof#prover names, which checks and spends
+        # in the request's store (Request#store: the one it holds open,
+        # if any).
         class ProofContext
             def initialize(request)
                 @request = request
             end
 
-            # Whether `current` is `name`'s password; 403
-            # confirmation_required (saying by what) where it is no text.
-            def password_holds?(name, current)
-                unless current.is_a?(String)
-                    @request.refuse(403, :confirmation_required, "current",
-                                    by: Proofs::Password.kind)
-                end
-                @request.with_users { it.password_match?(name, current) }
-            end
-
-            def passkey_holds?(name, credential, role)
-                @request.part(PasskeyRoutes).holds?(name, credential, role.to_s)
-            end
-
-            def passkey_checked(name, credential, role)
-                @request.part(PasskeyRoutes).checked(name, credential,
-                                                     role.to_s)
-            end
-
-            def passkey_spent!(checked)
-                @request.part(PasskeyRoutes).spent_held!(checked)
-            end
-
-            def passkey_refused(name, role)
-                @request.part(PasskeyRoutes).refused_spent!(name, role.to_s)
-            end
-
-            def totp_holds?(name, code)
-                @request.part(TotpRoutes).holds?(name, code)
-            end
-
-            def code_holds?(name, code, sent, why)
-                @request.part(CodeRoutes).holds?(name, code, sent, why)
-            end
-
-            def code_refused(name, why)
-                @request.part(CodeRoutes).refused_spent!(name, why)
-            end
+            # The prover of `proof` (Proof#prover), the request's.
+            def prover(proof) = @request.part(Web.const_get(proof.prover))
         end
 
         # Who the caller is by their own proof, for what only they may
@@ -131,26 +96,26 @@ module Sesam
             end
 
             # What the caller can confirm by: their password where they
-            # have one and passwords are accepted (a password no page
-            # offers is not asked for); a proof offered (Settings#proofs)
-            # they can give; "fresh", a recent sign-in of their own, where
-            # their session gives a moment (a key gives none).
+            # have one and passwords are accepted (Proofs.ways_in: a
+            # password no page offers is not asked for); a proof offered
+            # (Settings#proofs) they can give; "fresh", a recent sign-in
+            # of their own (Proofs.of_session), where their session gives
+            # a moment (a key gives none).
             def confirm_usable(store)
                 admitted = sesam_request
                 return [] unless admitted.credential?
                 return [] if admitted.caller.marked?
-                proofs = [*password_asked, *sesam.proofs].select do |proof|
+                proofs = confirmable.select do |proof|
                     proof.usable?(admitted.who, store)
                 end
-                proofs << Proofs::Fresh.new if admitted.caller.issued
+                proofs.concat(Proofs.of_session) if admitted.caller.issued
                 proofs.map(&:kind)
             end
 
-            # The password, asked where passwords are accepted.
-            def password_asked
-                password = Proofs::Password.new
-                sesam.accept.include?(password.kind) ? [password] : []
-            end
+            # What may confirm a caller who can give it: the ways in
+            # confirming as a proof (Proofs.ways_in), then the proofs
+            # offered.
+            def confirmable = [*Proofs.ways_in(sesam.accept), *sesam.proofs]
 
             # What `name` gives to be confirmed (#sesam_confirm!),
             # checked before any transaction (Proof#checked: writing
@@ -200,14 +165,15 @@ module Sesam
             def held_of(name, proofs, given, within)
                 proof = proofs.find { given_in?(given, it) }
                 return confirmed_by!(name, proof, given) if proof
-                fresh!(within) unless proofs.all? { it.field(:confirm) }
+                session = proofs.find { it.field(:confirm).nil? }
+                fresh!(session, within) if session
             end
 
             # A fresh sign-in of the caller's (Request#fresh!), as a
-            # proof held.
-            def fresh!(within)
+            # proof held of `session` (a kind no body carries).
+            def fresh!(session, within)
                 sesam_request.fresh!(within:)
-                Proof::Proved.new(kind: Proofs::Fresh.kind,
+                Proof::Proved.new(kind: session.kind,
                                   at: Stamp.time(sesam_request.caller.issued))
             end
 
@@ -217,11 +183,12 @@ module Sesam
                 !field.nil? && !given[field].nil?
             end
 
-            # The field to name where one proof alone is asked and it is the
-            # password: what a page asks for when nothing else would do.
+            # The field to name where one proof alone is asked and it is a
+            # way in's (Proof#way_in?, the password): what a page asks for
+            # when nothing else would do.
             def sole_field(proofs)
                 proofs.first.field(:confirm) if
-                    proofs.map(&:kind) == [Proofs::Password.kind]
+                    proofs.one? && proofs.first.way_in?
             end
         end
     end
