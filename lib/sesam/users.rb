@@ -52,6 +52,20 @@ module Sesam
             text.downcase if text.ascii_only?
         end
 
+        # Refuses a store holding a name among `names` (a store's users)
+        # that #add would refuse now, ASCII and NAME: a name sesam once
+        # let in (NAME minding no case took U+212A for k) is found by
+        # no key, and must be renamed before a migration goes on. A
+        # Sesam::Error naming each as `inspect` shows it.
+        def self.misnamed!(names)
+            bad = names.map(&:to_s)
+                       .reject { it.ascii_only? && NAME.match?(it) }
+            return if bad.empty?
+            raise Sesam::Error, "users whose names are no user's name: " \
+                                "#{bad.sort.map(&:inspect).join(", ")}; " \
+                                "rename them, then migrate again"
+        end
+
         Key = Data.define(:id, :user, :label, :created_at)
 
         # A user's generations (#gens), each random (Store.random_id):

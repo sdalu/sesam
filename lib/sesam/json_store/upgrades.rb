@@ -19,7 +19,9 @@ module Sesam
             # generations alone (migration 10); 7 to 8, an invitation
             # says whether recovery issued it, none before (migration
             # 11); 8 to 9, every open invitation not marked as
-            # recovery's withdrawn (migration 14).
+            # recovery's withdrawn (migration 14); 9 to 10, a document
+            # holding a name no user could be given now refused, left
+            # as it was (Users.misnamed!, migration 15).
             STEPS = {
                 1 => lambda do |doc|
                     rows = doc[:passkeys]
@@ -61,6 +63,10 @@ module Sesam
                         !row[:recovery] && row[:used_at].nil? &&
                             row[:expires_at].to_i > now
                     end
+                end,
+                9 => lambda do |doc|
+                    rows = doc[:users]
+                    Users.misnamed!(rows.map { it[:name] }) if Disk.table?(rows)
                 end
             }.freeze
 

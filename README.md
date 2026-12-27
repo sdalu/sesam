@@ -403,8 +403,13 @@ says whether recovery issued it (`recovery`, migration 11), those
 kept before an administrator's. Every open invitation not marked as
 recovery's is then withdrawn (migration 14), since a recovery link
 issued before 11 reads as an administrator's: once upgraded, an
-administrator issues the open invitations again, once. A JsonStore's
-document does the same at its first read. Anything else the application
+administrator issues the open invitations again, once. A store
+holding a user whose name `Users#add` would refuse now (not ASCII,
+or outside `Users::NAME`: an older sesam took U+212A KELVIN SIGN for
+k) is refused (migration 15), an `Error` naming each such name as
+`inspect` shows it, nothing changed: such a name is found by no key,
+so rename those users, then migrate again. A JsonStore's document
+does the same at its first read. Anything else the application
 knows of a person (names, an
 email address) goes in a
 table of its own keyed by `user`, a foreign key to `users` cascading
