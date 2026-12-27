@@ -1080,7 +1080,11 @@ its owner out of every browser.
   confirmed by its body as `sesam_confirm!` says (purpose
   `:sessions_ended`, the same 403 codes as the other changes when
   the proof is missing or wrong), refused to a key (403,
-  `session_required`), 401 without a session
+  `session_required`), 401 without a session. As every change does,
+  it also withdraws the user's recovery links and renews their ways
+  generation, so a link mailed before, a second step, a ceremony or a
+  mailed code pending closes. A browser on a trusted network keeps
+  being admitted by its address once its cookie is dropped
 - `POST /session/challenge`, `POST /session` (open): signs in by
   passkey, two calls; the authenticator must verify its user (asked
   `required`), or the answer is 403 `passkey_refused`. An answer
