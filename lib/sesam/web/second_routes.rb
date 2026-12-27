@@ -80,7 +80,8 @@ module Sesam
             def second_usable(name, first)
                 store do |store|
                     sesam.proofs.select do |proof|
-                        proof.kind != first && proof.usable?(name, store)
+                        proof.kind != first &&
+                            proof.usable?(name, store, :second)
                     end.map(&:kind)
                 end
             end

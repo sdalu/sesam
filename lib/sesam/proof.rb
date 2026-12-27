@@ -54,8 +54,8 @@ module Sesam
         # say (Web::Hooks).
         def default?(_role) = true
 
-        # Whether `user` can give it, read in `store`.
-        def usable?(_user, _store) = true
+        # Whether `user` can give it in `role`, read in `store`.
+        def usable?(_user, _store, _role) = true
 
         # The web's side of it (the prover): the name of the Web Part
         # (Web::ProofContext#prover) whose routes ask it (a challenge,

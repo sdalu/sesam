@@ -16,7 +16,7 @@ module Sesam
 
             def field(_role) = "totp"
 
-            def usable?(user, store) = !Totps.new(store).of(user).nil?
+            def usable?(user, store, _role) = !Totps.new(store).of(user).nil?
 
             def prover = :TotpRoutes
 

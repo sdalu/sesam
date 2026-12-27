@@ -918,8 +918,9 @@ and sends no mail; it gives the pieces:
   by any one of the proofs `by` names (`sesam_confirm_by` unless
   told), among those they can give: `password` (theirs, where
   passwords are accepted), `passkey` (an assertion of theirs, where
-  passkeys are accepted or `proofs` offers them), `totp` (their app's
-  code), `code` (a
+  passkeys are accepted or `proofs` offers them, and one of theirs is
+  a passkey: a security key, registered `discoverable: false`, is not
+  asked), `totp` (their app's code), `code` (a
   code sent, from `POST /session/confirm/code`, given with its `sent`
   token), `fresh`
   (their own sign-in within `within` seconds; a key gives no moment).

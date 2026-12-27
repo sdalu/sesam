@@ -47,7 +47,7 @@ module Sesam
             def asked(invite, store)
                 sesam.proofs.select do |proof|
                     proof.guards_invitation?(invite, sesam) &&
-                        proof.usable?(invite.user, store)
+                        proof.usable?(invite.user, store, :second)
                 end
             end
 

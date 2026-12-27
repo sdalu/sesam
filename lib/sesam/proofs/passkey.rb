@@ -20,7 +20,14 @@ module Sesam
             # authenticator's answer, under one name in every role.
             def field(_role) = "credential"
 
-            def usable?(user, store) = Passkeys.new(store).of(user).any?
+            # To confirm, a passkey recorded as verifying its user (one
+            # registered discoverable, its user verified then): a
+            # security key proves possession alone, which a second
+            # proof asks and a confirmation does not take.
+            def usable?(user, store, role)
+                keys = Passkeys.new(store).of(user)
+                role == :confirm ? keys.any?(&:discoverable) : keys.any?
+            end
 
             def prover = :PasskeyRoutes
 

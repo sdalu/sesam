@@ -10,7 +10,7 @@ module Sesam
 
             def field(role) = role == :confirm ? "current" : nil
 
-            def usable?(user, store) = Users.new(store).password?(user)
+            def usable?(user, store, _role) = Users.new(store).password?(user)
 
             def prover = :SessionRoutes
 
