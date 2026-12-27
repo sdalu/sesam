@@ -84,6 +84,7 @@ module Sesam
             # "as", and `by` whom, which marks it (Session::MARKED).
             def sign_in(name, how:, by: nil)
                 session = settings.session or refuse(404, :sign_in_off)
+                name = kept(name)
                 now = Time.now
                 @app.response.set_cookie(
                     session.cookie, cookie_of(session, name, how:, by:, now:)
@@ -191,6 +192,15 @@ module Sesam
             def env = http.env
 
             private
+
+            # The user `name` finds, as the store keeps their name
+            # (Users#named, whatever its case); Users::Error
+            # user_unknown for none: a session is never given under a
+            # second spelling, nor to nobody.
+            def kept(name)
+                settings.with_users { it.named(name) } or
+                    raise Users::Error.new(:user_unknown, name: name.to_s)
+            end
 
             # `name`'s session cookie, given under their generations as
             # they are now (Users#gens).

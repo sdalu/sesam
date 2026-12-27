@@ -719,7 +719,9 @@ a marked session, and the session's `issued` moment, for an
 application's own rules (a change of a way in asks `sesam_confirm!`).
 `sesam_sign_in(name, how:, by: nil)` gives the browser a session; an
 application giving one on a user's behalf marks it (`how: "as"` or
-`"link"`).
+`"link"`). The session is the user's that `name` finds, under the
+spelling kept ("ALICE" signs in alice); a name nobody holds raises
+`Users::Error` (`user_unknown`).
 
 To sign in as someone (an administrator seeing what a user sees), the
 application's own route, behind its own rule of who may, gives a
