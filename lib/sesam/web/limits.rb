@@ -43,7 +43,7 @@ module Sesam
             # on the way (a proof not given), and the counts are taken
             # back (Throttle#release!), as if never made.
             def sesam_counted(counted, checked = {})
-                now = Time.now
+                now = Throttle.now
                 keys = sesam_attempted!(counted, checked, now)
                 failed = false
                 held = yield

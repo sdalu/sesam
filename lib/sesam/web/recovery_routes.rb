@@ -98,7 +98,7 @@ module Sesam
             # (throttle => limit), each one first; where one is at its
             # limit, what the others counted is taken back.
             def counted_by_all?(key, counts)
-                now = Time.now
+                now = Throttle.now
                 counted = []
                 counts.each do |count, limit|
                     if count.attempt!(key, limit, now:)

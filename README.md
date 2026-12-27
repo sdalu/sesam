@@ -253,7 +253,7 @@ throttle.blocked?("try:alice@192.0.2.7", 5)  # => false until 5
 throttle.clear!("try:alice@192.0.2.7")
 throttle.clear_prefix!("try:alice@")         # alice, from everywhere
 
-now = Time.now
+now = Sesam::Throttle.now                 # the monotonic clock's
 throttle.attempt!("try:alice@192.0.2.7", 5, now:)  # nil: counted
 throttle.release!("try:alice@192.0.2.7", now)      # it held: taken back
 ```
@@ -262,7 +262,9 @@ throttle.release!("try:alice@192.0.2.7", now)      # it held: taken back
 throttle's lock, and answers the seconds to wait instead where the key
 is at its limit, counting nothing: tries made at once are let through
 the limit at most. sesam's routes count each try so, and take it back
-once it held.
+once it held. A moment (`now:`) is the monotonic clock's
+(`Sesam::Throttle.now`, the default), not the wall's: a clock stepped
+back or ahead neither stretches a count nor wipes it.
 
 ## Users
 

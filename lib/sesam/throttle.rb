@@ -12,7 +12,10 @@ module Sesam
     # anything else costs nothing; when there are many, every stale
     # one goes, and the next sweep waits until there are twice as many
     # as were left, so that keys still counting do not make every
-    # failure walk them all.
+    # failure walk them all. Moments are the monotonic clock's
+    # (Throttle.now), so that a step of the wall clock neither stretches
+    # a count nor wipes it: a moment given (`now:`) is one of its
+    # numbers.
     class Throttle
         # Keys past which a failure sweeps out every stale one, at the
         # fewest.
@@ -21,6 +24,9 @@ module Sesam
         # The seconds a failure is counted for.
         attr_reader :window
 
+        # This process's monotonic moment, in seconds.
+        def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
         def initialize(window:)
             @window = window
             @hits   = {}
@@ -28,7 +34,7 @@ module Sesam
             @sweep  = SWEEP
         end
 
-        def blocked?(key, limit, now: Time.now)
+        def blocked?(key, limit, now: Throttle.now)
             @lock.synchronize { recent(key, now).size >= limit }
         end
 
@@ -37,11 +43,11 @@ module Sesam
         # and one more: a failure counts until strictly past the
         # window); nil when it is not blocked. Refused tries are not
         # failures, so waiting that long is enough for one more try.
-        def retry_in(key, limit, now: Time.now)
+        def retry_in(key, limit, now: Throttle.now)
             @lock.synchronize { wait(recent(key, now), limit, now) }
         end
 
-        def failed!(key, now: Time.now)
+        def failed!(key, now: Throttle.now)
             @lock.synchronize { record(key, now) }
         end
 
@@ -51,7 +57,7 @@ module Sesam
         # nil. Tries at once are then let through `limit` at most, where
         # a check and a count apart would let them all pass the check
         # first. A try proved right takes its moment back (#release!).
-        def attempt!(key, limit, now: Time.now)
+        def attempt!(key, limit, now: Throttle.now)
             @lock.synchronize do
                 waited = wait(recent(key, now), limit, now)
                 record(key, now) unless waited

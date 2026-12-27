@@ -57,7 +57,7 @@ module Sesam
                 found = sesam_code_open(name, sent, why, store) or
                     return false
                 key = "code:#{sent}"
-                now = Time.now
+                now = Throttle.now
                 return false if sesam.throttle.attempt!(key, GUESSES, now:)
                 return false unless sesam_code_is?(code, *found)
                 sesam.throttle.release!(key, now)
