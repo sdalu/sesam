@@ -83,6 +83,7 @@ class MailedCodeTest < Minitest::Test
     end
 
     def test_a_code_not_sent_is_said
+        app.remove_method(:sesam_send_code)
         app.define_method(:sesam_send_code) { |*| nil }
         assert_equal 422, request_code(first_proof)
         assert_equal "code_not_sent", reply["code"]

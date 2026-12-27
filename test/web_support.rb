@@ -175,36 +175,41 @@ module WebSupport
             end
         end
 
+        # The hooks are a module the app includes, not methods of its own:
+        # a test then defines its own on the app over them, with no
+        # "method redefined" warning in the gate's output.
         def self.hooks(app, told, profiles)
-            app.define_method(:sesam_changed) do |change, store|
+            defaults = Module.new
+            defaults.define_method(:sesam_changed) do |change, store|
                 told << [:changed, change.name, store.in_transaction?]
             end
-            app.define_method(:sesam_notify) do |name, kind|
+            defaults.define_method(:sesam_notify) do |name, kind|
                 told << [:notify, name, kind]
             end
-            app.define_method(:sesam_profile) { profiles.fetch(it, {}) }
-            recovery(app, told, profiles)
+            defaults.define_method(:sesam_profile) { profiles.fetch(it, {}) }
+            recovery(defaults, told, profiles)
+            app.include(defaults)
         end
 
         # A user by their email (a profile's :email), and a link asked
         # for told, in its transaction.
-        def self.recovery(app, told, profiles)
-            app.define_method(:sesam_named) do |text|
+        def self.recovery(defaults, told, profiles)
+            defaults.define_method(:sesam_named) do |text|
                 profiles.find { |_, profile| profile[:email] == text }&.first
             end
-            app.define_method(:sesam_recovery_asked) do |name, store|
+            defaults.define_method(:sesam_recovery_asked) do |name, store|
                 told << [:asked, name, store.in_transaction?]
             end
-            reaching(app, told, profiles)
+            reaching(defaults, told, profiles)
         end
 
         # Reachable where a profile has an email, and a link mailed to
         # them told.
-        def self.reaching(app, told, profiles)
-            app.define_method(:sesam_reachable?) do |name|
+        def self.reaching(defaults, told, profiles)
+            defaults.define_method(:sesam_reachable?) do |name|
                 !profiles.dig(name, :email).nil?
             end
-            app.define_method(:sesam_send_invitation) do |name, token|
+            defaults.define_method(:sesam_send_invitation) do |name, token|
                 told << [:invited, name, token]
             end
         end

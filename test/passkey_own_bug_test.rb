@@ -24,7 +24,7 @@ class PasskeyOwnBugTest < Minitest::Test
             found = super
             raising = @raising
             return found unless raising && found
-            Struct.new(*found.to_h.keys) do
+            Class.new(Struct.new(*found.to_h.keys)) do
                 define_method(:discoverable) { raise raising, "a bug" }
             end.new(*found.to_h.values)
         end
