@@ -662,6 +662,10 @@ class App < Sinatra::Base
 end
 ```
 
+`set :sesam` takes the `Sesam::Settings`; an application that leaves
+it unset, or sets anything else, raises `Sesam::Error` saying so at
+its first request.
+
 What the application calls of sesam is `Sesam::Web::Api`, every name
 `sesam_`: `sesam_admit!`, `sesam_same_origin!`, `sesam_open?`,
 `sesam_who`, `sesam_caller`, `sesam_sign_in`, `sesam_user!`,

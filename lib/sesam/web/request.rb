@@ -33,7 +33,14 @@ module Sesam
                 @app = app
             end
 
-            def settings = @app.settings.sesam
+            # The application's Settings (`set :sesam`); Sesam::Error
+            # naming the setting where it is none.
+            def settings
+                given = @app.settings.sesam
+                return given if given.is_a?(Settings)
+                raise Sesam::Error, "sesam: set :sesam to a Sesam::Settings " \
+                                    "(it is a #{given.class})"
+            end
 
             def store(&) = settings.store(&)
 
@@ -62,15 +69,6 @@ module Sesam
                 return if @same_origin
                 part(Gate).same_origin!
                 @same_origin = true
-            end
-
-            # The caller as their credential says, nil for one refused,
-            # read again: a route open to all (signing out) reads it
-            # without refusing anyone.
-            def read_caller
-                @caller = settings.access.caller_for(env)
-                @caller = nil if @caller.refused?
-                @caller
             end
 
             # Whether the route asked is one of sesam's open to all

@@ -59,7 +59,6 @@ module Sesam
             # The session dropped (HttpOnly: the page cannot). A LAN
             # browser stays admitted, the network being its credential.
             def sign_out
-                sesam_request.read_caller
                 session = sesam.session
                 if session
                     response.set_cookie(session.cookie,
