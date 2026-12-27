@@ -184,7 +184,8 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
 
     def sign_in(client: @client, challenge: nil, rp_id: nil)
         options = @passkey.authentication
-        got = client.get(challenge: challenge || options.challenge, rp_id:)
+        got = client.get(challenge: challenge || options.challenge, rp_id:,
+                         user_verified: true)
         @passkey.authenticate!(got, options.challenge, @keys)
     end
 end

@@ -469,11 +469,17 @@ not the credential's owner's; `register!` raises `WebAuthn::Error`.
 What the store raises (`Passkeys#add`, `#seen!`, the lookup), and
 what sesam's own code raises while the gem verifies, propagate from
 both as they were rather than as a refused passkey: only what the
-gem and its decoders raise on the answer is a refusal. `stored: true`, as `POST /session` passes it, refuses a
-security key (a second factor, no way in alone) and wants a user
-handle returned; `POST /session` also asks the user's verification
-and requires it (`authentication(user_verification: "required")`,
-`authenticate!(…, user_verification: true)`).
+gem and its decoders raise on the answer is a refusal. `stored:
+true`, as `POST /session` passes it, refuses a security key (a second
+factor, no way in alone) and wants a user handle returned.
+
+`authentication` and `authenticate!` prove the person: the options
+require their authenticator to verify them (a PIN, a finger), and the
+check refuses an assertion it did not, with nothing to say otherwise.
+A second step after a first proof wants possession of a device alone,
+which is its own pair of calls: `possession(allow: ids)` for the
+options (user verification not asked, so a security key without a PIN
+answers) and `possessed!(credential, challenge, keys)` for the check.
 A label is text, cut at 60 graphemes and 255 code points (one grapheme
 may be many), never inside a grapheme, spaces and invisible marks at
 either end dropped; none given, or nothing left, is none (nil), for

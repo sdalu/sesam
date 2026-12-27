@@ -69,7 +69,7 @@ class PasskeyStoreFailureTest < Minitest::Test
 
     def sign_in
         options = @passkey.authentication
-        got = @client.get(challenge: options.challenge)
+        got = @client.get(challenge: options.challenge, user_verified: true)
         @passkey.authenticate!(got, options.challenge, @keys)
     end
 end

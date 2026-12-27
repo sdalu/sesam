@@ -61,7 +61,8 @@ class PasskeyCounterRaceTest < Minitest::Test
 
     def sign_in(count)
         options = @passkey.authentication
-        got = @client.get(challenge: options.challenge, sign_count: count)
+        got = @client.get(challenge: options.challenge, sign_count: count,
+                          user_verified: true)
         @passkey.authenticate!(got, options.challenge, @keys)
     end
 end

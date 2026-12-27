@@ -50,7 +50,6 @@ class PasskeyUserHandleTest < Minitest::Test
         options = @passkey.authentication
         got = @client.get(challenge: options.challenge, user_handle:,
                           user_verified: true)
-        @passkey.authenticate!(got, options.challenge, @keys,
-                               user_verification: true, stored:)
+        @passkey.authenticate!(got, options.challenge, @keys, stored:)
     end
 end
