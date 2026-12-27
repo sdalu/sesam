@@ -175,14 +175,18 @@ base64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
   . base64url(HMAC-SHA256(key, payload))
 
 a session: key = HMAC-SHA256(secret, "sesam cookie session")
-a token: NAME:GENS:NONCE:DATA, NONCE (12 random bytes) and DATA
-  base64url, key = HMAC-SHA256(secret, "sesam token PURPOSE")
+a token: NAME:GENS:ISSUED_MS:NONCE:DATA, NONCE (12 random bytes)
+  and DATA base64url, key = HMAC-SHA256(secret, "sesam token PURPOSE")
 the ceremony cookie: a token of the purpose ceremony.KIND, its DATA
   the challenge
 ```
 
 The random bytes make two tokens for the same purpose, user, data and
 millisecond two tokens, so that spending one leaves the other open.
+A token signs its issue time, as a session does: one issued more than
+the skew ahead of the reader's clock is refused, and so is one whose
+expiry is past its issue and its purpose's longest. Its expiry alone
+would not tell a short token issued ahead from one issued now.
 
 What a stamp carries reads back as UTF-8 text, and a value that is
 not valid UTF-8 is refused like a forged one, so that a name read

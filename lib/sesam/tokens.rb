@@ -14,9 +14,10 @@ module Sesam
     # sesam's one token service: a token is for one purpose
     # (PURPOSES), names a user and carries data (any text: the address
     # to confirm, a sealed secret), lasting at most its purpose's
-    # longest. Signed, not stored, under a key derived from the secret
-    # and the purpose, so that no token passes for another purpose's,
-    # nor for a session cookie. It carries the user's generations its
+    # longest, from the moment it was issued, which it carries. Signed,
+    # not stored, under a key derived from the secret and the purpose,
+    # so that no token passes for another purpose's, nor for a session
+    # cookie. It carries the user's generations its
     # purpose binds it to (Users#gens), so that ending the user's
     # sessions, or what was given on their behalf, ends it, and a name
     # removed and added again holds none of the old ones; and it is
@@ -87,15 +88,15 @@ module Sesam
             data, seconds = made_of(kind, **made.except(:gens))
             gens = bound_for(kind, user, store, made[:gens]) or
                 raise ArgumentError, "user: #{user.inspect} is none"
-            Signed.stamp(payload(user, gens, data), now + seconds,
+            Signed.stamp(payload(user, gens, now, data), now + seconds,
                          keys(kind).first)
         end
 
         # The token for `purpose` (Token), or nil: forged, lapsed,
         # another purpose's, its user gone, its generations ended,
-        # spent, or issued more than Spent::SKEW ahead of `now` (its
-        # expiry further than its purpose's longest and the skew),
-        # alike. Spends nothing. `held`: generations by user name (a
+        # spent, issued more than Spent::SKEW ahead of `now`, or
+        # lasting past its issue and its purpose's longest, alike.
+        # Spends nothing. `held`: generations by user name (a
         # Change's, as it compared them before renewing its user's
         # ways: Request#held), which a token of one of them is checked
         # against rather than the row, so the change spending it does
@@ -103,10 +104,8 @@ module Sesam
         def read(purpose, token, store:, now: Time.now, held: {})
             kind = Tokens.purpose(purpose)
             found = opened(kind, token, now) or return nil
-            value, expires = found
-            user, gens, _nonce, carried = value.split(":", 4)
-            return nil unless carried && bound_for(kind, user, store,
-                                                   held[user]) == gens
+            user, gens, carried, expires = found
+            return nil unless bound_for(kind, user, store, held[user]) == gens
             return nil if Spent.new(store).spent?(token, now:)
             Token.new(user:, data: text(carried), expires:)
         rescue ArgumentError
@@ -159,11 +158,26 @@ module Sesam
             bound_of(kind, gens)
         end
 
-        # The value and expiry `token` opens to for `kind` at `now`; nil
-        # for one forged, lapsed, or issued past the skew ahead.
+        # The user, generations, data and expiry `token` opens to for
+        # `kind` at `now`; nil for one forged, lapsed, of another form,
+        # or out of time (#timely?). Its issue time is the payload's,
+        # signed with it: an expiry alone would let a token issued
+        # ahead of now pass while it lasts less than the longest.
         def opened(kind, token, now)
             found = Signed.opened(token, now, keys(kind)) or return nil
-            found unless found.last > now + kind.longest + Spent::SKEW
+            value, expires = found
+            user, gens, issued, _nonce, carried = value.split(":", 5)
+            return nil unless carried &&
+                              timely?(kind, Integer(issued, 10), expires, now)
+            [user, gens, carried, expires]
+        end
+
+        # Whether a token of `kind` issued at `issued` (milliseconds),
+        # lasting until `expires`, was issued no more than Spent::SKEW
+        # ahead of `now`, and lasts no longer than its purpose's longest.
+        def timely?(kind, issued, expires, now)
+            at = Stamp.time(issued)
+            at <= now + Spent::SKEW && expires <= at + kind.longest
         end
 
         # The field a token of `kind` for `user` carries: from `given`
@@ -181,14 +195,15 @@ module Sesam
             end
         end
 
-        # NAME:GENS:NONCE:DATA, the nonce and the data base64url; the
-        # data text, UTF-8 (ArgumentError else).
-        def payload(user, gens, data)
+        # NAME:GENS:ISSUED:NONCE:DATA, issued at `now` (milliseconds,
+        # Stamp.ms), the nonce and the data base64url; the data text,
+        # UTF-8 (ArgumentError else).
+        def payload(user, gens, now, data)
             unless data.to_s.dup.force_encoding("UTF-8").valid_encoding?
                 raise ArgumentError, "data: text, UTF-8"
             end
-            "#{user}:#{gens}:#{base64(SecureRandom.bytes(NONCE))}:" \
-                "#{base64(data.to_s)}"
+            "#{user}:#{gens}:#{Stamp.ms(now)}:" \
+                "#{base64(SecureRandom.bytes(NONCE))}:#{base64(data.to_s)}"
         end
 
         def base64(bytes) = Base64.urlsafe_encode64(bytes, padding: false)
