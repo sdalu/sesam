@@ -451,7 +451,10 @@ the answer, since looking a name up and mailing it take long and
 happen only for a user who exists; the hooks it calls then run off
 the request's thread. It makes an invitation only for a user the
 application can reach (an invitation withdraws the one still open,
-which asking for nobody must not do), and is counted by address and,
+which asking for nobody must not do), and none while the user holds
+an open invitation an administrator gave them: asking for a link must
+not withdraw what an administrator issued, often for what the mailbox
+cannot answer, nor tell that one is open. It is counted by address and,
 silently, by name: a few a window, and ten a day (both counts
 sesam's own, the Settings'), so that waiting out each window still
 does not mail someone without end. The invitation is kept in a short

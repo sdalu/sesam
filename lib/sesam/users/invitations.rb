@@ -84,6 +84,12 @@ module Sesam
                 @store.transaction { withdraw(found!(name), now) }
             end
 
+            # Whether `name` holds an open invitation issued by recovery
+            # where `recovery`, else by an administrator.
+            def invited?(name, recovery: false, now: Time.now)
+                open_invites(name.to_s, now).any? { it[:recovery] == recovery }
+            end
+
             # Withdraws `name`'s open recovery links (Invite#recovery),
             # an administrator's invitation kept: what a change of their
             # way in, or of the address recovery mails to, calls, so that

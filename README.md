@@ -940,7 +940,9 @@ hand the link over after the answer, since a mail sent only for
 someone who exists would otherwise show in the time it takes. It is
 made only for a user the application can reach (`sesam_reachable?`),
 so that an open invitation of someone else's is never withdrawn in
-vain, kept first, then handed over (`sesam_send_invitation`): a mail
+vain, and never while they hold one an administrator gave them,
+which the link would withdraw (the answer the same, nothing mailed);
+kept first, then handed over (`sesam_send_invitation`): a mail
 failing leaves an unused invitation, which lapses. An address asks 20
 times a window (429 after), a name is mailed 3 times a window and 10
 times a day (silently after).

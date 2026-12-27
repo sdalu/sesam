@@ -11,7 +11,8 @@ module Sesam
         # asking tells nobody who exists. For a user the application
         # can reach (sesam_reachable?), an invitation lasting
         # recovery_for, kept, then handed over (sesam_send_invitation,
-        # which mails the link); for anyone else, nothing, and their
+        # which mails the link), unless they hold an invitation an
+        # administrator gave them; for anyone else, nothing, and their
         # open invitation stays theirs. Open to all; counted by address
         # (429 past BY_PEER) and, silently, by name (BY_NAME the
         # throttle's window, BY_DAY a day: Settings#recovery_daily),
@@ -69,11 +70,13 @@ module Sesam
 
             # The user `who` names, reachable and not asked for too
             # often, handed a link: the invitation kept first, then
-            # handed over.
+            # handed over. None while they hold an administrator's
+            # invitation, which a link would withdraw.
             def recovered(who)
                 name = named(who)
                 return unless name && name_counted?(name)
                 return unless sesam_reachable?(name)
+                return if sesam.with_users { it.invited?(name) }
                 handed_over(name, invited(name))
             end
 
