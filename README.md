@@ -829,7 +829,9 @@ them is answered so too, never a 500: the same 401 where the caller's
 own user is gone, 404 `invitation_closed` where the route reads or
 spends an invitation, 404 `pending_closed` for a sign-in waiting for
 its second proof, and a first proof's 403 for a wrong credential
-(`sign_in_refused`, `passkey_refused`) where it signs them in.
+(`sign_in_refused`, `passkey_refused`) where it signs them in. What
+an application's own hook raises (`sesam_second_by`) is its own, a
+`Users::Error` among them, and is raised as before.
 `sesam_who` is the caller's name, a label for an audit:
 it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
