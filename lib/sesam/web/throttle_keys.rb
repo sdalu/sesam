@@ -27,6 +27,13 @@ module Sesam
             # A second proof's tries of `name` from anywhere.
             def second_name_key(name) = "second:#{name.downcase}"
 
+            # A confirmation's tries of `name` by a proof of `kind` from
+            # `peer`, as #try_key: apart from the sign-in's second step,
+            # and from another kind's.
+            def confirm_try_key(name, kind, peer = sign_in_peer)
+                "confirm-try:#{name.downcase}:#{kind}@#{peer}"
+            end
+
             # A confirmation's tries of `name` by a proof of `kind` and
             # the credential `held` (Limits#confirm_limit).
             def confirm_key(name, kind, held)

@@ -15,13 +15,14 @@ module Sesam
         Proved = Data.define(:kind, :at)
 
         # How the tries of a proof of `kind` are counted (Web::Limits#
-        # bounded): as a sign-in's (keys :sign_in) or a second's
-        # (:second); by name alone too (limit :name: only who holds the
+        # bounded): by name and address as a sign-in's (keys :sign_in),
+        # a second's (:second) or a confirmation's of that kind
+        # (:confirm); by name alone too (limit :name: only who holds the
         # first proof reaches it) or by the credential asking and the
         # kind (:credential, a confirmation's); what a right one forgets
-        # (forgets: among :credential, its kind's count there, :sign_in,
-        # :second); and what a wrong one is refused with (a Message
-        # code).
+        # (forgets: among :credential and :confirm, its kind's counts
+        # there, :sign_in, :second); and what a wrong one is refused
+        # with (a Message code).
         Bound = Data.define(:kind, :keys, :limit, :forgets, :refusal)
 
         def self.kind = self::KIND
@@ -125,16 +126,18 @@ module Sesam
         # one kept by the reset that a mailbox alone must not pass over.
         def guards_invitation?(_invite, _settings) = false
 
-        # How its tries in `role` are counted (Bound). A right one at a
-        # confirmation forgets its own kind's count only: it proves
-        # nothing of a password, nor of another kind.
+        # How its tries in `role` are counted (Bound). At a confirmation
+        # they are its kind's own, never the sign-in's second step's: a
+        # slip there must not lock the owner's next sign-in. A right one
+        # forgets its own kind's counts only: it proves nothing of a
+        # password, nor of another kind.
         def bound(role)
             if role == :second
                 return Bound.new(kind:, keys: :second, limit: :name,
                                  forgets: %i[second], refusal: :second_refused)
             end
-            Bound.new(kind:, keys: :second, limit: :credential,
-                      forgets: %i[credential], refusal: :second_refused)
+            Bound.new(kind:, keys: :confirm, limit: :credential,
+                      forgets: %i[credential confirm], refusal: :second_refused)
         end
 
         # What `invite` (an Invite) spent does to its user's proof of

@@ -684,14 +684,18 @@ one a stranger cannot lock out; and the password, which that holder
 has, must not reset the count of guesses at the second. At a
 confirmation it is not: a session left open or a key reaches one, so
 there its failures are counted by name and address only, and no holder
-of either locks the owner out elsewhere. They are counted by the
+of either locks the owner out elsewhere; under a count of their own,
+each kind apart, never the second step's of a sign-in, so that the
+owner's own slips at a confirmation do not hold up their next
+sign-in from that address. They are counted by the
 credential that asks too, a session by its moment and a key as one,
 and by the kind of proof, never by name alone: whoever holds one
 session or key left somewhere gets five guesses a window at each
 kind, however many addresses they send them from, while the owner's
 other sessions are not held up. A right proof forgets its own kind's
-count by the credential: only the owner gives one, so a slip before
-it locks them out of nothing. It forgets no other kind's: a right
+counts, by the credential and by name and address: only the owner
+gives one, so a slip before it locks them out of nothing. It forgets
+no other kind's: a right
 password proves nothing of the app's code, which guards what the
 password alone must not reach, nor a right code anything of the
 password. Only a password forgets the name's failures from that

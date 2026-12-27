@@ -89,7 +89,7 @@ module Sesam
             def bounded(name, bound, &)
                 counts = bound_counted(name, bound)
                 named = {}
-                if bound.keys == :second
+                unless bound.keys == :sign_in
                     named[second_name_key(name)] = bounds.second_by_name
                 end
                 return counted(counts.merge(named), &) if bound.limit == :name
@@ -100,13 +100,22 @@ module Sesam
             # failures (Bound#forgets).
             def bound_forgotten!(name, bound)
                 forgets = bound.forgets
-                if forgets.include?(:credential)
-                    confirm_limit(name, bound.kind).each_key do |key|
-                        sesam.throttle.clear!(key)
-                    end
-                end
+                confirm_forgotten!(name, bound.kind, forgets)
                 tries_forgotten!(name) if forgets.include?(:sign_in)
                 second_forgotten!(name) if forgets.include?(:second)
+            end
+
+            # A right confirmation of `kind`: its kind's counts among
+            # `forgets` forgotten, by the credential (:credential) and by
+            # name and address (:confirm).
+            def confirm_forgotten!(name, kind, forgets)
+                keys = []
+                if forgets.include?(:credential)
+                    keys.concat(confirm_limit(name, kind).keys)
+                end
+                tried = confirm_try_key(name, kind)
+                keys << tried if forgets.include?(:confirm)
+                keys.each { sesam.throttle.clear!(it) }
             end
 
             # Both proofs given: the second's failures forgotten,
@@ -142,11 +151,16 @@ module Sesam
 
             private
 
-            # A proof's tries by name and address, as a sign-in's or a
-            # second's (Bound#keys), and by address.
+            # A proof's tries by name and address, as a sign-in's, a
+            # second's or its kind's confirmation's (Bound#keys), and by
+            # address.
             def bound_counted(name, bound)
-                counted = if bound.keys == :second
+                counted = case bound.keys
+                          when :second
                               { second_key(name) => bounds.second_by_try }
+                          when :confirm
+                              { confirm_try_key(name, bound.kind) =>
+                                    bounds.second_by_try }
                           else
                               { try_key(name) => bounds.sign_in_by_try }
                           end

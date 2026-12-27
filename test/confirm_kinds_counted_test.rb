@@ -5,8 +5,10 @@ require "web_support"
 # A confirmation's failures are counted per kind of proof: a wrong app
 # code and a wrong password fill budgets of their own, and a right
 # proof of one kind forgets its own kind's count, never another's.
-# Each wrong try comes from an address of its own, so that only the
-# credential's count can lock.
+# Most wrong tries come from an address of their own, so that only the
+# credential's count can lock; those from one address show the count
+# by name and address is a confirmation's own, per kind too, and never
+# the sign-in's second step's.
 class ConfirmKindsCountedTest < Minitest::Test
     include WebSupport
 
@@ -16,7 +18,7 @@ class ConfirmKindsCountedTest < Minitest::Test
     # The application asks for the app beside the password.
     def setup
         super
-        @given = { proofs: %w[totp], totp: TOTP }
+        @given = { proofs: %w[totp code], totp: TOTP }
         app.define_method(:sesam_confirm_by) do |_name, usable, _purpose|
             usable - %w[code fresh]
         end
@@ -42,7 +44,52 @@ class ConfirmKindsCountedTest < Minitest::Test
                      "a right app code forgot the password's failures"
     end
 
+    def test_confirmation_slips_leave_the_sign_in_second_open
+        secret = enrolled
+        5.times { confirm(:totp, "000000", 0) }
+        assert_equal 403, last_response.status
+        pending = signed_in_again
+        assert_equal 200, call(:post, "/session/second",
+                               { pending:, totp: code(secret, 1) },
+                               peer: PEERS.first),
+                     "confirmation slips locked the sign-in's second step"
+    end
+
+    def test_one_kind_s_slips_from_one_address_leave_another_open
+        mailed = codes_confirming
+        enrolled
+        5.times { confirm(:totp, "000000", 0) }
+        assert_equal 403, last_response.status
+        call(:post, "/session/confirm/code", peer: PEERS.first)
+        body = { sent: reply.dig("data", "sent"), code: mailed.last }
+        assert_equal 200, call(:post, "/confirm", body, peer: PEERS.first),
+                     "the app's slips locked a mailed code's confirmation"
+    end
+
     private
+
+    # alice signed in again by password from the first address: her
+    # pending token.
+    def signed_in_again
+        clear_cookies
+        call(:post, "/session/password", { name: "alice", password: PASSWORD },
+             peer: PEERS.first)
+        reply.dig("data", "pending")
+    end
+
+    # The application sends codes, and a mailed one confirms too: those
+    # sent.
+    def codes_confirming
+        app.define_method(:sesam_confirm_by) do |_, usable, _|
+            usable - %w[fresh]
+        end
+        mailed = []
+        app.define_method(:sesam_send_code) do |_name, code, _why|
+            mailed << code
+            true
+        end
+        mailed
+    end
 
     def code(secret, ahead = 0) = TOTP.code(secret, TOTP.step + ahead)
 
