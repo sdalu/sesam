@@ -609,9 +609,10 @@ after the current one (`Sesam::Seal`): a sealed value names its key
 by an id derived from it, so it opens under that key without trying
 each, and the code that succeeds seals it again under the current
 one, so the store moves to the new key as its users sign in, with no
-migration (which could not reseal: it holds no key). A value sealed
-before keys had ids is opened by trying each key, and resealed the
-same way. It is written on OpenSSL rather than a gem: a
+migration (which could not reseal: it holds no key). Only that
+format (v2) is read: no store holds a value of an earlier one, TOTP
+never having been in a release before it. It is written on OpenSSL
+rather than a gem: a
 score of lines against a dependency the owner would have to install.
 Each step accepted is kept, and none of it or before it counts again,
 at a sign-in or a confirmation alike: a code seen over a shoulder is
