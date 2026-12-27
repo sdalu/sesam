@@ -844,6 +844,13 @@ and sends no mail; it gives the pieces:
   it) or by `Users#end_given!`.
   Failed spends are counted by address.
 
+`sesam_confirm!` and `sesam_spend!` change the store, and never in a
+transaction the application opened: called inside one they raise
+`Sesam::Error` and keep nothing, since what they give (a cookie, a
+notice) would outlive its rollback. The application's work that
+belongs with them goes in `sesam_confirm!`'s block, which runs in
+sesam's own transaction.
+
 ```ruby
 put("/me/email") do
     body = sesam_body

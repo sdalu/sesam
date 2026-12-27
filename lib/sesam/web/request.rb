@@ -14,6 +14,7 @@ module Sesam
         # headers, settings, the Replies it declares and its Hooks.
         class Request
             include CallerRules
+            include Signing
 
             # Where a request keeps its Requests, one an application
             # instance.
@@ -43,6 +44,21 @@ module Sesam
             end
 
             def store(&) = settings.store(&)
+
+            # The block given the store, for a change of sesam's (a
+            # confirmation's spends, a Change, a token spent): never in
+            # a transaction the caller opened, Sesam::Error there, since
+            # what the change gives (a cookie, a notice) would outlive
+            # that transaction's rollback.
+            def changing
+                store do |opened|
+                    if opened.in_transaction?
+                        raise Sesam::Error, "sesam: a change inside a " \
+                                            "caller's transaction"
+                    end
+                    yield opened
+                end
+            end
 
             # The request's body (Body.of), read once a request and
             # kept in its env (Body::KEY): every application seeing the
@@ -74,23 +90,6 @@ module Sesam
             # Whether the route asked is one of sesam's open to all
             # (Web.open?).
             def open? = Web.open?(http.request_method, http.path_info)
-
-            # The browser signed in as `name`: a session (the name, signed;
-            # no secret in it) scoped to the mount; 404 where there is no
-            # session to give. `how` says how (Proofs::HOWS): an
-            # application giving one on a user's behalf says "link" or
-            # "as", and `by` whom, which marks it (Session::MARKED).
-            def sign_in(name, how:, by: nil)
-                session = settings.session or refuse(404, :sign_in_off)
-                name = kept(name)
-                now = Time.now
-                @app.response.set_cookie(
-                    session.cookie, cookie_of(session, name, how:, by:, now:)
-                )
-                @caller = Access::Caller.new(verdict: :credential, name:,
-                                             user: name, how:, by:,
-                                             issued: Stamp.ms(now))
-            end
 
             # Who the caller is and how they came, as GET /session says
             # it.
@@ -190,22 +189,6 @@ module Sesam
             def env = http.env
 
             private
-
-            # The user `name` finds, as the store keeps their name
-            # (Users#named, whatever its case); Users::Error
-            # user_unknown for none: a session is never given under a
-            # second spelling, nor to nobody.
-            def kept(name)
-                settings.with_users { it.named(name) } or
-                    raise Users::Error.new(:user_unknown, name: name.to_s)
-            end
-
-            # `name`'s session cookie, given under their generations as
-            # they are now (Users#gens).
-            def cookie_of(session, name, now:, **marked)
-                gens = settings.with_users { it.gens(name) }
-                session.cookie_for(name, settings.mount, gens:, now:, **marked)
-            end
 
             # A method of the application's (a helper, public or not),
             # called as a Method: __send__ hands a splatted argument whole

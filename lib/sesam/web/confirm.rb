@@ -66,7 +66,7 @@ module Sesam
             def caller!(given, by:, within:)
                 body!(given)
                 name = sesam_request.user!
-                sesam.store do |store|
+                sesam_request.changing do |store|
                     confirmed!(store, name, given, confirmation(store, by),
                                within)
                 end

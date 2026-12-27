@@ -84,7 +84,7 @@ module Sesam
 
             # The token for `purpose`, spent if open; nil else.
             def spent(purpose, token)
-                sesam.store do |store|
+                sesam_request.changing do |store|
                     tokens&.spend!(purpose, token.to_s, store:)
                 end
             end
