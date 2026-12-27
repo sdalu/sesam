@@ -48,7 +48,7 @@ module Sesam
             # it was checked against; nil for no such user or no
             # password, after as much work as a real check, and the same
             # reads: one, of the row by its name's key. A right password
-            # kept at another cost than Password::COST is kept again at
+            # kept at a cost weaker than Password::COST is kept again at
             # it.
             def password_identity(name, password)
                 row = row_named(name)
@@ -67,10 +67,10 @@ module Sesam
             private
 
             # `row`'s password digested again at Password::COST where it
-            # is at another, in one update where it is still as read: a
-            # password set meanwhile stays.
+            # is weaker (Password.weaker?), in one update where it is
+            # still as read: a password set meanwhile stays.
             def rehash(row, password)
-                return if Password.current?(row[:password])
+                return unless Password.weaker?(row[:password])
                 @store.update(:users, { password: Password.digest(password) },
                               name: row[:name], password: row[:password])
             end

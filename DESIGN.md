@@ -12,7 +12,10 @@ them; a test builds them with a line.
 `OpenSSL::KDF.scrypt` is in the standard library, so no native gem
 (bcrypt, argon2) is needed. The cost (N=2^14, r=8, p=1: 16 MiB and
 some tens of milliseconds) is written in the hash beside the salt, so
-a later cost still checks an older hash. An unknown name is to be
+a later cost still checks an older hash. A right password rewrites a
+hash weaker than the cost, in work or in memory, and never one as
+strong or stronger: a cost set lower, or a hash made elsewhere at a
+higher one, must not weaken what is kept. An unknown name is to be
 checked against a decoy hash by the caller, so that both take the same
 time; `match?` answers false for anything it cannot read rather than
 raising.

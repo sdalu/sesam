@@ -39,6 +39,18 @@ class PasswordTest < Minitest::Test
         refute_equal Password.digest(GIVEN), Password.digest(GIVEN)
     end
 
+    # A hash is weaker than a cost where it costs less work (N*r*p) or
+    # less memory (N), never where it is as strong or stronger.
+    def test_a_hash_is_weaker_by_work_or_by_memory_only
+        than = { N: 2**12, r: 2, p: 1 }
+        { { N: 2**12, r: 1, p: 1 } => true, { N: 2**11, r: 4, p: 1 } => true,
+          { N: 2**12, r: 2, p: 1 } => false, { N: 2**13, r: 1, p: 1 } => false,
+          { N: 2**12, r: 1, p: 4 } => false }.each do |cost, weaker|
+            kept = Password.digest(GIVEN, cost:)
+            assert_equal weaker, Password.weaker?(kept, than:), cost.inspect
+        end
+    end
+
     # A cost other than today's still checks: it is read from the hash.
     def test_an_older_cost_still_checks
         kept = Password.digest(GIVEN, cost: { N: 2**10, r: 8, p: 1 })

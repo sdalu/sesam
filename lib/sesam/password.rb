@@ -54,9 +54,16 @@ module Sesam
             false
         end
 
-        # Whether `kept` is a hash at COST, which a right password need
-        # not be digested again for.
-        def current?(kept) = parsed(kept)&.last == COST
+        # Whether `kept` is a hash weaker than `than`: less work (N*r*p)
+        # or less memory (N), which a right password is digested again
+        # for. One as strong or stronger is kept as it is: an older
+        # COST, or another application's, must never weaken it.
+        def weaker?(kept, than: COST)
+            cost = parsed(kept)&.last or return false
+            cost[:N] < than[:N] || work(cost) < work(than)
+        end
+
+        def work(cost) = cost[:N] * cost[:r] * cost[:p]
 
         # The salt, the hash and the cost `kept` holds, or nil.
         def parsed(kept)
