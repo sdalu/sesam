@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "minitest/mock"
+
 require "web_support"
 
 # What a spent invitation does to each way in a user had, by the

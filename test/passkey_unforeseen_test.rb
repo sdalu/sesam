@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "minitest/mock"
+
 require "passkey_answers"
 require "web_support"
 

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "minitest/mock"
+
 require "web_support"
 
 # A name is mailed a link ten times a day at most
