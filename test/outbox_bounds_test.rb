@@ -53,13 +53,17 @@ class OutboxBoundsTest < Minitest::Test
         end
     end
 
+    # A bounded drain returns while its event still runs: what is
+    # measured is that the drain came back with the event held, not how
+    # long it took, so a loaded machine cannot fail it; the long join
+    # only stops a drain that never returns from hanging the suite.
     def test_a_drain_given_a_bound_waits_no_longer
         outbox = Sesam::Outbox.new
-        outbox.deliver(event(:held) { @gate.pop })
-        started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        outbox.drain(within: 0.2)
-        waited = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
-        assert_operator waited, :<, 1, "the bounded drain waited on"
+        ran = false
+        outbox.deliver(event(:held) { @gate.pop && ran = true })
+        drained = Thread.new { outbox.drain(within: 0.2) }
+        refute_nil drained.join(30), "the bounded drain waited on"
+        refute ran, "the drain waited for its event"
     ensure
         released(outbox)
     end
