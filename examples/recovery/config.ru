@@ -10,10 +10,14 @@
 # is mailed. What a spent link does to the account is the reset_*
 # settings', written out below with sesam's defaults. Run it from a
 # bundle holding sesam, sinatra, sequel, sqlite3, rackup and a
-# server: `bundle exec rackup examples/recovery/config.ru`. For a real
-# deployment: mail the link instead of printing it, keep the
-# addresses in a table of the application's, set SESSION_SECRET, keep
-# the store, and name the hosts (as examples/lan-and-keys does).
+# server: `bundle exec rackup examples/recovery/config.ru`, reached as
+# app.example.org. For a real deployment: set APP_URL to where its
+# pages are (the link is built from it, and its host is the one the
+# application answers under), mail the link instead of printing it,
+# keep the addresses in a table of the application's, set
+# SESSION_SECRET and keep the store.
+
+require "uri"
 
 require_relative "../support"
 require_relative "app"
@@ -23,6 +27,13 @@ users = Sesam::Users.new(store)
 users.add("alice")
 users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
 RecoveryApp.set :emails, { "alice" => "alice@example.org" }
+
+# The link's base and the one host served: Sinatra refuses (403) a
+# request naming another (Host, X-Forwarded-Host or Forwarded) before
+# any route runs (examples/lan-and-keys/app.rb says why).
+base = SesamExample.url("APP_URL")
+RecoveryApp.set :base_url, base
+RecoveryApp.set :host_authorization, { permitted_hosts: [URI(base).host] }
 
 RecoveryApp.set :sesam, Sesam::Settings.new(
     store:, accept: %w[password],

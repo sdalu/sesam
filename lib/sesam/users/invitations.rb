@@ -36,9 +36,10 @@ module Sesam
             # that what fails there (a mail) leaves nothing issued; nil
             # where the block rolls it back (store.rollback!), a token
             # that would open nothing. A recovery link is not issued,
-            # nil and no block run, while an invitation an administrator
-            # issued is open: checked in the transaction that would
-            # withdraw it. One per user, a key of the store:
+            # nil and no block run, while an invitation is open, an
+            # administrator's or a recovery link another ask issued
+            # meanwhile: checked in the transaction that would withdraw
+            # it. One per user, a key of the store:
             # another inserted between the withdrawal and the insert (a
             # Conflict, before the block runs) is met by issuing it
             # again, once; not inside a caller's transaction, which a
@@ -131,14 +132,13 @@ module Sesam
 
             # `name`'s invitations withdrawn and the one `row` says
             # (#issued) inserted, the block given its token, in one
-            # transaction; false for a recovery link over an open
-            # invitation an administrator issued. The user's row locked
-            # first: another issuing for them waits, and the check
-            # holds until the withdrawal.
+            # transaction; false for a recovery link over any open
+            # invitation. The user's row locked first: another issuing
+            # for them waits, and the check holds until the withdrawal.
             def issue(name, row)
                 @store.transaction do
                     name = locked!(name)
-                    next false if row[:recovery] && given?(name, row[:now])
+                    next false if row[:recovery] && held?(name, row[:now])
                     withdraw(name, row[:now])
                     inserted(issued(name, **row))
                     yield row[:token] if block_given?
@@ -153,11 +153,10 @@ module Sesam
                 raise Taken, e.message
             end
 
-            # Whether `name` holds an open invitation an administrator
-            # issued.
-            def given?(name, now)
-                open_invites(name, now).any? { !it[:recovery] }
-            end
+            # Whether `name` holds an open invitation: an
+            # administrator's, which a link would withdraw, or a
+            # recovery link, which their mailbox holds.
+            def held?(name, now) = open_invites(name, now).any?
 
             def open_invites(name, now)
                 @store.all(:invites, user: name, used_at: nil)

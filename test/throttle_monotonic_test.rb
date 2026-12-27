@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "minitest/mock"
+
 require "test_helper"
 
 # A Throttle counts on the monotonic clock, not the wall's: a clock

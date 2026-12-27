@@ -62,6 +62,23 @@ class NoStoreTest < Minitest::Test
                      "the application's own policy was replaced"
     end
 
+    # Where the application sets strict_paths false, Sinatra serves
+    # sesam's routes with a trailing slash too: those answers are
+    # sesam's, not stored either. Strict (Sinatra's default), such a
+    # path is no route of sesam's.
+    def test_a_trailing_slash_is_sesam_s_where_paths_are_not_strict
+        @app = app.tap { it.set :strict_paths, false }
+        assert_no_store 200, :get, "/session/", peer: LAN
+        assert_no_store 401, :get, "/passkeys/"
+    end
+
+    def test_a_trailing_slash_is_no_route_of_sesam_s_where_strict
+        app.get("/session/") { "the application's" }
+        assert_equal 200, call(:get, "/session/", peer: LAN)
+        assert_nil last_response.headers["Cache-Control"],
+                   "an application's route taken for sesam's"
+    end
+
     private
 
     # `status` answered for the request, with no-store.

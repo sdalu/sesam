@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "minitest/mock"
+
 require "web_support"
 
 # What a reset by invitation does to the passkeys and the sessions a

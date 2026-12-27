@@ -22,11 +22,13 @@ module Sesam
             # yet, and a pending token for the second call), each under
             # the generations the first proof read. `refused`: the code
             # its first proof refuses a wrong credential with (403),
-            # what a user removed meanwhile is answered (Request#gone!).
+            # what a user removed meanwhile is answered (Request#gone!)
+            # by sesam's own reads and writes, not by the application's
+            # hook (#second_asked), whose errors are its own.
             def signed_in_or_second!(identity, refused:)
-                sesam_request.acting_for!(:sign_in, refused:)
                 name = identity.name
-                kinds = second_asked(name, identity.how)
+                kinds = second_asked(name, identity.how, refused)
+                sesam_request.acting_for!(:sign_in, refused:)
                 if kinds.empty?
                     sesam_request.signed_in(identity)
                     return answer({ name: })
@@ -56,11 +58,14 @@ module Sesam
             private
 
             # What the application asks after `first` for `name`,
-            # among what they can give (#second_usable), in its
-            # order; 403 second_unavailable where it asks and none
-            # can be given (an invitation is the way back).
-            def second_asked(name, first)
+            # among what they can give (#second_usable, `name` removed
+            # meanwhile refused as `refused`), in its order; 403
+            # second_unavailable where it asks and none can be given
+            # (an invitation is the way back).
+            def second_asked(name, first, refused)
+                sesam_request.acting_for!(:sign_in, refused:)
                 usable = second_usable(name, first)
+                sesam_request.acting_for!(nil)
                 asked = Array(sesam_second_by(name, first, usable))
                         .map(&:to_s)
                 return [] if asked.empty?

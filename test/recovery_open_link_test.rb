@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "minitest/mock"
+
 require "web_support"
 
 # Recovery is no lever to lock a user out of it: while they hold an

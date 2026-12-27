@@ -28,16 +28,26 @@ module SesamExample
         Sesam::JsonStore.new(File.join(dir, "users.json"))
     end
 
-    # ENV[name], else a fallback anyone reading this file knows, which
-    # serves an example alone: refused where RACK_ENV is production, so
-    # that a deployment cannot start on it.
+    # ENV[name], else a fallback anyone reading this file knows.
     def self.secret(name)
+        given(name, "example only, never a secret: #{name}".ljust(40, "."))
+    end
+
+    # ENV[name], else the host every example is reached at here: the
+    # base URL a link mailed to a user is built from, never the
+    # request's, whose Host is the caller's to write.
+    def self.url(name) = given(name, "https://app.example.org")
+
+    # ENV[name], else `fallback`, which serves an example alone:
+    # refused where RACK_ENV is production, so that a deployment cannot
+    # start on it.
+    def self.given(name, fallback)
         ENV.fetch(name) do
             if ENV["RACK_ENV"] == "production"
                 raise "#{name} is not set: an example's fallback is " \
-                      "no secret in production"
+                      "not for production"
             end
-            "example only, never a secret: #{name}".ljust(40, ".")
+            fallback
         end
     end
 end

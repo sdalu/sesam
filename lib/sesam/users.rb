@@ -11,6 +11,7 @@ require "sesam/users/passwords"
 require "sesam/users/invitations"
 require "sesam/users/account"
 require "sesam/users/keys"
+require "sesam/users/listing"
 
 module Sesam
     # Who may use the application, kept in a store (Sesam.store!, the
@@ -82,6 +83,7 @@ module Sesam
         include Passwords
         include Account
         include Keys
+        include Listing
 
         # What is a user's, gone with them (#remove).
         OWNED = (Store::TABLES - %i[users spent]).freeze
@@ -175,12 +177,6 @@ module Sesam
             end
         end
 
-        # Each user: password set or not, keys, passkeys, an invitation
-        # open (its expiry), nil for none.
-        def list(now: Time.now)
-            @store.all(:users, order: [:name]).map { row_of(it, now) }
-        end
-
         private
 
         # The row of `name`, added `now`: the key of its name, and a
@@ -190,17 +186,6 @@ module Sesam
               created_at: Stamp.ms(now),
               sessions_gen: Store.random_id, given_gen: Store.random_id,
               ways_gen: Store.random_id }
-        end
-
-        def row_of(row, now)
-            name = row[:name]
-            Row.new(**Stamp.times(row.slice(:name, :created_at), :created_at),
-                    password: !row[:password].nil?,
-                    keys: @store.count(:user_keys, user: name),
-                    passkeys: @store.count(:passkeys, user: name),
-                    invite: Stamp.time(open_invites(name, now).first
-                                       &.[](:expires_at)),
-                    addresses: addresses_of(name))
         end
 
         # The spelling kept of the name `name` met, `name` itself inside

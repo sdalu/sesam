@@ -229,12 +229,16 @@ class TotpExampleTest < Minitest::Test
     end
 end
 
-# examples/recovery: a link asked by alice's address is mailed (printed)
-# to her, and spent on a new password, which then signs her in.
+# examples/recovery, at the host of its base URL (APP_URL, its
+# example-only fallback here), the one it permits: a link asked by
+# alice's address is mailed (printed) to her, at that host whatever
+# Host the ask named, and spent on a new password, which then signs
+# her in.
 class RecoveryExampleTest < Minitest::Test
     include ExampleRun
 
     NEW = "a new long password"
+    SITE = "app.example.org"
 
     def setup
         super
@@ -243,13 +247,13 @@ class RecoveryExampleTest < Minitest::Test
 
     def test_a_link_asked_by_address_sets_a_new_password
         token = mailed_to("alice@example.org")
-        call(:post, "/session/invite/check", { token: })
+        at(:post, "/session/invite/check", { token: })
         assert_equal "alice", reply.dig("data", "name"), "not alice's link"
-        assert_equal 200, call(:post, "/session/invite",
-                               { token:, password: NEW }),
+        assert_equal 200, at(:post, "/session/invite",
+                             { token:, password: NEW }),
                      "the link not spent on a new password"
-        assert_equal 200, call(:post, "/session/password",
-                               { name: "alice", password: NEW }),
+        assert_equal 200, at(:post, "/session/password",
+                             { name: "alice", password: NEW }),
                      "the new password does not sign alice in"
     end
 
@@ -258,9 +262,31 @@ class RecoveryExampleTest < Minitest::Test
         assert_nil mailed, "a link mailed for nobody"
     end
 
+    # The link is built from the base URL, never from the request: an
+    # instance letting every host through (no hosts named) still mails
+    # its own host to an ask naming another.
+    def test_recovery_mails_a_link_to_its_own_host_whatever_host_says
+        app.set :host_authorization, { permitted_hosts: [] }
+        @app = app.new
+        assert_equal 202, ask("alice@example.org", host: "evil.example")
+        assert_match(%r{mail to alice@example.org: https://#{SITE}/welcome#},
+                     @said.string, "the link points at the host asked")
+    end
+
+    def test_another_host_is_refused
+        assert_equal 403, ask("alice@example.org", host: "evil.example"),
+                     "an ask naming another host served"
+        assert_nil mailed, "a link mailed to an ask naming another host"
+    end
+
     private
 
-    def ask(who) = call(:post, "/session/recover", { who: })
+    # A call to the host the example permits unless told (`host:`).
+    def at(verb, path, body = nil, **told)
+        call(verb, path, body, host: SITE, **told)
+    end
+
+    def ask(who, **told) = at(:post, "/session/recover", { who: }, **told)
 
     # The token of the link mailed for `who`, asked.
     def mailed_to(who)
@@ -438,6 +464,68 @@ class LanAndKeysProductionTest < Minitest::Test
         given = { host: "app.example.org", "REMOTE_ADDR" => "127.0.0.1",
                   "HTTP_FORWARDED" => "for=#{peer}" }
         call(verb, path, body, **given, **told)
+    end
+end
+
+# examples/recovery in production: the link mailed is at the host of
+# APP_URL, the one host the example permits, and an ask naming another
+# is refused (403) with nothing mailed; APP_URL unset, the example
+# does not start, its fallback being no deployment's host.
+class RecoveryProductionTest < Minitest::Test
+    include ExampleRun
+
+    SITE = "sign-in.example.net"
+    GIVEN = { "RACK_ENV" => "production", "SESSION_SECRET" => "p" * 40,
+              "ALICE_PASSWORD" => "a production password",
+              "APP_URL" => "https://#{SITE}" }.freeze
+
+    def setup
+        super
+        @held = GIVEN.keys.to_h { [it, ENV.fetch(it, nil)] }
+        ENV.update(GIVEN)
+    end
+
+    def teardown
+        super
+        @class&.set :environment, @was
+        ENV.update(@held)
+    end
+
+    def test_the_link_is_at_the_host_of_app_url
+        booted
+        assert_equal 202, ask(SITE), "the host of APP_URL refused"
+        assert_match(%r{mail to alice@example.org: https://#{SITE}/welcome#},
+                     @said.string, "the link not at the host of APP_URL")
+    end
+
+    def test_an_ask_naming_another_host_is_refused
+        booted
+        assert_equal 403, ask("evil.example"), "another host served"
+        assert_equal "Host not permitted", last_response.body,
+                     "not refused for its host"
+        refute_match(/mail to/, @said.string, "a link mailed")
+    end
+
+    def test_production_refuses_the_fallback_url
+        ENV["APP_URL"] = nil
+        error = assert_raises(RuntimeError) { boot("recovery") }
+        assert_match(/APP_URL is not set/, error.message,
+                     "the fallback host served in production")
+    end
+
+    private
+
+    # The example booted, its middleware built afresh in production
+    # (@app): Sinatra builds its own once a process.
+    def booted
+        @class = boot("recovery")
+        @was = @class.environment
+        @class.set :environment, :production
+        @app = @class.new
+    end
+
+    def ask(host)
+        call(:post, "/session/recover", { who: "alice@example.org" }, host:)
     end
 end
 

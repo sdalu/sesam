@@ -473,8 +473,10 @@ transaction that issues it, and answers nil where the block rolls it
 back (`store.rollback!`: a mail that could not be sent); a
 `Sesam::Conflict` the block raises is the caller's, raised at once,
 never met by issuing again. A recovery link (`recovery: true`) is not
-issued over an open invitation an administrator issued: nil, the
-block not run, checked in the transaction that would withdraw it.
+issued over an open invitation, an administrator's or another
+recovery link: nil, the block not run, checked in the transaction
+that would withdraw it, so that of two asks at once the second
+issues nothing rather than withdraw the link the first mailed.
 `accept_invitation` runs its block in the same transaction:
 what the block refuses leaves the invitation open. An invitation
 spent or withdrawn is deleted, its row with it: two spending one at
@@ -829,7 +831,9 @@ them is answered so too, never a 500: the same 401 where the caller's
 own user is gone, 404 `invitation_closed` where the route reads or
 spends an invitation, 404 `pending_closed` for a sign-in waiting for
 its second proof, and a first proof's 403 for a wrong credential
-(`sign_in_refused`, `passkey_refused`) where it signs them in.
+(`sign_in_refused`, `passkey_refused`) where it signs them in. What
+an application's own hook raises (`sesam_second_by`) is its own, a
+`Users::Error` among them, and is raised as before.
 `sesam_who` is the caller's name, a label for an audit:
 it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
@@ -1168,12 +1172,12 @@ vain, and never while they hold one an administrator gave them,
 which the link would withdraw, nor while a recovery link mailed them
 is still open, which their mailbox holds (the answer the same,
 nothing mailed); kept first, then handed over
-(`sesam_send_invitation`): a mail failing withdraws it, so that no
-link nobody holds stands in the next one's way. An address asks 20
-times a window (429 after); a name is mailed 3 times a window and 10
-times a day (silently after), counted only when a link is made: asks
-over an open link count nothing, so that however many ask, a link
-comes again once the one mailed lapses.
+(`sesam_send_invitation`): a mail failing or cut withdraws it, so
+that no link nobody holds stands in the next one's way. An address
+asks 20 times a window (429 after); a name is mailed 3 times a window
+and 10 times a day (silently after), counted only when a link is
+made: asks over an open link count nothing, so that however many
+ask, a link comes again once the one mailed lapses.
 [examples/recovery](examples/recovery) runs it, its hooks printing
 the mail.
 
@@ -1229,7 +1233,9 @@ those the application's own filters raise before the route runs (the
 gate it calls itself): what a sign-in, a session or a secret answers
 is kept by no cache on the way, nor the browser's. It is set on the
 final answer, by Rack middleware sesam adds (`Sesam::Web::NoStore`),
-so a declared renderer, or an after filter, cannot drop it. The
+so a declared renderer, or an after filter, cannot drop it; where the
+application sets `strict_paths` false, a sesam path with a trailing
+slash, which Sinatra then routes to sesam, is said so too. The
 application's own routes keep its own cache policy.
 
 The body is sesam's to read (`sesam_body`): the JSON object, parsed
@@ -1315,7 +1321,10 @@ what is missing:
   nothing. One it rolls back (`store.rollback!`) keeps no invitation,
   and nothing is handed over.
 - `sesam_send_invitation(name, token)`: hand the invitation over (mail
-  it), once it is kept; by default nothing.
+  it), once it is kept; by default nothing. One that does not return,
+  raising or cut by the outbox (`outbox_timeout`), withdraws the
+  invitation: a mail cut may have gone out, its link then no longer
+  works and its user asks again, rather than wait out the open one.
 
 These four run after the answer, on the outbox's workers: a
 thread-local the application set for the request (who acts, for an
@@ -1332,7 +1341,10 @@ env holding only these keys of the request's (`Web::Detached::KEPT`):
 `HTTP_X_FORWARDED_SSL`, `HTTP_X_FORWARDED_SCHEME`,
 `HTTP_X_FORWARDED_PORT` (so that `url()` builds the request's own
 link behind a proxy), `HTTP_ACCEPT_LANGUAGE`, `HTTP_USER_AGENT`,
-`rack.errors` and `rack.logger`. No `Authorization`
+`rack.errors` and `rack.logger`. `url()` is only as trusted as the
+request's `Host`, which the asker writes: a link mailed to a user is
+built from the application's configured base URL, never from the
+request (examples/recovery's `APP_URL`). No `Authorization`
 header, no cookie, no session: no password, key or cookie outlives
 the answer in a queued event. What a hook needs of the body is
 handed to it (recovery's `who`). `sesam_notify` runs on such an

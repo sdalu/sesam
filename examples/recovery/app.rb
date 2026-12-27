@@ -19,6 +19,10 @@ class RecoveryApp < Sinatra::Base
     # own in a real one: config.ru sets it.
     set :emails, {}
 
+    # Where its pages are, the link mailed built from it: config.ru
+    # sets it, with the one host the application answers under.
+    set :base_url, nil
+
     before do
         sesam_same_origin!
         sesam_admit! unless sesam_open?
@@ -34,10 +38,12 @@ class RecoveryApp < Sinatra::Base
         # Only a user with an address can be handed a link.
         def sesam_reachable?(name) = settings.emails.key?(name)
 
-        # The mail, printed here: the link to the page that spends it.
+        # The mail, printed here: the link to the page that spends it,
+        # at the application's base URL, never at the request's host
+        # (url()), which the asker wrote.
         def sesam_send_invitation(name, token)
             puts "mail to #{settings.emails.fetch(name)}: " \
-                 "#{url("/welcome")}##{token}"
+                 "#{settings.base_url}/welcome##{token}"
         end
     end
 end

@@ -419,7 +419,7 @@ cookie already ended, and a session admitted before its account was
 removed and added again confirms nothing against the new one.
 Where a read of the user's row decides a write of the same
 transaction (their generations, an identity, a recovery link's
-check for an administrator's invitation), it locks the row
+check for an open invitation), it locks the row
 (`Store#locked`: `FOR NO KEY UPDATE` on PostgreSQL, which leaves a
 row referencing the user free to be inserted, `FOR UPDATE` where
 another database has it), so a reset on another connection waits
@@ -590,8 +590,11 @@ an open invitation an administrator gave them: asking for a link must
 not withdraw what an administrator issued, often for what the mailbox
 cannot answer, nor tell that one is open. It makes none either while
 a recovery link mailed the user is still open: their mailbox holds
-one that works. It is counted by address and, silently, by name: a
-few a window, and ten a day (both counts sesam's own, the
+one that works; that check too is made in the transaction that
+issues, so that of two asks at once on two workers the second issues
+nothing rather than withdraw the link the first just mailed. It is
+counted by address and, silently, by name: a few a window, and ten a
+day (both counts sesam's own, the
 Settings'), so that waiting out each window still does not mail
 someone without end. The counts by name move only when a link is
 made, never for an ask over an open one: counted per ask, a stranger
@@ -599,8 +602,12 @@ asking all day would spend the day's links and lock the user out of
 recovery, while counted per link the most they cause is one mail a
 link's life. The invitation is kept in a short transaction and
 handed over after it commits: no mail waits inside a transaction.
-One whose hand-over fails is withdrawn, rather than left open for
-nobody, where it would hold back the next ask until it lapses.
+One whose hand-over does not return, failed or cut by the outbox's
+timeout, is withdrawn, rather than left open for nobody, where it
+would hold back the next ask until it lapses. A mail cut may have
+gone out all the same: its link then no longer works, and its user
+asks again, which is better than being locked out of recovery for as
+long as the link lasts.
 
 A reset ends the user's other sessions unless the application says
 to keep them (`reset_sessions`); whether it also drops the passkeys
