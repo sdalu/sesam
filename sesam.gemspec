@@ -34,6 +34,8 @@ Gem::Specification.new do |s|
     # base64 left Ruby's default gems in 3.4: Password and Session encode
     # with it.
     s.add_dependency "base64", "~> 0.2"
-    # Session reads the request's cookies through Rack::Request.
-    s.add_dependency "rack", ">= 3.0"
+    # Session reads the request's cookies through Rack::Request. 3.2.8
+    # is the first 3.x without GHSA-5v64-555j-wjxm (multipart parsing),
+    # so an application cannot resolve an affected Rack through sesam.
+    s.add_dependency "rack", ">= 3.2.8"
 end

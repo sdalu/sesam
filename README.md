@@ -107,10 +107,10 @@ are optional.
 - `Sesam::Web`: the gate's helpers and the sign-in routes
   (`require "sesam/web"`, with the `sinatra` gem)
 
-Ruby ≥ 3.4; depends on `rack` and `base64`; a SequelStore also on
-`sequel` (5.100 or later, refused below: `Sesam::SEQUEL_LEAST`),
-passkeys on `webauthn`, the routes on `sinatra`, which the
-application adds to its own Gemfile.
+Ruby ≥ 3.4; depends on `rack` (3.2.8 or later) and `base64`; a
+SequelStore also on `sequel` (5.100 or later, refused below:
+`Sesam::SEQUEL_LEAST`), passkeys on `webauthn`, the routes on
+`sinatra`, which the application adds to its own Gemfile.
 
 ```ruby
 # Gemfile
