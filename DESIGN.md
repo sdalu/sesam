@@ -291,7 +291,11 @@ engine to keep honest. A transaction inside another joins it, as
 Sequel's do, and a rollback undoes the whole: a change is kept whole
 or not at all, and savepoints would let half of one stand. A block
 left early (return, break, throw) keeps its writes on both, as
-Sequel's does: one rule for both stores, the refusals raising. A store
+Sequel's does: one rule for both stores, the refusals raising. An
+ArgumentError the block raises, a refusal of what a caller gave,
+reaches the caller as itself on both, though Sequel's sqlite adapter
+counts ArgumentError among the driver's errors: a caller's mistake is
+not the database's, which SequelStore still raises wrapped. A store
 does not cascade: Users and Passkeys check that a user exists in the
 transaction that writes, and Users removes what was a user's itself,
 the same on either.

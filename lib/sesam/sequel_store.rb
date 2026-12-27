@@ -76,13 +76,19 @@ module Sesam
 
         # A rollback! anywhere inside, in a joined transaction too, undoes
         # the outermost one, which answers nil: Sequel's Rollback, raised
-        # through the joined blocks, is caught by Sequel's outermost.
-        def transaction
-            @db.transaction(**@begin) do
-                yield
-            rescue Rollback
-                raise ::Sequel::Rollback
-            end
+        # through the joined blocks, is caught by Sequel's outermost. An
+        # ArgumentError the block raises (a caller's refusal, sesam's or
+        # the application's) rolls back and reaches the caller as itself:
+        # Sequel's sqlite adapter counts ArgumentError among the driver's
+        # errors and would wrap it as a Sequel::DatabaseError. One the
+        # driver raises opening or ending the transaction, outside the
+        # block, stays wrapped, as does every other database error.
+        def transaction(&)
+            raised = []
+            @db.transaction(**@begin) { inside(raised, &) }
+        rescue ::Sequel::DatabaseError => e
+            refusal!(e, raised.first)
+            raise
         end
 
         def in_transaction? = @db.in_transaction?
@@ -101,6 +107,25 @@ module Sesam
         end
 
         private
+
+        # A transaction's block, run inside Sequel's: a rollback! as
+        # Sequel's Rollback, and an ArgumentError it raises kept in
+        # `raised`, which tells it from one of the driver's (#refusal!).
+        def inside(raised)
+            yield
+        rescue Rollback
+            raise ::Sequel::Rollback
+        rescue ArgumentError => e
+            raised << e
+            raise
+        end
+
+        # The ArgumentError `raised` by a transaction's block, raised as
+        # itself where `error` is Sequel's wrapping of it; nothing else.
+        def refusal!(error, raised)
+            return unless raised && error.cause.equal?(raised)
+            raise raised, cause: nil
+        end
 
         # A unique index refusing the write, as the store's Conflict.
         def keyed(table)
