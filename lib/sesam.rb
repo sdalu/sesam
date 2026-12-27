@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "securerandom"
+
 require "sesam/version"
 require "sesam/message"
 require "sesam/password"
@@ -33,10 +35,17 @@ module Sesam
     STORE = %i[all first count insert claim update delete delete_before
                transaction rollback! in_transaction?].freeze
 
+    # Whether `given` answers every call of a store (STORE).
+    def self.store?(given) = STORE.all? { given.respond_to?(it) }
+
+    # What a failure is logged as: its class and a random id to find it
+    # by, never its message, which may hold an address or a link.
+    def self.failure(error) = "#{error.class} (id #{SecureRandom.hex(8)})"
+
     # `given` as a store; Error for anything else, a database given
     # bare among them: wrapped, it is a store, never silently.
     def self.store!(given)
-        return given if STORE.all? { given.respond_to?(it) }
+        return given if store?(given)
         raise Error, "not a store: a Sequel database is given as " \
                      "Sesam::SequelStore.new(db), from sesam/sequel"
     end

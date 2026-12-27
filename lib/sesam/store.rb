@@ -55,6 +55,9 @@ module Sesam
             totps: [%i[user]],
             spent: [%i[digest]]
         }.transform_values { |keys| keys.map(&:freeze).freeze }.freeze
+
+        # sesam's tables, the only ones a store reads or writes.
+        TABLES = KEYS.keys.freeze
     end
 
     # Raised by rollback!. Not an Error, as nothing failed.

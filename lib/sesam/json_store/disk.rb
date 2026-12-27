@@ -34,7 +34,7 @@ module Sesam
 
             def self.empty
                 { sesam: FORMAT, ids: JsonStore::IDS.to_h { [it, 0] },
-                  **JsonStore::TABLES.to_h { [it, []] } }
+                  **Store::TABLES.to_h { [it, []] } }
             end
 
             # A Hash saying its format, one this sesam knows.
@@ -56,7 +56,7 @@ module Sesam
             def self.shaped?(doc)
                 doc[:sesam] == FORMAT && doc[:ids].is_a?(Hash) &&
                     JsonStore::IDS.all? { doc[:ids][it].is_a?(Integer) } &&
-                    JsonStore::TABLES.all? { table?(doc[it]) }
+                    Store::TABLES.all? { table?(doc[it]) }
             end
 
             def self.table?(rows) = rows.is_a?(Array) && rows.all?(Hash)

@@ -14,8 +14,6 @@ module Sesam
     # by rename, so it cannot carry the lock), and writes it back only if
     # something changed.
     class JsonStore
-        TABLES = %i[users user_keys user_addresses invites passkeys
-                    totps spent].freeze
         IDS = %i[user_keys invites].freeze
 
         def initialize(path)
@@ -132,7 +130,7 @@ module Sesam
         end
 
         def rows(table)
-            unless TABLES.include?(table)
+            unless Store::TABLES.include?(table)
                 raise Error, "no such table: #{table.inspect}"
             end
             @doc.fetch(table)

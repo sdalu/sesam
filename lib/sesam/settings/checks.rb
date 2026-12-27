@@ -147,9 +147,7 @@ module Sesam
             # database given bare is refused here, not at the first request
             # (it answers `call`, though not as a store's callable).
             def store_of(store)
-                if STORE.all? { store.respond_to?(it) }
-                    return ->(&block) { block.call(store) }
-                end
+                return ->(&block) { block.call(store) } if Sesam.store?(store)
                 if store.respond_to?(:call) && !store.respond_to?(:transaction)
                     return store
                 end

@@ -5,6 +5,7 @@ require "securerandom"
 
 require "sesam/message"
 require "sesam/password"
+require "sesam/store"
 require "sesam/users/passwords"
 require "sesam/users/invitations"
 require "sesam/users/account"
@@ -62,7 +63,7 @@ module Sesam
         include Account
 
         # What is a user's, gone with them (#remove).
-        OWNED = %i[user_keys user_addresses invites passkeys totps].freeze
+        OWNED = (Store::TABLES - %i[users spent]).freeze
 
         Row = Data.define(:name, :password, :created_at, :keys, :passkeys,
                           :invite, :addresses)
