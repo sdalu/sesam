@@ -11,10 +11,6 @@
   `TESTOPTS="--seed=N" bundle exec rake` replays one)?
 - [ ] `gh run list -R sdalu/sesam -L 1` shows the pushed commit's gate
   passed on GitHub.
-- [ ] Does each application using sesam still pass its gate against
-  this tree (in a worktree of it, its Gemfile's sesam pointed at this
-  checkout by path, never committed so)? They pin sesam by commit;
-  CLAUDE.local.md names them on this machine.
 
 ## Documents
 
@@ -34,3 +30,7 @@
 - [ ] Does `Sesam::VERSION` in `lib/sesam/version.rb` move with this
   round? It is the one place the release number is written. The
   owner makes every tag: propose the number, do not tag.
+- [ ] Do the release notes name every breaking change since the last
+  tag (`git log --oneline LAST_TAG..`), each with what an application
+  moving its pin changes? An application adapts when it moves its pin,
+  from the notes.
