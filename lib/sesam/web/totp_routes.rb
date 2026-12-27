@@ -27,7 +27,7 @@ module Sesam
             # kept before.
             def totp_secret
                 totp_none!(sesam_request.session_user!)
-                name = sesam_request.confirm!(sesam_request.body)
+                name = confirm.way_in_caller!(sesam_request.body, :totp_added)
                 totp = totp!
                 secret = totp.generate
                 answer({ secret:, uri: totp.uri(name, secret),

@@ -39,11 +39,13 @@ module Sesam
             # else), else 403
             # confirmation_required, saying by what, uncounted. The LAN
             # and a marked session are refused (Request#user!), as is a
-            # caller nothing can confirm (proof_required).
-            def caller!(given, by:, within:)
+            # caller nothing can confirm (proof_required). `purpose` is
+            # what sesam_confirm_by is told: the change's, nil for the
+            # application's own.
+            def caller!(given, by:, within:, purpose: nil)
                 body!(given)
                 name = sesam_request.user!
-                held = checking(name, given, by, nil, within)
+                held = checking(name, given, by, purpose, within)
                 sesam_request.changing do |store|
                     sesam_request.held!(store)
                     store.transaction { spent_held!(name, held, store) }
@@ -55,10 +57,11 @@ module Sesam
 
             # The caller's name, confirmed as #caller! does, by a session
             # of their own (Request#session_user!): for a way in about to
-            # change, which a key changes none of.
-            def way_in_caller!(given)
+            # change, which a key changes none of, `purpose` saying which
+            # (:passkey_added, :totp_added) to sesam_confirm_by.
+            def way_in_caller!(given, purpose)
                 sesam_request.session_user!
-                caller!(given, by: nil, within: sesam.fresh_for)
+                caller!(given, by: nil, within: sesam.fresh_for, purpose:)
             end
 
             # The block's value, the caller confirmed as #caller! does and

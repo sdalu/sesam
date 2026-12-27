@@ -44,6 +44,23 @@ class WayInConfirmTest < Minitest::Test
         assert_includes told, :password_set
     end
 
+    # A way in added is confirmed for its own purpose, which the
+    # application may ask more of than of its own changes.
+    def test_the_hook_is_told_a_passkey_added
+        told = purposes_told
+        signed_in
+        assert_equal 200, call(:post, "/passkeys/challenge", CURRENT)
+        assert_equal [:passkey_added], told, "not told :passkey_added"
+    end
+
+    def test_the_hook_is_told_an_app_added
+        told = purposes_told
+        signed_in
+        Sesam::Totps.new(@store).remove("alice")
+        assert_equal 200, call(:post, "/totp/secret", CURRENT)
+        assert_equal [:totp_added], told, "not told :totp_added"
+    end
+
     # Every route changing a way in refuses a key, the password given.
     ROUTES = [[:put, "/session/password", { password: "n" * 12 }],
               [:post, "/passkeys/challenge", {}], [:post, "/passkeys", {}],
@@ -59,6 +76,17 @@ class WayInConfirmTest < Minitest::Test
     end
 
     private
+
+    # The purposes sesam_confirm_by is told from here, the password
+    # confirming each.
+    def purposes_told
+        told = []
+        app.define_method(:sesam_confirm_by) do |_name, usable, purpose|
+            told << purpose
+            usable & %w[password]
+        end
+        told
+    end
 
     # alice signed in by her password and her app (this step's code
     # spent).

@@ -49,7 +49,8 @@ module Sesam
             # this caller's alone. `discoverable` false in the body
             # registers a security key, offered by its id.
             def registration_options
-                name = confirm.way_in_caller!(sesam_request.body)
+                name = confirm.way_in_caller!(sesam_request.body,
+                                              :passkey_added)
                 discoverable = sesam_request.body["discoverable"] != false
                 options = passkey_keys do |keys|
                     passkey!.registration_for(name, keys, discoverable:)
