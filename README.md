@@ -1004,6 +1004,11 @@ after it. The two routes, run whole in
 put("/me/email") do
     body = sesam_body
     address = body["email"].to_s
+    mailable = URI::MailTo::EMAIL_REGEXP.match?(address) &&
+               !address.match?(/[[:cntrl:]]/)  # no header written
+    sesam_refuse(422, :change_refused, "email") unless mailable
+    waited = settings.sesam.throttle.attempt!("email:#{sesam_who}", 3)
+    sesam_refuse(429, :too_many_tries, seconds: waited) if waited
     revision = SecureRandom.hex(8)         # the newest asked wins
     name = sesam_confirm!(body) do |user, store|  # sesam_confirm_by's
         store.db[:emails].where(user:)     # the application's table
@@ -1031,10 +1036,15 @@ post("/email/confirm") do
 end
 ```
 
-sesam counts wrong passwords given to `sesam_confirm!`; asking for a
-change is the application's to throttle, by name and address, as
-recovery is (`sesam.throttle`). Of the `Users` calls an application
-makes behind its own routes, those that give a way in want
+An address is checked before anything is asked: one that is no mail
+address, or holds a control character (a CR and LF would write a
+header of the mail it is sent in), is 422 `change_refused` (`field`:
+`email`). sesam counts wrong passwords given to `sesam_confirm!`;
+asking for a change is the application's to throttle, since each ask
+mails a link to an address the asker names: here three a window by
+caller (`sesam.throttle`), 429 `too_many_tries` past them. Of the
+`Users` calls an application makes behind its own routes, those that
+give a way in want
 `sesam_confirm!` before them when a user asks for themselves: a key
 minted for oneself (`Users#key`), as a new mail address does. Ending
 one's other sessions only takes access away: a user is enough.

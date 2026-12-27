@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "securerandom"
+require "uri"
 
 require "sinatra/base"
 
@@ -31,6 +32,11 @@ class EmailChangeApp < Sinatra::Base
     put("/me/email") do
         body = sesam_body
         address = body["email"].to_s
+        mailable = URI::MailTo::EMAIL_REGEXP.match?(address) &&
+                   !address.match?(/[[:cntrl:]]/) # no header written
+        sesam_refuse(422, :change_refused, "email") unless mailable
+        waited = settings.sesam.throttle.attempt!("email:#{sesam_who}", 3)
+        sesam_refuse(429, :too_many_tries, seconds: waited) if waited
         revision = SecureRandom.hex(8) # the newest asked wins
         name = sesam_confirm!(body) do |user, store| # sesam_confirm_by's
             store.db[:emails].where(user:) # the application's table

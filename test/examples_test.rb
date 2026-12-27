@@ -400,6 +400,37 @@ class EmailChangeExampleTest < Minitest::Test
         assert_equal "confirmation_required", reply["code"]
         refute_match(/mail to #{NEW}/o, @said.string, "a link mailed")
     end
+
+    # An address carrying a line break would write a header of the mail
+    # it is sent in: refused before the password is asked.
+    def test_an_address_with_a_line_break_is_refused
+        crlf = "#{NEW}\r\nBcc: carol@example.org"
+        assert_equal 422, call(:put, "/me/email", { email: crlf }),
+                     "an address with CRLF taken"
+        assert_equal "email", reply["field"], "the field refused not named"
+        refute_match(/mail to/, @said.string, "a link mailed")
+    end
+
+    def test_an_address_that_is_none_is_refused
+        assert_equal 422, call(:put, "/me/email",
+                               { current: password, email: "alice" }),
+                     "an address that is none taken"
+    end
+
+    # Each ask mails a link to an address the asker names: counted by
+    # caller, 429 past a few a window.
+    def test_asks_past_the_limit_are_refused
+        3.times do |n|
+            assert_equal 202, ask("alice#{n}@new.example.org"),
+                         "ask #{n + 1} of the window refused"
+        end
+        assert_equal 429, ask(NEW), "a fourth ask in the window served"
+        assert_equal "too_many_tries", reply["code"]
+    end
+
+    private
+
+    def ask(email) = call(:put, "/me/email", { current: password, email: })
 end
 
 # examples/lan-and-keys in production, where Sinatra permits every
