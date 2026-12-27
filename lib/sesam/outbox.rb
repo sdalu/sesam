@@ -86,21 +86,27 @@ module Sesam
         end
 
         def work(queue)
-            loop do
-                event = queue.pop
-                run(event)
-                @lock.synchronize do
-                    @pending -= 1
-                    @idle.broadcast if @pending.zero?
-                end
-            end
+            loop { run(queue.pop) }
         end
 
+        # An event run, whatever it raised: its slot released, so that
+        # drain never waits on it; a signal or an exit still ends the
+        # worker (staffed replaces it at the next event), its slot
+        # released all the same.
         def run(event)
             event.call
-        rescue StandardError => e
+        rescue StandardError, ScriptError => e
             warn "sesam: #{event.kind} failed: #{e.class} " \
                  "(id #{SecureRandom.hex(8)})"
+        ensure
+            released
+        end
+
+        def released
+            @lock.synchronize do
+                @pending -= 1
+                @idle.broadcast if @pending.zero?
+            end
         end
     end
 end
