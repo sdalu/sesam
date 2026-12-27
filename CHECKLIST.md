@@ -22,6 +22,10 @@
   known shortfalls match the code, and do its figures (who is calling,
   the proxies, the ceremony, an invitation's life) still draw what the
   code does? `tessella lint --fences --web --geometry README.md`.
+- [ ] `examples/`: do the examples still run what README says? The
+  gate boots each and walks its main path (test/examples_test.rb),
+  and checks every README sample a paragraph says an example runs
+  against it; a new example gets its walk there.
 - [ ] `DESIGN.md`: did this round change a reason it gives, or make a
   choice it should record?
 

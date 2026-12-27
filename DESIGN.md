@@ -776,3 +776,19 @@ window is shorter than a code lives. sesam sends nothing and keeps
 no address: the application hands the code over, and says when one
 is asked at all, since a mailbox is the way back in for an account
 that recovers by mail.
+
+## Examples, run by the gate
+
+examples/ holds small runnable applications, one for each thing an
+application sets up: passwords alone, passkeys, an authenticator app,
+recovery links, a LAN and keys behind a proxy, a confirmed change of
+a mail address. The suite boots each from its config.ru, as rackup
+would, and walks its main path (test/examples_test.rb): an example
+that drifts from sesam is a red gate, where a sample in a README only
+rots. README keeps its short samples and points to the examples, and
+a sample it says an example runs whole is checked against it, line by
+line. The examples use only what README documents and name nobody's
+deployment; they are not shipped, the gemspec packing lib/ alone.
+What they set up alike, a store and secrets whose fallback serves an
+example alone and is refused in production, is examples/support.rb,
+so that each example's own files hold what it shows.

@@ -34,5 +34,10 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
   (InviteSecond), and removing the app asks its code, not the
   password: a test where the user holds an app gives `totp:`
   (test/totp_held.rb has the secret and a code).
+- test/examples_test.rb parses an example's config.ru again for each
+  test and loads its app.rb once: a config.ru defines no constant or
+  method (a second parse would warn), sets its Settings on the class
+  each time (`set :sesam`), and a test that changes the class (`set
+  :environment`) puts it back.
 - base64 is no longer a default gem in Ruby 3.4: it is a dependency
   in the gemspec, or `require "base64"` fails under bundler.
