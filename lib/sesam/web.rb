@@ -88,7 +88,7 @@ module Sesam
                 Request.of(self).refusal(env["sinatra.error"])
             end
             SETS.each { draw(app, it) }
-            app.use NoStore
+            app.use NoStore, app
         end
 
         # Whether `verb` and `path` are one of sesam's routes open to all

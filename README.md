@@ -1229,7 +1229,9 @@ those the application's own filters raise before the route runs (the
 gate it calls itself): what a sign-in, a session or a secret answers
 is kept by no cache on the way, nor the browser's. It is set on the
 final answer, by Rack middleware sesam adds (`Sesam::Web::NoStore`),
-so a declared renderer, or an after filter, cannot drop it. The
+so a declared renderer, or an after filter, cannot drop it; where the
+application sets `strict_paths` false, a sesam path with a trailing
+slash, which Sinatra then routes to sesam, is said so too. The
 application's own routes keep its own cache policy.
 
 The body is sesam's to read (`sesam_body`): the JSON object, parsed

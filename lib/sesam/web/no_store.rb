@@ -16,23 +16,35 @@ module Sesam
         class NoStore
             HEADER = "cache-control"
 
-            def initialize(app)
+            # `settings`: the application's (its class), read at each
+            # request for strict_paths.
+            def initialize(app, settings)
                 @app = app
+                @settings = settings
             end
 
             def call(env)
                 status, headers, body = @app.call(env)
-                stored!(headers) if NoStore.sesam?(env)
+                strict = @settings.strict_paths?
+                stored!(headers) if NoStore.sesam?(env, strict:)
                 [status, headers, body]
             end
 
             # Whether the request is for one of sesam's routes (Web::SETS),
-            # a HEAD as its GET, as the application routes it.
-            def self.sesam?(env)
+            # a HEAD as its GET, as the application routes it: where its
+            # paths are not `strict`, Sinatra's strict_paths false, a
+            # trailing slash dropped as Sinatra drops it.
+            def self.sesam?(env, strict: true)
                 verb = env["REQUEST_METHOD"]
                 verb = "GET" if verb == "HEAD"
-                path = env["PATH_INFO"].to_s
+                path = routed(env["PATH_INFO"].to_s, strict)
                 patterns.any? { |on, route| on == verb && route.match(path) }
+            end
+
+            # `path` as Sinatra matches it against a route.
+            def self.routed(path, strict)
+                return path if strict || path == "/" || !path.end_with?("/")
+                path.chomp("/")
             end
 
             # Each of sesam's routes as its verb and path pattern.
