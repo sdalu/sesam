@@ -794,8 +794,11 @@ caller
 with a 401, `WWW-Authenticate: Bearer realm="app"` and
 `X-App-Sign-In` listing the browser's ways in
 (`password passkey`, empty for none, with `recover` where a link may
-be asked for); `sesam_who` is the caller's name, a label for an
-audit:
+be asked for). A user removed while one of sesam's routes runs for
+them is answered so too, never a 500: the same 401 where the caller's
+own user is gone, 404 `invitation_closed` or `pending_closed` where
+the route acts for an invitation's or a pending sign-in's.
+`sesam_who` is the caller's name, a label for an audit:
 it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
 `sesam_user!` instead. `sesam_caller` is the

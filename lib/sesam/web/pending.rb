@@ -13,6 +13,7 @@ module Sesam
             # second kinds; 404 pending_closed for one forged, lapsed,
             # spent, or outlived by the user's sessions ended.
             def read!
+                sesam_request.acting_for!(:pending)
                 found, identity = store do |store|
                     store.transaction { read(store) }
                 end

@@ -58,6 +58,7 @@ module Sesam
             # The open invitation the token is; a lookup that fails
             # counted by address, and refused alike.
             def invited!
+                sesam_request.acting_for!(:invitation)
                 invite = lookup_counted do
                     with_users { it.invitation(token) }
                 end
@@ -91,6 +92,7 @@ module Sesam
             # nil for none open. One spent meanwhile is closed, the
             # change refused with nothing kept.
             def spent(purpose)
+                sesam_request.acting_for!(:invitation)
                 invite = with_users { it.invitation(token) } or
                     return nil
                 change(invite.user, purpose) do |store|

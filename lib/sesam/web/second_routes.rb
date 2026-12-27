@@ -22,6 +22,7 @@ module Sesam
             # yet, and a pending token for the second call), each under
             # the generations the first proof read.
             def signed_in_or_second!(identity)
+                sesam_request.acting_for!(:pending)
                 name = identity.name
                 kinds = second_asked(name, identity.how)
                 if kinds.empty?
