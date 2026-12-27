@@ -41,8 +41,9 @@ module Sesam
             # and a marked session are refused (Request#user!), as is a
             # caller nothing can confirm (proof_required). `purpose` is
             # what sesam_confirm_by is told: the change's, the
-            # application's own as sesam_confirm! is given it; with `by`
-            # too, ArgumentError, as nothing would be told it.
+            # application's own as sesam_confirm! is given it; with a `by`
+            # that is not false or nil too, ArgumentError, as nothing
+            # would be told it.
             def caller!(given, by:, within:, purpose: nil)
                 body!(given)
                 untold!(by, purpose)
@@ -195,9 +196,9 @@ module Sesam
 
             # A purpose given with `by` and no block (no change) reaches
             # nothing: sesam_confirm_by, the one it would be told, is not
-            # asked.
+            # asked where `by` holds anything (#confirmation's test).
             def untold!(by, purpose)
-                return if by.nil? || purpose.nil?
+                return if !by || purpose.nil?
                 raise ArgumentError, "sesam_confirm!: purpose: with by: " \
                                      "and no block is told to nobody"
             end
