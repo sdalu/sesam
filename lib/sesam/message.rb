@@ -68,6 +68,7 @@ module Sesam
         # A new password (Password.refusal).
         password_too_short: "a password is %{shortest} characters at least",
         password_control_characters: "a password has no control characters",
+        password_malformed: "a password is valid text (UTF-8)",
 
         # Users, as an administrator names them (Users).
         user_name_malformed: "bad user name \"%{name}\": ASCII letters, " \

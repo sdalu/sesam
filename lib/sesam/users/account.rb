@@ -110,12 +110,15 @@ module Sesam
                 end
             end
 
+            # `address` as one IPAddr, an IPv4 mapped into IPv6 as its
+            # IPv4 (Networks.native), as the peer a dual-stack socket
+            # reports is compared; Error for a network or no address.
             def ip_of(address)
-                IPAddr.new(address.to_s).tap do |ip|
-                    unless Networks.one?(ip)
-                        raise Error.new(:address_network, address: address.to_s)
-                    end
+                ip = IPAddr.new(address.to_s)
+                unless Networks.one?(ip)
+                    raise Error.new(:address_network, address: address.to_s)
                 end
+                Networks.native(ip)
             rescue IPAddr::Error
                 raise Error.new(:address_malformed, address: address.to_s)
             end

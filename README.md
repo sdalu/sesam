@@ -61,7 +61,8 @@ are optional.
 
 - `Sesam::Password`: a password kept as an scrypt hash, its cost and
   salt beside it; checked in constant time; a new one refused when
-  shorter than 12 characters or holding control characters
+  not valid text, shorter than 12 characters or holding control
+  characters
 - `Sesam::Session`: a session as a signed cookie holding a name, the
   moment it was given and its user's generations, no secret; a passkey
   ceremony's challenge carried in a cookie of its own, as a token
@@ -718,7 +719,8 @@ passing the client's on ([The caller behind
 proxies](#the-caller-behind-proxies)); X-Forwarded-For is never
 read. An IPv4 address a
 dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address,
-for the networks and the throttle alike. The Bearer scheme is read
+for the networks, the throttle and a user's LAN addresses alike
+(`Users#address!` keeps it as the IPv4). The Bearer scheme is read
 whatever its case.
 
 ## The routes
