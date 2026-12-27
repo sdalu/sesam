@@ -948,8 +948,10 @@ and sends no mail; it gives the pieces:
   `purpose:` (a Symbol, the application's own: `:email_asked`) is
   what `sesam_confirm_by` is told, so that a change of its own may ask
   a stronger proof; with no block, that is all it does, there being
-  no change to tell. With a block, it makes the change one of sesam's
-  kind (below: recovery links withdrawn, a notice told): it is for a
+  no change to tell, and given with `by:` it raises `ArgumentError`,
+  `sesam_confirm_by` being then not asked. With a block, it makes
+  the change one of sesam's kind (below: recovery links withdrawn, a
+  notice told): it is for a
   change bearing on a way in or on the account. A change that is
   neither confirms by `by:`, or by the form without a block before
   the application's own write. One of sesam's own (`:password_set`,

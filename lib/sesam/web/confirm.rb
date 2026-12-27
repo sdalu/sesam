@@ -41,9 +41,11 @@ module Sesam
             # and a marked session are refused (Request#user!), as is a
             # caller nothing can confirm (proof_required). `purpose` is
             # what sesam_confirm_by is told: the change's, the
-            # application's own as sesam_confirm! is given it.
+            # application's own as sesam_confirm! is given it; with `by`
+            # too, ArgumentError, as nothing would be told it.
             def caller!(given, by:, within:, purpose: nil)
                 body!(given)
+                untold!(by, purpose)
                 name = sesam_request.user!
                 held = checking(name, given, by, purpose, within)
                 @confirmed = spent_checked!(name, held)
@@ -189,6 +191,15 @@ module Sesam
                 return if given.is_a?(Hash)
                 raise TypeError, "sesam_confirm!: the request's body, " \
                                  "a Hash, not #{given.class}"
+            end
+
+            # A purpose given with `by` and no block (no change) reaches
+            # nothing: sesam_confirm_by, the one it would be told, is not
+            # asked.
+            def untold!(by, purpose)
+                return if by.nil? || purpose.nil?
+                raise ArgumentError, "sesam_confirm!: purpose: with by: " \
+                                     "and no block is told to nobody"
             end
 
             # The proof of `proofs` held: the first `given` carries,
