@@ -59,6 +59,12 @@ module Sesam
         # false for none.
         def holds?(_user, _body, _role, _context) = false
 
+        # What a refusal of this proof in `role`, given of `user`,
+        # spends on its own once the change it would have confirmed
+        # rolled back (through `context`, as #holds?): what must not be
+        # tried again (a passkey's ceremony); nothing unless said.
+        def refused(_user, _role, _context) = nil
+
         # Whether spending `invite` (an Invite) asks this proof besides
         # the token, as `settings` say for that invitation (InviteSecond):
         # one kept by the reset that a mailbox alone must not pass over.

@@ -25,6 +25,12 @@ module Sesam
                 proved if context.passkey_holds?(user, body[field(role)], role)
             end
 
+            # A refused answer's ceremony, spent alone: its cookie,
+            # saved, cannot try again.
+            def refused(user, role, context)
+                context.passkey_refused(user, role)
+            end
+
             # The passkeys a user had, dropped by a reset where
             # Settings#reset_passkeys says for the invitation's kind.
             def reset(invite, store, settings)

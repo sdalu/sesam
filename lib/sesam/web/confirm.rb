@@ -27,6 +27,10 @@ module Sesam
                                                     @store)
             end
 
+            def passkey_refused(name, role)
+                @request.part(PasskeyRoutes).refused_spent!(name, role.to_s)
+            end
+
             def totp_holds?(name, code)
                 @request.part(TotpRoutes).holds?(name, code, @store)
             end
@@ -81,18 +85,20 @@ module Sesam
             # the block given their name and the store, both in one
             # Change of `purpose` (Change#commit): the confirmation's
             # spends are kept only with the change, and a change refused
-            # keeps nothing of either.
+            # keeps nothing of either, but what a refused proof spends
+            # alone (Proof#refused: a passkey's ceremony).
             def changed!(given, purpose = nil, by: nil,
                          within: sesam.fresh_for)
                 body!(given)
-                change = Change.new(sesam_request, sesam_request.user!,
-                                    purpose)
+                change = Change.new(sesam_request, sesam_request.user!, purpose)
                 change.commit do |store|
                     kinds = confirmation(store, by, purpose)
                     change.proved(confirmed!(store, change.user, given,
                                              kinds, within))
                     yield change.user, store
                 end
+            ensure
+                refused_spent
             end
 
             # What confirming the caller takes, in `store` (held open by
@@ -152,6 +158,19 @@ module Sesam
 
             private
 
+            # `proof` refused, as `bound` says, and kept to spend what it
+            # spends alone (#refused_spent) once its change rolled back.
+            def refused!(proof, bound)
+                @refused = proof
+                sesam_request.refuse(403, bound.refusal)
+            end
+
+            # What the proof refused spends alone (Proof#refused).
+            def refused_spent
+                @refused&.refused(sesam_request.who, :confirm,
+                                  ProofContext.new(sesam_request, nil))
+            end
+
             def body!(given)
                 return if given.is_a?(Hash)
                 raise TypeError, "sesam_confirm!: the request's body, " \
@@ -199,7 +218,7 @@ module Sesam
                 held = limits.bounded(name, bound) do
                     proof.holds?(name, given, :confirm, context)
                 end
-                sesam_request.refuse(403, bound.refusal) unless held
+                refused!(proof, bound) unless held
                 limits.bound_forgotten!(name, bound)
                 held
             end

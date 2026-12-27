@@ -156,8 +156,10 @@ is as safe held by the client, but not spent by it: dropping the
 cookie spends it for an honest browser only, so the token is spent in
 the store (Spent), in the transaction of what it proves. A
 registration's answer that does not verify rolls that transaction
-back, so it spends its ceremony in a transaction of its own: a saved
-cookie must not try again for as long as the token lasts. A synced
+back, so it spends its ceremony in a transaction of its own, as an
+invitation's answer and a confirmation's refused do (a proof kind
+says what it spends alone: `Proof#refused`): a saved cookie must not
+try again for as long as the token lasts. A synced
 passkey's counter stays at 0 and cannot tell a replay.
 
 A session cookie is signed under a key derived from the secret for
