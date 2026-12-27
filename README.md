@@ -348,8 +348,9 @@ Users and Passkeys take a store, never a database given bare (an
 alike (lib/sesam/store.rb): a transaction opened inside another joins
 it, and a `rollback!` anywhere in it undoes the whole, which answers
 nil. `after_commit { }` runs its block once the outermost transaction
-keeps its writes, never where it keeps none, and at once outside one:
-the cookie and the notice a change gives wait there.
+keeps its writes, never where it keeps none (nor where a Sequel
+savepoint it was registered in rolls back alone), and at once outside
+one: the cookie and the notice a change gives wait there.
 Each holds the keys of `Sesam::Store::KEYS` (a user's key digest, an
 address, a passkey's id, one invitation per user...): `insert` on a
 taken one raises `Sesam::Conflict`, `claim` answers false and writes

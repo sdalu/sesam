@@ -72,6 +72,21 @@ class SequelStoreTest < Minitest::Test
         assert_equal 0, @store.count(:user_keys)
     end
 
+    # A hook registered inside a savepoint goes with it: one rolled
+    # back runs none of its hooks, though the transaction around it
+    # commits.
+    def test_a_savepoint_rolled_back_drops_its_hooks
+        ran = []
+        @store.transaction do
+            @store.db.transaction(savepoint: true) do
+                @store.after_commit { ran << :rolled_back }
+                raise Sequel::Rollback
+            end
+            @store.after_commit { ran << :kept }
+        end
+        assert_equal [:kept], ran, "a rolled-back savepoint's hook ran"
+    end
+
     def test_a_nil_sorts_first
         @store.insert(:users, { name: "bruno", created_at: NOW,
                                 password: "p" })

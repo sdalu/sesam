@@ -35,8 +35,10 @@ module Sesam
     # - in_transaction?
     # - after_commit { }: the block run once the outermost transaction
     #   keeps its writes, never where it keeps none (a rollback!, an
-    #   exception); at once outside a transaction. What a change gives
-    #   beyond the store (a cookie, a notice) waits there.
+    #   exception), nor where a savepoint it was registered in rolls
+    #   back alone (a store that has them); at once outside a
+    #   transaction. What a change gives beyond the store (a cookie, a
+    #   notice) waits there.
     #
     # A table not among the seven is an Error. A store does not cascade:
     # Users and Passkeys check a user there in the transaction that

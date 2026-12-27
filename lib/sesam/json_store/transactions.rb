@@ -23,6 +23,8 @@ module Sesam
 
             # The block run once the outermost transaction keeps its writes,
             # dropped where it keeps none; at once outside a transaction.
+            # No nested block rolls back alone (no savepoint), so none
+            # drops a hook alone either.
             def after_commit(&block)
                 return block.call unless in_transaction?
                 @after << block
