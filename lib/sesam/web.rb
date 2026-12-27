@@ -60,8 +60,8 @@ module Sesam
     # changed their way in, handed the Web::Change), `sesam_notify(name,
     # kind)` (after it,
     # :password_set, :passkey_added, :passkey_removed, :totp_added,
-    # :totp_removed; :link_spent for a one-shot link spent) and
-    # `sesam_profile(name)` (a Hash merged into what
+    # :totp_removed, :sessions_ended; :link_spent for a one-shot link
+    # spent) and `sesam_profile(name)` (a Hash merged into what
     # GET /session and an invitation's check answer). A method the
     # application already has is never replaced, whichever comes first.
     # What it calls of sesam is Api's, which it may not define itself

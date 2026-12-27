@@ -2,8 +2,9 @@
 
 module Sesam
     module Web
-        # A change of a user's way in, or of what the application guards
-        # by sesam_confirm!'s block, as sesam_changed is handed it: the
+        # A change of a user's way in or of their sessions (all ended),
+        # or of what the application guards by sesam_confirm!'s block,
+        # as sesam_changed is handed it: the
         # user's name as kept (`name`: Users#named, never a body's
         # spelling), what the change is (`purpose`: the kind
         # sesam_notify is told, nil for the application's own), the
@@ -69,7 +70,7 @@ module Sesam
                 end
             end
 
-            # A change of a way in (a purpose said) withdraws the user's
+            # A change of sesam's (a purpose said) withdraws the user's
             # recovery links with it (Users#recovery_withdrawn!): one
             # mailed before must not undo what was just set.
             # Its notice is queued for the commit (Request#notice!), in

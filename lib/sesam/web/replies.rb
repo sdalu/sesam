@@ -76,7 +76,8 @@ module Sesam
         # What the application is told, where it says nothing: nothing.
         module Hooks
             # A user's way in changed, in `store`'s transaction: a password
-            # set, a passkey registered or removed, an invitation spent;
+            # set, a passkey registered or removed, an invitation spent,
+            # every session ended (DELETE /sessions);
             # handed the Change (its name, purpose, proofs, how, client),
             # what an audit row records.
             def sesam_changed(_change, _store) = nil
@@ -84,7 +85,8 @@ module Sesam
             # After it, or after a one-shot link spent: the kind, one of
             # :password_set, :passkey_added (registered),
             # :passkey_removed, :totp_added (an app enrolled),
-            # :totp_removed, :link_spent (a one-shot link of `name`'s).
+            # :totp_removed, :sessions_ended (signed out everywhere),
+            # :link_spent (a one-shot link of `name`'s).
             def sesam_notify(_name, _kind) = nil
 
             # What a sign-in of `name` by `first` (password, passkey)
@@ -103,10 +105,11 @@ module Sesam
             # told), among `usable` (what they can give, "fresh" a recent
             # sign-in of their own): any one of those returned. `purpose`
             # is the change's (:password_set, :passkey_added,
-            # :passkey_removed, :totp_added, :totp_removed; nil for the
-            # application's own). By default, a change a kind alone
-            # confirms (Proof#confirms_alone?: an app's removal, a lost
-            # device being an administrator's invitation) asks it alone
+            # :passkey_removed, :totp_added, :totp_removed,
+            # :sessions_ended; nil for the application's own). By
+            # default, a change a kind alone confirms
+            # (Proof#confirms_alone?: an app's removal, a lost device
+            # being an administrator's invitation) asks it alone
             # where it can be given: the password, which a guesser may
             # hold, must not take off the second proof. Otherwise what
             # they can give that is asked by default (Proof#default?, not

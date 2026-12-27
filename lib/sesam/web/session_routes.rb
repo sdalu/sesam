@@ -3,9 +3,10 @@
 module Sesam
     module Web
         # How a browser becomes a user: who it is now (GET /session), a
-        # password, a passkey (PasskeyRoutes), and signing out; an invitation
-        # (InviteRoutes) sets a password or registers a passkey and signs
-        # no one in. A password as a proof is PasswordProof's.
+        # password, a passkey (PasskeyRoutes), and signing out, this
+        # browser or everywhere; an invitation (InviteRoutes) sets a
+        # password or registers a passkey and signs no one in. A
+        # password as a proof is PasswordProof's.
         #
         # Failures are counted (Limits); what was wrong is never said.
         # A password set or changed ends the user's other sessions
@@ -17,7 +18,8 @@ module Sesam
                       Route.open_to_all(:post, "/session/password",
                                         :password_sign_in),
                       Route.new(:put, "/session/password", :password_change),
-                      Route.open_to_all(:delete, "/session", :sign_out)].freeze
+                      Route.open_to_all(:delete, "/session", :sign_out),
+                      Route.new(:delete, "/sessions", :sessions_end)].freeze
 
             # Who the gate admitted, whether they have a password, what
             # confirming them takes (Confirm#confirmation: [] for
@@ -59,12 +61,24 @@ module Sesam
             # The session dropped (HttpOnly: the page cannot). A LAN
             # browser stays admitted, the network being its credential.
             def sign_out
-                session = sesam.session
-                if session
-                    response.set_cookie(session.cookie,
-                                        session.forget(sesam.mount))
-                end
+                cookie_dropped
                 answer({ signed_out: true })
+            end
+
+            # Every session of the caller's ended, this one included
+            # (Users#end_sessions!), confirmed as a change is: a stolen
+            # cookie alone must not sign the real user out everywhere. A
+            # key ends none (Request#session_user!). This browser's
+            # cookie is dropped (#cookie_dropped).
+            def sessions_end
+                sesam_request.session_user!
+                name = confirm.changed!(sesam_request.body,
+                                        :sessions_ended) do |user, store|
+                    sesam.users_in(store, guarded: true).end_sessions!(user)
+                    user
+                end
+                cookie_dropped
+                answer({ name: })
             end
 
             # 404 where passwords are not accepted.
@@ -98,6 +112,14 @@ module Sesam
             end
 
             private
+
+            # This browser's session cookie forgotten, where sessions are
+            # given.
+            def cookie_dropped
+                session = sesam.session
+                return unless session
+                response.set_cookie(session.cookie, session.forget(sesam.mount))
+            end
 
             # `name`'s identity (Users#password_identity), the password
             # the body gives theirs, or 403, counted; their failures
