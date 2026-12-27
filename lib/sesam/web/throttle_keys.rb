@@ -42,8 +42,9 @@ module Sesam
             def lookup_key = "invite:#{sign_in_peer}"
             def recover_peer_key = "recover:#{sign_in_peer}"
 
-            # The links mailed `name` (RecoveryRoutes).
-            def recover_name_key(name) = "recover-name:#{name}"
+            # The links mailed `name` (RecoveryRoutes), whatever the case
+            # the application names them in.
+            def recover_name_key(name) = "recover-name:#{name.downcase}"
 
             # The codes sent `name` for `why` (CodeRoutes).
             def sends_key(name, why) = "send:#{why}:#{name.downcase}"
