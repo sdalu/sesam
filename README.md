@@ -881,7 +881,10 @@ and sends no mail; it gives the pieces:
   has one.
 - `sesam_token(purpose, name, data:, seconds: 3600)`: a token for the
   application's `purpose` (a word, no dot), naming a user and carrying
-  `data` (any text), lasting at most a day (`Tokens::LONGEST`).
+  `data` (any text), lasting at most a day (`Tokens::LONGEST`). One
+  for the caller is bound to the generations their credential was
+  checked with, and a confirmation held, never read again: their
+  sessions ended between the two leave a token that opens nothing.
 - `sesam_spend!(purpose, token) { |store, token| ... }`: the token
   spent once, as `Tokens::Token` (`user`, `data`, `expires`), and the
   block, where given, run with it in the spend's transaction: a

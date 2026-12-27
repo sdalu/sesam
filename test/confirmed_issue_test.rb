@@ -64,6 +64,21 @@ class ConfirmedIssueTest < Minitest::Test
                      "an enrolment issued across a reset enrolled an app"
     end
 
+    # The application's own token, issued for its caller after
+    # sesam_confirm!, is bound alike: an administrator ending alice's
+    # sessions between the two leaves a token that opens nothing.
+    def test_an_app_token_issued_across_a_reset_opens_nothing
+        app.post("/me/link") do
+            sesam_confirm!(sesam_body)
+            sesam_answer({ token: sesam_token("mail", "alice") })
+        end
+        @tokens.race = -> { users.end_sessions!("alice") }
+        assert_equal 200, call(:post, "/me/link", { current: PASSWORD })
+        token = reply.dig("data", "token")
+        assert_nil @tokens.read("app.mail", token, store: @store),
+                   "a token issued across a reset was taken"
+    end
+
     private
 
     # An administrator's reset of alice's password, run as the next
