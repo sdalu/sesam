@@ -387,7 +387,9 @@ at once the one that meets the other is issued again, once, over it
 (not inside a transaction of the caller's: a `Sesam::Conflict`
 there). `invite` gives its block the token in the
 transaction that issues it, and answers nil where the block rolls it
-back (`store.rollback!`: a mail that could not be sent).
+back (`store.rollback!`: a mail that could not be sent); a
+`Sesam::Conflict` the block raises is the caller's, raised at once,
+never met by issuing again.
 `accept_invitation` runs its block in the same transaction:
 what the block refuses leaves the invitation open. An invitation
 spent or withdrawn is deleted, its row with it: two spending one at

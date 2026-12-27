@@ -17,6 +17,12 @@ module Sesam
             # How long an invitation lasts unless told.
             INVITE_FOR = 7 * 86_400
 
+            # The Conflict of an invitation's own insert, the one
+            # #invite meets by issuing again: one the block raises is
+            # the caller's.
+            class Taken < Conflict; end
+            private_constant :Taken
+
             # An invitation: whose, when, and whether recovery issued
             # it (a link asked for from the sign-in screen) rather than
             # an administrator, which a reset reads (Settings).
@@ -33,14 +39,15 @@ module Sesam
             # another inserted between the withdrawal and the insert (a
             # Conflict, before the block runs) is met by issuing it
             # again, once; not inside a caller's transaction, which a
-            # refused insert may have aborted (PostgreSQL).
+            # refused insert may have aborted (PostgreSQL). A Conflict
+            # the block raises is raised at once, the block run once.
             def invite(name, seconds: INVITE_FOR, recovery: false,
                        now: Time.now, &)
                 row = issuing(now, seconds, recovery)
                 again = !@store.in_transaction?
                 begin
                     kept = issue(name, row, &)
-                rescue Conflict
+                rescue Taken
                     raise unless again
                     again = false
                     retry
@@ -119,10 +126,17 @@ module Sesam
                 @store.transaction do
                     name = found!(name)
                     withdraw(name, row[:now])
-                    @store.insert(:invites, issued(name, **row))
+                    inserted(issued(name, **row))
                     yield row[:token] if block_given?
                     true
                 end
+            end
+
+            # `row` inserted; Taken where another invitation is there.
+            def inserted(row)
+                @store.insert(:invites, row)
+            rescue Conflict => e
+                raise Taken, e.message
             end
 
             def open_invites(name, now)
