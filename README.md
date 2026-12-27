@@ -1179,6 +1179,15 @@ defining either or both of these, each run as the application (its
   so no method of its own can let a refused caller through. A
   `Refused` carries a Message and nothing else (`TypeError`).
 
+Every answer of a sesam route says `Cache-Control: no-store`, its
+refusals (401, 403, 404, 409, 413, 415, 422, 429) included, and
+those the application's own filters raise before the route runs (the
+gate it calls itself): what a sign-in, a session or a secret answers
+is kept by no cache on the way, nor the browser's. It is set on the
+final answer, by Rack middleware sesam adds (`Sesam::Web::NoStore`),
+so a declared renderer, or an after filter, cannot drop it. The
+application's own routes keep its own cache policy.
+
 The body is sesam's to read (`sesam_body`): the JSON object, parsed
 once and kept in `request.env["sesam.body"]`, so that every later
 call, the application's then sesam's, returns the same object; 415
