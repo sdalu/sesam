@@ -13,9 +13,11 @@
 # `SESAM_EXAMPLE=1 bundle exec rackup examples/email-change/config.ru`;
 # SESAM_EXAMPLE=1 lets it start on the fallbacks examples/support.rb
 # gives, which anyone can read. For a real deployment: leave
-# SESAM_EXAMPLE unset; mail instead of printing, the link to the
-# application's own page; set SESSION_SECRET and SESAM_DATABASE_URL, the
-# database kept, and APP_URL, whose host is the one it answers.
+# SESAM_EXAMPLE unset; mail, never print (the server's output is a
+# log, and a link printed there is a credential in it), the link to
+# the application's own page; set SESSION_SECRET and
+# SESAM_DATABASE_URL, the database kept, and APP_URL, whose host is
+# the one it answers.
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;

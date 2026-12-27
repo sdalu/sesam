@@ -11,7 +11,10 @@
 # `SESAM_EXAMPLE=1 bundle exec rackup examples/lan-and-keys/config.ru`,
 # behind the proxy; SESAM_EXAMPLE=1 lets it start on the fallbacks
 # examples/support.rb gives, which anyone can read. For a real
-# deployment: leave SESAM_EXAMPLE unset; put its own hosts in app.rb's
+# deployment: leave SESAM_EXAMPLE unset; mint keys by an
+# administrator's command (Users#key), never at boot, since the
+# server's output is a log and a key printed there is a credential in
+# it; put its own hosts in app.rb's
 # host_authorization, its networks in `lan` and its proxies'
 # addresses in `proxies`; the proxy the client reaches answers only
 # those hosts (a default server refusing the rest) and replaces the

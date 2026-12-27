@@ -16,7 +16,9 @@
 # gives, which anyone can read. For a real deployment: leave
 # SESAM_EXAMPLE unset; set APP_URL to where its
 # pages are (the link is built from it, and its host is the one the
-# application answers under), mail the link instead of printing it,
+# application answers under), mail the link, never print it (the
+# server's output is a log, and a link printed there is a credential
+# in it, opening alice's account to whoever reads it),
 # keep the addresses in a table of the application's, set
 # SESSION_SECRET, and SESAM_DATABASE_URL or SESAM_STORE_PATH for the
 # store kept.

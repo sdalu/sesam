@@ -997,7 +997,9 @@ older link, still open, is refused (409) and stays unspent, even
 where a newer one is asked while it is spent. The same block
 withdraws the user's recovery links (`Users#recovery_withdrawn!`),
 mailed to the address being replaced, so that they open nothing
-after it. The two routes, run whole in
+after it. The example prints its mails, as a deployment never does:
+the server's output is a log, and a link printed there is a
+credential in it. The two routes, run whole in
 [examples/email-change](examples/email-change):
 
 ```ruby
@@ -1193,7 +1195,9 @@ and 10 times a day (silently after), counted only when a link is
 made: asks over an open link count nothing, so that however many
 ask, a link comes again once the one mailed lapses.
 [examples/recovery](examples/recovery) runs it, its hooks printing
-the mail.
+the mail. A deployment mails it, never prints it: the server's output
+is a log, and a link printed there is a credential in it, a way into
+the account for whoever reads the log.
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).
