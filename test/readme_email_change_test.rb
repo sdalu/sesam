@@ -62,11 +62,22 @@ class ReadmeEmailChangeTest < Minitest::Test
         assert_equal OLD, address, "an older link set the address"
     end
 
-    def test_a_link_withdraws_the_recovery_links
+    # The ask's purpose withdraws the links open then.
+    def test_the_ask_withdraws_the_recovery_links_open_then
         link = users.invite("alice", recovery: true)
         assert_equal 200, call(:post, "/email/confirm", { token: ask(NEW) })
         assert_nil users.invitation(link),
                    "a link mailed to the old address still opens"
+    end
+
+    # A link asked between the ask and the spend went to the old address
+    # too: the spend's own withdrawal closes it.
+    def test_a_link_asked_after_the_ask_is_withdrawn_by_the_spend
+        token = ask(NEW)
+        link = users.invite("alice", recovery: true)
+        assert_equal 200, call(:post, "/email/confirm", { token: })
+        assert_nil users.invitation(link),
+                   "a link asked after the ask still opens"
     end
 
     # A confirmation the application rolls back (sesam_changed) keeps
