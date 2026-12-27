@@ -610,7 +610,10 @@ credentials;
 `POST /session/second` `{ pending, credential }` (or `totp`, the
 app's code, or `code` with `sent`, a mailed one's token from `POST
 /session/second/code` `{ pending }`) gives the session,
-its `how` the pair (`password+passkey`), and spends the token. A body
+its `how` the pair (`password+passkey`), and spends the token, the
+token and the second proof spent in one transaction: of two
+completions at once, the one finding the token spent is 404
+`pending_closed` and spends nothing of its proof. A body
 giving none of `second` is 403 `confirmation_required` (`by`: the
 kinds), not counted; a wrong one 403 `second_refused`, counted by name
 and address (5) and by name (5), which a password does not lift. Where

@@ -6,7 +6,7 @@ module Sesam
         # one (Hooks#sesam_second_by): the first answered 202 with what may
         # follow and a pending token, no session; the second completes
         # it, giving the session its pair ("password+passkey"). The
-        # pending state is a token (the purpose "second", lasting ten
+        # pending state is a token (Pending: the purpose "second", lasting ten
         # minutes and ended with the user's sessions), not a cookie: no
         # ceremony cookie is taken by it, and it is spent once.
         class SecondRoutes < Part
@@ -29,7 +29,7 @@ module Sesam
                 end
                 status(202)
                 answer({ name:, second: kinds,
-                         pending: pending_for(identity, kinds) })
+                         pending: part(Pending).issued(identity, kinds) })
             end
 
             # The options to sign the second proof with a passkey of
@@ -37,38 +37,20 @@ module Sesam
             # that stores none answers; possession is the proof, a
             # key verifying no user among them.
             def second_challenge
-                identity, kinds = pending!
-                name = identity.name
+                identity, kinds = part(Pending).read!
                 second_kind!(kinds, Proofs::Passkey.kind)
-                passkeys = part(PasskeyRoutes)
-                ids = passkeys.passkey_keys { it.of(name).map(&:id) }
-                options = passkeys.passkey!.possession(allow: ids)
-                ceremony.remember(options.challenge, "second", name)
+                options = possession_of(identity.name)
+                ceremony.remember(options.challenge, "second", identity.name)
                 answer(options.as_json)
             end
 
             # The second proof given: the session, its pair said, under
-            # the generations the pending token was read with.
+            # the identity its completion read (#completed).
             def second_given
-                identity, kinds = pending!
-                name = identity.name
-                kind = second_kind_proved!(name, kinds)
-                pending_closed! unless pending_spent
-                sesam_request.signed_in(identity.as("#{identity.how}+#{kind}"))
-                answer({ name: })
-            end
-
-            # The pending sign-in the body names: its user's identity
-            # (how: the first proof), read with the token, and the
-            # second kinds; 404 pending_closed for one forged, lapsed,
-            # spent, or outlived by the user's sessions ended.
-            def pending!
-                found, identity = sesam.store do |store|
-                    store.transaction { pending_read(store) }
-                end
-                pending_closed! unless found
-                first, kinds = found.data.split(":", 2)
-                [identity.as(first), kinds.split]
+                identity, kinds = part(Pending).read!
+                completed = second_completed!(identity, kinds)
+                sesam_request.signed_in(completed)
+                answer({ name: completed.name })
             end
 
             # 403 confirmation_required, saying `kinds` (what the
@@ -106,50 +88,51 @@ module Sesam
                 end
             end
 
-            # The pending token and the identity of its user, read
-            # together; nil where it is not open.
-            def pending_read(store)
-                found = tokens&.read("second", pending_token, store:)
-                identity = found && sesam.users_in(store).identity(
-                    found.user, how: "second"
-                )
-                [found, identity] if identity
+            # The options asking possession of one of `name`'s passkeys.
+            def possession_of(name)
+                passkeys = part(PasskeyRoutes)
+                ids = passkeys.passkey_keys { it.of(name).map(&:id) }
+                passkeys.passkey!.possession(allow: ids)
             end
 
-            # The pending token, under the generations the first proof
-            # read.
-            def pending_for(identity, kinds)
-                data = "#{identity.how}:#{kinds.join(" ")}"
-                sesam.store do |store|
-                    tokens.issue("second", identity.name, store:, data:,
-                                                          gens: identity.gens)
-                end
-            end
-
-            # The body's pending token spent; nil where it was meanwhile.
-            def pending_spent
-                sesam.store do |store|
-                    tokens.spend!("second", pending_token, store:)
-                end
-            end
-
-            def pending_token = sesam_request.body["pending"].to_s
-
-            def pending_closed!
-                sesam_request.refuse(404, :pending_closed, "pending")
-            end
-
-            # The kind of the second proof the body gives, among `kinds`,
-            # where it holds, its failures then forgotten; 403 as its
-            # Proof#bound says where it does not, counted.
-            def second_kind_proved!(name, kinds)
+            # The identity the second proof the body gives completes,
+            # among `kinds`, its failures then forgotten; 403 as its
+            # Proof#bound says where it does not hold, counted, what it
+            # spends alone spent (Proof#refused).
+            def second_completed!(identity, kinds)
+                name = identity.name
                 proof, bound = second_given_of(kinds)
-                kind = limits.bounded(name, bound) do
-                    second_proved(name, kinds, proof)
+                second_kind!(kinds, proof&.kind)
+                completed = limits.bounded(name, bound) do
+                    completed(identity, proof)
                 end
-                sesam_request.refuse(403, bound.refusal) unless kind
+                second_refused!(name, proof, bound) unless completed
                 limits.bound_forgotten!(name, bound)
-                kind
+                completed
+            end
+
+            # The pending token and the second proof spent in one
+            # transaction, and the identity read there, its how the
+            # pair: of two completions, the one finding the token spent
+            # by the other is 404 pending_closed and spends nothing; nil,
+            # nothing spent, where the proof does not hold.
+            def completed(identity, proof)
+                sesam.store do |store|
+                    store.transaction do
+                        part(Pending).spent!(store)
+                        held = second_proved(identity.name, proof, store)
+                        store.rollback! unless held
+                        sesam.users_in(store).identity(
+                            identity.name, how: "#{identity.how}+#{held}"
+                        )
+                    end
+                end
+            end
+
+            def second_refused!(name, proof, bound)
+                proof.refused(name, :second,
+                              ProofContext.new(sesam_request, nil))
+                sesam_request.refuse(403, bound.refusal)
             end
 
             # The first of `kinds` the body gives (its field,
@@ -162,12 +145,10 @@ module Sesam
                 [proof, (proof || proofs.first).bound(:second)]
             end
 
-            # The kind of `proof`, the first of `kinds` the body gives (its
-            # field, Proof#field), where it holds; nil for a wrong one,
-            # counted. None given is said, not counted.
-            def second_proved(name, kinds, proof)
-                second_kind!(kinds, proof&.kind)
-                context = ProofContext.new(sesam_request, nil)
+            # The kind of `proof` where it holds, checked and spent in
+            # `store`; nil for a wrong one.
+            def second_proved(name, proof, store)
+                context = ProofContext.new(sesam_request, store)
                 proof.kind if proof.holds?(name, sesam_request.body, :second,
                                            context)
             end
