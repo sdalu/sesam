@@ -72,7 +72,8 @@ module Sesam
             # their app where reset_totp does, their API keys where
             # reset_keys does: their other sessions end where
             # reset_sessions says, and the
-            # application is told, all one Change of `kind`. The
+            # application is told, all one Change of the change's kind
+            # `kind`. The
             # user; a refusal of the block's (a password too short), a
             # 422; a reset the application rolls back (store.rollback!
             # in sesam_changed), a 409, the invitation still open.
