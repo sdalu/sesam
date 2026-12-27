@@ -5,7 +5,8 @@ require "test_helper"
 # Migration 9: a table of spent values; each user a lower-case key of
 # their name and three random generations; each TOTP enrolment an id;
 # one invitation per user, of several the newest open one, else the
-# newest. Going back undoes it.
+# newest. Going back undoes it. Run to 9 alone: migration 14 withdraws
+# the open invitations this one keeps.
 class KeysMigrationTest < Minitest::Test
     FAR = 4_102_444_800_000
     GEN = /\A[A-Za-z0-9_-]{16}\z/
@@ -15,7 +16,8 @@ class KeysMigrationTest < Minitest::Test
         %w[alice Bob dora].each { user(@db, it) }
         invitations
         @db[:totps].insert(user: "alice", secret: "s", created_at: 0)
-        Sesam.migrate(@db)
+        Sequel::Migrator.run(@db, Sesam::Schema::DIRECTORY,
+                             target: 9, table: Sesam::Schema::TABLE)
     end
 
     def test_each_user_has_the_lower_case_key_of_their_name

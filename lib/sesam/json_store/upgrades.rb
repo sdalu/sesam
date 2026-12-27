@@ -18,7 +18,8 @@ module Sesam
             # their sessions or what was given ended by, their
             # generations alone (migration 10); 7 to 8, an invitation
             # says whether recovery issued it, none before (migration
-            # 11).
+            # 11); 8 to 9, every open invitation not marked as
+            # recovery's withdrawn (migration 14).
             STEPS = {
                 1 => lambda do |doc|
                     rows = doc[:passkeys]
@@ -51,6 +52,15 @@ module Sesam
                     rows = doc[:invites]
                     return unless Disk.table?(rows)
                     rows.each { it[:recovery] ||= false }
+                end,
+                8 => lambda do |doc|
+                    rows = doc[:invites]
+                    return unless Disk.table?(rows)
+                    now = Stamp.ms(Time.now)
+                    rows.reject! do |row|
+                        !row[:recovery] && row[:used_at].nil? &&
+                            row[:expires_at].to_i > now
+                    end
                 end
             }.freeze
 

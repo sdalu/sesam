@@ -399,7 +399,10 @@ an `Error` naming them, the database left as it was. The moments a
 user's sessions once ended by (`sessions_since`, `given_since`) are
 dropped (migration 10): generations alone end them. An invitation
 says whether recovery issued it (`recovery`, migration 11), those
-kept before an administrator's. A JsonStore's
+kept before an administrator's. Every open invitation not marked as
+recovery's is then withdrawn (migration 14), since a recovery link
+issued before 11 reads as an administrator's: once upgraded, an
+administrator issues the open invitations again, once. A JsonStore's
 document does the same at its first read. Anything else the application
 knows of a person (names, an
 email address) goes in a

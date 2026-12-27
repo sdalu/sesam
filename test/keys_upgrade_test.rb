@@ -31,11 +31,14 @@ class KeysUpgradeTest < Minitest::Test
         assert_match GEN, @store.first(:totps)[:id].to_s
     end
 
+    # The step alone: format 8 to 9 withdraws the open invitations it
+    # keeps (migration 14).
     def test_one_invitation_per_user_the_newest_open
-        write(users: [user("alice"), user("Bob"), user("dora")],
-              invites: invitations)
-        kept = @store.all(:invites, order: [:user])
-                     .map { it.values_at(:user, :digest) }
+        doc = { users: [user("alice"), user("Bob"), user("dora")],
+                invites: invitations }
+        Sesam::JsonStore::Upgrades::STEPS.fetch(5).call(doc)
+        kept = doc[:invites].sort_by { it[:user] }
+                            .map { it.values_at(:user, :digest) }
         assert_equal [%w[Bob newer], %w[alice open],
                       ["dora", "newest closed"]], kept
     end

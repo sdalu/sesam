@@ -7,7 +7,9 @@ require "test_helper"
 
 # Migration 11, and the JSON store's format 8: an invitation says
 # whether recovery issued it (`recovery`), those issued before by an
-# administrator, as none said otherwise. Going back drops it.
+# administrator, as none said otherwise. Going back drops it. Run to 11
+# alone, and a JSON invitation spent: migration 14 and format 9
+# withdraw an open one.
 class InviteRecoveryMigrationTest < Minitest::Test
     FAR = 4_102_444_800_000
 
@@ -19,7 +21,7 @@ class InviteRecoveryMigrationTest < Minitest::Test
                            ways_gen: "W" * 16)
         @db[:invites].insert(user: "alice", digest: "d", created_at: 5,
                              expires_at: FAR)
-        Sesam.migrate(@db)
+        migrate(11)
     end
 
     def migrate(target)
@@ -41,7 +43,7 @@ class InviteRecoveryMigrationTest < Minitest::Test
             path = File.join(dir, "store.json")
             old = Sesam::JsonStore::Disk.empty.merge(sesam: 7)
             old[:invites] = [{ id: 1, user: "b", digest: "d", created_at: 0,
-                               expires_at: FAR, used_at: nil }]
+                               expires_at: FAR, used_at: 1 }]
             File.write(path, JSON.generate(old))
             row = Sesam::JsonStore.new(path).first(:invites, user: "b")
             assert_equal false, row[:recovery]

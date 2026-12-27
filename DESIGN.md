@@ -601,7 +601,12 @@ the mailbox alone get back in, the second factor stripped with it;
 keeping it on an administrator's invitation would leave a lost phone
 to an administrator's hand. An administrator's invitation is the
 answer to a lost phone, so it drops; a recovery link is the answer to
-a forgotten password, so it strips nothing.
+a forgotten password, so it strips nothing. An invitation kept before
+the column could not say which it was, and reads as an
+administrator's: a recovery link among them would strip the second
+factor. The open ones are withdrawn on upgrade (migration 14, format
+9), whatever ran before, at the cost of an administrator issuing them
+again once.
 
 What a reset does not strip, its spend asks for: an app the reset
 keeps is asked at the spend, its code beside the token, as a second
