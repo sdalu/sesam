@@ -11,6 +11,22 @@ require "web_support"
 class SpendChangeTest < Minitest::Test
     include WebSupport
 
+    # Tokens#read running `once` (a lambda) after its first read that
+    # opens, then never again: the moment between the spend's read of
+    # the token and its change.
+    module ReadThen
+        class << self
+            attr_accessor :once
+        end
+
+        def read(...)
+            found = super
+            ReadThen.once.tap { ReadThen.once = nil }&.call if found
+            found
+        end
+    end
+    Sesam::Tokens.prepend(ReadThen)
+
     def setup
         super
         @link = users.invite("bruno", recovery: true)
@@ -47,6 +63,15 @@ class SpendChangeTest < Minitest::Test
         refute_nil users.invitation(@link), "a refused spend withdrew it"
         assert_equal 200, call(:post, "/email/confirm", { token: }, peer: LAN),
                      "the token spent though its change was refused"
+    end
+
+    # The token's user removed after the token is read to name them and
+    # before the spend: the token is closed, as it is without change:.
+    def test_a_user_removed_before_the_spend_closes_the_token
+        token = email_token("fresh")
+        ReadThen.once = -> { users.remove("bruno") }
+        assert_equal 404, spent_token(token), "not answered as a closed token"
+        assert_equal "token_closed", reply["code"]
     end
 
     def test_a_kind_of_sesam_s_is_refused

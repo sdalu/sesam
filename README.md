@@ -1018,8 +1018,11 @@ and sends no mail; it gives the pieces:
   its block as a change of that kind for the token's user, as
   `sesam_confirm!`'s block is: `sesam_changed` sees it, the user's
   recovery links are withdrawn with it, and `sesam_notify(name,
-  change)` is told once it is kept. Like `sesam_confirm!`, it is then
-  never called in a transaction the application opened.
+  change)` is told once it is kept. A token closed between its read
+  and its spend (its user removed, or it spent meanwhile) is 404
+  `token_closed` there too, as without `change:`. Like
+  `sesam_confirm!`, it is then never called in a transaction the
+  application opened.
 
 `sesam_confirm!` (and `sesam_spend!` given `change:`) changes the store,
 and never in a transaction the application opened: called inside one it

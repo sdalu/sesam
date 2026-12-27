@@ -121,13 +121,24 @@ module Sesam
             # links withdrawn, sesam_notify once kept) is kept only with
             # the spend. The token read first names the user, and nil
             # where it opens nothing; one spent meanwhile is closed, the
-            # change refused with nothing kept.
+            # change refused with nothing kept. A change refused as a
+            # conflict where the token no longer opens (its user removed
+            # since it was read, or it spent meanwhile) is nil too: the
+            # token closed, as a spend without a change answers it.
             def changed_spent(purpose, token, kind, &)
-                found = store { tokens&.read(purpose, token.to_s, store: it) }
-                return nil unless found
+                return nil unless (found = read_token(purpose, token))
                 change(found.user, kind) do |_store, _change|
                     spent(purpose, token, &) || token_closed!
                 end
+            rescue Refused => e
+                raise unless e.said.code == :change_conflict &&
+                             !read_token(purpose, token)
+            end
+
+            # The token for `purpose`, read (Tokens#read): nil where it
+            # opens nothing.
+            def read_token(purpose, token)
+                store { tokens&.read(purpose, token.to_s, store: it) }
             end
 
             # The link's token spent, and the identity of its user as
