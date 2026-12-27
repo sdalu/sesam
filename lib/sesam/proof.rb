@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "sesam/opaque"
+
 module Sesam
     # A kind of proof a user gives (Proofs::ALL): its name (KIND, what
     # a session's `how` says) and the roles it plays (ROLES): a first
@@ -96,8 +98,10 @@ module Sesam
         def holds?(_user, _body, _role, _context) = false
 
         # What #checked answers for a kind whose check is cheap: nothing
-        # checked yet, all of it left to #spent!.
-        Deferred = Data.define(:user, :body, :role)
+        # checked yet, all of it left to #spent!. Opaque: the body it
+        # holds is the caller's whole submission (a password, a code, a
+        # token), which no dump of it, nor of a value holding it, shows.
+        Deferred = Data.define(:user, :body, :role) { include Opaque }
 
         # #holds? in two, for a change: what the proof `body` gives of
         # `user` in `role` holds, checked before any transaction and
