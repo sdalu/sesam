@@ -910,13 +910,14 @@ so a change of it is confirmed as a password change is, and a link
 mailed to the new address before it counts. sesam keeps no address
 and sends no mail; it gives the pieces:
 
-- `sesam_confirm!(body, by: nil, within: seconds)`: the caller's
-  name, confirmed as a password change and a passkey's are, by any
-  one of the proofs `by` names (`sesam_confirm_by` unless told), among
-  those they can give: `password` (theirs, where passwords are
-  accepted), `passkey` (an assertion of theirs, where `proofs` offers
-  passkeys), `totp` (their app's code), `code` (a code sent, from
-  `POST /session/confirm/code`, given with its `sent` token), `fresh`
+- `sesam_confirm!(body, by: nil, within: seconds, purpose: nil)`: the
+  caller's name, confirmed as a password change and a passkey's are,
+  by any one of the proofs `by` names (`sesam_confirm_by` unless
+  told), among those they can give: `password` (theirs, where
+  passwords are accepted), `passkey` (an assertion of theirs, where
+  `proofs` offers passkeys), `totp` (their app's code), `code` (a
+  code sent, from `POST /session/confirm/code`, given with its `sent`
+  token), `fresh`
   (their own sign-in within `within` seconds; a key gives no moment).
   `body` is the request's (a Hash: a `TypeError` else), read under
   sesam's names: `current` for the password, `totp` for the code,
@@ -944,13 +945,25 @@ and sends no mail; it gives the pieces:
   `["password"]` (send `current`), `["password", "passkey"]` (either),
   `["fresh"]` (signed in within `fresh_for`, else sign in again), or
   `[]` (nothing can).
-- `sesam_confirm!(body, by:, within:) { |name, store| ... }`: the
-  same, the block the application's change, run in the confirmation's
-  transaction in `store`, which the user's change of a way in is
-  too: the user's ways generation renewed first, then the proof
-  checked and spent, then the block, then `sesam_changed`; the name
-  is answered. A proof refused runs no block, and a refusal in the
-  block keeps neither the change nor the proof spent. Where the
+  `purpose:` (a Symbol, the application's own: `:email_changed`) is
+  what `sesam_confirm_by` is told, so that a change of its own may ask
+  a stronger proof; with no block, that is all it does, there being
+  no change to tell. One of sesam's own (`:password_set`,
+  `:passkey_added`, `:passkey_removed`, `:totp_added`,
+  `:totp_removed`, `:sessions_ended`, `:link_spent`) or one that is
+  no Symbol raises `ArgumentError`: the application's change never
+  passes as one of sesam's.
+- `sesam_confirm!(body, by:, within:, purpose:) { |name, store| ... }`:
+  the same, the block the application's change, run in the
+  confirmation's transaction in `store`, which the user's change of a
+  way in is too: the user's ways generation renewed first, then the
+  proof checked and spent, then the block, then `sesam_changed`; the
+  name is answered. Given a `purpose`, the block is a change of it as
+  sesam's are: `sesam_changed` sees it, the user's recovery links are
+  withdrawn with it, and `sesam_notify(name, purpose)` is told once it
+  is kept; without one, none of these. A proof refused runs no block,
+  and a refusal in the block keeps neither the change nor the proof
+  spent, nor tells anything. Where the
   user's account moved after the caller's credential was checked
   (another change kept meanwhile, their sessions ended, the account
   removed and added again), 409 `change_conflict` and nothing kept:
@@ -993,18 +1006,20 @@ that belongs with it goes in its block, which runs in sesam's own
 transaction. `sesam_spend!` and `sesam_sign_in` run inside one: the
 spend is kept or undone with it, and the session cookie is set only
 once it is kept. In the example below the address asked and its
-revision are kept in the confirmation's transaction, and the token
-is made and mailed only once that is kept: a confirmation refused or
-rolled back mails nothing. The token carries the revision; the
+revision are kept in the confirmation's transaction, a change of
+`:email_changed`, which withdraws the recovery links open then and
+tells `sesam_notify` once it is kept, and the token is made and
+mailed only once that is kept: a confirmation refused or rolled back
+mails and tells nothing. The token carries the revision; the
 spend's block sets the address only where that revision is still
 the newest asked, the update's count of rows saying so, so that an
 older link, still open, is refused (409) and stays unspent, even
 where a newer one is asked while it is spent. The same block
-withdraws the user's recovery links (`Users#recovery_withdrawn!`),
-mailed to the address being replaced, so that they open nothing
-after it. The example prints its mails, as a deployment never does:
-the server's output is a log, and a link printed there is a
-credential in it. The two routes, run whole in
+withdraws the user's recovery links (`Users#recovery_withdrawn!`)
+asked since, mailed to the address being replaced, so that they open
+nothing after it. The example prints its mails, as a deployment
+never does: the server's output is a log, and a link printed there
+is a credential in it. The two routes, run whole in
 [examples/email-change](examples/email-change):
 
 ```ruby
@@ -1017,7 +1032,8 @@ put("/me/email") do
     waited = settings.sesam.throttle.attempt!("email:#{sesam_who}", 3)
     sesam_refuse(429, :too_many_tries, seconds: waited) if waited
     revision = SecureRandom.hex(8)         # the newest asked wins
-    name = sesam_confirm!(body) do |user, store|  # sesam_confirm_by's
+    name = sesam_confirm!(body,                     # sesam_confirm_by's
+                          purpose: :email_changed) do |user, store|
         store.db[:emails].where(user:)     # the application's table
              .update(pending: revision, pending_address: address)
     end
@@ -1055,11 +1071,11 @@ give a way in want `sesam_confirm!` before them when a user asks for
 themselves: a key minted for oneself (`Users#key`), as a new mail
 address does. Ending one's sessions (`Users#end_sessions!`) wants it
 too, as `DELETE /sessions` does: a stolen cookie alone must not sign
-its owner out of every browser. Prefer that route: an application's
-own one confirmed by `sesam_confirm!` also takes a key (refuse it with
-`sesam_caller.how == "key"`), tells `sesam_changed` no purpose and
-`sesam_notify` nothing, and leaves the recovery links open
-(`Users#recovery_withdrawn!` closes them).
+its owner out of every browser. An application's own route confirmed
+by `sesam_confirm!` with a `purpose:` of its own is told and closes
+the recovery links as sesam's are; it still takes a key, which
+`DELETE /sessions` refuses (refuse it with
+`sesam_caller.how == "key"`).
 
 - `GET /session`: who is calling: name, via, how and by (as
   `sesam_caller` says), the profile, password set, what confirming
@@ -1307,8 +1323,8 @@ what is missing:
   `sesam_confirm!` ran),
   handed the change (`Sesam::Web::Change`): its `name`, its `purpose`
   (`:password_set`, `:passkey_added`, `:passkey_removed`,
-  `:totp_added`, `:totp_removed`, `:sessions_ended`; nil for
-  `sesam_confirm!`'s), the
+  `:totp_added`, `:totp_removed`, `:sessions_ended`; for
+  `sesam_confirm!`'s, the `purpose:` it was given, nil for none), the
   `proofs` that confirmed it (`kind`, `at`: for a passkey or an app
   added, the confirmation given at the first call, which its ceremony
   or pending token carries; for an invitation, the second proof it
@@ -1321,8 +1337,9 @@ what is missing:
   open.
 - `sesam_notify(name, kind)`: after it, `:password_set`,
   `:passkey_added`, `:passkey_removed`, `:totp_added`,
-  `:totp_removed` and `:sessions_ended`, and `:link_spent` for a
-  one-shot link spent; by
+  `:totp_removed` and `:sessions_ended`, `:link_spent` for a
+  one-shot link spent, and the application's own purpose given to
+  `sesam_confirm!`'s block (none where it gives none); by
   default nothing. Told once the change
   is kept, off the request's thread, by the outbox
   (`settings.sesam.outbox`, a `Sesam::Outbox`). Recovery asks wait
@@ -1350,8 +1367,9 @@ what is missing:
 - `sesam_confirm_by(name, usable, purpose)`: what confirms a change
   where `sesam_confirm!` is not told, among `usable`; `purpose` the
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
-  `:totp_added`, `:totp_removed`, `:sessions_ended`; `nil` for the
-  application's own).
+  `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
+  application's own, the `purpose:` `sesam_confirm!` was given, `nil`
+  for none).
   By default, for `:totp_removed`, `totp` alone where it is usable
   (the password, which a guesser may hold, does not take the second
   proof off; a lost device is an administrator's invitation);

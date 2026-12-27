@@ -439,7 +439,11 @@ owner's row, then the key again, so that a key outlives no removal
 of its owner: a user removed takes their keys with them.
 The proof confirming it is checked and spent in that transaction
 too, so a proof is spent only with the change it confirmed;
-`sesam_confirm!`'s block puts the application's own change there.
+`sesam_confirm!`'s block puts the application's own change there,
+given a purpose of its own told and withdrawing as sesam's are. One
+of sesam's purposes is refused it (ArgumentError): a hook told
+`:password_set` acts on a password changed, never on a change sesam
+did not make.
 A change of a way in withdraws the user's recovery links in that
 transaction too (`Users#recovery_withdrawn!`): a link
 mailed before, to a mailbox that may not be the user's alone, would
