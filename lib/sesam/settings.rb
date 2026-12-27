@@ -40,7 +40,8 @@ module Sesam
         SESSION_RESETS = %w[end keep].freeze
 
         # What an application's name may be (#app_of).
-        APP = /\A[a-z][a-z0-9-]*\z/i
+        # Explicit ranges minding case: see Users::NAME.
+        APP = /\A[A-Za-z][A-Za-z0-9-]*\z/
 
         attr_reader :accept, :mount, :session, :passkey, :throttle,
                     :reset_passkeys, :reset_sessions, :recovery,
