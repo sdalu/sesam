@@ -79,6 +79,7 @@ class ResetKindsTest < Minitest::Test
 
     def test_an_invitation_says_whether_recovery_issued_it
         assert_equal false, users.invitation(users.invite("alice")).recovery
+        users.uninvite("alice") # no link is issued over a given one
         token = users.invite("alice", recovery: true)
         assert_equal true, users.invitation(token).recovery
     end

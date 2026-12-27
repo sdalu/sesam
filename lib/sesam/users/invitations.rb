@@ -35,7 +35,10 @@ module Sesam
             # shown once: given to the block too, in the transaction, so
             # that what fails there (a mail) leaves nothing issued; nil
             # where the block rolls it back (store.rollback!), a token
-            # that would open nothing. One per user, a key of the store:
+            # that would open nothing. A recovery link is not issued,
+            # nil and no block run, while an invitation an administrator
+            # issued is open: checked in the transaction that would
+            # withdraw it. One per user, a key of the store:
             # another inserted between the withdrawal and the insert (a
             # Conflict, before the block runs) is met by issuing it
             # again, once; not inside a caller's transaction, which a
@@ -91,12 +94,6 @@ module Sesam
                 @store.transaction { withdraw(found!(name), now) }
             end
 
-            # Whether `name` holds an open invitation issued by recovery
-            # where `recovery`, else by an administrator.
-            def invited?(name, recovery: false, now: Time.now)
-                open_invites(name.to_s, now).any? { it[:recovery] == recovery }
-            end
-
             # Withdraws `name`'s open recovery links (Invite#recovery),
             # an administrator's invitation kept: what a change of their
             # way in, or of the address recovery mails to, calls, so that
@@ -121,10 +118,12 @@ module Sesam
 
             # `name`'s invitations withdrawn and the one `row` says
             # (#issued) inserted, the block given its token, in one
-            # transaction.
+            # transaction; false for a recovery link over an open
+            # invitation an administrator issued.
             def issue(name, row)
                 @store.transaction do
                     name = found!(name)
+                    next false if row[:recovery] && given?(name, row[:now])
                     withdraw(name, row[:now])
                     inserted(issued(name, **row))
                     yield row[:token] if block_given?
@@ -137,6 +136,12 @@ module Sesam
                 @store.insert(:invites, row)
             rescue Conflict => e
                 raise Taken, e.message
+            end
+
+            # Whether `name` holds an open invitation an administrator
+            # issued.
+            def given?(name, now)
+                open_invites(name, now).any? { !it[:recovery] }
             end
 
             def open_invites(name, now)

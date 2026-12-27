@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "delegate"
+
 require "web_support"
 
 # A link asked for from the sign-in screen issues nothing while the
@@ -32,12 +34,37 @@ class RecoveryGivenTest < Minitest::Test
         assert_equal(1, @told.count { it.first == :invited })
     end
 
-    def test_users_say_whether_an_invitation_is_open
-        refute users.invited?("alice"), "none was issued"
-        users.invite("alice", recovery: true)
-        refute users.invited?("alice"), "a recovery link is no given one"
-        assert users.invited?("alice", recovery: true)
-        users.invite("alice")
-        assert users.invited?("alice")
+    # An administrator's invitation issued while the link is being
+    # asked for, just before its transaction: the check is inside it.
+    def test_one_issued_meanwhile_is_left_alone_too
+        racing = Racing.new(@store)
+        @given[:store] = ->(&block) { block.call(racing) }
+        call(:post, "/session/recover", { who: "alice" })
+        assert_equal 1, @store.count(:invites, recovery: false),
+                     "the invitation issued meanwhile was replaced"
+        assert_empty @told.select { it.first == :invited }, "a link was mailed"
+    end
+
+    # Users#invite issues no recovery link, and runs no block, over an
+    # administrator's invitation still open.
+    def test_users_issue_no_link_over_a_given_invitation
+        given = users.invite("alice")
+        ran = false
+        assert_nil users.invite("alice", recovery: true) { ran = true }
+        refute ran, "the block ran"
+        refute_nil users.invitation(given), "the invitation was replaced"
+    end
+
+    # A store on which an administrator's invitation for alice is
+    # issued just before the first transaction opens, as one issued
+    # between a check made before it and the issue would be.
+    class Racing < SimpleDelegator
+        def transaction(...)
+            unless @raced
+                @raced = true
+                Sesam::Users.new(__getobj__).invite("alice")
+            end
+            __getobj__.transaction(...)
+        end
     end
 end

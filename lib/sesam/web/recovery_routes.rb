@@ -71,12 +71,11 @@ module Sesam
             # The user `who` names, reachable and not asked for too
             # often, handed a link: the invitation kept first, then
             # handed over. None while they hold an administrator's
-            # invitation, which a link would withdraw.
+            # invitation, which a link would withdraw (Users#invite).
             def recovered(who)
                 name = named(who)
                 return unless name && name_counted?(name)
                 return unless sesam_reachable?(name)
-                return if sesam.with_users { it.invited?(name) }
                 token = invited(name) and handed_over(name, token)
             end
 
