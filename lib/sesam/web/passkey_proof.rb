@@ -10,15 +10,19 @@ module Sesam
         # PasskeyRoutes, whose passkeys and Passkey it reads.
         module PasskeyProof
             # The options to confirm the caller (sesam_confirm!) with
-            # a passkey of their own, its user verified: offered
-            # their ids, a ceremony of theirs alone. Open wherever a
+            # a passkey of their own, its user verified: offered the
+            # ids of those that can confirm (discoverable, as
+            # Proofs::Passkey#usable? counts them: a security key
+            # verifies no user), a ceremony of theirs alone. Open wherever a
             # Passkey is given, which is where passkeys are accepted or
             # offered (Settings::WayChecks#passkey_of), either of which
             # confirms; 404 passkey_off where none is.
             def confirm_challenge
                 name = sesam_request.user!
                 passkey!
-                ids = passkey_keys { it.of(name).map(&:id) }
+                ids = passkey_keys do |keys|
+                    keys.of(name).select(&:discoverable).map(&:id)
+                end
                 options = passkey!.authentication(allow: ids)
                 ceremony.remember(options.challenge, "confirm", name)
                 answer(options.as_json)
