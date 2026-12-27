@@ -74,8 +74,9 @@ class TotpRoutesTest < Minitest::Test
 
     def test_an_invitation_keeps_the_app_where_told
         @given[:reset_totp] = "keep"
-        enrolled
-        invited
+        secret = enrolled
+        assert_equal 403, invited
+        assert_equal 200, invited(code(secret, 1))
         refute_nil totps.of("alice")
     end
 
@@ -120,8 +121,8 @@ class TotpRoutesTest < Minitest::Test
         reply.dig("data", "pending")
     end
 
-    def invited
+    def invited(totp = nil)
         token = users.invite("alice")
-        call(:post, "/session/invite", { token:, password: "n" * 12 })
+        call(:post, "/session/invite", { token:, password: "n" * 12, totp: })
     end
 end

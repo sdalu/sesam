@@ -472,6 +472,15 @@ to an administrator's hand. An administrator's invitation is the
 answer to a lost phone, so it drops; a recovery link is the answer to
 a forgotten password, so it strips nothing.
 
+What a reset does not strip, its spend asks for: an app the reset
+keeps is asked at the spend, its code beside the token, as a second
+step asks it, else the mailbox alone would register a passkey that
+signs in past the app. A kind says so of itself
+(`Proof#guards_invitation?`): the app does; a passkey does not, since
+a link is how a lost one is replaced, and asking it would leave a
+user who lost it nothing to recover with; a mailed code does not,
+being the mailbox again.
+
 ## Forwarded, not X-Forwarded-For
 
 RFC 7239's header names each hop; a client can write only to the left

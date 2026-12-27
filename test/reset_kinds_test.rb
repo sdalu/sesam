@@ -93,18 +93,23 @@ class ResetKindsTest < Minitest::Test
 
     private
 
-    # alice holding a passkey and an app, besides her key.
+    # alice holding a passkey and an app, besides her key (its secret,
+    # @secret).
     def held!
         Sesam::Passkeys.new(@store).add("alice", id: "old", public_key: "pk",
                                                  sign_count: 0, label: "lost")
-        sealed = TOTP.seal("alice", TOTP.generate)
+        @secret = TOTP.generate
+        sealed = TOTP.seal("alice", @secret)
         Sesam::Totps.new(@store).enrol("alice", sealed)
     end
 
+    # Spent with a code of her app where she holds one: a reset that
+    # keeps it asks it (InviteSecond).
     def invite_spent(recovery)
         token = users.invite("alice", recovery:)
+        totp = @secret && TOTP.code(@secret, TOTP.step)
         assert_equal 200, call(:post, "/session/invite",
-                               { token:, password: "z" * 12 })
+                               { token:, password: "z" * 12, totp: })
     end
 
     # Whether alice's session, held before an invitation of the kind

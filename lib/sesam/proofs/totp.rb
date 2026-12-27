@@ -22,6 +22,12 @@ module Sesam
                 proved if context.totp_holds?(user, body[field(role)])
             end
 
+            # An enrolment the reset keeps guards the invitation: a
+            # mailbox alone would otherwise pass over it.
+            def guards_invitation?(invite, settings)
+                !settings.drops?(:reset_totp, invite)
+            end
+
             # The enrolment, kept apart from the ways in, dropped by a
             # reset where Settings#reset_totp says for the invitation's
             # kind.

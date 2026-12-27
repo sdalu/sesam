@@ -518,6 +518,17 @@ ends the user's other sessions, `end` (the default) or `keep`.
 (`POST /session/recover`, false by default), the link lasting
 `recovery_for` seconds (an hour; a whole number more than 0).
 
+An invitation whose reset keeps the user's app (`reset_totp`: a
+recovery link's by default, any invitation's where `keep`) is spent
+only with a code of that app in the same body (`totp`), at
+`POST /session/invite` and `POST /session/invite/passkey` alike,
+checked, counted and spent as a second step's: none given, 403
+`confirmation_required` (`by: "totp"`); a wrong one, 403
+`second_refused`, the invitation still open. The mailbox alone then
+sets no way in that signs in past the app. A passkey the user holds
+is not asked (a link is how a lost one is replaced), nor a mailed
+code (the mailbox again).
+
 `fresh_for` (ten minutes by default) is how recent a user's own proof
 must be where there is no password to give: setting a first password
 (a passkey-only user sets it soon after signing in), a passkey added
@@ -839,9 +850,10 @@ one's other sessions only takes access away: a user is enough.
   404 `totp_none` first, no proof spent). A code serves once:
   its step is spent, at a sign-in and a confirmation alike
 - `POST /session/invite/check` (open): whose invitation a token is,
-  without spending it
-- `POST /session/invite` (open): spends it on a password; other sessions
-  end
+  without spending it, and `second`, what its spend asks besides
+  (`["totp"]`, or `[]`)
+- `POST /session/invite` (open): spends it on a password, with an
+  app's code (`totp`) where `second` says so; other sessions end
 - `POST /session/invite/challenge`, `POST /session/invite/passkey`
   (open): spends it on a passkey
 - `POST /session/recover` (open): a link asked for by `who`, a login or

@@ -59,6 +59,11 @@ module Sesam
         # false for none.
         def holds?(_user, _body, _role, _context) = false
 
+        # Whether spending `invite` (an Invite) asks this proof besides
+        # the token, as `settings` say for that invitation (InviteSecond):
+        # one kept by the reset that a mailbox alone must not pass over.
+        def guards_invitation?(_invite, _settings) = false
+
         # How its tries in `role` are counted (Bound).
         def bound(role)
             if role == :second

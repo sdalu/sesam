@@ -9,6 +9,8 @@ module Sesam
         # ended. Open to all; lookups that fail are counted by
         # address.
         class InviteRoutes < Part
+            include InvitedPasskey
+
             # Lookups failed from one address a window.
             BY_LOOKUP = 20
 
@@ -41,32 +43,6 @@ module Sesam
                 answer({ name: })
             end
 
-            # The options to register a passkey for the invitation's
-            # user; the invitation stays open.
-            def invited_options
-                name = invited!.user
-                passkeys = part(PasskeyRoutes)
-                options = passkeys.passkey_keys do |keys|
-                    passkeys.passkey_sign_in!.registration_for(name, keys)
-                end
-                ceremony.remember(options.challenge, "invited", name)
-                answer(options.as_json)
-            end
-
-            # The invitation spent on the passkey registered; one that
-            # does not verify leaves it open.
-            def invited_passkey
-                name = invited_registration(ceremony.credential,
-                                            sesam_request.body["label"])
-                sesam_notify(name, :passkey_added)
-                status(201)
-                answer({ name: })
-            rescue *Web.unverified
-                invited_spent_alone!
-                sesam_request.refuse(422, :passkey_not_registered,
-                                     "credential")
-            end
-
             # The block, a lookup by the body's token, counted by
             # address (Limits#sesam_counted): nil or false for none
             # found, kept counted.
@@ -77,26 +53,6 @@ module Sesam
             def token = sesam_request.body["token"].to_s
 
             private
-
-            # The invitation spent on the passkey the answer registers;
-            # its user.
-            def invited_registration(credential, label)
-                accepted(:passkey_added) do |store, user|
-                    keys = sesam.passkeys_in(store)
-                    passkey = part(PasskeyRoutes).passkey_sign_in!
-                    challenge = ceremony.recalled!("invited", user, store)
-                    passkey.register!(user, credential, challenge, keys,
-                                      label:)
-                end
-            end
-
-            # An answer refused spends its ceremony on its own, as a
-            # registration's does, so that its cookie cannot try again;
-            # the invitation stays open.
-            def invited_spent_alone!
-                user = sesam.with_users { it.invitation(token) }&.user
-                ceremony.spent_alone!(["invited"], user) if user
-            end
 
             # The open invitation the token is; a lookup that fails
             # counted by address, and refused alike.
@@ -137,6 +93,7 @@ module Sesam
                 invite = sesam.with_users { it.invitation(token) } or
                     return nil
                 change(invite.user, purpose) do |store|
+                    part(InviteSecond).held!(invite, store)
                     users = sesam.users_in(store)
                     users.accept_invitation(token) do |user, spent|
                         spend(store, users, spent) { yield store, user }
@@ -151,7 +108,8 @@ module Sesam
                 { name: invite.user,
                   expires_at: invite.expires_at.xmlschema(3),
                   password:, origin: sesam.passkey&.origin,
-                  sign_in: sesam.accept.sign_in }
+                  sign_in: sesam.accept.sign_in,
+                  second: part(InviteSecond).kinds(invite) }
             end
 
             def spend(store, users, invite)
