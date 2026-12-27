@@ -14,12 +14,14 @@
 # SESAM_EXAMPLE unset; mail instead of printing, the link to the
 # application's own page; throttle the asks (sesam counts the wrong
 # passwords alone); set SESSION_SECRET and SESAM_DATABASE_URL, the
-# database kept, and name the hosts (as examples/lan-and-keys does).
+# database kept, and APP_URL, whose host is the one it answers.
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
 # a deployment gives users their passwords through invitations, not
 # ALICE_PASSWORD.
+
+require "uri"
 
 require_relative "../support"
 require_relative "app"
@@ -37,6 +39,12 @@ unless users.named("alice") # a kept store keeps her as she is
     users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
     store.db[:emails].insert(user: "alice", address: "alice@example.org")
 end
+
+# The one host served, APP_URL's: Sinatra refuses (403) a request
+# naming another (Host, X-Forwarded-Host or Forwarded) before any route
+# runs (examples/lan-and-keys/app.rb says why).
+hosts = [URI(SesamExample.url("APP_URL")).host]
+EmailChangeApp.set :host_authorization, { permitted_hosts: hosts }
 
 EmailChangeApp.set :sesam, Sesam::Settings.new(
     store:, accept: %w[password],

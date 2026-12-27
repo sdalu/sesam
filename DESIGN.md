@@ -808,4 +808,6 @@ secrets anyone reading the tree knows. The store is opt-in alike: a
 database at SESAM_DATABASE_URL or a JsonStore at SESAM_STORE_PATH,
 and one emptied at each boot only under SESAM_EXAMPLE=1, since a
 deployment on it would forget at a restart every password and key
-its users set.
+its users set. Every example names the hosts it answers
+(host_authorization, APP_URL's host or the deployment's own): a copy
+reaches production, where Sinatra permits every host unless told.

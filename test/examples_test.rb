@@ -25,9 +25,9 @@ module ExampleRun
 
     ROOT = File.expand_path("../examples", __dir__)
 
-    # Where the examples are reached in development: Sinatra's host
-    # authorization lets localhost through there.
-    HOST = "localhost"
+    # Where the examples are reached: the host of APP_URL's fallback,
+    # the one each permits (host_authorization).
+    HOST = "app.example.org"
 
     # The examples' fallbacks are opt-in (SesamExample.given): set
     # here, where each boots on them, unless a test unsets it.
@@ -717,6 +717,42 @@ class ExampleStoreKeptTest < Minitest::Test
     private
 
     def password = @password || GIVEN["ALICE_PASSWORD"]
+end
+
+# Every example in production, where Sinatra permits every host unless
+# told: the host of APP_URL reaches sesam (401, no caller), and a
+# request naming another is refused (403) before any route runs.
+class ExampleHostsTest < Minitest::Test
+    include ExampleRun
+
+    NAMES = %w[minimal passkeys totp email-change].freeze
+    OTHER = "elsewhere.example.net"
+
+    def test_each_example_refuses_a_host_it_does_not_name
+        NAMES.each do |name|
+            in_production(name) do
+                assert_equal 401, call(:get, "/session"),
+                             "#{name}: its own host not served"
+                assert_equal 403, call(:get, "/session", host: OTHER),
+                             "#{name}: a host not named served"
+                assert_equal "Host not permitted", last_response.body
+            end
+        end
+    end
+
+    private
+
+    # The block run on `name` booted, its middleware built afresh in
+    # production (@app): Sinatra builds its own once a process.
+    def in_production(name)
+        booted = boot(name)
+        was = booted.environment
+        booted.set :environment, :production
+        @app = booted.new
+        yield
+    ensure
+        booted&.set :environment, was
+    end
 end
 
 # README's samples that say an example runs them whole: each line of

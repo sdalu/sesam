@@ -769,11 +769,15 @@ class MinimalApp < Sinatra::Base
 end
 
 MinimalApp.set :sesam, sesam  # a Sesam::Settings, as SESAM above
+MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 ```
 
 `set :sesam` takes the `Sesam::Settings`; an application that leaves
 it unset, or sets anything else, raises `Sesam::Error` saying so at
-its first request.
+its first request. `hosts` are the hosts it answers under
+(examples/minimal takes APP_URL's), named as every deployment names
+them: outside development Sinatra permits every host unless told
+([Who is calling](#who-is-calling)).
 
 What the application calls of sesam is `Sesam::Web::Api`, every name
 `sesam_`: `sesam_admit!`, `sesam_same_origin!`, `sesam_open?`,
