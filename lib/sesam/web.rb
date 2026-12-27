@@ -58,11 +58,10 @@ module Sesam
     # sesam's default is used (Hooks), are the hooks
     # `sesam_changed(change, store)` (in the transaction where a user
     # changed their way in, handed the Web::Change), `sesam_notify(name,
-    # kind, **data)` (after it,
-    # :password_set, :passkey_added, :passkey_removed, :totp_added,
-    # :totp_removed, :sessions_ended; :link_spent for a one-shot link
-    # spent; the application's own purpose given to sesam_confirm!'s
-    # block, with what it told by sesam_tell) and
+    # kind, **data)` (after it, or after a one-shot link spent: one of
+    # Web::Change::KINDS; the application's own purpose given to
+    # sesam_confirm!'s block or sesam_spend!'s change:, with what it
+    # told by sesam_tell) and
     # `sesam_profile(name)` (a Hash merged into what GET /session and
     # an invitation's check answer). A method the
     # application already has is never replaced, whichever comes first.

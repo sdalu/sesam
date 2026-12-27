@@ -950,11 +950,14 @@ and sends no mail; it gives the pieces:
   a stronger proof; with no block, that is all it does, there being
   no change to tell, and given with `by:` it raises `ArgumentError`,
   `sesam_confirm_by` being then not asked. With a block, it makes
-  the change one of sesam's kind (below: recovery links withdrawn, a
-  notice told): it is for a
-  change bearing on a way in or on the account. A change that is
-  neither confirms by `by:`, or by the form without a block before
-  the application's own write. One of sesam's own (`:password_set`,
+  the change one of sesam's kind (below): it always also withdraws
+  the user's recovery links and tells a notice, so it is for a change
+  bearing on a way in or on the account. A change that is neither
+  confirms by `by:`, or by the form without a block before the
+  application's own write. Every change of the block form, with a
+  purpose or without, renews the user's ways generation, which
+  closes a second step, a ceremony or an enrolment they have pending.
+  One of sesam's own (`:password_set`,
   `:passkey_added`, `:passkey_removed`, `:totp_added`,
   `:totp_removed`, `:sessions_ended`, `:link_spent`: the list is
   `Sesam::Web::Change::KINDS`) or one that is no Symbol raises
@@ -1022,11 +1025,13 @@ and sends no mail; it gives the pieces:
   `sesam_confirm!`'s block is: `sesam_changed` sees it, the user's
   recovery links are withdrawn with it, and `sesam_notify(name,
   change, **data)` is told once it is kept, `data` what the block
-  told (`sesam_tell`). A token closed between its read
-  and its spend (its user removed, or it spent meanwhile) is 404
-  `token_closed` there too, as without `change:`. Like
-  `sesam_confirm!`, it is then never called in a transaction the
-  application opened.
+  told (`sesam_tell`). The change's `client` is whoever spends and
+  its `proofs` are empty, the token being the authority: an audit
+  row tells a change a token confirmed by its purpose. A token
+  closed between its read and its spend (its user removed, or it
+  spent meanwhile) is 404 `token_closed` there too, as without
+  `change:`. Like `sesam_confirm!`, it is then never called in a
+  transaction the application opened.
 
 `sesam_confirm!` (and `sesam_spend!` given `change:`) changes the store,
 and never in a transaction the application opened: called inside one it
@@ -1038,24 +1043,24 @@ sesam's own transaction. `sesam_spend!` without `change:` and
 the session cookie is set only once it is kept. In the example below the
 address asked and its revision are kept in the confirmation's
 transaction, a change of `:email_asked`, which withdraws the recovery
-links open then and tells `sesam_notify`, where the application defines
-it, once it is kept, and the token is made and mailed only once that is
-kept: a confirmation refused or rolled back mails and tells nothing. The
-token carries the revision; the spend's block sets the address only
-where that revision is still the newest asked, the update's count of
-rows saying so, so that an older link, still open, is refused (409) and
-stays unspent, even where a newer one is asked while it is spent. The
-spend is a change of `:email_changed`, named for what it does: it
-withdraws the user's recovery links asked since, mailed to the address
-being replaced, so that they open nothing after it, and it tells the
-address replaced (`sesam_tell(previous: old)`), which `sesam_notify`
-mails once the change is kept, on the outbox: a mail failing fails no
-answer over a change kept, and each notice carries the address its
-own change replaced, however late the outbox runs it. The example
-prints its mails, as a deployment never does:
-the server's output is a log, and a link printed there is a credential
-in it. The two routes and the hook, run whole in
-[examples/email-change](examples/email-change):
+links open then, the address being what recovery mails to, and tells
+`sesam_notify`, where the application defines it, once it is kept, and
+the token is made and mailed only once that is kept: a confirmation
+refused or rolled back mails and tells nothing. The token carries the
+revision; the spend's block sets the address only where that revision is
+still the newest asked, the update's count of rows saying so, so that an
+older link, still open, is refused (409) and stays unspent, even where a
+newer one is asked while it is spent. The spend is a change of
+`:email_changed`, named for what it does: it withdraws the user's
+recovery links asked since, mailed to the address being replaced, so
+that they open nothing after it, and it tells the address replaced
+(`sesam_tell(previous: old)`), which `sesam_notify` mails once the
+change is kept, on the outbox: a mail failing fails no answer over a
+change kept, and each notice carries the address its own change
+replaced, however late the outbox runs it. The example prints its mails,
+as a deployment never does: the server's output is a log, and a link
+printed there is a credential in it. The two routes and the hook, run
+whole in [examples/email-change](examples/email-change):
 
 ```ruby
 put("/me/email") do
@@ -1376,10 +1381,10 @@ what is missing:
   refuses the change (409 `change_refused`): nothing kept, no session
   given, no `sesam_notify`, and an invitation it was spent on still
   open.
-- `sesam_notify(name, kind, **data)`: after it, `:password_set`,
-  `:passkey_added`, `:passkey_removed`, `:totp_added`,
-  `:totp_removed` and `:sessions_ended`, `:link_spent` for a
-  one-shot link spent, and the application's own purpose given to
+- `sesam_notify(name, kind, **data)`: after it, or after a one-shot
+  link spent (`:link_spent`), one of sesam's own kinds (the list is
+  `Sesam::Web::Change::KINDS`, as `sesam_confirm!` above gives it),
+  and the application's own purpose given to
   `sesam_confirm!`'s block or `sesam_spend!`'s `change:` (none where
   it gives none); by default nothing. `data` is what that block told
   by `sesam_tell(**data)`: called in the block of `sesam_confirm!`

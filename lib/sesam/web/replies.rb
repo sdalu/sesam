@@ -83,11 +83,8 @@ module Sesam
             def sesam_changed(_change, _store) = nil
 
             # After it, or after a one-shot link spent: the kind, one of
-            # :password_set, :passkey_added (registered),
-            # :passkey_removed, :totp_added (an app enrolled),
-            # :totp_removed, :sessions_ended (signed out everywhere),
-            # :link_spent (a one-shot link of `name`'s); or the
-            # application's own purpose, as sesam_confirm!'s block is
+            # sesam's (Change::KINDS); or the application's own purpose,
+            # as sesam_confirm!'s block or sesam_spend!'s change: is
             # given it, with what its block told (sesam_tell) as
             # keywords; sesam's own kinds tell none.
             def sesam_notify(_name, _kind, **) = nil
@@ -107,10 +104,8 @@ module Sesam
             # What confirms a change of `name`'s (sesam_confirm! not
             # told), among `usable` (what they can give, "fresh" a recent
             # sign-in of their own): any one of those returned. `purpose`
-            # is the change's (:password_set, :passkey_added,
-            # :passkey_removed, :totp_added, :totp_removed,
-            # :sessions_ended; the application's own as sesam_confirm!
-            # is given it, nil for none). By
+            # is the change's (one of Change::KINDS; the application's
+            # own as sesam_confirm! is given it, nil for none). By
             # default, a change a kind alone confirms
             # (Proof#confirms_alone?: an app's removal, a lost device
             # being an administrator's invitation) asks it alone

@@ -6,9 +6,9 @@ require "web_support"
 # told (sesam_tell, inside sesam_confirm!'s block or sesam_spend!'s
 # given change:), as the change left it, handed to sesam_notify after
 # the commit as keywords. Several calls merge, a later key winning;
-# plain values only, kept as a frozen copy; outside a change it
-# raises. sesam's own kinds tell none, so a hook taking two parameters
-# keeps working for them.
+# plain values only, kept as a frozen copy; outside a change with a
+# purpose it raises. sesam's own kinds tell none, so a hook taking two
+# parameters keeps working for them.
 class NoticeDataTest < Minitest::Test
     include WebSupport
 

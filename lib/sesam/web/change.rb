@@ -3,12 +3,13 @@
 module Sesam
     module Web
         # A change of a user's way in or of their sessions (all ended),
-        # or of what the application guards by sesam_confirm!'s block,
-        # as sesam_changed is handed it: the
+        # or of what the application guards by sesam_confirm!'s block
+        # or sesam_spend!'s change:, as sesam_changed is handed it: the
         # user's name as kept (`name`: Users#named, never a body's
         # spelling), what the change is (`purpose`: the kind
         # sesam_notify is told; the application's own as
-        # sesam_confirm! is given it, nil where it gives none), the
+        # sesam_confirm! or sesam_spend!'s change: is given it, nil
+        # where it gives none), the
         # proofs that confirmed it (Proof::Proved, as Confirm checks
         # them), the caller (`client`, nil on a route open to all) and
         # the user's generations (`gens`): the caller's, as their
@@ -48,11 +49,12 @@ module Sesam
             private_constant :Own
 
             # `purpose` as an application's own change may carry it
-            # (sesam_confirm!), marked so (Own), nil for none: nil, or a
-            # Symbol that is none of sesam's (KINDS), so that its change
-            # never passes as one of sesam's to sesam_confirm_by,
-            # sesam_changed or sesam_notify; ArgumentError else, said
-            # as `by` (the helper given it) takes it.
+            # (sesam_confirm!, sesam_spend!'s change:), marked so (Own),
+            # nil for none: nil, or a Symbol that is none of sesam's
+            # (KINDS), so that its change never passes as one of
+            # sesam's to sesam_confirm_by, sesam_changed or
+            # sesam_notify; ArgumentError else, said as `by` (the
+            # helper given it) takes it.
             def self.applications!(purpose, by: "sesam_confirm!")
                 said = case purpose
                        when *KINDS then "is sesam's own"
@@ -149,10 +151,10 @@ module Sesam
             end
 
             # A change with a purpose (sesam's, or the application's
-            # given to sesam_confirm!) withdraws the user's recovery
-            # links with it (#withdraw). Its notice is queued for the
-            # commit (Request#notice!), in the store held: a store that
-            # is a lock is taken once.
+            # given to sesam_confirm! or sesam_spend!'s change:)
+            # withdraws the user's recovery links with it (#withdraw).
+            # Its notice is queued for the commit (Request#notice!), in
+            # the store held: a store that is a lock is taken once.
             def run(store)
                 guard!(store)
                 result = @request.holding(self, @name, @gens) { yield store }
