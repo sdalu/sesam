@@ -137,8 +137,10 @@ module Sesam
 
             # What may confirm a caller who can give it: the ways in
             # confirming as a proof (Proofs.ways_in), then the proofs
-            # offered.
-            def confirmable = [*Proofs.ways_in(sesam.accept), *sesam.proofs]
+            # offered, each kind once (a passkey accepted and offered).
+            def confirmable
+                [*Proofs.ways_in(sesam.accept), *sesam.proofs].uniq(&:kind)
+            end
 
             # What `name` gives to be confirmed (#sesam_confirm!),
             # checked before any transaction (Proof#checked: writing
