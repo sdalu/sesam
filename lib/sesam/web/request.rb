@@ -148,7 +148,8 @@ module Sesam
             # Ceremony, Confirm, a route set), made once.
             def part(kind) = (@parts ||= {})[kind] ||= kind.new(self)
 
-            # This request without its body, for the outbox (Detached).
+            # This request as a hook run by the outbox sees it
+            # (Detached): a fresh application, the env allowlisted.
             def detached = Detached.of(@app)
 
             # What a Part reaches of the application: its answer and its

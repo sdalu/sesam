@@ -2,36 +2,75 @@
 
 require "web_support"
 
-# A hook run by the outbox reads the request's headers and env, never
-# its body: the event carries a copy of the request without it, so no
-# password survives the answer in a queued closure. The route's own
-# request is left as it was.
+# A hook run by the outbox reads where the request came from, never
+# its body nor a credential it bore: the event carries a fresh
+# application whose env is the request's allowlisted, so no password,
+# key or cookie survives the answer in a queued closure. The route's
+# own request is left as it was.
 class OutboxNoBodyTest < Minitest::Test
     include WebSupport
 
     NEW = "a new long enough password"
 
-    # sesam_notify writing down what it finds of the request.
+    # What a hook's env may hold (README, "after the answer"): the
+    # request's own keys that say where it came from and how, the empty
+    # input, and what sesam keeps there once the hook reads it.
+    KEPT = %w[REQUEST_METHOD SCRIPT_NAME PATH_INFO QUERY_STRING SERVER_NAME
+              SERVER_PORT HTTP_HOST rack.url_scheme HTTPS REMOTE_ADDR
+              HTTP_FORWARDED HTTP_X_FORWARDED_FOR HTTP_X_FORWARDED_HOST
+              HTTP_X_FORWARDED_PROTO HTTP_ACCEPT_LANGUAGE HTTP_USER_AGENT
+              rack.input sesam.request sesam.body].freeze
+
+    # What the hook run on `app` finds of the request, told `kind`.
+    def self.seen(app, kind)
+        env = app.request.env
+        { kind:, body: app.sesam_body, input: app.request.body.read,
+          env: env.inspect, keys: env.keys, host: env["HTTP_HOST"],
+          held: app.instance_variables }
+    end
+
+    # sesam_notify writing down what it finds of the request, the
+    # route having kept something of its own on its instance.
     def app
         @app ||= super.tap do |built|
             seen = @seen = []
+            built.before { @held_by_route = "kept by the route" }
             built.define_method(:sesam_notify) do |_name, kind|
-                seen << { kind:, body: sesam_body, input: request.body.read,
-                          env: request.env.inspect,
-                          host: request.env["HTTP_HOST"] }
+                seen << OutboxNoBodyTest.seen(self, kind)
             end
         end
     end
 
     def test_a_queued_hook_finds_no_body
-        signed_in_as_alice
-        assert_equal 200, call(:put, "/session/password",
-                               { current: PASSWORD, password: NEW })
-        seen = @seen.find { it[:kind] == :password_set } or flunk "not told"
+        seen = password_changed
         assert_equal({}, seen[:body], "the hook read the body")
         assert_equal "", seen[:input], "the hook read the input"
         refute_includes seen[:env], NEW, "the new password is in its env"
         refute_includes seen[:env], PASSWORD, "the password is in its env"
         assert_equal HOST, seen[:host], "the hook lost the request's env"
+    end
+
+    # The hook runs on an application of its own, its env the request's
+    # allowlisted: no credential the request bore, no cookie, nothing
+    # the route kept on its instance.
+    def test_a_queued_hook_finds_no_credential
+        seen = password_changed("HTTP_AUTHORIZATION" => "Basic c2VjcmV0")
+        refute_includes seen[:keys], "HTTP_AUTHORIZATION",
+                        "the hook found the Authorization header"
+        refute_includes seen[:keys], "HTTP_COOKIE", "the hook found the cookie"
+        refute_includes seen[:held], :@held_by_route,
+                        "the hook found what the route kept"
+        assert_empty seen[:keys] - KEPT, "the hook's env is not the allowlist"
+    end
+
+    private
+
+    # alice's password changed, with `headers`: what the hook told
+    # :password_set found.
+    def password_changed(**headers)
+        signed_in_as_alice
+        assert_equal 200, call(:put, "/session/password",
+                               { current: PASSWORD, password: NEW }, **headers)
+        @seen.find { it[:kind] == :password_set } or flunk "not told"
     end
 end

@@ -5,29 +5,44 @@ require "stringio"
 module Sesam
     module Web
         # What an event queued for the outbox carries of its request: a
-        # copy of the application's instance whose request has the same
-        # headers and env but no body (rack.input empty, the body sesam
-        # parsed and Rack's form caches absent), so that a hook run
-        # later reads the request and no password, credential or other
-        # field of the body outlives the answer. The route's own
-        # request is left as it was.
+        # fresh instance of the application's class whose request holds
+        # the request's KEPT env keys and an empty input, so that a hook
+        # run later reads where the request came from and how, and
+        # nothing it bore or the route held (a credential, the cookie,
+        # the body, params, the route's instance variables) outlives the
+        # answer. The route's own request is left as it was.
         module Detached
-            # The env keys that hold the body or a request holding it.
-            STRIPPED = %w[sesam.request sesam.body rack.request.form].freeze
+            # The env keys a hook run later finds: the request's method,
+            # path and query, its host, port and scheme, the address it
+            # came from and what proxies said of it (Forwarded,
+            # X-Forwarded-*), and its language and user agent.
+            KEPT = %w[REQUEST_METHOD SCRIPT_NAME PATH_INFO QUERY_STRING
+                      SERVER_NAME SERVER_PORT HTTP_HOST rack.url_scheme
+                      HTTPS REMOTE_ADDR HTTP_FORWARDED HTTP_X_FORWARDED_FOR
+                      HTTP_X_FORWARDED_HOST HTTP_X_FORWARDED_PROTO
+                      HTTP_ACCEPT_LANGUAGE HTTP_USER_AGENT].freeze
 
             module_function
 
-            # The Request of a copy of `app` without its body.
+            # The Request of a fresh instance of `app`'s class, its env
+            # the request's KEPT keys, its input empty.
             def of(app)
-                env = app.request.env.reject do |key, _|
-                    STRIPPED.any? { key.start_with?(it) }
-                end
+                env = app.request.env.slice(*KEPT)
                 env["rack.input"] = StringIO.new("".b)
-                copy = app.dup
-                copy.instance_variable_set(:@env, env)
-                copy.instance_variable_set(:@request, Sinatra::Request.new(env))
-                copy.instance_variable_set(:@response, Sinatra::Response.new)
-                Request.of(copy)
+                Request.of(fresh(app.class, env))
+            end
+
+            # An instance of `klass` (Sinatra's new!: no middleware
+            # around it) set up for `env` as Sinatra's call! sets one,
+            # nothing dispatched.
+            def fresh(klass, env)
+                app = klass.new!
+                app.instance_variable_set(:@env, env)
+                app.instance_variable_set(:@params,
+                                          Sinatra::IndifferentHash.new)
+                app.instance_variable_set(:@request, Sinatra::Request.new(env))
+                app.instance_variable_set(:@response, Sinatra::Response.new)
+                app
             end
 
             # Work calling `target`'s `method` with the arguments: made here,

@@ -1177,11 +1177,20 @@ what is missing:
 These four run after the answer, on the outbox's workers: a
 thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
-itself: its headers and env, never its body. Each runs on a copy of
-the request without it (`rack.input` empty, `sesam_body` `{}`), so
-no password or credential outlives the answer in a queued event;
-what a hook needs of the body is handed to it (recovery's `who`).
-`sesam_notify` runs on such a copy too. A failure of
+itself: where it came from and how, never its body nor a credential
+it bore. Each runs on a fresh instance of the application (Sinatra's
+`new!`, no middleware), not the route's: none of the route's instance
+variables, no `params`, `rack.input` empty, `sesam_body` `{}`, and an
+env holding only these keys of the request's (`Web::Detached::KEPT`):
+`REQUEST_METHOD`, `SCRIPT_NAME`, `PATH_INFO`, `QUERY_STRING`,
+`SERVER_NAME`, `SERVER_PORT`, `HTTP_HOST`, `rack.url_scheme`,
+`HTTPS`, `REMOTE_ADDR`, `HTTP_FORWARDED`, `HTTP_X_FORWARDED_FOR`,
+`HTTP_X_FORWARDED_HOST`, `HTTP_X_FORWARDED_PROTO`,
+`HTTP_ACCEPT_LANGUAGE` and `HTTP_USER_AGENT`. No `Authorization`
+header, no cookie, no session: no password, key or cookie outlives
+the answer in a queued event. What a hook needs of the body is
+handed to it (recovery's `who`). `sesam_notify` runs on such an
+instance too. A failure of
 `sesam_send_invitation` is said on the server's output by the
 exception's class and a random id
 (`sesam: no link for alice: IOError (id 9f2c41d07a6b3e85)`), never by
