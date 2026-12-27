@@ -85,6 +85,9 @@ module Sesam
                 limits.second_forgotten_everywhere!(name)
                 name
             rescue Users::Error => e
+                # A user removed meanwhile closes the invitation
+                # (Request#gone!): no password of theirs was refused.
+                raise if e.said.code == :user_unknown
                 part(SessionRoutes).password_refused!(e.said)
             end
 

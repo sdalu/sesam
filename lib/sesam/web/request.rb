@@ -14,6 +14,7 @@ module Sesam
         # headers, settings, the Replies it declares and its Hooks.
         class Request
             include CallerRules
+            include Gone
             include Holding
             include Signing
 
@@ -147,14 +148,6 @@ module Sesam
                 gone!(e)
             end
 
-            # What the route acts for besides its caller, once it read
-            # it: :invitation, :pending (a sign-in waiting for its second
-            # proof, or being given one), whose user removed while the
-            # route runs closes it (#gone!).
-            def acting_for!(subject)
-                @acting_for = subject
-            end
-
             # The request's collaborator of `kind` (a Part: Limits,
             # Ceremony, Confirm, a route set), made once.
             def part(kind) = (@parts ||= {})[kind] ||= kind.new(self)
@@ -200,22 +193,6 @@ module Sesam
             # called as a Method: __send__ hands a splatted argument whole
             # to a method defined from a block naming `it` (Ruby 3.4).
             def reach(name, ...) = @app.method(name).call(...)
-
-            # A core call refusing a user removed while the route ran
-            # (Users::Error user_unknown, `error`), answered as if the
-            # request had never been admitted: 404 invitation_closed or
-            # pending_closed for what it acts for (#acting_for!), else
-            # the gate's 401 where the caller's own user is gone. Raised
-            # again where none is: sesam's own failure.
-            def gone!(error)
-                case @acting_for
-                when :invitation then refuse(404, :invitation_closed, "token")
-                when :pending then refuse(404, :pending_closed, "pending")
-                end
-                user = @caller&.user
-                raise error unless user && !with_users { it.exists?(user) }
-                part(Gate).refused!
-            end
 
             # `name` (answer, refusal) rendered by the application's
             # declared module (Replies.declared), run as the application

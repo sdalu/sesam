@@ -30,7 +30,8 @@ module Sesam
                 end
                 sesam_request.refuse(403, :passkey_refused) unless identity
                 limits.tries_forgotten!(identity.name)
-                part(SecondRoutes).signed_in_or_second!(identity)
+                part(SecondRoutes)
+                    .signed_in_or_second!(identity, refused: :passkey_refused)
             end
 
             private

@@ -40,7 +40,8 @@ module Sesam
             def password_sign_in
                 passwords!
                 identity = password_checked!(sesam_request.body["name"].to_s)
-                part(SecondRoutes).signed_in_or_second!(identity)
+                part(SecondRoutes)
+                    .signed_in_or_second!(identity, refused: :sign_in_refused)
             end
 
             # Its own password, the current one given when there is

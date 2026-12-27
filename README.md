@@ -796,8 +796,10 @@ with a 401, `WWW-Authenticate: Bearer realm="app"` and
 (`password passkey`, empty for none, with `recover` where a link may
 be asked for). A user removed while one of sesam's routes runs for
 them is answered so too, never a 500: the same 401 where the caller's
-own user is gone, 404 `invitation_closed` or `pending_closed` where
-the route acts for an invitation's or a pending sign-in's.
+own user is gone, 404 `invitation_closed` where the route reads or
+spends an invitation, 404 `pending_closed` for a sign-in waiting for
+its second proof, and a first proof's 403 for a wrong credential
+(`sign_in_refused`, `passkey_refused`) where it signs them in.
 `sesam_who` is the caller's name, a label for an audit:
 it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
