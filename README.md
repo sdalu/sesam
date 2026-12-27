@@ -453,7 +453,9 @@ what the block refuses leaves the invitation open. An invitation
 spent or withdrawn is deleted, its row with it: two spending one at
 once, the one that deletes no row spends nothing. A wrong password
 and an unknown name take the same time, the name checked against a
-decoy hash.
+decoy hash at `Password::COST`; a hash kept at another cost checks
+in another time: a weaker one until its user's next right sign-in
+rewrites it, a stronger one for good.
 
 ## Passkeys
 
@@ -737,7 +739,10 @@ then `sesam_admit!` unless the route is open to all (signing in, an
 invitation,
 a link, recovery, signing out; `sesam_open?` says which). Each runs
 once a request, whoever asks first, so the before filter above, which
-gates the application's own routes, costs sesam's nothing.
+gates the application's own routes, costs sesam's nothing. An
+application defines no route of its own on sesam's paths: one there
+would be open alike, `sesam_open?` telling a request by its verb and
+path alone.
 
 `sesam_same_origin!` refuses (403) a write a browser makes for a
 page of

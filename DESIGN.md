@@ -17,8 +17,11 @@ hash weaker than the cost, in work or in memory, and never one as
 strong or stronger: a cost set lower, or a hash made elsewhere at a
 higher one, must not weaken what is kept. An unknown name is to be
 checked against a decoy hash by the caller, so that both take the same
-time; `match?` answers false for anything it cannot read rather than
-raising.
+time, as long as the known name's hash is at the cost: one kept at
+another cost checks in another time, which tells a known name, a
+weaker one until its next right sign-in rewrites it, a stronger one
+for good. `match?` answers false for anything it cannot read rather
+than raising.
 
 ## Sessions: signed, not stored
 
