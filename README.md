@@ -107,8 +107,9 @@ are optional.
   (`require "sesam/web"`, with the `sinatra` gem)
 
 Ruby ≥ 3.4; depends on `rack` and `base64`; a SequelStore also on
-`sequel` (5.100 or later), passkeys on `webauthn`, the routes on
-`sinatra`, which the application adds to its own Gemfile.
+`sequel` (5.100 or later, refused below: `Sesam::SEQUEL_LEAST`),
+passkeys on `webauthn`, the routes on `sinatra`, which the
+application adds to its own Gemfile.
 
 ```ruby
 # Gemfile
