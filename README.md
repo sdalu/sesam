@@ -1275,7 +1275,10 @@ what is missing:
   burst of recovery asks drops recovery asks, never a notice, which
   only a flood of kept changes could drop. An event running past
   `outbox_timeout` seconds (30 unless given) is ended, said as a
-  failure of `Timeout::Error`, its worker free for the next. A
+  failure of `Timeout::Error`, its worker free for the next. It is
+  interrupted wherever it is (Ruby's `Timeout`), so a hook may be cut
+  mid-way, a mail half-sent included: a hook that must not be bounds
+  its own work under the timeout (its mailer's own timeouts). A
   failure there is said on the server's output by its class and an
   id (`sesam: notify failed: IOError (id 9f2c41d07a6b3e85)`), and the
   change, kept, is answered as made. `outbox.drain` waits for what
