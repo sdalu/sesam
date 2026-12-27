@@ -72,7 +72,8 @@ class ReadmeEmailChangeTest < Minitest::Test
     end
 
     # The ask's purpose withdraws the links open then, asked once alice
-    # is signed in (a sign-in withdraws them too) and looked at before
+    # is signed in (WebSupport#signed_in_as_alice sets her password by
+    # Users#password!, which withdraws them too) and looked at before
     # the link mailed is spent (so does the spend).
     def test_the_ask_withdraws_the_recovery_links_open_then
         signed_in_as_alice
