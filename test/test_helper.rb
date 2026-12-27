@@ -35,10 +35,23 @@ module TestStore
 
     def self.fresh = KIND == "json" ? json : sequel
 
+    # A fresh SQLite in memory, a copy of one migrated once (SQLite's
+    # backup): migrating each one would cost a third of the run. A test
+    # of the migrations themselves migrates its own database.
     def self.sequel
         db = Sequel.sqlite
-        Sesam.migrate(db)
+        db.synchronize do |into|
+            migrated.synchronize do |from|
+                copy = SQLite3::Backup.new(into, "main", from, "main")
+                copy.step(-1)
+                copy.finish
+            end
+        end
         Sesam::SequelStore.new(db)
+    end
+
+    def self.migrated
+        @migrated ||= Sequel.sqlite.tap { Sesam.migrate(it) }
     end
 
     def self.json
