@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require "securerandom"
-
 module Sesam
     module Web
         # A link asked for from the sign-in screen, where the settings
@@ -134,8 +132,7 @@ module Sesam
             def handed_over(name, token)
                 sesam_send_invitation(name, token)
             rescue StandardError => e
-                warn "sesam: no link for #{name}: #{e.class} " \
-                     "(id #{SecureRandom.hex(8)})"
+                warn "sesam: no link for #{name}: #{Sesam.failure(e)}"
             end
         end
     end

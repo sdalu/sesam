@@ -20,14 +20,14 @@ module Sesam
             # second proof, which may follow (202, no session yet,
             # and a pending token for the second call).
             def signed_in_or_second!(name, first)
-                kinds = sesam_second_asked(name, first)
+                kinds = second_asked(name, first)
                 if kinds.empty?
                     sesam_request.sign_in(name, how: first)
                     return answer({ name: })
                 end
                 status(202)
                 answer({ name:, second: kinds,
-                         pending: sesam_pending_for(name, first, kinds) })
+                         pending: pending_for(name, first, kinds) })
             end
 
             # The options to sign the second proof with a passkey of
@@ -49,10 +49,10 @@ module Sesam
                 name, first, kinds = pending!
                 proof, bound = second_given_of(kinds)
                 kind = limits.bounded(name, bound) do
-                    sesam_second_proved(name, kinds, proof)
+                    second_proved(name, kinds, proof)
                 end
                 sesam_request.refuse(403, bound.refusal) unless kind
-                pending_closed! unless sesam_pending_spent
+                pending_closed! unless pending_spent
                 limits.bound_forgotten!(name, bound)
                 sesam_request.sign_in(name, how: "#{first}+#{kind}")
                 answer({ name: })
@@ -82,11 +82,11 @@ module Sesam
             private
 
             # What the application asks after `first` for `name`,
-            # among what they can give (#sesam_second_usable), in its
+            # among what they can give (#second_usable), in its
             # order; 403 second_unavailable where it asks and none
             # can be given (an invitation is the way back).
-            def sesam_second_asked(name, first)
-                usable = sesam_second_usable(name, first)
+            def second_asked(name, first)
+                usable = second_usable(name, first)
                 asked = Array(sesam_second_by(name, first, usable))
                         .map(&:to_s)
                 return [] if asked.empty?
@@ -98,7 +98,7 @@ module Sesam
             # The second proofs `name` can give after `first`: those
             # offered (Settings#proofs), but the first again, and a
             # passkey only where they have one.
-            def sesam_second_usable(name, first)
+            def second_usable(name, first)
                 sesam.store do |store|
                     sesam.proofs.select do |proof|
                         proof.kind != first && proof.usable?(name, store)
@@ -106,7 +106,7 @@ module Sesam
                 end
             end
 
-            def sesam_pending_for(name, first, kinds)
+            def pending_for(name, first, kinds)
                 data = "#{first}:#{kinds.join(" ")}"
                 sesam.store do |store|
                     tokens.issue("second", name, store:, data:)
@@ -114,7 +114,7 @@ module Sesam
             end
 
             # The body's pending token spent; nil where it was meanwhile.
-            def sesam_pending_spent
+            def pending_spent
                 sesam.store do |store|
                     tokens.spend!("second", pending_token, store:)
                 end
@@ -139,7 +139,7 @@ module Sesam
             # The kind of `proof`, the first of `kinds` the body gives (its
             # field, Proof#field), where it holds; nil for a wrong one,
             # counted. None given is said, not counted.
-            def sesam_second_proved(name, kinds, proof)
+            def second_proved(name, kinds, proof)
                 second_kind!(kinds, proof&.kind)
                 context = ProofContext.new(sesam_request, nil)
                 proof.kind if proof.holds?(name, sesam_request.body, :second,

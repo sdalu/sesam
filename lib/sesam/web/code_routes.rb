@@ -30,7 +30,7 @@ module Sesam
                 seconds = part(SecondRoutes)
                 name, _first, kinds = seconds.pending!
                 seconds.second_kind!(kinds, "code")
-                sesam_code_sent!(name, :second)
+                code_sent!(name, :second)
             end
 
             # A code to confirm the caller (sesam_confirm!), sent.
@@ -38,7 +38,7 @@ module Sesam
                 name = sesam_request.user!
                 sesam_request.refuse(404, :code_off) unless
                     sesam.proofs.offers?("code")
-                sesam_code_sent!(name, :confirm)
+                code_sent!(name, :confirm)
             end
 
             # Whether `code` is the one `sent` names, for `name` and
@@ -47,19 +47,19 @@ module Sesam
             # where one is held open.
             def holds?(name, code, sent, why, store = nil)
                 in_store(store) do |held|
-                    sesam_code_holds?(name, code, sent.to_s, why, held)
+                    code_holds?(name, code, sent.to_s, why, held)
                 end
             end
 
             private
 
-            def sesam_code_holds?(name, code, sent, why, store)
-                found = sesam_code_open(name, sent, why, store) or
+            def code_holds?(name, code, sent, why, store)
+                found = code_open(name, sent, why, store) or
                     return false
                 key = "code:#{sent}"
                 now = Throttle.now
                 return false if sesam.throttle.attempt!(key, GUESSES, now:)
-                return false unless sesam_code_is?(code, *found)
+                return false unless code_is?(code, *found)
                 sesam.throttle.release!(key, now)
                 !tokens.spend!("code.#{why}", sent, store:).nil?
             end
@@ -68,11 +68,11 @@ module Sesam
             # handed to the application; 202 with its `sent` token.
             # 429 past SENDS a window; 422 code_not_sent where the
             # application could not.
-            def sesam_code_sent!(name, why)
-                sesam_code_sends!(name, why)
+            def code_sent!(name, why)
+                code_sends!(name, why)
                 code = SecureRandom.random_number(10**DIGITS)
                                    .to_s.rjust(DIGITS, "0")
-                sent = sesam_code_token(name, why, code)
+                sent = code_token(name, why, code)
                 unless sesam_send_code(name, code, why)
                     sesam_request.refuse(422, :code_not_sent)
                 end
@@ -82,14 +82,14 @@ module Sesam
 
             # Counted by name and why: who holds the password spends
             # none of the owner's confirmations' codes.
-            def sesam_code_sends!(name, why)
+            def code_sends!(name, why)
                 key = "send:#{why}:#{name.downcase}"
                 wait = sesam.throttle.attempt!(key, SENDS)
                 limits.too_many!(wait) if wait
             end
 
             # The token of the purpose "code.WHY" naming the code.
-            def sesam_code_token(name, why, code)
+            def code_token(name, why, code)
                 nonce = SecureRandom.urlsafe_base64(12)
                 data = "#{nonce}:#{tokens.digest("code", "#{nonce}:#{code}")}"
                 sesam.store do |store|
@@ -99,7 +99,7 @@ module Sesam
 
             # Whether `code` is the one whose keyed digest, with
             # `nonce`, is `digest`: compared in constant time.
-            def sesam_code_is?(code, nonce, digest)
+            def code_is?(code, nonce, digest)
                 given = tokens.digest("code", "#{nonce}:#{code}")
                 OpenSSL.fixed_length_secure_compare(given, digest)
             end
@@ -107,7 +107,7 @@ module Sesam
             # The nonce and digest `sent` carries, where it is a code
             # for `why`, `name`'s, open (Tokens#read) and not guessed at
             # past GUESSES; nil else.
-            def sesam_code_open(name, sent, why, store)
+            def code_open(name, sent, why, store)
                 return if sesam.throttle.retry_in("code:#{sent}", GUESSES)
                 found = tokens&.read("code.#{why}", sent, store:)
                 nonce, digest = found&.data&.split(":", 2)
