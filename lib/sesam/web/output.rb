@@ -220,10 +220,15 @@ module Sesam
             # answer is made while that transaction is still open around
             # it (#settled!: an application's transaction around the
             # request, which commits once the answer is made), once
-            # either way; never where it rolled back.
+            # either way; never where the transaction or the savepoint
+            # it was asked in rolled back before the answer is made
+            # (Store#after_rollback). One rolled back after the answer
+            # was made (the transaction around the request) cannot be
+            # taken back: the cookie went with the answer.
             def committed(store, &write)
                 awaited = Awaited.new(store:, write:, place: placed)
                 (@awaited ||= []) << awaited
+                store.after_rollback { @awaited&.delete(awaited) }
                 store.after_commit do
                     write.call if @awaited&.delete(awaited)
                 end
@@ -270,8 +275,9 @@ module Sesam
 
             # The writes waiting for a commit (#committed) made where
             # their store's transaction is still open as the answer is
-            # made, around it; none where it rolled back, its store out
-            # of any transaction. None waits past the answer.
+            # made, around it; none where it, or the savepoint they were
+            # asked in, rolled back (#committed took them). None waits
+            # past the answer.
             def settled!
                 awaited = @awaited or return
                 @awaited = nil

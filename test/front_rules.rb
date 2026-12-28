@@ -572,9 +572,52 @@ end
 # stack, commits once the answer is made: a sign-in made in it still
 # sets its session on that answer, on sesam's own route
 # (POST /session/password) and on the application's (POST /signing),
-# and none is left pending.
+# and none is left pending. One rolled back before the answer is made
+# gives none, nor any session past it: POST /signing/savepoint, a
+# sign-in in a savepoint of the route's own, rolled back (SequelStore
+# alone: JsonStore has no savepoint); POST /signing/rolled, a sign-in in
+# a transaction of the route's own, rolled back (store.rollback!).
 module FrontTransacted
     include FrontCalls
+
+    # Where a request finds the test's store in its env.
+    STORE = "test.store"
+
+    # POST /signing/savepoint's route: a sign-in in a savepoint, rolled
+    # back, then an answer.
+    def self.savepoint(api, env)
+        db = env.fetch(STORE).instance_variable_get(:@db)
+        db.transaction(savepoint: true) do
+            FrontRules.signed!(api)
+            raise Sequel::Rollback
+        end
+        api.answer({})
+    end
+
+    # POST /signing/rolled's route: a sign-in in a transaction of the
+    # route's, rolled back.
+    def self.rolled(api, env)
+        store = env.fetch(STORE)
+        store.transaction do
+            FrontRules.signed!(api)
+            store.rollback!
+        end
+        api.answer({})
+    end
+
+    if TestStore::KIND == "sequel"
+        def test_a_sign_in_in_a_savepoint_rolled_back_sets_no_session
+            transacted
+            assert_no_session call("POST", "/signing/savepoint", {},
+                                   peer: LAN, STORE => @store)
+        end
+    end
+
+    def test_a_sign_in_in_a_route_s_transaction_rolled_back_sets_none
+        transacted
+        assert_no_session call("POST", "/signing/rolled", {},
+                               peer: LAN, STORE => @store)
+    end
 
     def test_a_sign_in_in_a_transaction_around_it_sets_its_session
         transacted
@@ -590,6 +633,16 @@ module FrontTransacted
     end
 
     private
+
+    # `got` setting no cookie, and the session it would have set (none)
+    # admitting no one past it: GET /session unadmitted.
+    def assert_no_session(got)
+        refute_empty FrontRules.signing, "no sign-in was tried"
+        sent = got["set-cookie"].to_s[/\Asesam_session=[^;]*/]
+        cookie = sent ? { "HTTP_COOKIE" => sent } : {}
+        after = call("GET", "/session", **cookie)
+        assert_equal [nil, 401], [got["set-cookie"], after.status]
+    end
 
     # The application inside a transaction of its store's, the writes
     # its request holds pending once the transaction committed noted
@@ -766,6 +819,12 @@ module FrontRoutes
         %w[POST /signing] => lambda do |api, *|
             FrontRules.signed!(api)
             api.answer({})
+        end,
+        %w[POST /signing/savepoint] => lambda do |api, env, _|
+            FrontTransacted.savepoint(api, env)
+        end,
+        %w[POST /signing/rolled] => lambda do |api, env, _|
+            FrontTransacted.rolled(api, env)
         end,
         %w[GET /counted] => lambda do |api, env, _|
             env[FrontRules::REACHED] << :counted

@@ -31,6 +31,13 @@ module Sesam
                 nil
             end
 
+            # The block run where the outermost transaction keeps none of
+            # its writes; nothing outside a transaction.
+            def after_rollback(&block)
+                @rolled << block if in_transaction?
+                nil
+            end
+
             def rollback!
                 unless in_transaction?
                     raise Error, "rollback! outside a transaction"
@@ -41,17 +48,20 @@ module Sesam
             private
 
             # The outermost transaction, then what was queued for its commit
-            # (#after_commit), run where it kept its writes, once the lock is
+            # (#after_commit), run where it kept its writes, or for its
+            # rollback (#after_rollback) where it kept none, once the lock is
             # let go: a block opening a transaction of its own takes the lock
             # afresh.
             def committed(&)
                 @after = []
+                @rolled = []
                 @kept = false
                 outermost(&)
             ensure
-                after = @after
+                run = @kept ? @after : @rolled
                 @after = nil
-                after.each(&:call) if @kept
+                @rolled = nil
+                run.each(&:call)
             end
 
             def outermost(&)

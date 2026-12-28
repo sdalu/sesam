@@ -34,7 +34,7 @@ module Sesam
     # What every store answers to.
     STORE = %i[all first locked count insert claim update delete
                delete_before transaction rollback! in_transaction?
-               after_commit].freeze
+               after_commit after_rollback].freeze
 
     # Whether `given` answers every call of a store (STORE).
     def self.store?(given) = STORE.all? { given.respond_to?(it) }

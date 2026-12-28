@@ -102,6 +102,10 @@ module Sesam
         # own savepoint).
         def after_commit(&) = @db.after_commit(savepoint: true, &)
 
+        # Sequel's own: run where the transaction or the savepoint it is
+        # registered in rolls back; nothing outside one.
+        def after_rollback(&) = @db.after_rollback(savepoint: true, &)
+
         def rollback!
             raise Error, "rollback! outside a transaction" unless
                 in_transaction?
