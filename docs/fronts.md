@@ -206,15 +206,8 @@ with the refusal itself: one raised in a before filter keeps its
 refusal that follows. No write of the application's reaches it, made
 before the refusal or after it: a `sesam.sign_in` before a
 `sesam.user!` that refuses sets no session cookie on the 403, nor
-does one an after filter or hook makes. A front around another (an
-application handing its request to one mounted behind a sesam of its
-own) answers a refusal the inner one made as the inner one made it,
-none of the outer application's writes on it: the refusal is marked
-in the env, not by its body, so that a wrapper between the two
-(`Rack::CommonLogger`, `Rack::Lint`, a HEAD's `Rack::Head`), an after
-filter or hook of the outer application, or a middleware it uses
-changes nothing of it. It is the request's answer, whatever the outer
-route makes of it.
+does one an after filter or hook makes, with or without a middleware
+the class uses.
 
 - On Sinatra it is answered before Sinatra handles it as an exception
   (a 500, its exception page in development), and no error block of
@@ -236,20 +229,31 @@ at one place, the end of the front's dispatch of the application:
 Sinatra's instance dispatch (its `call!`, past every filter and error
 block), Roda's outermost dispatch (past every after hook), and on
 bare Rack the call of what stands behind `RackMiddleware`. A write a
-middleware makes past that end is its own.
+middleware makes past that end is its own. A sign-in's cookie waits
+for the commit of the store's transaction it is made in: one the
+application rolls back gives no session, and one still open as the
+answer is made (an application's transaction around the request,
+which commits once the answer is made) gives it to that answer.
 
-One dispatch of a request applies its writes, the outermost. A
-dispatch nested in it (a Sinatra route triggering another with
-`call(env)`, a class registering sesam over a parent that did) gives
-its caller its answer as it is, a refusal included, and its writes
-are the outer one's to apply: the outer route's `sesam.sign_in`
-reaches the outer answer, the inner route reads the body of the env
-it is given (a body is kept with the `rack.input` it was read from),
-and past the inner call the outer route reads its own request again.
-A request is dispatched once: dispatching it again once its
-outermost dispatch ran (a middleware retrying it, or keeping one of
-two answers; a Roda class called from its own route) is an
-`AnswerError` (below).
+A request is dispatched once, through one front. The outermost front
+records the dispatch in the env before any middleware of its own
+runs, so that every copy of the env passed on from there
+(`env.merge`, `env.dup`) shares the record, and any second dispatch
+of the request raises `Sesam::Web::AnswerError` naming what was
+dispatched again, before it runs anything: a Sinatra route calling
+`call(env)`, a Roda class called from its own route or a Roda child
+mounting its parent with `r.run`, an application behind a sesam of
+its own handed the request (or a copy of its env) by another's, two
+sesam applications under one `Rack::Cascade`, a middleware retrying
+the request or calling the stack twice, the same front called twice
+on one env. The error is raised again where the outermost dispatch
+ends, so that no answer carries a write of the request, a route
+rescuing it included. A class registering sesam over a parent that
+did is one dispatch. Applications that would hand a request to one
+another are mounted side by side (`map`), each answering its own
+paths. A middleware outside the
+outermost front that hands distinct copies of an env no front saw yet
+hands sesam two requests, each recorded apart.
 
 When that dispatch ends normally (a return, a halt, a redirect, a
 `pass`, Sinatra's own 404 for a request no route answers), every
@@ -298,18 +302,17 @@ case, and these are its limits:
   cookie) raises `AnswerError` naming it, as it is asked, a sign-in
   whose cookie would wait for the commit of a transaction the
   application holds open around the renderer included.
-- A request is dispatched once. Dispatching it again once its
-  outermost dispatch ran (a middleware calling the application again
-  past an answer, a refusal or an exception, a Roda class called from
-  its own route, on one of sesam's paths too) raises `AnswerError`
-  naming the application dispatched again, before it runs: the
-  writes still pending are taken back, and no refusal kept is
-  answered in place of what leaves. An answer the first dispatch made
-  and a middleware keeps carries what that dispatch wrote. An Api used
-  once its request's dispatch ended (one a middleware kept past it,
-  or a streamed body) still reads: `settings`, `open?`, `who`,
-  `caller` and `body` answer as the dispatch had them. Any other
-  call raises `AnswerError` naming it, not a refusal.
+- A request dispatched again (above) raises `AnswerError` before the
+  second dispatch runs, on sesam's paths too: the writes the request
+  still holds are taken back, and no refusal kept is answered in
+  place of what leaves. An answer the first dispatch already handed
+  to a middleware that keeps it carries what that dispatch wrote:
+  what left the front is not sesam's to take back. An Api used once
+  its request's dispatch ended, on every front (one a middleware or a
+  renderer of sesam's own route kept past it, or a streamed body's)
+  still reads: `settings`, `open?`, `who`, `caller` and `body` answer
+  as the dispatch had them. Any other call raises `AnswerError`
+  naming it, not a refusal.
 - A refusal the refusal's renderer raises, or the close of a body
   sesam discards (one a refusal replaces), is `AnswerError`, not
   answered as a refusal. It leaves the front as any exception does,

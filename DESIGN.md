@@ -618,14 +618,7 @@ taking its own writes back. A sign-in an application made before a
 `user!` that refuses would else set its session cookie on a 403, a
 refusal answers what it says, not what the application had begun to
 say, and one the application rescued lends no header to the next.
-The answer is marked in the env with the Request that answered it,
-a copy as made (`Refused.fronted!`), so that a front around another,
-an application handing its request to one behind a sesam of its own,
-answers the inner refusal as the inner one made it, none of its own
-writes on it; not by its body, which any wrapper between the two
-fronts replaces (Rack::CommonLogger, Rack::Lint, a HEAD's), nor as
-the outer answer stands, which the outer application's after filters
-and hooks still change. A refusal's own cleanup, made once it was
+A refusal's own cleanup, made once it was
 raised (a ceremony spent alone, its cookie dropped), is its own too
 (`Request#cleaned`). One contract suite builds the same small
 application on each front and asks the same answers of all three
@@ -659,8 +652,8 @@ variable of the application's, whose instance variables are its own.
 It is kept for the application whose front made it (a Sinatra
 class, by the middleware in front of it; a Roda instance): two
 applications seeing one env (Rack::Cascade, one used as a
-middleware) each have their own, so the second runs its own gate
-with its own Endpoint rather than taking the first's admission.
+middleware) never share one: the second is a second dispatch of the
+request, refused (below), rather than taking the first's admission.
 The application calls sesam through the request's `Web::Api` (in
 Sinatra, its one helper, `sesam`), each method handed to that
 Request; sesam's routes call the Request directly, so that a method
@@ -710,21 +703,23 @@ middleware's end, a filter, an after hook) missed a path at each. It
 is the instance dispatch, not the middleware's end, so that a write
 is judged by how the dispatch ended, before a middleware or the
 server can make of an exception an answer that would carry it. And
-it is the outermost dispatch of the request alone
-(`Output#dispatched`): one nested in it (a Sinatra route's
-`call(env)`, a class registering sesam over a parent that did) gives
-its caller its answer as it is, takes back only its own writes
-(`Output#replaced!`), and leaves the outer one reading its own env
-again (`Request#reached`), since applying there would put the outer
-route's writes on an answer it discards; a body read is kept with
-the `rack.input` it was read from, so that the inner reads its own.
-A request is dispatched once (`Output#again!`, Roda's
-`RodaPlugin::Once`): another outermost dispatch of it (a middleware
-retrying, or keeping one of two answers; a Roda class called from its
-own route), or its Api used past it (`Request#live!`), is
-AnswerError, since an answer made again of a request already answered
-puts its writes on the wrong answer, and each such case answered its
-own way was another path to get wrong. The NotFound Sinatra raises
+it is the request's one dispatch: a request is dispatched once,
+through one front (`Web::Dispatched`). The outermost front records
+the dispatch in the env before any middleware of its own runs, so
+that every copy of the env shares the record, and any second front
+or instance dispatch of the request (a Sinatra route's `call(env)`,
+a Roda class called from its route, one sesam application mounted in
+another's, a middleware retrying) is AnswerError before it runs,
+raised again where the outermost ends; its Api used past it
+(`Request#live!`) is AnswerError too. Supporting nested dispatches
+(the inner answer handed to the outer route, the outer applying the
+writes) was tried for three rounds, and each found another path
+where the inner refusal or the outer writes reached the wrong answer
+(a mark on a copy of the env, a filter over the inner refusal, a
+route run twice): one dispatch has no such path, and an application
+that needs two mounts them side by side (`map`). A class registering
+sesam over a parent that did is one dispatch, the same instance's
+nested `call!` run as it is. The NotFound Sinatra raises
 itself for a request no route answers is its normal end, as Roda's
 unmatched 404 is, not an exception of the application's; on bare
 Rack an exception leaving the application drops the writes
@@ -742,7 +737,12 @@ sesam half made is worse than none. The Output is sealed while a
 renderer runs, and every body sesam discards is closed through one
 method (`Output#closed!`), once; the seal is asked where a write is
 scheduled too (`Output#writable!`: a sign-in's cookie waits for a
-commit, past it). Where a refusal sesam made meets an
+commit, past it). That cookie waits for the commit
+(`Output#committed`) so that a transaction rolled back gives no
+session, but one still open as the answer is made can only be an
+application's transaction around the request, which commits once the
+answer is made: the cookie goes to that answer, never left pending.
+Where a refusal sesam made meets an
 exception past it (an after filter or hook raising), the refusal
 stands where the front can keep it at no cost (Sinatra ignores the
 filter's exception, Roda's plugin answers its kept answer and logs

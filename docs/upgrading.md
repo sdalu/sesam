@@ -348,6 +348,14 @@ and `set :protection, except: :json_csrf` is added (both below). The
 Rack and Roda forms are in the README and
 [The fronts](fronts.md).
 
+A request is dispatched once, through one front: two sesam
+applications under one `Rack::Cascade`, one handed the request by
+another's route, or a Sinatra route calling `call(env)` raise
+`Sesam::Web::AnswerError` at the second dispatch. Applications that
+would hand a request to one another are mounted side by side with
+`map`, each answering its own paths
+([Refusals and exceptions](fronts.md#refusals-and-exceptions)).
+
 ## What changes without an error
 
 - Every request the application receives is gated by the front
