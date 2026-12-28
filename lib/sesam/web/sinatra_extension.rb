@@ -236,15 +236,22 @@ module Sesam
             end
 
             # The class's middleware as Sinatra builds it (#middleware:
-            # its parent's, then its own), sesam's Mounted given the
-            # class being built: a subclass inherits its parent's
-            # entries, the class they were used on with them, and would
-            # else be served by its parent's Endpoint, not its own.
+            # its parent's, then its own), sesam's Mounted first, given
+            # the class being built. First, so that a middleware the
+            # class used before registering this extension, or inherited
+            # from a parent class, runs behind the gate, not in front of
+            # it, ungated; Sinatra's own (Rack::Protection, its
+            # exception page...) stays outside, built before any of
+            # these (Sinatra::Base.build). Given the class, since a
+            # subclass inherits its parent's entries, the class they were
+            # used on with them, and would else be served by its
+            # parent's Endpoint, not its own.
             module Mounting
                 def middleware
-                    super.map do |entry|
-                        entry.first.equal?(Mounted) ? [Mounted, [self]] : entry
+                    mounted, others = super.partition do |entry|
+                        entry.first.equal?(Mounted)
                     end
+                    [*mounted.map { [Mounted, [self]] }, *others]
                 end
             end
 
