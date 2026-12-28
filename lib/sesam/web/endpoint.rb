@@ -13,7 +13,8 @@ module Sesam
         # then frozen with it. Its constructor is the whole check: an
         # Endpoint cannot exist unchecked, and every Request is made by
         # one (#request). It holds no framework's object: a front holds
-        # it and hands it each request's Rack request.
+        # it and hands it each request's Rack env (#call), which it
+        # answers where it asks one of sesam's routes.
         #
         # Checked: the Settings a Settings; the hooks a Hooks, each hook
         # public, none misspelt (a public method that is no hook), each
@@ -35,6 +36,27 @@ module Sesam
 
             # The Request of the request `http` (a ::Rack::Request).
             def request(http) = Request.new(self, http)
+
+            # sesam's answer to `env` (a Rack env), [status, headers,
+            # body], where it asks one of sesam's routes (`route`, its
+            # Match: Web.route), nil for any other, which is the
+            # application's: the route run by a Request of its own
+            # (Request#run: the gate, then the route set's action), a
+            # Refused it raises rendered as its refusal
+            # (Request#refusal), and what it wrote answered whole
+            # (Output#answer), a HEAD with no body.
+            def call(env, route: Web.route(env["REQUEST_METHOD"],
+                                           env["PATH_INFO"].to_s))
+                return unless route
+                request = request(::Rack::Request.new(env))
+                begin
+                    request.run(route.set, route.action, open: route.open,
+                                                         params: route.params)
+                rescue Refused => e
+                    request.refusal(e)
+                end
+                request.output.answer(head: env["REQUEST_METHOD"] == "HEAD")
+            end
 
             # Whether hook `name` is the application's own: its hooks
             # object answers it by a method Hooks does not own.
