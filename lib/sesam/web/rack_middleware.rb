@@ -95,7 +95,7 @@ module Sesam
                         Refused.answer?(env, answer)
                     status, headers, body = answer
                     code = output.status_written || status
-                    body = disposed(body) if BARE.key?(code.to_i)
+                    body = disposed(body, output) if BARE.key?(code.to_i)
                     response = ::Rack::Response.new(body, status, headers)
                     written = output.applied!(response.headers)
                     response.status = written if written
@@ -103,9 +103,10 @@ module Sesam
                     response.finish
                 end
 
-                # `body`, closed, as an answer with no body has it: none.
-                def disposed(body)
-                    body.close if body.respond_to?(:close)
+                # `body`, closed (Output#closed!), as an answer with no
+                # body has it: none.
+                def disposed(body, output)
+                    output.closed!(body)
                     []
                 end
 

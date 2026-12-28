@@ -2,6 +2,94 @@
 
 module Sesam
     module Web
+        # What an Output keeps across the application's dispatches of its
+        # request (Output's): which dispatch runs, the outermost or one
+        # nested in it, and what it wrote (#dispatched, #replaced!); the
+        # refusal it answered, for the front's outermost layer to answer
+        # as made (#refusal!, #restored); and the bodies sesam discards,
+        # each closed once (#closed!).
+        module Dispatching
+            # `body`, a Rack body sesam discards, closed, as Rack asks of
+            # whoever drops one, and once: a body closed already is not
+            # again. A Refused its close raises is AnswerError: a refusal
+            # is decided before the answer is made, and none answers in
+            # place of the one being made.
+            def closed!(body)
+                closed = @closed ||= {}.compare_by_identity
+                return if !body.respond_to?(:close) || closed.key?(body)
+                closed[body] = true
+                body.close
+                nil
+            rescue Refused => e
+                raise AnswerError, "sesam: a body's close refused " \
+                                   "(#{e.code}): a refusal is raised " \
+                                   "before the answer is made"
+            end
+
+            # `refused`, a refusal's answer whole (Request#refused), kept
+            # as made for the front's outermost layer to answer in place
+            # of what a middleware between made of it (#refusal), a copy
+            # of it returned: no middleware's write, Cache-Control:
+            # public over no-store, reaches a refusal.
+            def refusal!(refused)
+                @refusal = refused
+                status, headers, body = refused
+                copy = headers.to_h { |name, value| [name, copied(value)] }
+                [status, copy, copied(body)]
+            end
+
+            # The refusal kept (#refusal!) taken, nil if none: answered
+            # once, by the outermost layer that asks.
+            def refusal
+                kept = @refusal
+                @refusal = nil
+                kept
+            end
+
+            # `answer` (what a middleware made of the dispatch's answer),
+            # but for a refusal the dispatch kept (#refusal!): that one as
+            # made, in its place, `answer`'s body closed (#closed!).
+            def restored(answer)
+                kept = refusal or return answer
+                closed!(answer[2])
+                kept
+            end
+
+            # The block run as one of the application's dispatches (a
+            # front's: Sinatra's instance call!, Roda's outermost),
+            # given whether it is the outermost one of the request: one
+            # nested in another (Sinatra's call(env) from a route, a
+            # class registered on a parent and its child) applies none
+            # of the writes, and takes back only its own (#replaced!).
+            # The outermost starts with no refusal kept (#refusal!): one
+            # an earlier dispatch made (a middleware dispatching twice)
+            # is not its answer.
+            def dispatched
+                marks = @marks ||= []
+                @refusal = nil if marks.empty?
+                marks << pending
+                yield marks.size == 1
+            ensure
+                marks.pop
+            end
+
+            # The writes the current dispatch made (#dispatched) taken
+            # back unwritten (#undone!): those of an answer an exception
+            # or a refusal replaced. Outside a dispatch, every one.
+            def replaced! = undone!(@marks&.last || 0)
+
+            private
+
+            # `value` (a header's, or a body) copied, each String in it.
+            def copied(value)
+                case value
+                when Array then value.map { copied(it) }
+                when String then value.dup
+                else value
+                end
+            end
+        end
+
         # What a request of sesam's writes of its answer (Request#output),
         # kept apart from any framework's response: each write in the
         # order it was made, a status, headers (a later one replacing an
@@ -14,6 +102,8 @@ module Sesam
         # made of the writes it owns alone (#owned!, Request#refused),
         # and an answer an exception replaced carries none (#dropped!).
         class Output
+            include Dispatching
+
             # One write: its kind (:status, :headers, :cookie), what it
             # was given, and whether a refusal owns it, none yet
             # claiming it (#owned!).
@@ -31,6 +121,17 @@ module Sesam
             # `writes`: those it starts with (a refusal's own: #owned!).
             def initialize(writes = [])
                 @writes = writes.dup
+            end
+
+            # The block's value, no write made meanwhile: one raises
+            # AnswerError naming `who` (a renderer, which renders the
+            # answer and writes none of it).
+            def sealed(who)
+                held = @sealed
+                @sealed = who
+                yield
+            ensure
+                @sealed = held
             end
 
             # The answer's status, `code`.
@@ -72,36 +173,6 @@ module Sesam
                 [status, headers, head ? [] : body]
             end
 
-            # `refused`, a refusal's answer whole (Request#refused), kept
-            # as made for the front's outermost layer to answer in place
-            # of what a middleware between made of it (#refusal), a copy
-            # of it returned: no middleware's write, Cache-Control:
-            # public over no-store, reaches a refusal.
-            def refusal!(refused)
-                @refusal = refused
-                status, headers, body = refused
-                copy = headers.to_h { |name, value| [name, copied(value)] }
-                [status, copy, copied(body)]
-            end
-
-            # The refusal kept (#refusal!) taken, nil if none: answered
-            # once, by the outermost layer that asks.
-            def refusal
-                kept = @refusal
-                @refusal = nil
-                kept
-            end
-
-            # `answer` (what a middleware made of the dispatch's answer),
-            # but for a refusal the dispatch kept (#refusal!): that one as
-            # made, in its place, `answer`'s body closed, as Rack asks of
-            # whoever drops one.
-            def restored(answer)
-                kept = refusal or return answer
-                answer[2].close if answer[2].respond_to?(:close)
-                kept
-            end
-
             # The last status written and not applied yet, nil if none.
             def status_written
                 @writes.reverse_each.find { it.kind == :status }&.args&.first
@@ -110,29 +181,6 @@ module Sesam
             # How many writes are pending: the mark #undone! takes the
             # later ones back to.
             def pending = @writes.size
-
-            # The block run as one of the application's dispatches (a
-            # front's: Sinatra's instance call!, Roda's outermost),
-            # given whether it is the outermost one of the request: one
-            # nested in another (Sinatra's call(env) from a route, a
-            # class registered on a parent and its child) applies none
-            # of the writes, and takes back only its own (#replaced!).
-            # The outermost starts with no refusal kept (#refusal!): one
-            # an earlier dispatch made (a middleware dispatching twice)
-            # is not its answer.
-            def dispatched
-                marks = @marks ||= []
-                @refusal = nil if marks.empty?
-                marks << pending
-                yield marks.size == 1
-            ensure
-                marks.pop
-            end
-
-            # The writes the current dispatch made (#dispatched) taken
-            # back unwritten (#undone!): those of an answer an exception
-            # or a refusal replaced. Outside a dispatch, every one.
-            def replaced! = undone!(@marks&.last || 0)
 
             # The writes made since `mark` (#pending) taken back
             # unwritten: those of a step of the application's that
@@ -202,16 +250,12 @@ module Sesam
                 ::Rack::Utils.set_cookie_header!(headers, name, value)
             end
 
-            # `value` (a header's, or a body) copied, each String in it.
-            def copied(value)
-                case value
-                when Array then value.map { copied(it) }
-                when String then value.dup
-                else value
-                end
-            end
-
             def written(kind, *args, kept: false)
+                if @sealed
+                    raise AnswerError, "sesam: #{@sealed} writes to the " \
+                                       "answer (#{kind}): a renderer " \
+                                       "returns its media type and body"
+                end
                 @writes << Write.new(kind:, args: args.freeze, kept:)
                 nil
             end

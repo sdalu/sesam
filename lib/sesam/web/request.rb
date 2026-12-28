@@ -19,6 +19,7 @@ module Sesam
             include Gone
             include Holding
             include Reading
+            include Rendering
             include Signing
 
             # Where a front keeps a request's Requests in its env.
@@ -166,28 +167,10 @@ module Sesam
             def detached = Detached.of(self)
 
             # What a Part reaches of the application: its answer and its
-            # refusal as the Endpoint's Replies render them (#render), the
-            # route's params, and its hooks (Hooks); and what it writes
-            # of the answer, the status, headers and cookies, to the
-            # Output.
-            def answer(data) = render(:answer, data)
-
-            # The answer to `failed` (a Refused), sesam's whole, as
-            # Output#answer makes it: an Output of its own, holding the
-            # writes the refusal owns (Refused#owned; else those the
-            # request's Output holds unclaimed, Output#owned!), its
-            # status, and the media type and body its renderer gives it,
-            # marked in the env as a refusal's (Refused.answered). No
-            # write of the request's Output reaches it, made before the
-            # refusal or past it, and none is taken from there: what
-            # becomes of those is the front's rule.
-            def refused(failed)
-                output = Output.new(failed.owned || @output.owned!)
-                output.status(failed.status)
-                output.body = render(:refusal, failed, output)
-                Refused.answered(env, output.answer(head: http.head?))
-            end
-
+            # refusal as the Endpoint's Replies render them (Rendering),
+            # the route's params, and its hooks (Hooks); and what it
+            # writes of the answer, the status, headers and cookies, to
+            # the Output.
             def status(code) = @output.status(code)
 
             def headers(given) = @output.headers(given)
@@ -206,25 +189,6 @@ module Sesam
                     raise ArgumentError, "sesam: #{name} is no hook"
                 end
                 theirs(@endpoint.hooks.method(name), :call, context, ...)
-            end
-
-            private
-
-            # `name` (answer, refusal) rendered by the Endpoint's Replies,
-            # given the Context: its media type `output`'s Content-Type,
-            # its body returned. Sesam::Error for a result that is not
-            # those two Strings.
-            def render(name, given, output = @output)
-                rendered = theirs(@endpoint.replies, name, context, given)
-                type, body = rendered if rendered.is_a?(Array)
-                unless rendered.is_a?(Array) && rendered.size == 2 &&
-                       type.is_a?(String) && body.is_a?(String)
-                    raise Sesam::Error, "sesam: replies' #{name} returns " \
-                                        "[media_type, body], two Strings, " \
-                                        "not #{rendered.class}"
-                end
-                output.headers("content-type" => type)
-                body
             end
         end
     end

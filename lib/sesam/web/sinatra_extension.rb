@@ -200,12 +200,14 @@ module Sesam
                 end
 
                 # The dispatch (the block) run, its answer (#answered), or
-                # sesam's refusal for a Refused Sinatra leaves to it; the
-                # writes it made taken back unless one is made.
+                # sesam's refusal for a Refused Sinatra leaves to it, the
+                # body it held closed (Output#closed!); the writes it made
+                # taken back unless one is made.
                 def self.ended(app, request, outermost)
                     answer = nil
                     answer = answered(app, request, yield, outermost)
                 rescue Refused => e
+                    request.output.closed!(app.response.body)
                     answer = refused(request, e, outermost)
                 ensure
                     request.output.replaced! unless answer
@@ -217,16 +219,16 @@ module Sesam
 
                 # `answer`, the Rack triplet Sinatra made: a Refused the
                 # dispatch raised (Refusing: FAILED) answered as sesam's
-                # refusal in its place, its body closed, as Rack asks of
-                # whoever drops one (a close raising a Refused answered
-                # alike: #dispatched); else, at the `outermost` dispatch,
+                # refusal in its place, its body closed (Output#closed!:
+                # once, a close refusing an AnswerError); else, at the
+                # `outermost` dispatch,
                 # what the request's Output holds written over it
                 # (#applied), but for a refusal (#within), and as it is at
                 # a nested one.
                 def self.answered(app, request, answer, outermost)
                     failed = app.env[FAILED]&.delete(app)
                     if failed
-                        answer[2].close if answer[2].respond_to?(:close)
+                        request.output.closed!(answer[2])
                         return refused(request, failed, outermost)
                     end
                     return answer unless outermost
@@ -282,8 +284,7 @@ module Sesam
                     SinatraExtension.request(app)
                     (app.env[FAILED] ||= {}.compare_by_identity)[app] = boom
                     app.env["sinatra.error"] = boom
-                    body = app.response.body
-                    body.close if body.respond_to?(:close)
+                    SinatraExtension.kept(app).output.closed!(app.response.body)
                     []
                 end
 

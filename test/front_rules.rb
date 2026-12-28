@@ -4,9 +4,10 @@ require "front_contract"
 
 # The Rack middleware a front's application of FrontRules uses, each
 # acting on its own paths alone: a 500 of its own for an exception
-# reaching it (Rescuing), an exception raised once the application
-# answered (Raising), the env passed on as a copy (Copying), and a
-# cache policy of its own (Publishing).
+# reaching it (Rescuing), the application called again past an error
+# (Retrying), an exception raised once the application answered
+# (Raising), the env passed on as a copy (Copying), and a cache policy
+# of its own (Publishing).
 module FrontSteps
     # A middleware of the front's, passing `env` to `app`.
     class Step
@@ -15,13 +16,46 @@ module FrontSteps
         end
     end
 
-    # A 500 of its own for an exception that reaches it.
+    # A 500 of its own for an exception that reaches it, its class
+    # named in X-Rescued.
     class Rescuing < Step
         def call(env)
             @app.call(env)
-        rescue StandardError
-            [500, { "content-type" => "text/plain" }, ["rescued"]]
+        rescue StandardError => e
+            [500, { "content-type" => "text/plain",
+                    "x-rescued" => e.class.name }, ["rescued"]]
         end
+    end
+
+    # /retried/...: the application called again on the same env,
+    # marked RETRIED, where its first answer is an error (400 or more)
+    # or it raised, as a middleware retrying a request does.
+    class Retrying < Step
+        RETRIED = "sesam.test.retried"
+
+        def call(env)
+            path = env["PATH_INFO"]
+            return @app.call(env) unless path.start_with?("/retried/")
+            answer = @app.call(env)
+            return answer if answer[0] < 400
+            answer[2].close if answer[2].respond_to?(:close)
+            again(env)
+        rescue StandardError
+            again(env)
+        end
+
+        def again(env)
+            env[RETRIED] = true
+            @app.call(env)
+        end
+    end
+
+    # The answer of /retried/... by `api`: answered once retried, else
+    # signed in, then the block (an exception, a refusal).
+    def self.retried(api, env)
+        return api.answer({}) if env[Retrying::RETRIED]
+        FrontRules.signed!(api)
+        yield
     end
 
     # POST /rescued/late: an IOError once the application answered,
@@ -248,6 +282,9 @@ end
 #   POST /copied/twice     the same
 #   POST /copied/again     refused (api.user!) for the first body
 #                          (FrontCopies.again), the same else
+#   POST /retried/raising  signed in, then Broken raised; answered once
+#                          Retrying called it again (FrontSteps.retried)
+#   POST /retried/refused  signed in, then refused; the same
 module FrontCopies
     include FrontCalls
 
@@ -271,6 +308,20 @@ module FrontCopies
                      [got.status, JSON.parse(got.body)["data"]]
     end
 
+    # A middleware calling the application again on the same request
+    # past an exception gets the second dispatch's answer, none of the
+    # first's writes with it.
+    def test_a_dispatch_again_past_an_exception_carries_none_of_its_writes
+        got = call("POST", "/retried/raising", {}, peer: LAN)
+        assert_equal [200, nil], [got.status, got.headers["set-cookie"]]
+    end
+
+    # So does one past a refusal.
+    def test_a_dispatch_again_past_a_refusal_carries_none_of_its_writes
+        got = call("POST", "/retried/refused", {}, peer: LAN)
+        assert_equal [200, nil], [got.status, got.headers["set-cookie"]]
+    end
+
     # A refusal belongs to the dispatch that made it: the first
     # refused, the second's answer is the one answered.
     def test_a_first_dispatch_s_refusal_is_not_the_second_s_answer
@@ -290,11 +341,25 @@ module FrontRoutes
         ->(api, env, again) { FrontNested.outer(api, env, path, again) }
     end
 
+    # The routes whose route refuses (api.user!), their steps doing the
+    # rest.
+    REFUSING = %w[/after/refused /copied/secret /published /proxied/refused
+                  /proxied/refusing /stood].to_h do |path|
+        [["GET", path], ->(api, *) { api.user! }]
+    end
+
     TABLE = {
+        **REFUSING,
         %w[POST /limited] => ->(api, *) { FrontRules.limited!(api) },
         %w[POST /limited/rescued] => ->(api, *) { FrontRules.rescued!(api) },
         %w[POST /before/limited] => ->(*) { "never" },
         %w[POST /copied/again] => ->(api, *) { FrontCopies.again(api) },
+        %w[POST /retried/raising] => lambda do |api, env, _|
+            FrontSteps.retried(api, env) { raise FrontCalls::Broken }
+        end,
+        %w[POST /retried/refused] => lambda do |api, env, _|
+            FrontSteps.retried(api, env) { api.user! }
+        end,
         %w[POST /fronted] => lambda do |api, env, _|
             FrontRules.signed!(api)
             FrontRules.fronted(env, api.settings)
@@ -399,11 +464,22 @@ end
 #   GET /proxied/refusing  the same, the close refusing
 #   GET /proxied/closed    a body whose close is noted in `reached`,
 #                          then an after step refusing
+#   GET /handled/dropped   signed in, then an IOError, its error block
+#                          answering
+#   GET /stood             refused, then an after step raising IOError
 #
-# Every route of them raises an IOError first, but the last two,
-# which refuse, and /rescued/missing and /rescued/halted.
+# Every route of them raises an IOError first, but /proxied/refused,
+# /proxied/refusing, /proxied/closed and /stood, which refuse, and
+# /rescued/missing and /rescued/halted.
 module FrontErrorRules
     include FrontRules
+
+    # The route of /handled/... by `api`: an IOError, past a sign-in
+    # for /handled/dropped.
+    def self.raising(api, path)
+        FrontRules.signed!(api) if path == "/handled/dropped"
+        raise IOError
+    end
 
     # The block of a 404 or a 500 of `path`, answering by `api`:
     # raising past a sign-in on /rescued/..., the not-found answer
@@ -414,9 +490,11 @@ module FrontErrorRules
         raise FrontCalls::Broken
     end
 
-    # The after step of /handled/... on its error block's answer.
+    # The after step of /handled/... on its error block's answer, and
+    # of /stood on its refusal.
     def self.after(api, path)
         case path
+        when "/stood" then raise IOError
         when "/handled/refused" then FrontRules.refusing!(api)
         when "/handled/raising"
             FrontRules.signed!(api)
@@ -475,8 +553,25 @@ module FrontErrorRules
         assert_refused_alone call("GET", "/proxied/refused", peer: LAN)
     end
 
-    def test_a_refusal_a_discarded_body_s_close_raises_is_sesam_s
-        assert_refused_alone call("GET", "/proxied/refusing", peer: LAN)
+    # A refusal a discarded body's close raises is no refusal sesam
+    # answers: it decided nothing before the answer was made, and is an
+    # AnswerError, which leaves the front, none of the writes with it.
+    def test_a_discarded_body_s_close_refusing_is_an_answer_error
+        got = call("GET", "/proxied/refusing", peer: LAN)
+        assert_equal [500, "Sesam::Web::AnswerError", nil],
+                     [got.status, got.headers["x-rescued"], cookie(got)]
+    end
+
+    # What a route wrote before an exception its error block answers
+    # is not that block's answer's.
+    def test_an_error_block_s_answer_carries_none_of_the_route_s_writes
+        got = call("GET", "/handled/dropped", peer: LAN)
+        assert_equal [500, nil], [got.status, cookie(got)]
+    end
+
+    # An after step raising once a refusal was made leaves it standing.
+    def test_an_after_step_raising_past_a_refusal_leaves_it_standing
+        assert_refused_alone call("GET", "/stood", peer: LAN)
     end
 
     # A body the refusal replaced is closed, as Rack asks of whoever

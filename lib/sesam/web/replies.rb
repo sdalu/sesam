@@ -32,5 +32,65 @@ module Sesam
             # The renderers, by name.
             NAMES = instance_methods(false).freeze
         end
+
+        # How a Request (Request's) renders through its Endpoint's
+        # Replies: an answer, written to its Output, and a refusal's
+        # answer whole, made apart from it.
+        module Rendering
+            # `data` rendered as an answer (Replies#answer), its media
+            # type the Output's Content-Type, its body returned.
+            def answer(data) = render(:answer, data)
+
+            # The answer to `failed` (a Refused), sesam's whole, as
+            # Output#answer makes it: an Output of its own, holding the
+            # writes the refusal owns (Refused#owned; else those the
+            # request's Output holds unclaimed, Output#owned!), its
+            # status, and the media type and body its renderer gives it,
+            # marked in the env as a refusal's (Refused.answered). No
+            # write of the request's Output reaches it, made before the
+            # refusal or past it, and none is taken from there: what
+            # becomes of those is the front's rule.
+            def refused(failed)
+                output = Output.new(failed.owned || @output.owned!)
+                output.status(failed.status)
+                output.body = render(:refusal, failed, output)
+                Refused.answered(env, output.answer(head: http.head?))
+            end
+
+            private
+
+            # `name` (answer, refusal) rendered by the Endpoint's Replies,
+            # given the Context: its media type `output`'s Content-Type,
+            # its body returned. Sesam::Error for a result that is not
+            # those two Strings.
+            def render(name, given, output = @output)
+                rendered = rendering(name, given)
+                type, body = rendered if rendered.is_a?(Array)
+                unless rendered.is_a?(Array) && rendered.size == 2 &&
+                       type.is_a?(String) && body.is_a?(String)
+                    raise Sesam::Error, "sesam: replies' #{name} returns " \
+                                        "[media_type, body], two Strings, " \
+                                        "not #{rendered.class}"
+                end
+                output.headers("content-type" => type)
+                body
+            end
+
+            # What renderer `name` returns, given the Context and
+            # `given`, the request's Output sealed meanwhile
+            # (Output#sealed): a write through its Context (a sign-in)
+            # is AnswerError naming it. So is a Refused the refusal's
+            # renderer raises: a refusal rendered has no other to answer
+            # in its place.
+            def rendering(name, given)
+                @output.sealed("replies' #{name}") do
+                    theirs(@endpoint.replies, name, context, given)
+                end
+            rescue Refused => e
+                raise unless name == :refusal
+                raise AnswerError, "sesam: replies' refusal raised a " \
+                                   "refusal (#{e.code}) as it rendered one"
+            end
+        end
     end
 end

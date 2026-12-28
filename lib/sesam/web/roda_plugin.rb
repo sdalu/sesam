@@ -295,10 +295,9 @@ module Sesam
 
                 # What `app` answers once every after hook ran (`answer`):
                 # sesam's own answer whole (#kept!) where it made one, a
-                # body an after hook put in its place closed (#released!:
-                # sesam's refusal in its place for a Refused that close
-                # raises), what the request wrote past it (an after hook's
-                # sign-in, that close's) taken unwritten;
+                # body an after hook put in its place closed (#released!),
+                # what the request wrote past it (an after hook's sign-in,
+                # that close's) taken unwritten;
                 # else the application's, what its request's Api wrote
                 # (in the tree or in an after hook) written over it
                 # (#applied), so that no after hook undoes a write, and
@@ -310,9 +309,9 @@ module Sesam
                 def self.whole(app, answer)
                     kept = app.env[WHOLE]&.[](app)
                     if kept
-                        refusal = released!(app)
+                        released!(app)
                         unwritten!(app)
-                        return refusal || kept
+                        return kept
                     end
                     request = RodaPlugin.held(app) or return answer
                     return within(app, request, answer) if
@@ -328,17 +327,13 @@ module Sesam
                 end
 
                 # The answer thrown to `app`'s after hooks (#thrown!) not
-                # answered: its body closed, which Rack would close were it
+                # answered: its body closed (Output#closed!: once, a close
+                # refusing an AnswerError), which Rack would close were it
                 # answered, the tree's own (a Rack::BodyProxy) or one an
-                # after hook swapped in its place; nil, or sesam's refusal
-                # for a Refused its close raises.
+                # after hook swapped in its place.
                 def self.released!(app)
                     body = app.env[THROWN]&.delete(app)&.[](2)
-                    return unless body.respond_to?(:close)
-                    body.close
-                    nil
-                rescue Refused => e
-                    RodaPlugin.refused(app, e)
+                    RodaPlugin.request(app).output.closed!(body) if body
                 end
 
                 # No answer thrown to `app`'s after hooks answered: the one
@@ -354,6 +349,7 @@ module Sesam
                     app.env[WHOLE]&.delete(app)
                     RodaPlugin.held(app)&.output&.refusal
                     released!(app)
+                ensure
                     unwritten!(app) unless error.is_a?(Refused)
                 end
 
@@ -570,8 +566,10 @@ module Sesam
 
                 # `app`'s answer to `error`, the block's (Roda's handling)
                 # but for a Refused, the error's or an after hook's
-                # (#after).
+                # (#after), and for an exception an after hook raised on
+                # sesam's own answer (#stood).
                 def self.answer(app, error)
+                    return stood(app, error) if stands?(app, error)
                     Answers.dropped!(app, error)
                     return RodaPlugin.refused(app, error) if
                         error.is_a?(Refused)
@@ -583,11 +581,31 @@ module Sesam
                     handling&.delete(app)
                 end
 
+                # sesam's own answer to `app`'s request (Answers.kept!: a
+                # refusal, the gate's, a route's of sesam's), on which an
+                # after hook raised `error`: it stands, as Answers.whole
+                # answers it, the error written to the env's rack.errors
+                # for the server's log, no error_handler block of the
+                # application's run over it.
+                def self.stood(app, error)
+                    app.env["rack.errors"]&.puts(
+                        "sesam: #{error.class} (#{error.message}) raised " \
+                        "by an after hook on sesam's answer, which stands"
+                    )
+                    app.env[Answers::WHOLE][app]
+                end
+
+                # Whether `error` is one #stood answers: no Refused, raised
+                # once sesam made its answer to `app`'s request.
+                def self.stands?(app, error)
+                    !error.is_a?(Refused) && app.env[Answers::WHOLE]&.key?(app)
+                end
+
                 # `answer`, but for `late`, a Refused an after hook raised
                 # on it: sesam's refusal in its place, its body closed.
                 def self.replaced(app, answer, late)
                     return answer unless late
-                    answer[2].close if answer[2].respond_to?(:close)
+                    RodaPlugin.request(app).output.closed!(answer[2])
                     RodaPlugin.refused(app, late)
                 end
 

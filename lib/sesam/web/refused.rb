@@ -2,6 +2,16 @@
 
 module Sesam
     module Web
+        # What sesam raises for an answer the application's code makes it
+        # unable to make, a programming error, never a refusal: a
+        # renderer writing to the answer it renders (its Context's api:
+        # a sign-in, a cookie), a refusal raised while rendering a
+        # refusal, or by the close of a body sesam discards. It is no
+        # Refused, so that no front answers it as one: it leaves the
+        # front as any exception does, none of the request's writes with
+        # it.
+        class AnswerError < Sesam::Error; end
+
         # A refusal decided by a route, raised rather than halted: an
         # exception rolls back the transaction it crosses (an invitation
         # stays open), where a framework's halt, a throw, would commit
