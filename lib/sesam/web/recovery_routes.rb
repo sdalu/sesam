@@ -76,10 +76,13 @@ module Sesam
             def recovered(who)
                 name = named(who)
                 return unless name && !recovering?(name)
-                return unless name_counted?(name)
-                return unless sesam_reachable?(name)
-                token = invited(name) and handed_over(name, token)
+                token = name_counted(name) { made(name) } and
+                    handed_over(name, token)
             end
+
+            # The link made for `name` where the application reaches
+            # them: its token, nil for none.
+            def made(name) = (invited(name) if sesam_reachable?(name))
 
             # The user `who` names: a login, else whom the application
             # knows by it, both asked whichever answers; nil for none.
@@ -91,29 +94,41 @@ module Sesam
 
             def recovering?(name) = with_users { it.recovering?(name) }
 
-            # Whether `name` may be mailed once more, by the window
-            # and by the day; the ask counted by both where it may.
-            def name_counted?(name)
+            # What the block makes (a link's token) where `name` may be
+            # mailed once more, by the window and by the day; nil where
+            # it may not. The ask is counted by both before the block,
+            # so that asks at once are let through the limits at most,
+            # and given back where the block makes nothing (no one to
+            # reach, an invitation the application rolled back): the
+            # counts by name move only where a link is made.
+            def name_counted(name)
                 key = limits.recover_name_key(name)
-                counts = { sesam.throttle => sesam.limits.recover_by_name,
-                           sesam.recovery_daily => sesam.limits.recover_by_day }
-                counted_by_all?(key, counts)
+                now = Throttle.now
+                counted = counted_by_all(key, name_counts, now) or return nil
+                made = yield
+            ensure
+                counted&.each { it.release!(key, now) } unless made
             end
 
-            # Whether `key` is counted by every throttle of `counts`
-            # (throttle => limit), each one first; where one is at its
-            # limit, what the others counted is taken back.
-            def counted_by_all?(key, counts)
-                now = Throttle.now
+            # The counts by name (throttle => limit).
+            def name_counts
+                { sesam.throttle => sesam.limits.recover_by_name,
+                  sesam.recovery_daily => sesam.limits.recover_by_day }
+            end
+
+            # The throttles of `counts` (throttle => limit) that counted
+            # `key` at `now`, each in turn, all of them; nil where one is
+            # at its limit, what the others counted taken back.
+            def counted_by_all(key, counts, now)
                 counted = []
                 counts.each do |count, limit|
                     if count.attempt!(key, limit, now:)
                         counted.each { it.release!(key, now) }
-                        return false
+                        return nil
                     end
                     counted << count
                 end
-                true
+                counted
             end
 
             # An invitation for `name`, issued by recovery
