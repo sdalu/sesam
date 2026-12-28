@@ -55,6 +55,18 @@ module Sesam
                 [status, headers, head ? [] : body]
             end
 
+            # How many writes are pending: the mark #undone! takes the
+            # later ones back to.
+            def pending = @writes.size
+
+            # The writes made since `mark` (#pending) taken back
+            # unwritten: those of a step of the application's that
+            # raised, which reach no answer.
+            def undone!(mark)
+                @writes = @writes.take(mark)
+                nil
+            end
+
             # The writes not applied yet, applied to `headers` (a Rack
             # answer's: a Hash, or a ::Rack::Response's headers) in the
             # order made, none left pending: headers replacing their own

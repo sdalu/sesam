@@ -173,6 +173,24 @@ module Sesam
                 kept(app)&.output&.applied!({})
             end
 
+            # The block's value, what `app`'s request wrote in it taken
+            # back unwritten (Output#undone!) if it raises anything, of
+            # whatever class, but one of `spared`: a step of the
+            # application's that failed (an error block, a filter)
+            # writes nothing of the answer made past it, its 500 or the
+            # one an error block answered.
+            def self.undone!(app, spared = [])
+                output = kept(app)&.output
+                mark = output&.pending
+                failed = true
+                yield.tap { failed = false }
+            rescue *spared
+                failed = false
+                raise
+            ensure
+                output&.undone!(mark) if failed
+            end
+
             # sesam's Middleware as Sinatra mounts it: the Endpoint the
             # class it fronts is bound with (SinatraExtension.endpoint),
             # read at each request, so that binding again (bind)
@@ -300,18 +318,26 @@ module Sesam
             # sesam's refusal once every filter ran (Mounted#answered);
             # every other exception it leaves to Sinatra, its error
             # block's to answer, what the request wrote before it taken
-            # first (SinatraExtension.dropped!).
+            # first (SinatraExtension.dropped!), and what the block
+            # wrote taken too should it raise. It overrides filter! as
+            # well: a filter raising anything but a Refused takes back
+            # what it wrote (SinatraExtension.undone!), Sinatra ignoring
+            # an after filter's exception once an error block answered.
             module Refusing
                 private
 
                 def handle_exception!(boom)
                     unless boom.is_a?(Refused)
                         SinatraExtension.dropped!(self)
-                        return super
+                        return SinatraExtension.undone!(self) { super }
                     end
                     SinatraExtension.failed!(self, boom)
                     @env["sinatra.error"] = boom
                     []
+                end
+
+                def filter!(...)
+                    SinatraExtension.undone!(self, [Refused]) { super }
                 end
             end
         end
