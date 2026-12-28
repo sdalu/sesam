@@ -38,12 +38,13 @@ module Sesam
 
             def spent!(checked, _store, _context) = checked
 
-            # The password a user had, dropped by a reset where
-            # Settings#reset_password says for the invitation's kind: an
-            # invitation spent on a password then sets the new one, the
-            # resets running first.
+            # The password a user had, dropped by a reset where the
+            # issuer's policy says (Settings#drops?,
+            # password_on_passkey): what an invitation spent on a
+            # passkey leaves it; one spent on a password sets the new
+            # one, the resets running first.
             def reset(invite, store, settings)
-                return unless settings.drops?(:reset_password, invite)
+                return unless settings.drops?(:password_on_passkey, invite)
                 Users.new(store, guarded: true).unpassword!(invite.user)
             end
 

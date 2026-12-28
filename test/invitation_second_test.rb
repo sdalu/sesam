@@ -2,12 +2,13 @@
 
 require "totp_held"
 
-# An invitation whose spend keeps its user's authenticator app (the
-# reset keeps it: reset_totp) is spent only with a code of that app in
-# the same body, as a sign-in's second step takes one: otherwise a
-# mailbox alone (a recovery link) would set a way in that signs in
-# with no second proof, past the app the user set up. On a password
-# here; on a passkey, InvitationSecondPasskeyTest.
+# An invitation whose spend keeps its user's authenticator app (its
+# issuer's policy keeps it: a recovery link's always, an
+# administrator's where its totp says) is spent only with a code of
+# that app in the same body, as a sign-in's second step takes one:
+# otherwise a mailbox alone (a recovery link) would set a way in that
+# signs in with no second proof, past the app the user set up. On a
+# password here; on a passkey, InvitationSecondPasskeyTest.
 class InvitationSecondTest < Minitest::Test
     include TotpHeld
 
@@ -76,7 +77,7 @@ class InvitationSecondTest < Minitest::Test
     end
 
     def test_an_administrator_s_invitation_keeping_the_app_asks_it
-        @given[:reset_totp] = "keep"
+        @given[:invitation] = { totp: :keep }
         token = users.invite("alice")
         assert_equal 403, invited_password(token)
         assert_equal "confirmation_required", reply["code"]

@@ -63,10 +63,10 @@ module Sesam
                 super.with(refusal: :passkey_refused)
             end
 
-            # The passkeys a user had, dropped by a reset where
-            # Settings#reset_passkeys says for the invitation's kind.
+            # The passkeys a user had, dropped by a reset where the
+            # issuer's policy says (Settings#drops?).
             def reset(invite, store, settings)
-                return unless settings.drops?(:reset_passkeys, invite)
+                return unless settings.drops?(:passkeys, invite)
                 Passkeys.new(store, guarded: true).clear(invite.user)
             end
         end

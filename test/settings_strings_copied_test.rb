@@ -10,17 +10,18 @@ class SettingsStringsCopiedTest < Minitest::Test
     SECRET = "s" * 40
     SESSION = Sesam::Session.new(SECRET, lifetime: 60)
 
-    def settings(**) = Sesam::Settings.new(store: STORE, session: SESSION, **)
+    def settings(**)
+        Sesam::Settings.new(store: STORE, session: SESSION,
+                            invitation: { sessions: :end }, **)
+    end
 
     def test_a_string_given_to_the_settings_changes_nothing_after
-        given = { app: +"shop", cookie_path: +"/app",
-                  reset_password: +"keep" }
+        given = { app: +"shop", cookie_path: +"/app" }
         ways = [+"password"]
         made = settings(sign_in: ways, **given)
         [*given.values, *ways].each { it << "x" }
-        held = [made.app, made.cookie_path, made.reset_password,
-                *made.sign_in]
-        assert_equal %w[shop /app keep password], held,
+        held = [made.app, made.cookie_path, *made.sign_in]
+        assert_equal %w[shop /app password], held,
                      "a string given changed what the settings hold"
         assert held.all?(&:frozen?), "a string held is not frozen"
     end

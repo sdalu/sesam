@@ -5,76 +5,68 @@ require "minitest/mock"
 require "web_support"
 
 # What a spent invitation does to each way in a user had, by the
-# settings and by who issued it: reset_passkeys, reset_keys and
-# reset_totp each "keep", "drop" or "drop_unless_recovery" (dropped
-# for an administrator's invitation, kept for a recovery link's), and
-# reset_sessions, "end" or "keep", their other sessions. An invitation
+# policy of who issued it (Settings#policy): an administrator's
+# (`invitation`) or a recovery link's (`recovery`), each field :keep
+# or :drop, and `sessions`, :end or :keep, their other sessions, each
+# issuer's apart. A recovery link never drops the app. An invitation
 # says whether recovery issued it.
 class ResetKindsTest < Minitest::Test
     include WebSupport
 
     TOTP = Sesam::Totp.new("t" * 32, issuer: "app")
 
-    # Whether alice still holds it after a reset, by the value said:
-    # [by an administrator's invitation, by a recovery link].
-    KEPT = { "keep" => [true, true], "drop" => [false, false],
-             "drop_unless_recovery" => [false, true] }.freeze
+    # Each issuer's policy, and whether its invitation is a recovery
+    # link.
+    ISSUERS = { "administrator" => [:invitation, false],
+                "recovery" => [:recovery, true] }.freeze
 
-    def test_the_defaults
-        made = settings
-        assert_equal %w[keep drop drop_unless_recovery end],
-                     [made.reset_passkeys, made.reset_keys, made.reset_totp,
-                      made.reset_sessions]
-    end
-
-    def test_another_value_is_refused
-        { reset_passkeys: "drop_keep_sessions", reset_keys: "lose",
-          reset_totp: "wipe", reset_sessions: "drop" }.each do |key, bad|
-            error = assert_raises(Sesam::Settings::Error, key.to_s) do
-                settings(key => bad)
-            end
-            assert_match(/\A#{key}: one of /, error.message)
-        end
-    end
-
-    # Whether alice still holds what each reset setting is about.
+    # Whether alice still holds what each field is about.
     HOLDS = {
-        reset_passkeys: -> { Sesam::Passkeys.new(@store).of("alice").any? },
-        reset_keys: -> { @store.count(:user_keys, user: "alice") == 1 },
-        reset_totp: -> { !Sesam::Totps.new(@store).of("alice").nil? }
+        passkeys: -> { Sesam::Passkeys.new(@store).of("alice").any? },
+        keys: -> { @store.count(:user_keys, user: "alice") == 1 },
+        totp: -> { !Sesam::Totps.new(@store).of("alice").nil? }
     }.freeze
 
-    # One test for each setting, value and kind of invitation.
-    HOLDS.each do |key, holds|
-        KEPT.each do |value, expected|
-            %w[administrator recovery].zip(expected) do |kind, kept|
-                define_method("test_#{key}_#{value}_by_#{kind}") do
-                    @given = { second: %w[totp], totp: TOTP, key => value }
+    # One test for each field, value and issuer (a link has no totp).
+    HOLDS.each do |field, holds|
+        ISSUERS.each do |kind, (issuer, recovery)|
+            next if recovery && field == :totp
+            %i[keep drop].each do |value|
+                define_method("test_#{field}_#{value}_by_#{kind}") do
+                    given(issuer => { field => value })
                     held!
-                    invite_spent(kind == "recovery")
-                    assert_equal kept, instance_exec(&holds),
-                                 "#{key}: #{value}, kept by #{kind}"
+                    invite_spent(recovery)
+                    assert_equal value == :keep, instance_exec(&holds),
+                                 "#{field}: #{value}, by #{kind}"
                 end
             end
         end
     end
 
-    def test_reset_sessions_end_by_default
-        refute sessions_kept?, "an administrator's kept the sessions"
+    def test_a_recovery_link_keeps_the_app
+        given
+        held!
+        invite_spent(true)
+        assert instance_exec(&HOLDS[:totp]), "a recovery link dropped the app"
     end
 
-    def test_reset_sessions_end_by_recovery_too
+    def test_sessions_end_by_both
+        given
+        refute sessions_kept?, "an administrator's kept the sessions"
         refute sessions_kept?(recovery: true),
                "a recovery link kept the sessions"
     end
 
-    def test_reset_sessions_keep
-        @given = { reset_sessions: "keep" }
+    def test_sessions_kept_by_an_administrator_alone
+        given(invitation: { sessions: :keep })
         assert sessions_kept?, "an administrator's ended the sessions"
+        refute sessions_kept?(recovery: true),
+               "a recovery link kept the sessions"
     end
 
-    def test_reset_sessions_keep_by_recovery_too
-        @given = { reset_sessions: "keep" }
+    def test_sessions_kept_by_a_recovery_link_alone
+        given(recovery: { sessions: :keep })
+        refute sessions_kept?, "an administrator's kept the sessions"
         assert sessions_kept?(recovery: true),
                "a recovery link ended the sessions"
     end
@@ -87,7 +79,7 @@ class ResetKindsTest < Minitest::Test
     end
 
     def test_a_recovery_link_is_issued_as_recovery
-        @given = { recovery: true }
+        @given = { recovery: {} }
         @profiles["alice"] = { email: "alice@example.org" }
         call(:post, "/session/recover", { who: "alice" })
         token = @told.find { it.first == :invited }.last
@@ -95,6 +87,12 @@ class ResetKindsTest < Minitest::Test
     end
 
     private
+
+    # An app asked second and recovery on, `policies` laid over the
+    # suite's.
+    def given(**policies)
+        @given = { second: %w[totp], totp: TOTP, recovery: {}, **policies }
+    end
 
     # alice holding a passkey and an app, besides her key (its secret,
     # @secret).

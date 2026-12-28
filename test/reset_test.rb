@@ -4,11 +4,12 @@ require "minitest/mock"
 
 require "web_support"
 
-# What a reset by invitation does to the passkeys and the sessions a
-# user had (reset_passkeys, reset_sessions): by default the passkeys
-# kept and the other sessions ended; drop, the passkeys gone too;
-# reset_sessions keep, the sessions kept. The passkey the invitation
-# registers is kept in every case.
+# What an administrator's invitation does to the passkeys and the
+# sessions a user had (its policy's passkeys and sessions): passkeys
+# :keep and sessions :end, the passkeys kept and the other sessions
+# ended; passkeys :drop, the passkeys gone too; sessions :keep, the
+# sessions kept. The passkey the invitation registers is kept in
+# every case.
 class ResetTest < Minitest::Test
     include WebSupport
 
@@ -24,17 +25,17 @@ class ResetTest < Minitest::Test
     end
 
     def test_drop_ends_both
-        @given = { reset_passkeys: "drop" }
+        @given = { invitation: { passkeys: :drop } }
         assert_equal [false, []], reset_by_password
     end
 
     def test_drop_and_sessions_kept_drops_the_passkeys_alone
-        @given = { reset_passkeys: "drop", reset_sessions: "keep" }
+        @given = { invitation: { passkeys: :drop, sessions: :keep } }
         assert_equal [true, []], reset_by_password
     end
 
     def test_the_passkey_the_invitation_registers_is_kept
-        @given = { reset_passkeys: "drop" }
+        @given = { invitation: { passkeys: :drop } }
         token = users.invite("alice")
         call(:post, "/session/invite/challenge", { token: })
         made = @client.create(challenge: reply.dig("data", "challenge"),

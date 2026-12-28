@@ -52,7 +52,7 @@ class NameCaseTest < Minitest::Test
     end
 
     def test_a_link_is_asked_for_whatever_the_case
-        @given = { recovery: true }
+        @given = { recovery: {} }
         @profiles["alice"] = { email: "alice@example.org" }
         assert_equal 202, call(:post, "/session/recover", { who: "ALICE" })
         invited = @told.select { it.first == :invited }.map { it[0, 2] }

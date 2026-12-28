@@ -54,14 +54,14 @@ module Sesam
             # An enrolment the reset keeps guards the invitation: a
             # mailbox alone would otherwise pass over it.
             def guards_invitation?(invite, settings)
-                !settings.drops?(:reset_totp, invite)
+                !settings.drops?(:totp, invite)
             end
 
             # The enrolment, kept apart from the ways in, dropped by a
-            # reset where Settings#reset_totp says for the invitation's
-            # kind.
+            # reset where the issuer's policy says (Settings#drops?: a
+            # recovery link's never does).
             def reset(invite, store, settings)
-                return unless settings.drops?(:reset_totp, invite)
+                return unless settings.drops?(:totp, invite)
                 Totps.new(store, guarded: true).remove(invite.user)
             end
         end

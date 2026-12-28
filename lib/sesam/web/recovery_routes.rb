@@ -8,7 +8,7 @@ module Sesam
         # answered the same whether or not it names anyone, so that
         # asking tells nobody who exists. For a user the application
         # can reach (sesam_reachable?), an invitation lasting
-        # recovery_for, kept, then handed over (sesam_send_invitation,
+        # recovery[:lasts], kept, then handed over (sesam_send_invitation,
         # which mails the link), unless they hold an invitation an
         # administrator gave them, or a recovery link still open, which
         # their mailbox holds already; for anyone else, nothing, and
@@ -122,7 +122,7 @@ module Sesam
             # it back: nothing to hand over.
             def invited(name)
                 store do |store|
-                    seconds = sesam.recovery_for
+                    seconds = sesam.recovery[:lasts]
                     users = sesam.users_in(store)
                     users.invite(name, seconds:, recovery: true) do
                         sesam_recovery_asked(name, store)

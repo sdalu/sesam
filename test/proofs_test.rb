@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
+require "suite_policies"
 
 # The proof registry (Sesam::Proofs): every kind of proof sesam knows,
 # each saying the roles it plays (first, second, confirm), in one
@@ -57,7 +58,7 @@ class ProofsTest < Minitest::Test
 
     def settings(**)
         session = Sesam::Session.new("s" * 40, lifetime: 60)
-        Sesam::Settings.new(store: STORE, session:,
-                            sign_in: %w[password], **)
+        given = { session:, sign_in: %w[password], ** }
+        Sesam::Settings.new(store: STORE, **SuitePolicies.laid(given))
     end
 end

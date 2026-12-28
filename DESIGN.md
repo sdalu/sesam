@@ -695,29 +695,32 @@ gone out all the same: its link then no longer works, and its user
 asks again, which is better than being locked out of recovery for as
 long as the link lasts.
 
-A reset ends the user's other sessions unless the application says
-to keep them (`reset_sessions`); whether it also drops the passkeys
-they had is the application's call (`reset_passkeys`): kept, a lost
-phone still signs in after its owner's reset; dropped, every device
-they still hold must register again. Their API keys are dropped
-unless the application says to keep them (`reset_keys`): an account
-recovered because something of its owner's leaked should not go on
-answering to a key that leaked with it. The password an invitation
-spent on a passkey leaves is `reset_password`'s: dropped by an
-administrator's invitation by default, with the app it drops, since
-a password that leaked would otherwise outlive the reset; one spent
-on a password replaces it anyway (the resets run before the spend
-sets it).
+A reset follows the policy of whoever issued the invitation, which
+the invitation records (`invites.recovery`): an administrator's
+(`invitation`) or a recovery link's (`recovery`), each a Hash the
+application writes out whole. Each says whether the user's other
+sessions end (`sessions`) and whether the passkeys they had are
+dropped (`passkeys`): kept, a lost phone still signs in after its
+owner's reset; dropped, every device they still hold must register
+again, and a passkey a thief added goes with them. Their API keys
+(`keys`): an account recovered because something of its owner's
+leaked should not go on answering to a key that leaked with it. The
+password an invitation spent on a passkey leaves
+(`password_on_passkey`): a password that leaked would otherwise
+outlive the reset; one spent on a password replaces it anyway (the
+resets run before the spend sets it). An administrator's invitation
+also says what becomes of the app (`totp`).
 
-Each of these, and `reset_totp`, may also depend on who issued
-the invitation (`drop_unless_recovery`), which the invitation records
-(`invites.recovery`). Dropping a way in on a recovery link would let
-the mailbox alone get back in, the second factor stripped with it;
-keeping it on an administrator's invitation would leave a lost phone
-to an administrator's hand. An administrator's invitation is the
-answer to a lost phone, so it drops; a recovery link is the answer to
-a forgotten password, so it strips nothing. An invitation kept before
-the column could not say which it was, and reads as an
+The two issuers are told apart because they answer different losses.
+Dropping a way in on a recovery link would let the mailbox alone get
+back in, the second factor stripped with it; keeping it on an
+administrator's invitation would leave a lost phone to an
+administrator's hand. An administrator's invitation is the answer to
+a lost phone; a recovery link is the answer to a forgotten password.
+Each issuer's sessions are its own too: an application may end every
+session on an administrator's reset, which answers a theft, and keep
+them on a link the user asked for themselves. An invitation kept
+before the column could not say which it was, and reads as an
 administrator's: a recovery link among them would strip the second
 factor. The open ones are withdrawn on upgrade (migration 14, format
 9), whatever ran before, at the cost of an administrator issuing them

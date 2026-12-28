@@ -2,34 +2,28 @@
 
 require "web_support"
 
-# What a reset by invitation does to the API keys a user had
-# (reset_keys): drop (the default: a key that leaked stops working with
-# the account recovered), keep, or drop_unless_recovery
-# (test/reset_kinds_test.rb). And recovery_for, the seconds a
-# link lasts: a whole number more than 0.
+# What an administrator's invitation does to the API keys a user had
+# (its policy's keys): :drop, a key that leaked stops working with the
+# account recovered, or :keep (a recovery link's:
+# test/reset_kinds_test.rb).
 class ResetKeysTest < Minitest::Test
     include WebSupport
 
-    def test_drop_by_default
-        assert_equal 0, keys_after_reset
-    end
-
     def test_keep_keeps_them
-        @given = { reset_keys: "keep" }
+        @given = { invitation: { keys: :keep } }
         assert_equal 1, keys_after_reset
     end
 
     def test_drop_said
-        @given = { reset_keys: "drop" }
+        @given = { invitation: { keys: :drop } }
         assert_equal 0, keys_after_reset
     end
 
     def test_another_value_is_refused
         error = assert_raises(Sesam::Settings::Error) do
-            settings(reset_keys: "lose")
+            settings(invitation: { keys: "drop" })
         end
-        assert_match(/reset_keys: one of keep, drop, drop_unless_recovery/,
-                     error.message)
+        assert_match(/\Ainvitation: keys: one of keep, drop/, error.message)
     end
 
     # A reset refused (a password too short) leaves the keys.
@@ -38,15 +32,6 @@ class ResetKeysTest < Minitest::Test
         assert_equal 422, call(:post, "/session/invite",
                                { token:, password: "short" })
         assert_equal 1, @store.count(:user_keys, user: "alice")
-    end
-
-    def test_recovery_for_is_seconds_more_than_zero
-        [0, -1, 1.5, "3600", nil].each do |given|
-            assert_raises(Sesam::Settings::Error, given.inspect) do
-                settings(recovery_for: given)
-            end
-        end
-        assert_equal 60, settings(recovery_for: 60).recovery_for
     end
 
     private

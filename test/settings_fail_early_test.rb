@@ -6,8 +6,8 @@ require "test_helper"
 # at the request they would first reach: a throttle that does not
 # count, a session or a passkey of another kind, an app's Totp no list
 # names, a freshness that is not whole seconds or outlasts the
-# session, a recovery link that signs in to nothing, and a cookie
-# path that would end the cookie's Path.
+# session, and a cookie path that would end the cookie's Path (a
+# recovery link's: test/settings_policies_test.rb).
 class SettingsFailEarlyTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
 
@@ -73,13 +73,6 @@ class SettingsFailEarlyTest < Minitest::Test
         assert_match(/lifetime \(3600\)/, error.message)
         assert_equal 3600, settings(fresh_for: 3600, session:).fresh_for
         assert_equal 86_400, settings(fresh_for: 86_400).fresh_for
-    end
-
-    def test_a_recovery_link_wants_a_sign_in
-        refused(:recovery, true)
-        refused(:recovery, true, session:)
-        assert settings(recovery: true, session:,
-                        sign_in: %w[password]).recovery
     end
 
     def test_a_cookie_path_holds_a_path_s_characters_alone

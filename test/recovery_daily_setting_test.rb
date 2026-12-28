@@ -35,7 +35,7 @@ class RecoveryDailySettingTest < Minitest::Test
 
     def test_the_day_s_count_given_is_the_one_counting
         spy = Spy.new
-        @given = { recovery: true, recovery_daily: spy }
+        @given = { recovery: {}, recovery_daily: spy }
         assert_same spy, app.settings.sesam.recovery_daily
         assert_equal 202, call(:post, "/session/recover", { who: "alice" })
         refute_empty spy.asked, "the day's count given counted nothing"
@@ -44,7 +44,7 @@ class RecoveryDailySettingTest < Minitest::Test
     def test_a_day_s_count_that_is_no_counter_is_refused
         [5, Object.new].each do |given|
             error = assert_raises(Sesam::Settings::Error) do
-                settings(recovery: true, recovery_daily: given)
+                settings(recovery: {}, recovery_daily: given)
             end
             assert_match(/\Arecovery_daily: /, error.message)
         end

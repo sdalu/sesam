@@ -44,6 +44,9 @@ LanAndKeysApp.set :profiles, { "alice" => { team: "home" } }
 LanAndKeysApp.set :sesam, Sesam::Settings.new(
     store:, api_keys: true, sign_in: %w[password], app: "home",
     lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
+    # An administrator's invitation (Users#invite) ends the other
+    # sessions and drops the API keys, one that leaked among them.
+    invitation: { sessions: :end, keys: :drop },
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400)
 )

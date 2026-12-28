@@ -11,7 +11,7 @@ class RecoveryFailureLogTest < Minitest::Test
 
     def setup
         super
-        @given = { recovery: true }
+        @given = { recovery: {} }
         @profiles["alice"] = { email: "alice@example.org" }
     end
 

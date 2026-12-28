@@ -151,7 +151,7 @@ module Sesam
 
         # What `invite` (an Invite) spent does to its user's proof of
         # this kind in `store`, as `settings` say for that invitation's
-        # kind (Settings#drops?): nothing unless said. It runs in the
+        # issuer (Settings#drops?): nothing unless said. It runs in the
         # Change of the invitation spent, whose guard renews the user's
         # ways: a kind writes there guarded (Users#new).
         def reset(_invite, _store, _settings) = nil

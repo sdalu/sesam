@@ -583,7 +583,9 @@ SESAM = Sesam::Settings.new(
     store: Sesam::SequelStore.new(db),  # or a callable yielding a store
     lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
     api_keys: true, sign_in: %w[password passkey], cookie_path: "/app",
-    session:, passkey:, reserved: %w[root], app: "app"
+    session:, passkey:, reserved: %w[root], app: "app",
+    invitation: { sessions: :end, keys: :drop, passkeys: :drop,
+                  password_on_passkey: :drop }
 )
 found = SESAM.access.caller_for(env)
 found.verdict  # :credential, :lan or :refused
@@ -627,35 +629,60 @@ The order `Access#caller_for` decides in:
 └───────────────┘
 ```
 
-Five settings say what a spent invitation does to the account it
-resets. `reset_passkeys`, `reset_keys`, `reset_totp` and
-`reset_password` each say it of one way in the user had: their
-passkeys, their API keys, their authenticator app, their password.
-Each is one of three. `drop` takes it away
-whoever issued the invitation: a lost device or a leaked key works
-no more, and, where `recovery` is on, the mailbox alone then gets
-back in. `keep` leaves it: a user who lost their phone then needs an
-administrator to remove what it held (`Sesam::Passkeys#clear`,
-`Sesam::Totps#remove`). `drop_unless_recovery` takes it away for an
-invitation an administrator issued, which so handles a lost phone,
-and leaves it for a recovery link, which strips nothing. The
-defaults: `reset_passkeys` `keep`, `reset_keys` `drop`, `reset_totp`
-and `reset_password` `drop_unless_recovery`. `reset_password` is
-about an invitation spent on a passkey: one spent on a password ends
-with that new password whatever it says, the resets running first.
-By default an administrator's invitation drops the old password,
-perhaps leaked, with the app it drops, and a recovery link keeps it,
-as it keeps the app whose code it asks (below): the trade-off is a
-password that leaked and still signs in after a recovery link, which
-`drop` closes, at the cost of a user who only lost a device having to
-set a password again. `reset_sessions`: whether a spent invitation
-ends the user's other sessions, `end` (the default) or `keep`.
-`recovery`: whether a link may be asked for from the sign-in screen
-(`POST /session/recover`, false by default), the link lasting
-`recovery_for` seconds (an hour; a whole number more than 0).
+What a spent invitation does to the account it resets is said by
+who issued it, each in a policy of its own: `invitation`, an
+administrator's (`Users#invite`), wanted wherever `sign_in` names a
+way in and refused where it names none; and `recovery`, a link asked
+for from the sign-in screen (`POST /session/recover`), off where not
+given. Each is a Hash of Symbols naming every field the rest of the
+settings can answer, and no other: there are no defaults, so that
+what an account loses is always written where it is decided.
 
-An invitation whose reset keeps the user's app (`reset_totp`: a
-recovery link's by default, any invitation's where `keep`) is spent
+```ruby
+invitation: { sessions: :end, keys: :drop, passkeys: :drop,
+              totp: :drop, password_on_passkey: :drop },
+recovery: { lasts: 3600, sessions: :end, keys: :drop,
+            password_on_passkey: :keep }
+```
+
+- `sessions`, `:end` or `:keep`: whether the user's other sessions
+  end; always said.
+- `keys`, `:drop` or `:keep`: their API keys, said where `api_keys`
+  is true. A key that leaked stops working with the account
+  recovered.
+- `passkeys`, `:drop` or `:keep`: their passkeys, said where a
+  `passkey:` is given, and never by `recovery` where `second` names
+  `passkey`: a passkey asked second is a second factor, which the
+  mailbox must not take off. An administrator's invitation that
+  keeps them keeps a thief's too, which would undo the reset: the
+  suggestion above drops them, every device registering again.
+- `totp`, `:drop` or `:keep`: their authenticator app, said by
+  `invitation` alone, where a list names `totp`. `recovery` has no
+  such field: a recovery link never drops a second factor. Dropped,
+  a lost phone works no more and the account signs in with its
+  password alone until its user sets up their app again; kept, a
+  user who lost their phone needs an administrator to remove it
+  (`Sesam::Totps#remove`).
+- `password_on_passkey`, `:drop` or `:keep`: the password an
+  invitation spent on a passkey leaves, said where `sign_in` names
+  both `password` and `passkey`. One spent on a password ends with
+  that new password whatever it says, the resets running first.
+  Dropped by an administrator's invitation, a password that leaked
+  goes with the reset; kept by a recovery link, a user who only lost
+  a device need not set one again, at the cost of a password that
+  leaked still signing in after the link.
+- `lasts`, `recovery` alone: the seconds a link lasts, a whole
+  number more than 0.
+
+`recovery` wants a session, `sign_in` naming a way in, and
+`invitation`: where a link cannot reach, an administrator's
+invitation is the way back. A Hash missing a field the settings
+answer, holding one they do not (or a field of neither), or a value
+outside its own, is refused, the error naming the issuer and the
+field (`invitation: keys: missing`).
+
+An invitation whose policy keeps the user's app (a recovery link's
+always, an administrator's where `totp` is `:keep`) is spent
 only with a code of that app in the same body (`totp`), at
 `POST /session/invite` and `POST /session/invite/passkey` alike,
 checked and spent as a second step's: none given, 403
@@ -696,10 +723,10 @@ or more kept as a session's is, and its own: the apps' secrets are
 sealed under it, and rotating a session's secret leaves them be);
 `code`, a code the application sends (`sesam_send_code`), is asked
 only where the application names it. A list naming anything wants
-a session. What a spent invitation does to an app is `reset_totp`'s
-(above): an app taken away, a recovered account signs in with its
-password alone until its user sets up their app again, where the app
-was its only second proof. [examples/totp](examples/totp) runs an
+a session, and `passkey` in `second` wants `password` in `sign_in`:
+a passkey asked second is asked only after a password. What a spent
+invitation does to an app is its policy's `totp` (above).
+[examples/totp](examples/totp) runs an
 app set up, confirmed, and asked at sign-in.
 
 A sign-in can ask a second proof after the first, where the
@@ -751,11 +778,10 @@ given), a passkey given that no list names or that is not a
 `window` of ten minutes at the least where a list names `code` (a
 mailed code's life, so its guesses are counted while it lives), a
 `totp` given where no list names `totp`, or none (no
-`Sesam::Totp`) where one does, `fresh_for` or
-`recovery_for` not a whole number of seconds more than 0, a
-`fresh_for` given past the session's `lifetime` (no proof is older
-than its session), and `recovery` true with `sign_in` empty (a link
-setting no way to sign in). The
+`Sesam::Totp`) where one does, `fresh_for` not a whole number of
+seconds more than 0 or given past the session's `lifetime` (no proof
+is older than its session), `invitation` or `recovery` not as said
+above, and `passkey` in `second` with no `password` in `sign_in`. The
 caller is, in order:
 the user a Bearer key or a session names (a key only where `api_keys`
 is true, a query string never); a LAN caller, named for the user
@@ -1294,8 +1320,8 @@ An invitation's life:
                                ▼
          ┌─────────────────────┴────────────────────┐
          │ their other sessions end, their passkeys │
-         │ app and API keys go, as the reset_*      │
-         │ settings say for the invitation's kind   │
+         │ app and API keys go, as the policy of    │
+         │ the invitation's issuer says             │
          └─────────────────────┬────────────────────┘
                                │
                                ▼
@@ -1555,7 +1581,7 @@ with, the positional arguments listed above and no required keyword
 other method named `sesam_` that is neither a hook nor sesam's
 (`Sesam::Web::Api`) is refused: a hook misspelt (`sesam_send_invite`)
 would leave the default answering. Where the settings need one, the
-application defines it: `recovery: true` needs `sesam_reachable?` and
+application defines it: `recovery` needs `sesam_reachable?` and
 `sesam_send_invitation` (`sesam_named` and `sesam_recovery_asked`
 stay optional), `code` in any list needs `sesam_send_code`, and
 `code` in `second` needs `sesam_second_by` too, whose default never

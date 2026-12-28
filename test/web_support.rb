@@ -5,6 +5,7 @@ require "openssl"
 require "rack/test"
 
 require "test_helper"
+require "suite_policies"
 require "sesam/passkey"
 require "sesam/web"
 # fake_client reaches for Forwardable without requiring it.
@@ -49,14 +50,14 @@ module WebSupport
     end
 
     # The LAN this suite trusts: loopback and 192.0.2.0/24; keys,
-    # passwords and passkeys signing in unless a test says.
+    # passwords and passkeys signing in unless a test says; the
+    # invitations' policies SuitePolicies'.
     def settings(**given)
-        Sesam::Settings.new(
-            store: ->(&block) { block.call(@store) }, app: "app",
-            lan: ["127.0.0.0/8", "192.0.2.0/24"], session:,
-            api_keys: true, sign_in: %w[password passkey],
-            passkey: Sesam::Passkey.new(ORIGIN), **given
-        )
+        given = { app: "app", lan: ["127.0.0.0/8", "192.0.2.0/24"],
+                  session:, api_keys: true, sign_in: %w[password passkey],
+                  passkey: Sesam::Passkey.new(ORIGIN), **given }
+        Sesam::Settings.new(store: ->(&block) { block.call(@store) },
+                            **SuitePolicies.laid(given))
     end
 
     def session = Sesam::Session.new(SECRET, lifetime: 3600)

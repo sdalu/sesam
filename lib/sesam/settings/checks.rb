@@ -51,16 +51,6 @@ module Sesam
                              "the least, the life of a mailed code"
             end
 
-            # Whether a link may be asked for (true or false): a link
-            # ends in a sign-in, refused where nothing signs in.
-            def recovery_of(given, sign_in)
-                recovery = one_of!({ recovery: given }, :recovery,
-                                   [true, false])
-                return recovery if !sign_in.empty? || !recovery
-                raise Error, "recovery: a link ends in a sign-in, and " \
-                             "sign_in is empty"
-            end
-
             # set[key], seconds as a whole number more than 0: none, or
             # a fraction rounded away, would last no time.
             def seconds!(set, key)

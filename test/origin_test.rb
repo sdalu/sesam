@@ -96,7 +96,7 @@ class OriginTest < Minitest::Test
     # An empty body said to be a form is a form, refused before the
     # route reads it; one said to be nothing (curl -X POST) passes.
     def test_an_empty_form_is_refused
-        @given = { recovery: true }
+        @given = { recovery: {} }
         form = { "CONTENT_TYPE" => "application/x-www-form-urlencoded" }
         assert_equal 415, recover(form)
         assert_equal "body_not_said_json", reply["code"]

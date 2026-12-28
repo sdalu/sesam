@@ -5,8 +5,9 @@ module Sesam
         # What an invitation's spend takes besides its token: one of the
         # kinds the lists name (Settings#confirms) that its user can give
         # and its reset keeps (Proof#guards_invitation?: an app's code
-        # where reset_totp keeps the enrolment), given in the same body
-        # and checked as a sign-in's second step checks it, spent once.
+        # where the issuer's policy keeps the enrolment), given in the
+        # same body and checked as a sign-in's second step checks it,
+        # spent once.
         # A mailbox alone (a recovery link) then sets no way in that
         # passes over the second proof the user set up. Wrong ones are
         # counted by the invitation and by address, never by the

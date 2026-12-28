@@ -12,7 +12,7 @@ module TotpHeld
 
     def setup
         super
-        @given = { recovery: true, second: %w[totp], totp: TOTP }
+        @given = { recovery: {}, second: %w[totp], totp: TOTP }
         @secret = TOTP.generate
         Sesam::Totps.new(@store).enrol("alice", TOTP.seal("alice", @secret))
     end

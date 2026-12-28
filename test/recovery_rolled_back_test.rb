@@ -9,7 +9,7 @@ class RecoveryRolledBackTest < Minitest::Test
     include WebSupport
 
     def test_a_rolled_back_invitation_is_not_handed_over
-        @given = { recovery: true }
+        @given = { recovery: {} }
         @profiles["alice"] = { email: "alice@example.org" }
         app.define_method(:sesam_recovery_asked) do |_name, store|
             store.rollback!

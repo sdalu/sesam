@@ -7,8 +7,9 @@
 # password (POST /session/invite {token, password}), which signs no
 # one in, it lets her sign in with that one.
 # Asked for an address nobody has, the answer is the same and nothing
-# is mailed. What a spent link does to the account is the reset_*
-# settings', written out below with sesam's defaults. Run it from a
+# is mailed. What a spent link does to the account is its policy's
+# (`recovery`), an administrator's invitation's apart (`invitation`),
+# both written out below. Run it from a
 # bundle holding sesam, sinatra, sequel, sqlite3, rackup and a
 # server: `SESAM_EXAMPLE=1 bundle exec rackup
 # examples/recovery/config.ru`, reached as app.example.org;
@@ -52,18 +53,12 @@ RecoveryApp.set :sesam, Sesam::Settings.new(
     store:, sign_in: %w[password],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
-    recovery: true,                # a link may be asked for
-    recovery_for: 3600,            # and lasts an hour
-    # What a spent link does to the account: a recovery link keeps the
-    # password (spent on a new one, that one), the passkeys and the
-    # app; an administrator's invitation (Users#invite) drops the
-    # password and the app; either drops the API keys and ends the
-    # other sessions.
-    reset_password: "drop_unless_recovery",
-    reset_passkeys: "keep",
-    reset_totp: "drop_unless_recovery",
-    reset_keys: "drop",
-    reset_sessions: "end"
+    # What a spent invitation does to the account, by who issued it:
+    # an administrator (Users#invite) or the mailbox (a link asked for,
+    # lasting an hour). Each ends the other sessions; with passwords
+    # alone signing in, there is nothing else to say.
+    invitation: { sessions: :end },
+    recovery: { lasts: 3600, sessions: :end }
 )
 
 run Sesam::Web.bind(RecoveryApp)

@@ -84,7 +84,8 @@ module Sesam
 
             # What is asked of a user signed in wants a way to sign in;
             # a second proof is never the first again (SecondRoutes), so
-            # passkey alone after passkey alone is never asked.
+            # passkey alone after passkey alone is never asked, and a
+            # passkey asked second is asked only after a password.
             def signed_in_held!
                 if @sign_in.empty?
                     asked = %i[second confirm_only].reject { unnamed?(it) }
@@ -92,9 +93,17 @@ module Sesam
                     asked and raise Error, "#{asked}: asked of a user " \
                                            "signed in, and sign_in is empty"
                 end
+                second_passkey_held!
                 return if @second.empty? || @second != @sign_in
                 raise Error, "second: #{@second.join(", ")}, never asked " \
                              "after itself, all sign_in names"
+            end
+
+            def second_passkey_held!
+                return unless @second.include?("passkey")
+                return if @sign_in.include?("password")
+                raise Error, "second: passkey, asked only after a " \
+                             "password, and sign_in names no password"
             end
 
             # Someone is admitted: by a key, a sign-in or the LAN.

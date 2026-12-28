@@ -51,7 +51,7 @@ class BindRefusalsTest < Minitest::Test
     end
 
     def test_recovery_without_its_hooks_is_refused
-        @built = bare(recovery: true)
+        @built = bare(recovery: {})
         built.define_method(:sesam_reachable?) { |_name| true }
         assert_refused(/recovery is on.*no sesam_send_invitation/) do
             Sesam::Web.bind(built)

@@ -30,12 +30,16 @@ class RoleListsHeldTest < Minitest::Test
                                api_keys: true)
     end
 
-    # SecondRoutes never asks the first kind again.
+    # SecondRoutes never asks the first kind again, and a passkey
+    # asked second is asked after a password.
     def test_passkey_alone_after_passkey_alone_is_refused
         refused(:second, sign_in: %w[passkey], second: %w[passkey],
                          passkey: PASSKEY)
-        assert settings(sign_in: %w[passkey], second: %w[passkey totp],
-                        passkey: PASSKEY, totp: TOTP)
+        refused(:second, sign_in: %w[passkey], second: %w[passkey totp],
+                         passkey: PASSKEY, totp: TOTP)
+        assert settings(sign_in: %w[password passkey],
+                        second: %w[passkey totp], passkey: PASSKEY,
+                        totp: TOTP)
     end
 
     def test_nobody_admitted_is_refused
@@ -70,6 +74,7 @@ class RoleListsHeldTest < Minitest::Test
     end
 
     def test_a_recovery_link_wants_a_sign_in
-        refused(:recovery, recovery: true, sign_in: [], api_keys: true)
+        refused(:recovery, recovery: { lasts: 60, sessions: :end },
+                           sign_in: [], api_keys: true)
     end
 end

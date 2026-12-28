@@ -43,6 +43,11 @@ PasskeysApp.set :host_authorization, { permitted_hosts: hosts }
 
 PasskeysApp.set :sesam, Sesam::Settings.new(
     store:, sign_in: %w[password passkey], second: %w[passkey],
+    # An administrator's invitation (Users#invite) ends the other
+    # sessions and drops the passkeys, a thief's among them, and the
+    # password where it is spent on a passkey.
+    invitation: { sessions: :end, passkeys: :drop,
+                  password_on_passkey: :drop },
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
     passkey: Sesam::Passkey.new(

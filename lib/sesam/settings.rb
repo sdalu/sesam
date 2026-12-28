@@ -3,6 +3,7 @@
 require "sesam/services"
 require "sesam/settings/checks"
 require "sesam/settings/limits"
+require "sesam/settings/policies"
 require "sesam/settings/way_checks"
 
 module Sesam
@@ -16,7 +17,9 @@ module Sesam
     # (`reserved`), and the application's name (`app`), which
     # names the realm of a 401, its sign-in header, and the requests it
     # makes to itself; and the limits each route counts against
-    # (`limits`, LIMITS unless given). Frozen once made. What runs
+    # (`limits`, LIMITS unless given), and what a spent invitation
+    # does by who issued it (`invitation`, `recovery`: Policies).
+    # Frozen once made. What runs
     # while the application serves is held apart (Services): the
     # Throttle counting failures (`throttle`), the day's count of links
     # asked for a name (`recovery_daily`), each one the application may
@@ -25,38 +28,29 @@ module Sesam
         include Checks
         include LimitChecks
         include WayChecks
+        include Policies
 
         # Each setting but `store`, as it is unless given.
         DEFAULTS = { lan: [], proxies: [], api_keys: false, sign_in: [],
                      second: [], confirm_only: [], cookie_path: "/",
                      session: nil, passkey: nil, throttle: nil,
                      recovery_daily: nil, outbox_timeout: 30, limits: {},
-                     reserved: [], app: "sesam", reset_passkeys: "keep",
-                     reset_keys: "drop", reset_sessions: "end",
-                     recovery: false, recovery_for: 3600,
-                     fresh_for: 600, totp: nil,
-                     reset_totp: "drop_unless_recovery",
-                     reset_password: "drop_unless_recovery" }.freeze
-
-        # What a spent invitation does to a way in its user had
-        # (reset_passkeys, reset_keys, reset_totp, reset_password):
-        # keep it, drop it, or drop it for an invitation an administrator
-        # issued and keep it for a recovery link (Invite#recovery).
-        RESETS = %w[keep drop drop_unless_recovery].freeze
-
-        # What a spent invitation does to its user's other sessions
-        # (reset_sessions).
-        SESSION_RESETS = %w[end keep].freeze
+                     reserved: [], app: "sesam", invitation: nil,
+                     recovery: nil, fresh_for: 600, totp: nil }.freeze
 
         # What an application's name may be (#app_of).
         # Explicit ranges minding case: see Users::NAME.
         APP = /\A[A-Za-z][A-Za-z0-9-]*\z/
 
-        attr_reader :cookie_path, :session, :passkey,
-                    :reset_passkeys, :reset_sessions, :recovery,
-                    :recovery_for, :reserved, :app, :access, :fresh_for,
-                    :totp, :reset_totp, :reset_keys,
-                    :reset_password, :limits
+        attr_reader :cookie_path, :session, :passkey, :reserved, :app,
+                    :access, :fresh_for, :totp, :limits
+
+        # What a spent invitation does to the account by who issued it
+        # (Policies), each a frozen Hash: an administrator's
+        # (`invitation`, nil where nothing signs in) and a recovery
+        # link's (`recovery`, nil where links are not asked for, its
+        # `lasts` the seconds one lasts).
+        attr_reader :invitation, :recovery
 
         # The role lists (WayChecks), each frozen Strings in the order
         # given: the kinds signing in (`sign_in`), asked after a first
@@ -77,7 +71,7 @@ module Sesam
             services!(set)
             network!(set)
             ways!(set)
-            recovery!(set)
+            policies!(set)
             fresh!(set, given.key?(:fresh_for))
             @access = Access.new(self)
             @limits = limits_of(set[:limits])
@@ -128,16 +122,6 @@ module Sesam
         # The env key of `app`'s own requests, for what makes them.
         def self.internal(app) = "#{app}.internal"
 
-        # Whether `invite` (an Invite) spent drops what the reset
-        # setting `key` (RESETS) is about.
-        def drops?(key, invite)
-            case public_send(key)
-            when "drop" then true
-            when "drop_unless_recovery" then !invite.recovery
-            else false
-            end
-        end
-
         private
 
         # The counters, each checked (Checks#counter_of), with the
@@ -167,31 +151,13 @@ module Sesam
             proofs!(set)
         end
 
-        # A reset's effect on passkeys, API keys and the password
-        # (RESETS) and on sessions (SESSION_RESETS), and whether a link
-        # may be asked for from the sign-in screen (recovery, true or
-        # false), lasting recovery_for seconds, a whole number: a link
-        # lasting no time, or a fraction rounded away, would be no link
-        # at all.
-        def recovery!(set)
-            @reset_passkeys = one_of!(set, :reset_passkeys, RESETS)
-            @reset_keys = one_of!(set, :reset_keys, RESETS)
-            @reset_password = one_of!(set, :reset_password, RESETS)
-            @reset_sessions = one_of!(set, :reset_sessions, SESSION_RESETS)
-            @recovery = recovery_of(set[:recovery], @sign_in)
-            @recovery_for = seconds!(set, :recovery_for)
-        end
-
-        # The Passkey and the Totp the kinds named use, what each kind
-        # wants besides (Proof#wants), and what a reset by invitation
-        # does to a second factor kept apart from the ways in (a TOTP
-        # enrolment, RESETS).
+        # The Passkey and the Totp the kinds named use, and what each
+        # kind wants besides (Proof#wants).
         def proofs!(set)
             @passkey = passkey_of(set[:passkey])
             @totp = totp_of(set[:totp])
             code_window!(throttle, @confirms)
             wanted!
-            @reset_totp = one_of!(set, :reset_totp, RESETS)
         end
 
         # How recent a proof must be where there is no password to

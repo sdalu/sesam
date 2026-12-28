@@ -76,7 +76,7 @@ class TotpRoutesTest < Minitest::Test
     end
 
     def test_an_invitation_keeps_the_app_where_told
-        @given[:reset_totp] = "keep"
+        @given[:invitation] = { totp: :keep }
         secret = enrolled
         assert_equal 403, invited
         assert_equal 200, invited(code(secret, 1))

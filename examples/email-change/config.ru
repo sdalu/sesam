@@ -51,6 +51,7 @@ EmailChangeApp.set :host_authorization, { permitted_hosts: hosts }
 
 EmailChangeApp.set :sesam, Sesam::Settings.new(
     store:, sign_in: %w[password],
+    invitation: { sessions: :end }, # an administrator's (Users#invite)
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400)
 )

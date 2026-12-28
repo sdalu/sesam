@@ -4,13 +4,17 @@ require "ipaddr"
 
 require "test_helper"
 require "sesam/passkey"
+require "suite_policies"
 
 # What an application tells sesam, refused when no gate could work
 # with it.
 class SettingsTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
 
-    def settings(**) = Sesam::Settings.new(store: STORE, api_keys: true, **)
+    def settings(**)
+        given = SuitePolicies.laid({ api_keys: true, ** })
+        Sesam::Settings.new(store: STORE, **given)
+    end
 
     # A name that would make no header, realm or env key is refused.
     def test_an_application_name_is_one_header_word
@@ -102,27 +106,14 @@ class SettingsTest < Minitest::Test
         end
     end
 
-    # An app named wants a Totp; a reset does one of three things to
-    # it.
+    # An app named wants a Totp.
     def test_an_app_wants_its_totp
         session = Sesam::Session.new("s" * 40, lifetime: 60)
         totp = Sesam::Totp.new("t" * 32, issuer: "app")
         assert_same totp, settings(session:, sign_in: %w[password],
                                    second: %w[totp], totp:).totp
-        assert_equal "drop_unless_recovery", settings.reset_totp
-        [{ second: %w[totp], sign_in: %w[password], session: },
-         { reset_totp: "wipe" }].each do |bad|
-            assert_raises(Sesam::Settings::Error) { settings(**bad) }
+        assert_raises(Sesam::Settings::Error) do
+            settings(second: %w[totp], sign_in: %w[password], session:)
         end
-    end
-
-    def test_a_reset_s_effect_and_recovery_are_checked
-        assert_equal "keep", settings.reset_passkeys
-        assert_raises(Sesam::Settings::Error) { settings(reset_passkeys: "all") }
-        refute settings.recovery
-        session = Sesam::Session.new("s" * 40, lifetime: 60)
-        assert_equal 3600, settings(recovery: true, session:,
-                                    sign_in: %w[password]).recovery_for
-        assert_raises(Sesam::Settings::Error) { settings(recovery: "yes") }
     end
 end

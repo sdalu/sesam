@@ -66,12 +66,10 @@ module Sesam
             end
 
             # Spends the invitation, the block (given the store and
-            # its user) in the same transaction, after the passkeys
-            # they had are dropped where reset_passkeys says for the
-            # invitation's kind (an administrator's, a recovery link's),
-            # their app where reset_totp does, their API keys where
-            # reset_keys does: their other sessions end where
-            # reset_sessions says, and the
+            # its user) in the same transaction, after what they had is
+            # dropped where the policy of its issuer says (an
+            # administrator's, a recovery link's: Settings#policy):
+            # their other sessions end where it says, and the
             # application is told, all one Change of the change's kind
             # `kind`. The
             # user; a refusal of the block's (a password too short), a
@@ -148,11 +146,9 @@ module Sesam
             def spend(store, users, invite)
                 user = invite.user
                 Proofs::ALL.each { it.new.reset(invite, store, sesam) }
-                if sesam.drops?(:reset_keys, invite)
-                    store.delete(:user_keys, user:)
-                end
+                store.delete(:user_keys, user:) if sesam.drops?(:keys, invite)
                 yield
-                users.end_sessions!(user) if sesam.reset_sessions == "end"
+                users.end_sessions!(user) if sesam.ends_sessions?(invite)
             end
 
             def closed!

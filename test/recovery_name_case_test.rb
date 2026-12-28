@@ -11,7 +11,7 @@ class RecoveryNameCaseTest < Minitest::Test
 
     def setup
         super
-        @given = { recovery: true }
+        @given = { recovery: {} }
         app.define_method(:sesam_named) { |_text| "ALICE" }
         app.define_method(:sesam_reachable?) { |_name| true }
     end

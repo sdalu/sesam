@@ -9,7 +9,7 @@ module RecoveryAsking
 
     def setup
         super
-        @given = { recovery: true }
+        @given = { recovery: {} }
         @profiles["alice"] = { email: "alice@example.org" }
     end
 
@@ -208,9 +208,9 @@ class RecoveryHandOverTest < Minitest::Test
     # A hand-over the outbox cuts (outbox_timeout: Timeout's own
     # exception, no StandardError) withdraws its invitation as a failed
     # one does: the next ask mails a new link rather than finding the
-    # cut one open for recovery_for.
+    # cut one open for as long as a link lasts.
     def test_a_hand_over_cut_by_the_outbox_s_timeout_leaves_no_invitation
-        @given = { recovery: true, outbox_timeout: 1 }
+        @given = { recovery: {}, outbox_timeout: 1 }
         sent = cut_once
         capture_io { ask("alice") }
         assert_equal 0, @store.count(:invites),

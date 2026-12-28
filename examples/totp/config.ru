@@ -41,6 +41,9 @@ TotpApp.set :host_authorization, { permitted_hosts: hosts }
 
 TotpApp.set :sesam, Sesam::Settings.new(
     store:, sign_in: %w[password], second: %w[totp],
+    # An administrator's invitation (Users#invite) ends the other
+    # sessions and drops the app: a lost phone locks nobody out.
+    invitation: { sessions: :end, totp: :drop },
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
     totp: Sesam::Totp.new(SesamExample.secret("TOTP_SECRET"),
