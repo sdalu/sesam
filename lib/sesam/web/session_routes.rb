@@ -119,8 +119,7 @@ module Sesam
             def cookie_dropped
                 session = sesam.session
                 return unless session
-                response.set_cookie(session.cookie,
-                                    session.forget(sesam.cookie_path))
+                cookie(session.cookie, session.forget(sesam.cookie_path))
             end
 
             # `name`'s identity (Users#password_identity), the password

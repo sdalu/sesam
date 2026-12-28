@@ -180,7 +180,8 @@ module Sesam
             # What a Part reaches of the application: its answer and its
             # refusal as it renders them (#render), the params, and its
             # hooks (Hooks), its own where it has one; and what it writes
-            # of the answer, the status and headers, to the Output.
+            # of the answer, the status, headers and cookies, to the
+            # Output.
             def answer(data) = render(:answer, data)
 
             def refusal(failed) = render(:refusal, failed)
@@ -189,7 +190,7 @@ module Sesam
 
             def headers(given) = @output.headers(given)
 
-            def response = @app.response
+            def cookie(name, value) = @output.cookie(name, value)
 
             def params = @app.params
 
