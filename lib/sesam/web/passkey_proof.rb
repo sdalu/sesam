@@ -98,12 +98,10 @@ module Sesam
             end
 
             # A refused answer's `purpose` ceremony spent alone
-            # (Ceremony#spent_alone!), where one is still open: the
-            # refusal said stands.
+            # (Ceremony#spent_alone), where one is still open: the
+            # refusal said stands, its cookie dropped on it.
             def refused_spent!(name, purpose)
-                ceremony.spent_alone!([purpose], name)
-            rescue Refused
-                nil
+                ceremony.spent_alone([purpose], name)
             end
 
             private

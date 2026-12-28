@@ -84,6 +84,17 @@ module Sesam
                 end
             end
 
+            # The same where one is still open, nil where none is: a
+            # refusal's cleanup, which raises no refusal of its own, so
+            # that the cookie it drops is the refusal's answered
+            # (Request#owning), not one swallowed.
+            def spent_alone(kinds, name)
+                token = dropped
+                store do |store|
+                    store.transaction { spent(token, kinds, name.to_s, store) }
+                end
+            end
+
             def ceremony_closed!
                 sesam_request.refuse(422, :ceremony_closed)
             end
@@ -91,10 +102,16 @@ module Sesam
             private
 
             # The ceremony's token the request carries, its cookie dropped,
-            # on the ceremony's refusal too (Output#kept_cookie).
+            # on the ceremony's refusal too (Output#kept_cookie), once a
+            # request: a refusal's cleanup recalling it again (#spent_alone)
+            # drops no second line.
             def dropped
                 session = sesam.session
-                kept_cookie(session.ceremony, session.forget(sesam.cookie_path))
+                unless @dropped
+                    kept_cookie(session.ceremony,
+                                session.forget(sesam.cookie_path))
+                    @dropped = true
+                end
                 session.ceremony_in(sesam_request.env)
             end
 
