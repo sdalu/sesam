@@ -919,11 +919,6 @@ class MinimalApp < Sinatra::Base
     register Sesam::Web::SinatraExtension
     set :protection, except: :json_csrf
 
-    before do
-        sesam.same_origin!
-        sesam.admit! unless sesam.open?
-    end
-
     get("/secret") { sesam.answer({ user: sesam.user! }) }
 end
 
@@ -952,6 +947,21 @@ raises `Sesam::Web::BindError` (a 500). `hosts` are the hosts it
 answers under (examples/minimal takes APP_URL's), named as every
 deployment names them: outside development Sinatra permits every host
 unless told ([Who is calling](#who-is-calling)).
+
+A request for one of sesam's routes is the Endpoint's; every other is
+gated before the application, always (`same_origin!`, then
+`admit!`), by the middleware registering mounts, before any filter,
+route or `public/` file of the application's: a refusal there is
+sesam's answer whole, and nothing of the class runs. The application
+writes no gate of its own, and nothing in it is open to all: a page
+that must answer a caller not signed in (a recovery link's landing
+page) is another application, mounted beside it in config.ru with
+`map`, which sesam does not gate:
+
+```ruby
+map("/welcome") { run WelcomePage }
+run Sesam::Web::SinatraExtension.bind(MinimalApp, settings:)
+```
 
 Sinatra's own protections stay as Sinatra sets them, but one, which
 every example turns off (`set :protection, except: :json_csrf`):
@@ -1065,8 +1075,9 @@ route is open to all (signing in, an invitation, a link, recovery,
 signing out; `sesam.open?` says which). Their paths match exactly, a
 trailing slash being another path whatever `strict_paths` says, and a
 HEAD is answered as its GET with no body. An application's own route
-on one of sesam's verbs and paths is never reached; on its paths,
-`sesam.open?` tells a request by its verb and path alone.
+on one of sesam's verbs and paths is never reached; `sesam.open?`
+tells a request by its verb and path alone, so that on the
+application's own paths, all gated, it is false.
 
 `sesam.same_origin!` refuses (403) a write a browser makes for a
 page of

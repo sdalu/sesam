@@ -2,8 +2,8 @@
 
 require "web_support"
 
-# A request's Web::Request belongs to the application instance that
-# made it: two applications seeing one env (Rack::Cascade) each run
+# A request's Web::Request belongs to the application class whose
+# front made it: two applications seeing one env (Rack::Cascade) each run
 # their own gate, with their own Endpoint, the first's admission
 # never the second's.
 class RequestPerAppTest < Minitest::Test
@@ -32,7 +32,6 @@ class RequestPerAppTest < Minitest::Test
 
     def gated(given, secret: false)
         built = TestApp.plain(given, @told, @profiles) do
-            TestApp.gate(self)
             get("/secret") { sesam.answer({ who: sesam.who }) } if secret
         end
         WebSupport.bind(built)

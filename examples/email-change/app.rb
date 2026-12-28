@@ -31,11 +31,6 @@ class EmailChangeApp < Sinatra::Base
     # sesam refuses cross-site writes; JsonCsrf would hide its 403.
     set :protection, except: :json_csrf
 
-    before do
-        sesam.same_origin!
-        sesam.admit! unless sesam.open?
-    end
-
     put("/me/email") do
         body = sesam.body
         address = body["email"].to_s

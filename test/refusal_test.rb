@@ -83,7 +83,6 @@ class RefusalTest < Minitest::Test
     def listening(heard)
         TestApp.plain(settings, @told, @profiles) do
             set :test_replies, RefusalTest.own_refusal(heard)
-            before { sesam.admit! }
             get("/secret") { "secret" }
         end
     end

@@ -616,7 +616,8 @@ inside Roda's main route rather than in front of the application.
 What sesam keeps of a request (the caller the gate admitted, the
 body read once) is a `Web::Request` in its env, never an instance
 variable of the application's, whose instance variables are its own.
-It is kept by the application instance that made it: two
+It is kept for the application whose front made it (a Sinatra
+class, by the middleware in front of it; a Roda instance): two
 applications seeing one env (Rack::Cascade, one used as a
 middleware) each have their own, so the second runs its own gate
 with its own Endpoint rather than taking the first's admission.
@@ -627,9 +628,16 @@ of the application's changes no route of sesam's.
 
 sesam's routes run the gate themselves (`Request#run`): the check of
 the page's origin, then the caller admitted unless the route is open
-to all, each once a request (`Web::Gate` does the checking). An
-application that forgets its before filter, or orders it after one
-of its own, leaves no route of sesam's ungated.
+to all, each once a request (`Web::Gate` does the checking). Every
+other request is the application's, and every front admits it
+before the application runs (Sinatra's `Mounted`, the middleware
+registering mounts; Rack's `Gated`; Roda's main route): the gate is
+no filter an application writes, so that none can forget it, order
+it after one of its own, or leave a route, a filter or a static file
+ungated. The cost, accepted, is that nothing behind a front is open
+to all: a page that must answer a caller not signed in (a recovery
+link's landing page) is another application, mounted beside it in
+config.ru (`map`), which sesam does not gate.
 
 sesam's routes are answered in front of the application, as Rack
 middleware, rather than drawn as routes of each framework's: one

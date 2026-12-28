@@ -4,24 +4,23 @@ require "web_support"
 
 # sesam's routes run the gate themselves (Request#run): a write from
 # another origin's page refused, then the caller admitted unless the
-# route is open to all, whether or not the application's before
-# filter runs it too, and once a request when it does.
+# route is open to all. The gate runs once a request, however many
+# times it is asked (the front's, then the application's route).
 class WebGateTest < Minitest::Test
     include WebSupport
 
-    # An application of the suite's settings with no before filter of
-    # its own.
-    def ungated = TestApp.plain(settings, @told, @profiles)
+    # An application of the suite's settings with no route of its own.
+    def bare = TestApp.plain(settings, @told, @profiles)
 
     def test_a_route_of_sesam_s_admits_its_caller_itself
-        @app = ungated
+        @app = bare
         status = call(:put, "/session/password", { password: PASSWORD })
         assert_equal [401, "sign_in_required"], [status, reply["code"]],
                      "a route of sesam's admits its caller itself"
     end
 
     def test_a_route_of_sesam_s_refuses_another_origin_itself
-        @app = ungated
+        @app = bare
         users.password!("alice", PASSWORD)
         status = call(:post, "/session/password",
                       { name: "alice", password: PASSWORD },
@@ -32,21 +31,25 @@ class WebGateTest < Minitest::Test
 
     # Signing in is open: nobody is admitted to reach it.
     def test_an_open_route_admits_nobody
-        @app = ungated
+        @app = bare
         users.password!("alice", PASSWORD)
         status = call(:post, "/session/password",
                       { name: "alice", password: PASSWORD })
         assert_equal 200, status, "an open route is reached unadmitted"
     end
 
-    # The application's filter and sesam's route both ask: the caller
-    # is read once.
+    # The front admits the request, then the application's route asks
+    # again: the caller is read once.
     def test_the_gate_runs_once_a_request
         @app = TestApp.plain(settings, @told, @profiles) do
-            TestApp.gate(self)
+            get("/again") do
+                sesam.admit!
+                sesam.answer({ who: sesam.who })
+            end
         end
-        reads = counted { call(:get, "/session", peer: LAN) }
-        assert_equal 1, reads, "the caller is read once a request"
+        reads = counted { call(:get, "/again", peer: LAN) }
+        assert_equal [200, 1], [last_response.status, reads],
+                     "the caller is read once a request"
     end
 
     private

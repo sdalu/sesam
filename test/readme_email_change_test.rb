@@ -62,7 +62,6 @@ class ReadmeEmailChangeTest < Minitest::Test
     # application bound with README's hooks below the suite's.
     def app
         @app ||= TestApp.plain(settings, @told, @profiles).tap do |built|
-            TestApp.gate(built)
             built.const_set(:EmailChangeMail, mailing(@mails))
             built.class_eval(EXAMPLE, "README.md")
             built.include(built::EmailChangeMail)

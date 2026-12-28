@@ -14,18 +14,13 @@ class LanAndKeysApp < Sinatra::Base
 
     # The hosts this application answers under, and no other: Sinatra
     # refuses (403) a request naming another in Host, X-Forwarded-Host
-    # or Forwarded, before any route or filter runs. Outside
+    # or Forwarded, before sesam or any route runs. Outside
     # development Sinatra permits every host unless told, and
     # sesam.same_origin! takes the request's Host for the
     # application's own: without this list a page served under a name
     # that resolves here (DNS rebinding) would pass for it. Put the
     # deployment's own hosts in place of app.example.org.
     set :host_authorization, { permitted_hosts: ["app.example.org"] }
-
-    before do
-        sesam.same_origin!
-        sesam.admit! unless sesam.open?
-    end
 
     # Anyone admitted, the LAN among them: sesam.who names them for an
     # audit line, lan:ADDR for the LAN.

@@ -150,7 +150,6 @@ module WebSupport
     module TestApp
         def self.build(sesam, told, profiles)
             plain(sesam, told, profiles) do
-                TestApp.gate(self)
                 TestApp.routes(self)
                 TestApp.token_routes(self)
                 TestApp.proof_routes(self)
@@ -159,8 +158,9 @@ module WebSupport
 
         # An application registering sesam, with the suite's settings
         # (TestApp.settings) and what WebSupport.bind binds it with,
-        # nothing else: no gate; its routes and filters the block's,
-        # run on the class.
+        # nothing else: its routes and filters the block's, run on the
+        # class, each request gated in front of them as sesam gates
+        # every bound application.
         def self.plain(sesam, told, profiles, &)
             Class.new(Sinatra::Base) do
                 register Sesam::Web::SinatraExtension
@@ -224,15 +224,6 @@ module WebSupport
             app.set :show_exceptions, false
             app.set :raise_errors, true
             app.set :protection, except: :json_csrf
-        end
-
-        # The gate as an application sets it: cross-site writes, then
-        # who is calling, but on the routes open to all.
-        def self.gate(app)
-            app.before do
-                sesam.same_origin!
-                sesam.admit! unless sesam.open?
-            end
         end
 
         # The hooks, a class of their own (TestHooks.build).

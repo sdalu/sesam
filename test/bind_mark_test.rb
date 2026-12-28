@@ -61,9 +61,9 @@ class BindMarkTest < Minitest::Test
 
     private
 
-    # An application with no before filter, so that a request reaches
-    # its route (sesam's, or its own calling a sesam helper) and nothing
-    # else raises first.
+    # An application with one route of its own, calling a sesam
+    # helper, beside sesam's: unbound, a request for either fails in
+    # front of it.
     def built
         @built ||= Class.new(Sinatra::Base).tap do |app|
             app.register Sesam::Web::SinatraExtension

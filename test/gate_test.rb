@@ -23,13 +23,13 @@ class GateTest < Minitest::Test
                      last_response.headers["X-App-Sign-In"]
     end
 
-    # A route the application leaves open, past no gate, asking who
-    # its caller is: refused, not a 500.
-    def test_an_open_route_asking_for_a_user_refuses
+    # A route asking for a user, called by a caller admitted who is
+    # none (a LAN peer): refused, not a 500.
+    def test_a_route_asking_for_a_user_refuses_a_lan_peer
         @app = TestApp.plain(settings, @told, @profiles) do
             post("/open") { sesam.answer({ name: sesam.fresh! }) }
         end
-        assert_equal 403, call(:post, "/open")
+        assert_equal 403, call(:post, "/open", peer: LAN)
         assert_equal "user_required", reply["code"]
     end
 

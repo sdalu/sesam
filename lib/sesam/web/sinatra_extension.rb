@@ -20,10 +20,20 @@ module Sesam
         # checks the class, and publishes the Endpoint on it. A request
         # for one of sesam's routes is the Endpoint's to answer
         # (Endpoint#call: the gate, the route, its refusal, no-store),
-        # and reaches no filter nor route of the application's. The
-        # application reaches the request's Api as `sesam`, its one
-        # helper, and gates its own routes in a before filter:
-        # `sesam.same_origin!` then `sesam.admit! unless sesam.open?`.
+        # and reaches no filter nor route of the application's; every
+        # other request is admitted there first (same_origin!, then
+        # admit!), before any filter, route or static file of the
+        # application's, so that no route of it can forget the gate. A
+        # page that must answer a caller not signed in (a recovery
+        # link's landing page) is no route of this class's: it is
+        # another application, mounted beside it in config.ru, which
+        # sesam does not gate:
+        #
+        #   map("/welcome") { run WelcomePage }
+        #   run Sesam::Web::SinatraExtension.bind(App, settings:)
+        #
+        # The application reaches the request's Api as `sesam`, its one
+        # helper.
         module SinatraExtension
             # The class's instance variable holding its Endpoint: an
             # instance variable of the class alone, so that a subclass,
@@ -68,18 +78,25 @@ module Sesam
                                  ".bind(#{klass}, settings: ...)"
             end
 
-            # The Request of `app`'s current request, made at its first
-            # call by its class's Endpoint and kept in the env (Request::KEY)
-            # for `app` alone, the instance compared by identity.
+            # The Request of `app`'s current request, the one its class's
+            # Mounted made and admitted (Mounted#passed); BindError else
+            # (a class never bound, or an instance reached past its
+            # middleware: Sinatra's new!), so that no route of the
+            # application's is served a Request its gate never ran on.
             def self.request(app)
-                endpoint = endpoint(app.settings)
-                kept = app.request.env[Request::KEY] ||= {}.compare_by_identity
-                kept[app] ||= endpoint.request(app.request)
+                klass = app.settings
+                endpoint(klass)
+                kept = kept(app)
+                return kept if kept
+                raise BindError, "sesam: #{klass} was called past its " \
+                                 "middleware, which admits each request"
             end
 
-            # The Request of `app`'s current request where one was made
-            # (#request), nil else: none is made here.
-            def self.kept(app) = app.request.env[Request::KEY]&.[](app)
+            # The Request of `app`'s current request where its class's
+            # Mounted made one (#request), nil else.
+            def self.kept(app)
+                app.request.env[Request::KEY]&.[](app.settings)
+            end
 
             # A class of Sinatra::Base's registering this extension: an
             # instance (App.new), a module or another Rack application
@@ -137,9 +154,11 @@ module Sesam
 
             # sesam's Middleware as Sinatra mounts it: the Endpoint the
             # class it fronts is bound with (SinatraExtension.endpoint),
-            # read at each request for one of sesam's routes, so that
-            # binding again (bind) publishes another, and a class never
-            # bound serves no route of sesam's (BindError).
+            # read at each request, so that binding again (bind)
+            # publishes another, and a class never bound serves nothing
+            # (BindError). A request for one of sesam's routes is the
+            # Endpoint's; every other is admitted before the
+            # application (#passed), as RackMiddleware::Gated admits.
             class Mounted < Middleware
                 # `klass`: the class it fronts (Mounting).
                 def initialize(app, klass)
@@ -150,6 +169,33 @@ module Sesam
                 private
 
                 def endpoint = SinatraExtension.endpoint(@klass)
+
+                # The application's request, admitted first: its Request
+                # made by the Endpoint and kept in the env (Request::KEY)
+                # for the class, compared by identity, so that another
+                # class seeing the same env (Rack::Cascade) admits by its
+                # own; the gate run (same_origin!, then admit!), then the
+                # application called. A Refused there is answered as
+                # sesam's refusal (Request#refusal), whole (Output#answer:
+                # no-store with it), and no filter, route nor static file
+                # of the application's runs.
+                def passed(env)
+                    request = kept(env)
+                    request.same_origin!
+                    request.admit!
+                    super
+                rescue Refused => e
+                    request.refusal(e)
+                    request.output.answer(head: env["REQUEST_METHOD"] == "HEAD")
+                end
+
+                # The Request kept for the class in `env`, made by its
+                # Endpoint where none is (a class mounted twice on its
+                # own, a subclass bound again, admits once).
+                def kept(env)
+                    kept = env[Request::KEY] ||= {}.compare_by_identity
+                    kept[@klass] ||= endpoint.request(::Sinatra::Request.new(env))
+                end
             end
 
             # The class's middleware as Sinatra builds it (#middleware:

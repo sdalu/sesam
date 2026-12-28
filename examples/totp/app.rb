@@ -14,10 +14,5 @@ class TotpApp < Sinatra::Base
     # sesam refuses cross-site writes; JsonCsrf would hide its 403.
     set :protection, except: :json_csrf
 
-    before do
-        sesam.same_origin!
-        sesam.admit! unless sesam.open?
-    end
-
     get("/secret") { sesam.answer({ user: sesam.user! }) }
 end

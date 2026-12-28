@@ -10,13 +10,8 @@ class WebApiTest < Minitest::Test
     include WebSupport
 
     # An application of the suite's settings, its routes added by the
-    # block, the gate run as TestApp runs it.
-    def build(&)
-        TestApp.plain(settings, @told, @profiles) do
-            TestApp.gate(self)
-            class_eval(&)
-        end
-    end
+    # block.
+    def build(&) = TestApp.plain(settings, @told, @profiles, &)
 
     def test_sesam_body_is_the_body_read_once
         @app = build do

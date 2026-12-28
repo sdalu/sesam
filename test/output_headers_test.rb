@@ -4,13 +4,13 @@ require "web_support"
 
 # Every header an answer carries, in the order it carries them, for the
 # answers whose headers a request's Output writes (Request#output,
-# SinatraExtension.applied!): a refusal by the application's gate and
-# by sesam's own route, a refusal counted to a 429, a sign-in, an
-# application's own route signing in without rendering and after
-# rendering, a ceremony's challenge, its cookie dropped when the
-# ceremony is refused, and a sign-out. A cookie's values, the length
-# and the wait are masked (VARYING): what is pinned is which headers,
-# their order, and their fixed values.
+# SinatraExtension.applied!): a refusal by the gate in front of the
+# application, by its own route and by sesam's, a refusal counted to
+# a 429, a sign-in, an application's own route signing in without
+# rendering and after rendering, a ceremony's challenge, its cookie
+# dropped when the ceremony is refused, and a sign-out. A cookie's
+# values, the length and the wait are masked (VARYING): what is pinned
+# is which headers, their order, and their fixed values.
 class OutputHeadersTest < Minitest::Test
     include WebSupport
 
@@ -33,12 +33,20 @@ class OutputHeadersTest < Minitest::Test
         assert_equal [*UNADMITTED, *SESAM], shown
     end
 
-    # A refusal is sesam's answer whole on the application's route
-    # too, no-store with it; Sinatra sets its length again last.
+    # The gate in front of the application's route answers as sesam's
+    # route does: its refusal is sesam's answer whole, no-store with it,
+    # before Sinatra runs.
     def test_a_refusal_by_the_application_s_gate
         assert_equal 401, call(:get, "/secret")
-        assert_equal [*UNADMITTED, JSON_TYPE, NO_STORE, LENGTH, NOSNIFF],
-                     shown
+        assert_equal [*UNADMITTED, *SESAM], shown
+    end
+
+    # A refusal the application's own route raises is sesam's answer
+    # whole too; Sinatra sets its length again last.
+    def test_a_refusal_by_the_application_s_route
+        app.get("/mine") { sesam.answer({ user: sesam.user! }) }
+        assert_equal 403, call(:get, "/mine", peer: LAN)
+        assert_equal [JSON_TYPE, NO_STORE, LENGTH, NOSNIFF], shown
     end
 
     def test_a_refused_password_then_too_many

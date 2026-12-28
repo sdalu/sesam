@@ -7,7 +7,7 @@ require "sesam/web/roda_plugin"
 require "sesam/web/sinatra_extension"
 
 # The contract (FrontContract) on Sinatra: the application registers
-# sesam, gates its own routes in a before filter, and is bound last.
+# sesam, writes no gate of its own, and is bound last.
 class SinatraContractTest < Minitest::Test
     include FrontContract
 
@@ -21,19 +21,14 @@ class SinatraContractTest < Minitest::Test
             set :host_authorization, { permitted_hosts: [] }
             set :show_exceptions, false
             set :raise_errors, true
-            SinatraContractTest.gate(self, reached)
+            SinatraContractTest.noted(self, reached)
             SinatraContractTest.routes(self)
         end
     end
 
-    # The gate as the application sets it, `reached` noted once it
-    # admitted.
-    def self.gate(app, reached)
-        app.before do
-            sesam.same_origin!
-            sesam.admit! unless sesam.open?
-            reached << request.path_info
-        end
+    # `reached` noted by a filter, which runs once sesam admitted.
+    def self.noted(app, reached)
+        app.before { reached << request.path_info }
     end
 
     def self.routes(app)

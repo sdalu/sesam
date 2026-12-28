@@ -60,7 +60,7 @@ module Sesam
 
             # The caller admitted (Gate#caller!), kept for the route
             # (#caller); once a request, whoever asks it first (the
-            # application's before filter, sesam's route).
+            # front, ahead of the application; sesam's route).
             def admit!
                 return if @admitted
                 @caller = part(Gate).caller!

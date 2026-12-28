@@ -22,22 +22,32 @@ class SinatraRefusingTest < Minitest::Test
     end
 
     # Development's settings: every exception shown as its page,
-    # raised again too.
+    # raised again too. The refusal is the route's own (a LAN peer is
+    # no user), past the gate in front of the application.
     def test_a_refusal_is_sesam_s_where_exceptions_are_shown
         app.set :show_exceptions, true
         app.set :raise_errors, true
-        assert_refusal 401, "sign_in_required", call(:get, "/secret")
+        assert_refusal 403, "user_required", mine
         assert_match(%r{\Aapplication/json}, last_response.content_type)
     end
 
     def test_no_error_block_of_the_application_s_runs_over_it
-        app.error(401) { "the application's own 401" }
-        assert_refusal 401, "sign_in_required", call(:get, "/secret")
+        app.error(403) { "the application's own 403" }
+        assert_refusal 403, "user_required", mine
     end
 
     # Any other exception is Sinatra's to handle, as before.
     def test_another_exception_is_left_to_sinatra
         app.get("/broken") { raise IOError, "broken" }
         assert_raises(IOError) { call(:get, "/broken", peer: LAN) }
+    end
+
+    private
+
+    # A route of the application's refusing a LAN peer, who is no
+    # user (sesam.user!).
+    def mine
+        app.get("/mine") { sesam.answer({ user: sesam.user! }) }
+        call(:get, "/mine", peer: LAN)
     end
 end
