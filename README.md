@@ -61,6 +61,7 @@ on Roda (the shared layer, `sesam/web`, needs Rack alone), and
 - [The routes](docs/routes.md): every route sesam answers, and its limits
 - [Replies and hooks](docs/hooks.md): how answers render and what an application hooks into
 - [What sesam says](docs/refusals.md): the messages, their codes and values
+- [The settings](docs/settings.md): every setting of `Sesam::Settings`, its default and where it is described
 
 ## Installing
 
