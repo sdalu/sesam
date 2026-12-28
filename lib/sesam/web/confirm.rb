@@ -51,12 +51,12 @@ module Sesam
             def caller!(given, by:, within:, kind: nil)
                 body!(given)
                 untold!(by, kind)
-                name = sesam_request.user!
-                held = checking(name, given, by, kind, within)
-                @confirmed = spent_checked!(name, held)
-                name
-            ensure
-                refused_spent
+                refusing_spent do
+                    name = sesam_request.user!
+                    held = checking(name, given, by, kind, within)
+                    @confirmed = spent_checked!(name, held)
+                    name
+                end
             end
 
             # The generations a confirmation (#caller!) held: the
@@ -93,17 +93,12 @@ module Sesam
             # none of it and no write lock waits it out; its value is
             # the block's third argument.
             def changed!(given, kind = nil, by: nil,
-                         within: sesam.fresh_for, prepare: nil)
+                         within: sesam.fresh_for, prepare: nil, &)
                 body!(given)
-                change = Change.new(sesam_request, sesam_request.user!, kind)
-                held = checking(change.name, given, by, change.kind, within)
-                prepared = prepare&.call
-                change.commit do |store|
-                    change.proved(spent_held!(change.name, held, store))
-                    yield change.name, store, prepared
+                refusing_spent do
+                    committed(Change.new(sesam_request, sesam_request.user!,
+                                         kind), given, by, within, prepare, &)
                 end
-            ensure
-                refused_spent
             end
 
             # What `name` gives to be confirmed (#confirm!),
@@ -132,6 +127,16 @@ module Sesam
 
             private
 
+            # #changed!'s `change` checked, then committed.
+            def committed(change, given, by, within, prepare)
+                held = checking(change.name, given, by, change.kind, within)
+                prepared = prepare&.call
+                change.commit do |store|
+                    change.proved(spent_held!(change.name, held, store))
+                    yield change.name, store, prepared
+                end
+            end
+
             # The caller's generations checked (Request#held!), their
             # row locked, and the proof `held` spent, in one transaction:
             # a reset meanwhile waits, or is seen and refused.
@@ -149,6 +154,13 @@ module Sesam
             def refused!(proof, bound)
                 @refused = proof
                 sesam_request.refuse(403, bound.refusal)
+            end
+
+            # The block's value, what the proof refused spends alone
+            # (Proof#refused) once it ended, the refusal it raised
+            # carrying what that writes (Request#cleaned).
+            def refusing_spent(&)
+                sesam_request.cleaned(-> { refused_spent }, &)
             end
 
             # What the proof refused spends alone (Proof#refused).

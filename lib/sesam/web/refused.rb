@@ -66,6 +66,15 @@ module Sesam
                 @owned  = owned&.freeze
             end
 
+            # `more` (writes a refusal owns, Output#owned!) owned too:
+            # those of its own cleanup, made once it was raised (a
+            # ceremony spent alone, its cookie dropped). Where it owns
+            # none of its own (nil), its answer takes them unclaimed.
+            def owning!(more)
+                @owned = [*@owned, *more].freeze if @owned
+                nil
+            end
+
             def code = @said.code
             def values = @said.values
         end

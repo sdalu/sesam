@@ -89,19 +89,29 @@ module Sesam
             # Their failed sign-ins are forgotten once the spend is
             # kept, not inside it: a transaction rolled back leaves the
             # throttle as it was.
+            # What a refusal leaves (InviteSecond#refusal_kept!) is its
+            # own (Request#owning).
             def accepted(kind, &)
-                name = lookup_counted { spent(kind, &) } || closed!
-                kept = true
-                limits.tries_forgotten_everywhere!(name)
-                limits.second_forgotten_everywhere!(name)
-                name
+                kept = false
+                left = -> { part(InviteSecond).refusal_kept!(token, kept:) }
+                sesam_request.cleaned(left) do
+                    name = counted_spent(kind, &) || closed!
+                    kept = true
+                    limits.tries_forgotten_everywhere!(name)
+                    limits.second_forgotten_everywhere!(name)
+                    name
+                end
+            end
+
+            # The invitation spent (#spent), counted; a user's refusal
+            # (Users::Error) sesam's.
+            def counted_spent(kind, &)
+                lookup_counted { spent(kind, &) }
             rescue Users::Error => e
                 # A user removed meanwhile closes the invitation
                 # (Request#gone!): no password of theirs was refused.
                 raise if e.said.code == :user_unknown
                 part(SessionRoutes).users_refused!(e)
-            ensure
-                part(InviteSecond).refusal_kept!(token, kept:)
             end
 
             # The invitation spent, in the Change of its user, which

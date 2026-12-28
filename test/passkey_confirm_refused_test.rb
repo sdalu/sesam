@@ -27,6 +27,15 @@ class PasskeyConfirmRefusedTest < Minitest::Test
         assert_equal "passkey_refused", reply["code"]
     end
 
+    # A malformed one spends its ceremony alone, the refusal's own
+    # cleanup: its cookie dropped on the 403.
+    def test_a_malformed_assertion_s_refusal_drops_the_ceremony_s_cookie
+        call(:post, "/session/confirm/challenge")
+        assert_equal 403, call(:post, "/confirm", { credential: "garbled" })
+        assert_match(/\Asesam_ceremony=;.*max-age=0/,
+                     last_response.headers["set-cookie"])
+    end
+
     def test_a_wrong_assertion_at_a_second_step_is_second_refused
         clear_cookies
         call(:post, "/session/password", { name: "alice", password: PASSWORD })

@@ -33,7 +33,8 @@ module Sesam
             rescue *Web.unverified, Passkeys::Taken => e
                 invited_unverified!(e)
             rescue Refused => e
-                invited_spent_alone! if e.code == :second_refused
+                spent = e.code == :second_refused
+                sesam_request.owning(e) { invited_spent_alone! if spent }
                 raise
             end
 

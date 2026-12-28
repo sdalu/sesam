@@ -143,6 +143,28 @@ module Sesam
                                   owned: @output.owned!)
             end
 
+            # The block run past `failed` (the Refused raised, nil for
+            # none), what it writes that a refusal owns (a ceremony's
+            # cookie dropped) carried by `failed` too (Refused#owning!):
+            # a refusal's cleanup, made once it was raised, is its own.
+            def owning(failed)
+                yield
+            ensure
+                failed.owning!(@output.owned!) if failed&.owned
+            end
+
+            # The block's value, `cleanup` (a callable) run once it
+            # ended, however: what it writes that a refusal owns carried
+            # by the Refused the block raised (#owning).
+            def cleaned(cleanup)
+                yield
+            rescue Refused => e
+                failed = e
+                raise
+            ensure
+                owning(failed) { cleanup.call }
+            end
+
             # A route of sesam's answered: the gate run (#same_origin!,
             # then #admit! unless the route is `open`), then `action` of
             # the request's `set` (a Part's ROUTES, matched by Web::TABLE),

@@ -40,6 +40,15 @@ class InvitationSecondPasskeyTest < Minitest::Test
         refute_nil users.invitation(token), "the invitation was spent"
     end
 
+    # The ceremony spent alone is the refusal's own cleanup: its
+    # cookie dropped on the 403.
+    def test_a_wrong_code_s_refusal_drops_the_ceremony_s_cookie
+        token = recovery_ceremony
+        assert_equal 403, invited_passkey(token, totp: wrong)
+        assert_match(/\Asesam_ceremony=;.*max-age=0/,
+                     last_response.headers["set-cookie"])
+    end
+
     def test_a_wrong_code_spends_the_ceremony_alone
         token = recovery_ceremony
         invited_passkey(token, totp: wrong)
