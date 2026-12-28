@@ -61,6 +61,22 @@ class RackMiddlewareTest < Minitest::Test
         assert_match(/\Asesam_session=/, got.headers["set-cookie"])
     end
 
+    # The application's answer holding a Set-Cookie list it keeps (one
+    # it reuses, one frozen): sesam's cookie goes into a copy, so that
+    # the next caller is not handed it.
+    def test_a_cookie_leaves_the_application_s_list_as_it_was
+        [%w[app=1], %w[app=1].freeze].each do |kept|
+            @app = built(settings, lambda do |env|
+                env.fetch(Sesam::Web::RackMiddleware::API)
+                   .sign_in("alice", how: "as", by: "test")
+                [200, { "set-cookie" => kept }, []]
+            end)
+            got = call("POST", "/as/alice", {}, peer: LAN)
+            assert_equal [200, %w[app=1]], [got.status, kept]
+            assert_match(/\Asesam_session=/, got.headers["set-cookie"].last)
+        end
+    end
+
     def test_a_head_is_answered_with_no_body
         assert_equal [200, ""], status_and_body("/session", peer: LAN)
         assert_equal [401, ""], status_and_body("/secret")

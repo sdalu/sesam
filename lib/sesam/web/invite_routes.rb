@@ -99,7 +99,7 @@ module Sesam
                 # A user removed meanwhile closes the invitation
                 # (Request#gone!): no password of theirs was refused.
                 raise if e.said.code == :user_unknown
-                part(SessionRoutes).password_refused!(e.said)
+                part(SessionRoutes).users_refused!(e)
             ensure
                 part(InviteSecond).refusal_kept!(token, kept:)
             end

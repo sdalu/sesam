@@ -17,6 +17,14 @@ module Sesam
                 @refused = refused
             end
 
+            # Whether `error` left the application's own code (#theirs:
+            # a hook, its Replies), not one of sesam's store operations:
+            # a Users::Error of its own (a user it names, a call of its
+            # own refused) is its failure, raised as any other is, never
+            # translated into a refusal of sesam's (#gone!, a password
+            # refused).
+            def theirs?(error) = @theirs&.key?(error) || false
+
             private
 
             # A core call refusing a user removed while the route ran
@@ -35,6 +43,16 @@ module Sesam
                 user = @caller&.user
                 raise error unless user && !with_users { it.exists?(user) }
                 part(Gate).refused!
+            end
+
+            # `name` of `target` called with the rest, the application's
+            # own code: a Users::Error leaving it kept as its own
+            # (#theirs?).
+            def theirs(target, name, ...)
+                target.public_send(name, ...)
+            rescue Users::Error => e
+                (@theirs ||= {}.compare_by_identity)[e] = true
+                raise
             end
         end
     end

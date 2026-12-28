@@ -994,10 +994,23 @@ application, always (`same_origin!`, then `admit!`), then the
 application called with the request's Api in `env["sesam.api"]`
 (`Sesam::Web::RackMiddleware::API`), what that Api wrote added to the
 application's answer. Nothing behind the middleware is open to all:
-a part that must answer a caller not signed in is mounted outside it
-(`map`, or a middleware before it). Rack checks no host:
-examples/rack puts `Rack::Protection::HostAuthorization` in front of
-sesam.
+a part that must answer a caller not signed in is mounted outside it,
+by a middleware before it in the stack, or in a `map` branch of its
+own beside the one that uses sesam. A `map` beside a `use` at the top
+of one `Rack::Builder` is not outside: every `map` there sits behind
+every `use`, so such a page is gated, and refused to a caller not
+signed in. The `use` goes inside its own branch:
+
+```ruby
+map("/welcome") { run WelcomePage }
+map("/") do
+    use(Sesam::Web::RackMiddleware, settings:)
+    run App.new
+end
+```
+
+Rack checks no host: examples/rack puts
+`Rack::Protection::HostAuthorization` in front of sesam.
 
 On Roda, examples/roda loads the plugin from its config.ru, on a
 class of its own, before that class is frozen:
@@ -1113,7 +1126,12 @@ not read.
 No page can set either header, and a program sends neither and
 passes. This holds for the application's own routes too, HTML forms
 among them, so a LAN-trusting application needs no form token of its
-own against current browsers. `sesam.admit!` refuses an unknown
+own against current browsers. A `Rack::MethodOverride` in front of
+sesam (Sinatra's `method_override`) turns a POST carrying `_method`
+into the method it names before sesam sees it: one turned into a GET
+(or HEAD, OPTIONS) passes, and reaches only what a cross-site GET
+reaches, the GET route; one turned into PUT, PATCH or DELETE is
+checked as that write is. `sesam.admit!` refuses an unknown
 caller
 with a 401, `WWW-Authenticate: Bearer realm="app"` and
 `X-App-Sign-In` listing the browser's ways in
@@ -1874,7 +1892,12 @@ Context then the positional arguments listed above, and no required
 keyword (compared by the method's parameters, the hook never
 called); its `notify` takes `**`. Any other public method of the
 hooks object's is refused: a hook misspelt (`send_invite`) would
-leave the default answering. Where the settings need one, the
+leave the default answering. So is a hooks object, or a Replies,
+answering any public method of `Object`'s below `Object` (`freeze`,
+`dup`, `clone`, `==`, `respond_to?`, `method`..., and one a gem gives
+every object, as `to_json`): the checks call them and trust what
+they say, and the Endpoint keeps the very object it was given,
+frozen. Where the settings need one, the
 application defines it: `recovery` needs `reachable?` and
 `send_invitation` (`named` and `recovery_asked`
 stay optional), `code` in any list needs `send_code`, and

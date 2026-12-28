@@ -112,6 +112,14 @@ module Sesam
                 sesam_request.refuse(422, said.code, "password", **said.values)
             end
 
+            # 422 for `error`, a Users::Error of sesam's store operations
+            # refusing a password; one the application's own code raised
+            # (Request#theirs?) is raised again, its failure.
+            def users_refused!(error)
+                raise error if sesam_request.theirs?(error)
+                password_refused!(error.said)
+            end
+
             private
 
             # This browser's session cookie forgotten, where sessions are
@@ -174,7 +182,7 @@ module Sesam
                              password, how, digest)
                 end
             rescue Users::Error => e
-                password_refused!(e.said)
+                users_refused!(e)
             end
         end
     end

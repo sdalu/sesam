@@ -9,7 +9,9 @@ module Sesam
         # every front serves the same routes; a HEAD is matched as its
         # GET (the front answers it with no body); a capture (`:id`) is
         # one segment of the path, the query string never read, so that
-        # `?id=` names nothing. What it matches serves the dispatch, the
+        # `?id=` names nothing, and text once unescaped (valid UTF-8, no
+        # NUL), else no match: a store's driver raises on either. What
+        # it matches serves the dispatch, the
         # gate's openness (Web.open?) and no-store alike.
         class RouteTable
             # A route of sesam's a request asks: its route set (a Part),
@@ -43,7 +45,8 @@ module Sesam
                 return Match.new(*fixed, {}) if fixed
                 @captured.each do |on, pattern, set, route|
                     found = on == verb && pattern.match(path)
-                    return Match.new(set, route, captures(found)) if found
+                    params = found && captures(found)
+                    return Match.new(set, route, params) if params
                 end
                 nil
             end
@@ -71,12 +74,18 @@ module Sesam
             end
 
             # A match's captures by name, each unescaped as a path
-            # segment is (%XX).
+            # segment is (%XX) and read as UTF-8 (a server hands the
+            # path as bytes); nil where one is then no text: invalid
+            # UTF-8 (%ff), or holding NUL (%00).
             def captures(found)
-                found.named_captures.transform_values do |text|
-                    ::Rack::Utils.unescape_path(text)
+                params = found.named_captures.transform_values do |text|
+                    ::Rack::Utils.unescape_path(text).dup
+                                 .force_encoding(Encoding::UTF_8)
                 end
+                params if params.each_value.all? { text?(it) }
             end
+
+            def text?(value) = value.valid_encoding? && !value.include?("\0")
         end
     end
 end

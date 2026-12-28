@@ -30,9 +30,14 @@ module Sesam
             module_function
 
             # A Request of `request`'s Endpoint, its env the request's
-            # KEPT keys, its input empty, its Api an OutboxApi.
+            # KEPT keys, each text a frozen copy (a server reusing its
+            # buffers, a middleware rewriting a header after the answer
+            # would change what the hook reads), its input empty, its
+            # Api an OutboxApi.
             def of(request)
-                env = request.env.slice(*KEPT)
+                env = request.env.slice(*KEPT).transform_values do |value|
+                    value.is_a?(String) ? value.dup.freeze : value
+                end
                 env["rack.input"] = StringIO.new("".b)
                 request.endpoint.request(::Rack::Request.new(env),
                                          api: OutboxApi)

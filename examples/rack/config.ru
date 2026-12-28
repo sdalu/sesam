@@ -54,4 +54,9 @@ use Rack::Protection::HostAuthorization,
 # the next line as its value.
 use(Sesam::Web::RackMiddleware, settings:)
 
+# The application's HEAD answered with no body: a bare Rack application
+# answers a HEAD as its GET, body and all, and Rack takes that body
+# off only where asked (sesam's own answers carry none).
+use Rack::Head
+
 run RackExampleApp.new

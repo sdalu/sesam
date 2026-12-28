@@ -17,13 +17,20 @@ module Sesam
         # answers where it asks one of sesam's routes.
         #
         # Checked: the Settings a Settings; the hooks a Hooks, each hook
-        # public, none misspelt (a public method that is no hook), each
+        # public, none misspelt (a public method that is no hook), none
+        # of Object's methods overridden (#plain!), each
         # of the application's own (#own?) able to take what sesam
         # calls it with, its notify taking `**`, and those the settings
         # need, and only those, its own (Uses); the renderer a Replies,
         # rendering what sesam renders alone, each renderer able to take
-        # its two arguments. No hook nor renderer is called here.
+        # its two arguments, none of Object's methods overridden. The
+        # hooks and the renderer held are the objects given, frozen. No
+        # hook nor renderer is called here.
         class Endpoint
+            # How a given object's singleton class is read without
+            # asking it (#plain!).
+            SINGLETON = Kernel.instance_method(:singleton_class)
+
             attr_reader :settings, :hooks, :replies
 
             def initialize(settings:, hooks: Hooks.new, replies: Replies.new)
@@ -84,7 +91,7 @@ module Sesam
                 public!(given, Hooks, "hook", "hooks")
                 @hooks = given
                 calls!
-                given.freeze
+                frozen(given)
             end
 
             # `given`, a Replies, checked and frozen.
@@ -95,7 +102,13 @@ module Sesam
                 end
                 public!(given, Replies, "renderer", "replies")
                 renders!(given)
+                frozen(given)
+            end
+
+            # `given` frozen, and itself: never what its freeze returns.
+            def frozen(given)
                 given.freeze
+                given
             end
 
             # Each renderer of `given` taking the request's Context and
@@ -116,12 +129,33 @@ module Sesam
             # and one more is a name misspelt (send_invite), leaving the
             # default answering.
             def public!(given, base, what, by)
+                plain!(given, by)
                 hidden!(given, base, what, by)
                 stray = given.public_methods - base.public_instance_methods
                 return if stray.empty?
                 raise BindError, "sesam: #{stray.sort.join(", ")} is no " \
                                  "#{what} of sesam's (#{base}): a helper " \
                                  "of its own is private"
+            end
+
+            # No public method of Object's (freeze, dup, clone, ==,
+            # respond_to?, method..., and what a gem gives every object,
+            # as to_json) answered by `given` below Object: the checks
+            # here call them and trust what they say, and one answering
+            # otherwise (a freeze that freezes nothing, a respond_to?
+            # hiding a hook) would have the Endpoint hold an object
+            # other than it checked. They are read off its singleton
+            # class, which its own methods cannot answer for.
+            def plain!(given, by)
+                methods = SINGLETON.bind_call(given)
+                objects = Object.ancestors
+                overridden = Object.public_instance_methods.reject do |name|
+                    objects.include?(methods.instance_method(name).owner)
+                end
+                return if overridden.empty?
+                raise BindError, "sesam: #{by}' " \
+                                 "#{overridden.sort.join(", ")} overrides " \
+                                 "Object's: sesam holds it as Object answers"
             end
 
             def hidden!(given, base, what, by)

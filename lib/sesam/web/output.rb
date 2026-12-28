@@ -15,6 +15,9 @@ module Sesam
             # What every answer of sesam's routes says of caching.
             NO_STORE = %w[cache-control no-store].freeze
 
+            # The header each cookie written is a line of.
+            SET_COOKIE = "set-cookie"
+
             # The body answered (Request#run, Request#refusal); nil before.
             attr_accessor :body
 
@@ -75,11 +78,21 @@ module Sesam
                 case kind
                 when :status then return args.first
                 when :headers then headers.merge!(*args)
-                when :cookie
-                    ::Rack::Utils.set_cookie_header!(headers, *args)
+                when :cookie then cookie!(headers, *args)
                 else raise ArgumentError, "sesam: #{kind} is no write"
                 end
                 status
+            end
+
+            # The cookie `name` set to `value` among `headers`, a
+            # Set-Cookie list already there copied first: Rack appends
+            # to the list in place, and one the application keeps (a
+            # list it reuses, or froze) would hand the cookie to the
+            # next caller, or raise.
+            def cookie!(headers, name, value)
+                list = headers[SET_COOKIE]
+                headers[SET_COOKIE] = list.dup if list.is_a?(Array)
+                ::Rack::Utils.set_cookie_header!(headers, name, value)
             end
 
             def written(kind, *args)

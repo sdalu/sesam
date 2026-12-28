@@ -6,10 +6,11 @@ module Sesam
     module Web
         # A request's body as sesam reads it: a JSON object, {} for
         # none, of at most MAX bytes and holding only text, parsed once
-        # a request and kept in its env (KEY), so that every later
-        # call, the application's then sesam's, returns that object.
+        # a request and kept in its env (KEY), or the refusal of it, so
+        # that every later call, the application's then sesam's,
+        # returns that object or raises that refusal.
         module Body
-            # Where a request keeps its body once parsed.
+            # Where a request keeps its body once parsed, or its refusal.
             KEY = "sesam.body"
 
             # The most a body is read: past it, 413 body_too_large,
@@ -19,6 +20,24 @@ module Sesam
             MAX = 64 * 1024
 
             module_function
+
+            # `request`'s body as #of reads it, read once an env: what
+            # the first read gave kept (KEY), the object or the Refused,
+            # which every later read raises again. A refusal not kept
+            # would leave the bytes read, and a second Request on the
+            # env would see {} where the first answered a 422.
+            def kept(request)
+                env = request.env
+                read = env.fetch(KEY) { env[KEY] = read_or_refused(request) }
+                raise read if read.is_a?(Refused)
+                read
+            end
+
+            def read_or_refused(request)
+                of(request)
+            rescue Refused => e
+                e
+            end
 
             # `request`'s JSON object, raising Refused for a body
             # refused. A body is JSON, said so (415 else): a page
