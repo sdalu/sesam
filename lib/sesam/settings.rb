@@ -38,6 +38,11 @@ module Sesam
                      reserved: [], app: "sesam", invitation: nil,
                      recovery: nil, fresh_for: nil, totp: nil }.freeze
 
+        # Why one counter is no day's count too: counted by object, its
+        # two limits would be one.
+        DAILY_SHARED = "recovery_daily: the day's count needs its own " \
+                       "counter, not the throttle"
+
         # What an application's name may be (#app_of).
         # Explicit ranges minding case: see Users::NAME.
         APP = /\A[A-Za-z][A-Za-z0-9-]*\z/
@@ -128,9 +133,11 @@ module Sesam
         # outbox (Services), whose events end past outbox_timeout
         # seconds, a whole number: one hanging never holds a worker.
         def services!(set)
+            throttle = counter_of(set, :throttle, 900)
+            daily = counter_of(set, :recovery_daily, 86_400)
+            raise Error, DAILY_SHARED if daily.equal?(throttle)
             @services = Services.new(
-                throttle: counter_of(set, :throttle, 900),
-                recovery_daily: counter_of(set, :recovery_daily, 86_400),
+                throttle:, recovery_daily: daily,
                 outbox_timeout: seconds!(set, :outbox_timeout)
             )
         end

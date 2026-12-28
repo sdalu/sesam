@@ -50,6 +50,16 @@ class RecoveryDailySettingTest < Minitest::Test
         end
     end
 
+    # One object under both keys would be one entry of a Hash by
+    # counter, holding the day's limit alone.
+    def test_the_day_s_count_is_not_the_throttle
+        shared = Sesam::Throttle.new(window: 86_400)
+        error = assert_raises(Sesam::Settings::Error) do
+            settings(recovery: {}, throttle: shared, recovery_daily: shared)
+        end
+        assert_match(/\Arecovery_daily: .*own counter/, error.message)
+    end
+
     def test_unless_given_the_day_s_count_is_a_day_long
         assert_equal 86_400, settings.recovery_daily.window
     end
