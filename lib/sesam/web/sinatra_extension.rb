@@ -207,10 +207,31 @@ module Sesam
                     answer = nil
                     answer = answered(app, request, yield, outermost)
                 rescue Refused => e
+                    raise request.output.close_refused(e) unless
+                        invoked?(app, e)
                     request.output.closed!(app.response.body)
                     answer = refused(request, e, outermost)
                 ensure
                     request.output.replaced! unless answer
+                end
+
+                # Where the Refused that left one of `app`'s steps
+                # (Refusing#invoke: its dispatch!, its status error
+                # block) is noted, for the instance: one that left none
+                # was raised past them, by the close of the body Sinatra
+                # discards as it finishes a 204's answer.
+                INVOKED = "sesam.sinatra.invoked"
+
+                # `boom`, a Refused leaving a step of `app`'s, noted
+                # (INVOKED).
+                def self.invoked!(app, boom)
+                    (app.env[INVOKED] ||= {}.compare_by_identity)[app] = boom
+                end
+
+                # Whether `boom` left a step of `app`'s (#invoked!): a
+                # refusal sesam answers, not a close's, an AnswerError.
+                def self.invoked?(app, boom)
+                    app.env[INVOKED]&.delete(app).equal?(boom)
                 end
 
                 # The Request `app`'s class's Mounted made for `env`, nil
@@ -450,7 +471,11 @@ module Sesam
             # It overrides filter! as well: a filter raising takes back
             # what it wrote, and a Refused an after filter raises once an
             # error block answered, which Sinatra ignores, is kept for
-            # the dispatch (Dispatch.filtered).
+            # the dispatch (Dispatch.filtered); and invoke, which notes a
+            # Refused leaving a step of the dispatch, so that one the
+            # close of a body Sinatra discards raises as it finishes the
+            # answer is an AnswerError, the body closed once
+            # (Dispatch.invoked?).
             module Refusing
                 def call!(env)
                     Dispatch.dispatched(self, env) { super }
@@ -475,6 +500,13 @@ module Sesam
 
                 def filter!(...)
                     Dispatch.filtered(self) { super }
+                end
+
+                def invoke(...)
+                    super
+                rescue Refused => e
+                    Dispatch.invoked!(self, e)
+                    raise
                 end
             end
         end

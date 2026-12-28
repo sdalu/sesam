@@ -21,9 +21,16 @@ module Sesam
                 body.close
                 nil
             rescue Refused => e
-                raise AnswerError, "sesam: a body's close refused " \
-                                   "(#{e.code}): a refusal is raised " \
-                                   "before the answer is made"
+                raise close_refused(e)
+            end
+
+            # The AnswerError of `refused`, a Refused a body's close
+            # raised (#closed!, or a framework closing one it discards:
+            # Sinatra's 204).
+            def close_refused(refused)
+                AnswerError.new("sesam: a body's close refused " \
+                                "(#{refused.code}): a refusal is raised " \
+                                "before the answer is made")
             end
 
             # `refused`, a refusal's answer whole (Request#refused), kept

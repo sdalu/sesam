@@ -77,7 +77,27 @@ module SinatraRules
         end
     end
 
+    # A body whose every close is noted in `reached`, then refuses by
+    # `api`.
+    class Refusing
+        def initialize(api, reached)
+            @api = api
+            @reached = reached
+        end
+
+        def each; end
+
+        def close
+            @reached << :closed
+            @api.user!
+        end
+    end
+
     def self.answering(app)
+        app.get("/bodiless") do
+            status 204
+            body Refusing.new(sesam, settings.reached)
+        end
         app.post("/copied/:how") { sesam.answer(sesam.body) }
         app.post("/rescued/late") do
             FrontRules.signed!(sesam)
@@ -154,6 +174,14 @@ class SinatraRulesTest < Minitest::Test
     include FrontCopies
     include FrontPublished
     include FrontNested
+
+    # A 204's body Sinatra closes as it finishes the answer, its close
+    # refusing: closed once, an AnswerError, which leaves the front.
+    def test_a_bodiless_answer_s_refusing_close_is_an_answer_error
+        got = call("GET", "/bodiless", peer: LAN)
+        assert_equal [500, "Sesam::Web::AnswerError", [:closed]],
+                     [got.status, got.headers["x-rescued"], @reached]
+    end
 
     # An error block's refusal is kept before the after filters run: one
     # redirecting past it (a halt, which would replace an exception
