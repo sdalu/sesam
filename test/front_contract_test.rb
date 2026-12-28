@@ -34,9 +34,10 @@ class SinatraContractTest < Minitest::Test
     end
 
     # /broken; /cached, its cache policy set by a filter after its
-    # route; /late (#late).
+    # route; /late (#late); a not-found block answering by the Api.
     def self.cached(app)
         late(app)
+        app.not_found { sesam.answer({ found: false }) }
         app.post("/broken") { FrontCalls.broken!(sesam) }
         app.get("/cached") { sesam.answer({ user: sesam.user! }) }
         app.after("/cached") { cache_control :public }
@@ -100,7 +101,7 @@ class RackContractTest < Minitest::Test
         in ["POST", "/as"]
             api.sign_in("alice", how: "as", by: api.who)
             [200, { "set-cookie" => "pref=1" }, [api.answer({})]]
-        else [404, {}, []]
+        else [404, {}, [api.answer({ found: false })]]
         end
     end
 
@@ -202,6 +203,7 @@ class RodaContractTest < Minitest::Test
     def built(given, reached)
         klass = Class.new(Roda)
         klass.plugin :head
+        klass.plugin(:not_found) { request.sesam.answer({ found: false }) }
         RodaContractTest.cached(klass)
         klass.plugin Sesam::Web::RodaPlugin, settings: given
         klass.route do |routed|

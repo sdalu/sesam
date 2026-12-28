@@ -120,6 +120,41 @@ module FrontCalls
     def said(got) = [got.status, JSON.parse(got.body)["code"]]
 end
 
+# What a request writes through its Api reaches its answer on every
+# front (FrontContract's), and what it wrote before an exception
+# does not.
+module FrontWrites
+    include FrontCalls
+
+    # The application's not-found handler answers through the request's
+    # Api as a route does: what it wrote is its 404's.
+    def test_a_not_found_handler_answers_through_the_api
+        got = call("GET", "/nowhere", peer: LAN)
+        assert_equal [404, "application/json", { "found" => false }],
+                     [got.status, got.headers["content-type"],
+                      JSON.parse(got.body)["data"]]
+    end
+
+    # A route raising past a sign-in answers no session: none of what
+    # it wrote reaches the 500, its framework's or the server's.
+    def test_an_exception_after_sign_in_sets_no_session
+        got = broken
+        assert_equal 500, got.status
+        assert_nil got.headers["set-cookie"], "a 500 set a cookie"
+        assert_equal ["/broken"], @reached
+    end
+
+    # What a request wrote of its answer is written once every filter
+    # of the application's ran: its Content-Type over the filter's,
+    # and the cookie of a sign-in the filter made.
+    def test_a_request_s_writes_reach_the_answer_past_the_filters
+        got = call("POST", "/late", {}, peer: LAN)
+        assert_equal [200, "application/json", SESSION, ["/late"]],
+                     [got.status, got.headers["content-type"],
+                      masked(got.headers["set-cookie"].to_s), @reached]
+    end
+end
+
 # What every front of sesam's (SinatraExtension, RackMiddleware,
 # RodaPlugin) answers alike: a test class per front includes it and
 # builds (#built) the same minimal application on its framework,
@@ -138,11 +173,12 @@ end
 #                 (run after the route) setting Content-Type: text/plain,
 #                 then signing its caller in as alice
 #
-# answering HEAD as its framework does, any other path a 404, an
+# answering HEAD as its framework does, any other path a 404 its
+# not-found handler answers by api.answer ({ found: false }), an
 # exception as its framework does outside development. Every call
 # goes through Rack::Lint, over https, as a browser sends it.
 module FrontContract
-    include FrontCalls
+    include FrontWrites
 
     def setup
         @store = TestStore.fresh
@@ -243,25 +279,6 @@ module FrontContract
         got = call("GET", "/cached", peer: LAN)
         assert_equal [403, "user_required"], said(got)
         assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
-    end
-
-    # A route raising past a sign-in answers no session: none of what
-    # it wrote reaches the 500, its framework's or the server's.
-    def test_an_exception_after_sign_in_sets_no_session
-        got = broken
-        assert_equal 500, got.status
-        assert_nil got.headers["set-cookie"], "a 500 set a cookie"
-        assert_equal ["/broken"], @reached
-    end
-
-    # What a request wrote of its answer is written once every filter
-    # of the application's ran: its Content-Type over the filter's,
-    # and the cookie of a sign-in the filter made.
-    def test_a_request_s_writes_reach_the_answer_past_the_filters
-        got = call("POST", "/late", {}, peer: LAN)
-        assert_equal [200, "application/json", SESSION, ["/late"]],
-                     [got.status, got.headers["content-type"],
-                      masked(got.headers["set-cookie"].to_s), @reached]
     end
 
     def test_a_cross_site_write_is_refused_before_the_application

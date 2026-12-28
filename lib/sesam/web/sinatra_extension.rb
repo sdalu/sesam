@@ -134,19 +134,27 @@ module Sesam
                                  "are a Sesam::Web::Hooks (bind's hooks:)"
             end
 
-            # Where the exception `app`'s request raised is kept (a
+            # Where the Refused `app`'s request raised is kept (a
             # route's, a filter's: Refusing), in its env for its Request,
             # for its class's Mounted to answer by once Sinatra answered.
             FAILED = "sesam.sinatra.failed"
 
-            # `boom`, raised in `app`'s request, kept for its Request
-            # (#kept): none for an instance reached past its middleware,
-            # which no Mounted answers for.
+            # `boom`, a Refused raised in `app`'s request, kept for its
+            # Request (#request: BindError for an instance reached past
+            # its middleware, which no Mounted answers for).
             def self.failed!(app, boom)
-                kept = kept(app)
-                return unless kept
+                kept = request(app)
                 failed = app.env[FAILED] ||= {}.compare_by_identity
                 failed[kept] = boom
+            end
+
+            # What `app`'s request wrote before the exception Sinatra
+            # handles now taken unwritten (Output#applied!), so that a
+            # session signed in before it sets no cookie on the answer
+            # its error block, or Sinatra, makes of it; what that block
+            # writes is the answer's (Mounted#applied).
+            def self.dropped!(app)
+                kept(app)&.output&.applied!({})
             end
 
             # sesam's Middleware as Sinatra mounts it: the Endpoint the
@@ -191,21 +199,17 @@ module Sesam
                 # undoes it: a Refused its request raised (Refusing)
                 # answered as sesam's refusal, in place of that answer
                 # (its body closed, as Rack asks of whoever drops one);
-                # any other exception answered as Sinatra answered it,
-                # none of the request's writes with it (#dropped), as no
-                # other front applies them past an exception; else what
-                # its Output holds written over the answer (#applied).
-                # The exception is taken, so that a Mounted around this
-                # one (the class mounted twice) finishes nothing twice.
+                # else what its Output holds written over the answer
+                # (#applied), an error block's writes among them (any
+                # other exception took what was written before it:
+                # Refusing). The Refused is taken, so that a Mounted
+                # around this one (the class mounted twice) finishes
+                # nothing twice.
                 def answered(env, request, answer)
                     failed = env[FAILED]&.delete(request)
-                    case failed
-                    when nil then applied(answer, request.output)
-                    when Refused
-                        answer[2].close if answer[2].respond_to?(:close)
-                        refused(env, request, failed)
-                    else dropped(answer, request.output)
-                    end
+                    return applied(answer, request.output) unless failed
+                    answer[2].close if answer[2].respond_to?(:close)
+                    refused(env, request, failed)
                 end
 
                 # `failed` answered as sesam's refusal (Request#refusal),
@@ -220,15 +224,6 @@ module Sesam
                 def applied(answer, output)
                     code, headers, body = answer
                     [output.applied!(headers) || code, headers, body]
-                end
-
-                # `answer` as it is, what `output` holds taken unwritten,
-                # so that a Mounted around this one writes none of it: a
-                # session signed in before the exception sets no cookie on
-                # its 500.
-                def dropped(answer, output)
-                    output.applied!({})
-                    answer
                 end
 
                 # The Request kept for the class in `env`, made by its
@@ -259,25 +254,28 @@ module Sesam
                 def sesam = SinatraExtension.request(self).api
             end
 
-            # Every exception of the request's kept for Mounted
-            # (SinatraExtension.failed!), and a Refused taken from
-            # Sinatra, which would handle it as the exception it is: a
-            # server error to Sinatra (a Refused is no Sinatra::Error),
-            # raised again under raise_errors and shown as its exception
-            # page in development. Prepended to the application's class
-            # (#registered), it overrides Sinatra's handle_exception!
-            # (sinatra/base.rb, 4.2): a Refused it marks as Sinatra marks
-            # an error (sinatra.error: no error block of the
-            # application's runs over it), and Mounted answers it as
+            # A Refused taken from Sinatra, which would handle it as the
+            # exception it is: a server error to Sinatra (a Refused is no
+            # Sinatra::Error), raised again under raise_errors and shown
+            # as its exception page in development. Prepended to the
+            # application's class (#registered), it overrides Sinatra's
+            # handle_exception! (sinatra/base.rb, 4.2): a Refused it
+            # keeps for Mounted (SinatraExtension.failed!) and marks as
+            # Sinatra marks an error (sinatra.error: no error block of
+            # the application's runs over it), and Mounted answers it as
             # sesam's refusal once every filter ran (Mounted#answered);
-            # every other exception it leaves to Sinatra.
+            # every other exception it leaves to Sinatra, its error
+            # block's to answer, what the request wrote before it taken
+            # first (SinatraExtension.dropped!).
             module Refusing
                 private
 
                 def handle_exception!(boom)
+                    unless boom.is_a?(Refused)
+                        SinatraExtension.dropped!(self)
+                        return super
+                    end
                     SinatraExtension.failed!(self, boom)
-                    return super unless boom.is_a?(Refused)
-                    SinatraExtension.request(self)
                     @env["sinatra.error"] = boom
                     []
                 end
