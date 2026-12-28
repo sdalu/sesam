@@ -189,8 +189,10 @@ An invitation's life:
 │ spent on a password  │    │ spent on a passkey              │
 └───────────┬──────────┘    └────────────────┬────────────────┘
             │                                │
-            └──────────────────┬─────────────┴──► refused: stays open
-                               │
+            └──────────────────┬─────────────┴──► refused: stays open,
+                               │                  but the 5th wrong
+                               │                  second proof of the
+                               │                  spend withdraws it
                                ▼
          ┌─────────────────────┴────────────────────┐
          │ their other sessions end, their passkeys │
@@ -209,16 +211,22 @@ An invitation's life:
 A ceremony's challenge is a token of its kind (`ceremony.sign_in`,
 `ceremony.register`, ...), bound to its user's sessions and ways,
 and spent once in the store, so an answer sent again with its cookie
-is refused.
+is refused. The anonymous sign-in challenge (`POST /session/challenge`)
+names no user, so it binds no generation: only its time and its one
+spend limit it.
 
 A ceremony begun ends with its user's sessions or a change of a way
 in kept meanwhile (a pending second step, a TOTP enrolment and a
-mailed code too).
+mailed code too), the anonymous sign-in challenge excepted.
 
 ### Registering a passkey
 
-A registration's (`POST /passkeys`) is spent whatever the answer: one
-refused by verification spends it too, and its cookie tries no more.
+A registration's (`POST /passkeys`) is spent whatever the answer once
+the request carries one: one refused by verification spends it too,
+and its cookie tries no more. A request refused before the
+`credential` is read (passkeys off, no session of their own, a body
+with no `credential` object: 404, 401, 403, 422 `credential_missing`)
+spends none, and its ceremony stays open.
 
 A credential id is registered once: a registration offering one
 registered already, whoever holds it, is refused (422
@@ -232,15 +240,19 @@ still holds the public key it was verified against.
 ### Spending an invitation
 
 Whatever refuses an invitation's password or passkey leaves the
-invitation open.
+invitation open, but for the second proofs of its spend (an app's
+code `totp`, and a passkey's assertion `key` where a recovery link
+asks one): a wrong one is counted by the invitation, and the fifth
+(`second_by_try`) withdraws it, 404 `invitation_closed` after.
 
 ## Links asked for
 
 A link asked for (`POST /session/recover`) is answered the same
 whether or not it names anyone, and at once, by the same work: the
 ask is delivered to the outbox, whose workers look the name up and
-hand the link over after the answer, since a mail sent only for
-someone who exists would otherwise show in the time it takes.
+hand the link over off the request's thread, which the answer never
+waits for, since a mail sent only for someone who exists would
+otherwise show in the time it takes.
 
 ### When a link is made
 
@@ -354,11 +366,13 @@ What a route reads first decides which refusal a request meets:
   (404 `invitation_closed` for none open), then refuses a link its
   user cannot spend (403 `recovery_unavailable`, an app no list
   names);
-- the invitation, then `passkey_none` where `passkey_off` would be:
-  the key challenge (`POST /session/invite/key/challenge`) finds the
-  invitation first (404 `invitation_closed` for none open), then
-  answers 403 `passkey_none` where no passkey is given, as where its
-  link asks none;
+- the invitation, then `recovery_unavailable`, then `passkey_none`
+  where `passkey_off` would be: the key challenge
+  (`POST /session/invite/key/challenge`) finds the invitation first
+  (404 `invitation_closed` for none open), then refuses a link its
+  user cannot spend (403 `recovery_unavailable`, an app no list
+  names, which its user holds), then answers 403 `passkey_none`
+  where no passkey is given, as where its link asks none;
 - the pending token: the second step's challenge
   (`POST /session/second/challenge`) reads it first (404
   `pending_closed` for none open), then answers 403

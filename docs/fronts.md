@@ -192,27 +192,55 @@ application's named `answer` or `refusal` is its own.
 
 A refusal is sesam's own `Sesam::Web::Refused`, raised, so that it
 rolls back the transaction it crosses, and no framework's error
-class. Every front answers it as the Endpoint's renderer says, at the
-refusal's own status, the answer sesam's whole (`Cache-Control:
-no-store` with it), whether the gate raised it or the application's
-own route did:
+class. Wherever it is raised in a request's life (the gate, a route,
+a filter or a hook before or after it, an error block, the close of a
+body sesam discards), every front answers it as sesam's refusal.
+
+That answer is sesam's whole: the refusal's status, the media type
+and body the Endpoint's renderer gives it, `Cache-Control: no-store`,
+and only the headers the refusal owns (the gate's `WWW-Authenticate`,
+the limits' `Retry-After`, a ceremony's cookie dropped). No write of
+the application's reaches it, made before the refusal or after it: a
+`sesam.sign_in` before a `sesam.user!` that refuses sets no session
+cookie on the 403, nor does one an after filter or hook makes.
 
 - On Sinatra it is answered before Sinatra handles it as an exception
   (a 500, its exception page in development), and no error block of
-  the application's runs over it. Its answer, as what any request
-  wrote of its own (a cookie a `sesam.sign_in` set), is finished by
-  sesam's middleware once every after filter of the application's
-  ran, so that none of them sets a cache policy over its no-store,
-  and a write one of them makes reaches the answer.
+  the application's runs over it. One an after filter raises once an
+  error block answered, which Sinatra would ignore, is answered too.
 - On Roda it is answered before `error_handler` sees it, raised in the
-  tree, in an after hook or in a `class_level_routing` route alike.
-  The after hooks, which still run on it as on the answer of a sesam
-  route, change nothing of either: sesam's answer reaches the client
-  as sesam made it. What a request wrote of the application's own
-  answer (a cookie a `r.sesam.sign_in` set, a status, a header) is
-  written over it once every after hook ran, so that no hook drops it,
-  and a write an after hook makes through `r.sesam` reaches the answer
-  too.
+  tree, in an after hook (one run on `error_handler`'s answer
+  included) or in a `class_level_routing` route alike. The after
+  hooks, which still run on it as on the answer of a sesam route,
+  change nothing of either: sesam's answer reaches the client as sesam
+  made it.
+- On both, a middleware the class uses changes nothing of it either:
+  a cache policy it sets over the refusal's no-store never reaches
+  the client.
+
+What a request writes through its Api (a cookie a `sign_in` set, a
+status, a header, the Content-Type of an `answer`) reaches the answer
+at one place, the end of the front's dispatch of the application:
+Sinatra's instance dispatch (its `call!`, past every filter and error
+block), Roda's outermost dispatch (past every after hook), and on
+bare Rack the call of what stands behind `RackMiddleware`. A write a
+middleware makes past that end is its own.
+
+When that dispatch ends normally (a return, a halt, a redirect, a
+`pass`), every write reaches the answer that leaves it, one an after
+filter or hook makes included, and no filter or hook drops one. When
+an exception leaves it, none does, whatever a middleware or the
+server makes of the exception: a route that called `sesam.sign_in`
+before it raised answers its 500 with no session cookie, the 500 of a
+middleware rescuing it included.
+
+An exception Sinatra or Roda handles inside the dispatch replaces the
+answer: what the request wrote before it is dropped, and what the
+error block (Sinatra's, Roda's `error_handler`) writes itself reaches
+its answer, a halt of it included. A filter or a hook that raises
+takes back what it wrote, even where its framework answers still: a
+Sinatra after filter's exception once an error block answered, a
+Roda after hook's on `error_handler`'s answer.
 
 Any other exception raised in one of sesam's routes is not sesam's to
 answer:
@@ -223,13 +251,6 @@ answer:
 - On Roda, whose plugin wraps `_roda_run_main_route` inside
   `error_handler`'s `_roda_handle_main_route`, the application's
   `error_handler` sees it.
-
-An exception the application's own route raises, other than a
-refusal, takes the writes the request made before it with it in every
-front: a route that called `sesam.sign_in` before it raised answers
-its 500 with no session cookie, Sinatra's own 500 included. What a
-Sinatra error block writes through `sesam` itself (a `sesam.sign_in`,
-a `sesam.answer`) is its own, and reaches its answer.
 
 No front leaves an entity header of sesam's (the Content-Type of a
 `sesam.answer`) on an answer at a status Rack allows none on (1xx,
@@ -436,23 +457,29 @@ that answers it:
 └─────────────────┬────────────────┘
                   ▼
 ┌─────────────────┴────────────────┐
-│ the first kind asked that the    ├──► 403 current_password_refused,
-│ body holds, checked; none held:  │    passkey_refused, second_refused
-│ fresh, where asked               ├──► 403 proof_required: not fresh
+│ the first kind asked that the    ├──► 400 forwarded_conflict
+│ body holds, counted, then        ├──► 429 too_many_tries
+│ checked, before any transaction; ├──► 422 ceremony_closed (passkey)
+│ none held: fresh, where asked    ├──► 403 current_password_refused,
+│                                  │    passkey_refused, second_refused
+│                                  ├──► 403 proof_required: not fresh
 │                                  ├──► 403 confirmation_required
 └─────────────────┬────────────────┘
                   ▼
 ┌─────────────────┴────────────────┐
-│ one transaction: the account     ├──► 409 change_conflict
-│ still as the caller proved it,   ├──► 409 change_refused: rolled back
-│ the proof spent; with a block,   │
-│ the block, then changed          │
+│ one transaction. With a block:   ├──► 409 change_conflict
+│ the account still as the caller  ├──► 403 the proof's refusal, if
+│ proved it, the proof spent, the  │    spent or moved meanwhile
+│ block, then changed (a kind: the ├──► 409 change_refused: rolled back
+│ links withdrawn, notice queued). │
+│ Without: the account still as    │
+│ proved, the proof spent          │
 └─────────────────┬────────────────┘
                   ▼
 ┌─────────────────┴────────────────┐
 │ the caller's name answered;      │
-│ with a kind, notify told once    │
-│ the change is kept               │
+│ with a block and a kind, notify  │
+│ told once the change is kept     │
 └──────────────────────────────────┘
 ```
 
@@ -492,15 +519,23 @@ sesam's names:
   `passkey_none` to a user with no passkey able to confirm: a security
   key cannot.
 
-`GET /session` tells the page what it takes, in `confirm`, in order:
+`GET /session` tells the page what it takes, in `confirm`:
 
 - `["password"]` (send `current`);
 - `["passkey"]` (send `credential`);
+- `["totp"]` (send `totp`): for a user whose only proof is their app,
+  one with no password and no passkey able to confirm;
 - `["password", "passkey"]` (either);
 - `["fresh"]` (signed in within `fresh_for`, else sign in again): only
   for a user who can give no kind a list names; where `confirm_only`
   names `code`, it is `["code"]` for them instead;
 - `[]` (nothing can).
+
+These are the answers of the default `confirm_by`, which asks an app
+only of a user with no password (the removal of the app asks the app
+alone). The order is that of the lists, `sign_in`, then `second`, then
+`confirm_only`; a `confirm_by` of the application's sets its own, and
+any one of the kinds named does.
 
 ### The proof checked
 
@@ -579,20 +614,22 @@ way in is too. In that transaction, in order:
 3. the block;
 4. `changed`.
 
-The name is answered.
+The name is answered. The proof is checked before the transaction
+and spent in it, so a proof refused runs no block, and `changed` sees
+every block, whatever its `kind` (nil where none is given).
 
-Given a `kind`, the block is a change of it as sesam's are:
+Given a `kind` too, the block is a change of it as sesam's are:
 
-- `changed` sees it;
 - the user's recovery links are withdrawn with it;
 - `notify(ctx, name, kind, **data)` is told once it is kept, `data`
   what the block told (`sesam.tell`).
 
-Without one, none of these. A block may remove the user
-(`Users#remove`, which takes their links with them): the change is
-answered and told alike. A proof refused runs no block, and a refusal
-in the block keeps neither the change nor the proof spent, nor tells
-anything.
+Without a `kind`, neither. Without a block there is no change: a
+`kind` reaches `confirm_by` only, and with a `by` too it raises
+`ArgumentError`, as nothing would be told it. A block may remove the
+user (`Users#remove`, which takes their links with them): the change
+is answered and told alike. A refusal in the block keeps neither the
+change nor the proof spent, nor tells anything.
 
 ### Two changes of one account
 
@@ -629,7 +666,9 @@ administrator's routes). It refuses:
 `sesam.fresh!(within: seconds)` is the caller's name, by their own
 recent proof alone (no LAN, no marked session) given at most that long
 ago (`fresh_for` unless said); 403 `proof_required` else, which the
-page answers by asking them to sign in again.
+page answers by asking them to sign in again. It refuses first as
+`sesam.user!` does: on the LAN 403 `user_required`, for a marked
+session 403 `proof_required`.
 
 - A `within` that is not a whole number of seconds more than 0, or
   past the session's `lifetime`, raises `ArgumentError`, as it does

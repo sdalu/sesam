@@ -57,10 +57,11 @@ module Sesam
                 released(keys, now) unless failed
             end
 
-            # 429, and when to try again: the seconds until the caller
+            # 429, and when to try again (a header the refusal owns:
+            # Output#kept_headers): the seconds until the caller
             # may (Throttle#retry_in), the throttle's window at the most.
             def too_many!(seconds)
-                headers("Retry-After" => seconds.to_s)
+                kept_headers("Retry-After" => seconds.to_s)
                 sesam_request.refuse(429, :too_many_tries, seconds:)
             end
 

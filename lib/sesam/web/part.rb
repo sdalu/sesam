@@ -66,6 +66,13 @@ module Sesam
 
             def cookie(name, value) = @request.cookie(name, value)
 
+            # A header or a cookie the refusal owns (Output#kept_headers).
+            def kept_headers(given) = @request.output.kept_headers(given)
+
+            def kept_cookie(name, value)
+                @request.output.kept_cookie(name, value)
+            end
+
             def params = @request.params
 
             # The block given the request's store (Request#store): the

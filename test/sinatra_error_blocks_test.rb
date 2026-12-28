@@ -4,7 +4,7 @@ require "web_support"
 
 # An error block of the application's (not_found, error) answers
 # through the request's Api as a route does: what it writes reaches
-# its answer (SinatraExtension::Mounted), and what the request wrote
+# its answer (SinatraExtension::Dispatch), and what the request wrote
 # before the exception does not.
 class SinatraErrorBlocksTest < Minitest::Test
     include WebSupport

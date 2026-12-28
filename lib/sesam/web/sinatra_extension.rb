@@ -150,45 +150,142 @@ module Sesam
                                  ".bind takes it as bind's #{taken}"
             end
 
-            # Where the Refused `app`'s request raised is kept (a
-            # route's, a filter's: Refusing), in its env for its Request,
-            # for its class's Mounted to answer by once Sinatra answered.
-            FAILED = "sesam.sinatra.failed"
+            # The instance's dispatch as sesam takes part in it
+            # (Refusing): where the request's writes reach the answer,
+            # where a Refused raised anywhere in it is answered, and where
+            # a step of the application's that failed takes back what it
+            # wrote.
+            module Dispatch
+                # Where the Refused an instance's dispatch raised is kept (a
+                # route's, a filter's: Refusing), in the env it was
+                # dispatched (a middleware's copy among them), for the
+                # instance, compared by identity, for its dispatch to answer
+                # by once Sinatra answered (#dispatched).
+                FAILED = "sesam.sinatra.failed"
 
-            # `boom`, a Refused raised in `app`'s request, kept for its
-            # Request (#request: BindError for an instance reached past
-            # its middleware, which no Mounted answers for).
-            def self.failed!(app, boom)
-                kept = request(app)
-                failed = app.env[FAILED] ||= {}.compare_by_identity
-                failed[kept] = boom
-            end
+                # The headers Rack forbids on an answer that has no body.
+                ENTITY = [::Rack::CONTENT_TYPE, ::Rack::CONTENT_LENGTH].freeze
 
-            # What `app`'s request wrote before the exception Sinatra
-            # handles now taken unwritten (Output#applied!), so that a
-            # session signed in before it sets no cookie on the answer
-            # its error block, or Sinatra, makes of it; what that block
-            # writes is the answer's (Mounted#applied).
-            def self.dropped!(app)
-                kept(app)&.output&.applied!({})
-            end
+                # `app`'s dispatch of `env` (an instance's: Sinatra's call!,
+                # the block, Refusing#call!), the one place its request's
+                # writes reach an answer: on a normal end (a return, a halt,
+                # a redirect, a pass), every one of them on the answer that
+                # leaves it (#answered), or sesam's refusal in its place;
+                # on any exception leaving it, none (Output#dropped!),
+                # whatever a middleware or the server makes of it. A Refused
+                # Sinatra leaves to it (a status error block's, an error
+                # block's: Sinatra's call! runs them past handle_exception!)
+                # is answered as sesam's refusal. The Request reads the env
+                # dispatched (Request#reach!). An instance reached past its
+                # class's Mounted has no Request (Helpers refuses it).
+                def self.dispatched(app, env)
+                    request = kept(env, app) or return yield
+                    request.reach!(env)
+                    left = true
+                    answered(app, env, request, yield).tap { left = false }
+                rescue Refused => e
+                    raise unless request
+                    left = false
+                    refused(env, request, e)
+                ensure
+                    request.output.dropped! if left
+                end
 
-            # The block's value, what `app`'s request wrote in it taken
-            # back unwritten (Output#undone!) if it raises anything, of
-            # whatever class, but one of `spared`: a step of the
-            # application's that failed (an error block, a filter)
-            # writes nothing of the answer made past it, its 500 or the
-            # one an error block answered.
-            def self.undone!(app, spared = [])
-                output = kept(app)&.output
-                mark = output&.pending
-                failed = true
-                yield.tap { failed = false }
-            rescue *spared
-                failed = false
-                raise
-            ensure
-                output&.undone!(mark) if failed
+                # The Request `app`'s class's Mounted made for `env`, nil
+                # where none did.
+                def self.kept(env, app) = env[Request::KEY]&.[](app.settings)
+
+                # `answer`, the Rack triplet Sinatra made: a Refused the
+                # dispatch raised (Refusing: FAILED) answered as sesam's
+                # refusal in its place, its body closed, as Rack asks of
+                # whoever drops one (a close raising a Refused answered
+                # alike: #dispatched); else what the request's Output holds
+                # written over it (#applied).
+                def self.answered(app, env, request, answer)
+                    failed = env[FAILED]&.delete(app)
+                    return applied(answer, request.output) unless failed
+                    answer[2].close if answer[2].respond_to?(:close)
+                    refused(env, request, failed)
+                end
+
+                # `failed` answered as sesam's refusal (Request#refusal),
+                # whole (Output#refusal!: no-store with it), kept for
+                # Mounted to answer as made.
+                def self.refused(env, request, failed)
+                    request.refusal(failed)
+                    head = env["REQUEST_METHOD"] == "HEAD"
+                    request.output.refusal!(head:)
+                end
+
+                # What `output` holds written to `answer` (Output#applied!),
+                # a status over the answer's; at a status that has no body
+                # (1xx, 204, 304: a 304 an etag of the application's
+                # halted), none of the entity headers Rack forbids there,
+                # which a write of the request's (its Content-Type) put back
+                # over what Sinatra had taken off.
+                def self.applied(answer, output)
+                    code, headers, body = answer
+                    code = output.applied!(headers) || code
+                    if ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY.key?(code.to_i)
+                        ENTITY.each { headers.delete(it) }
+                    end
+                    [code, headers, body]
+                end
+
+                # `boom`, a Refused raised in `app`'s dispatch, kept for it
+                # (FAILED; SinatraExtension.request: BindError for an
+                # instance reached past its middleware), and marked as
+                # Sinatra marks an error (sinatra.error: no error block of
+                # the application's runs over it): Sinatra answers an empty
+                # body for it, the body it held closed, as Rack asks of
+                # whoever drops one (a route's, which an after filter
+                # refused).
+                def self.failed!(app, boom)
+                    SinatraExtension.request(app)
+                    (app.env[FAILED] ||= {}.compare_by_identity)[app] = boom
+                    app.env["sinatra.error"] = boom
+                    body = app.response.body
+                    body.close if body.respond_to?(:close)
+                    []
+                end
+
+                # What `app`'s request wrote before the exception Sinatra
+                # handles now taken unwritten (Output#dropped!): the answer
+                # it was written for is replaced, by the one its error block,
+                # or Sinatra, makes of the exception, which is what that
+                # block writes.
+                def self.dropped!(app)
+                    SinatraExtension.kept(app)&.output&.dropped!
+                end
+
+                # The block's value (a filter's, Refusing#filter!), what
+                # `app`'s request wrote in it taken back unwritten
+                # (Output#undone!) if it raises: a filter that failed writes
+                # nothing of the answer made past it, even one Sinatra
+                # answers still (an after filter's exception once an error
+                # block answered, which it ignores). A halt is a normal end,
+                # which keeps them. A Refused raised once an error block
+                # answered, which Sinatra ignores too, is kept (#failed!), so
+                # that the dispatch answers it.
+                def self.filtered(app, &)
+                    output = SinatraExtension.kept(app)&.output
+                    mark = output&.pending
+                    ended = false
+                    halting(-> { ended = true }, &)
+                rescue Refused => e
+                    failed!(app, e) if app.env["sinatra.error"]
+                    raise
+                ensure
+                    output&.undone!(mark) unless ended
+                end
+
+                # The block's value, `ended` called once it returned, or
+                # threw a halt (Sinatra's normal end), thrown on.
+                def self.halting(ended)
+                    halted = catch(:halt) { return yield.tap { ended.call } }
+                    ended.call
+                    throw :halt, halted
+                end
             end
 
             # sesam's Middleware as Sinatra mounts it: the Endpoint the
@@ -198,10 +295,9 @@ module Sesam
             # (BindError). A request for one of sesam's routes is the
             # Endpoint's; every other is admitted before the
             # application (#passed), as RackMiddleware::Gated admits.
+            # It writes none of the request's writes: the instance's
+            # dispatch does (Dispatch.dispatched).
             class Mounted < Middleware
-                # The headers Rack forbids on an answer that has no body.
-                ENTITY = [::Rack::CONTENT_TYPE, ::Rack::CONTENT_LENGTH].freeze
-
                 # `klass`: the class it fronts (Mounting).
                 def initialize(app, klass)
                     super(app, nil)
@@ -217,36 +313,20 @@ module Sesam
                 # for the class, compared by identity, so that another
                 # class seeing the same env (Rack::Cascade) admits by its
                 # own; the gate run (same_origin!, then admit!), then the
-                # application called, and its answer finished (#answered)
-                # once every filter of its ran. A Refused at the gate is
-                # answered as sesam's refusal (#refused), and no filter,
-                # route nor static file of the application's runs.
+                # application called. A Refused at the gate is answered as
+                # sesam's refusal (#refused), and no filter, route nor
+                # static file of the application's runs; one the
+                # dispatch answered is answered as it made it, in place of
+                # what the class's middleware made of it (Output#restored),
+                # so that no middleware's write (a cache policy over
+                # no-store) changes it.
                 def passed(env)
                     request = kept(env)
                     request.same_origin!
                     request.admit!
-                    answered(env, request, super)
+                    request.output.restored(super)
                 rescue Refused => e
                     refused(env, request, e)
-                end
-
-                # The application's answer (`answer`, the Rack triplet
-                # Sinatra built), finished here, on the way out, so that no
-                # filter of the application's, run after sesam's write,
-                # undoes it: a Refused its request raised (Refusing)
-                # answered as sesam's refusal, in place of that answer
-                # (its body closed, as Rack asks of whoever drops one);
-                # else what its Output holds written over the answer
-                # (#applied), an error block's writes among them (any
-                # other exception took what was written before it:
-                # Refusing). The Refused is taken, so that a Mounted
-                # around this one (the class mounted twice) finishes
-                # nothing twice.
-                def answered(env, request, answer)
-                    failed = env[FAILED]&.delete(request)
-                    return applied(answer, request.output) unless failed
-                    answer[2].close if answer[2].respond_to?(:close)
-                    refused(env, request, failed)
                 end
 
                 # `failed` answered as sesam's refusal (Request#refusal),
@@ -254,21 +334,6 @@ module Sesam
                 def refused(env, request, failed)
                     request.refusal(failed)
                     request.output.answer(head: env["REQUEST_METHOD"] == "HEAD")
-                end
-
-                # What `output` holds written to `answer` (Output#applied!),
-                # a status over the answer's; at a status that has no
-                # body (1xx, 204, 304: a 304 an etag of the application's
-                # halted), none of the entity headers Rack forbids there,
-                # which a write of the request's (its Content-Type) put
-                # back over what Sinatra had taken off.
-                def applied(answer, output)
-                    code, headers, body = answer
-                    code = output.applied!(headers) || code
-                    if ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY.key?(code.to_i)
-                        ENTITY.each { headers.delete(it) }
-                    end
-                    [code, headers, body]
                 end
 
                 # The Request kept for the class in `env`, made by its
@@ -306,38 +371,39 @@ module Sesam
                 def sesam = SinatraExtension.request(self).api
             end
 
-            # A Refused taken from Sinatra, which would handle it as the
-            # exception it is: a server error to Sinatra (a Refused is no
-            # Sinatra::Error), raised again under raise_errors and shown
-            # as its exception page in development. Prepended to the
-            # application's class (#registered), it overrides Sinatra's
-            # handle_exception! (sinatra/base.rb, 4.2): a Refused it
-            # keeps for Mounted (SinatraExtension.failed!) and marks as
-            # Sinatra marks an error (sinatra.error: no error block of
-            # the application's runs over it), and Mounted answers it as
-            # sesam's refusal once every filter ran (Mounted#answered);
-            # every other exception it leaves to Sinatra, its error
-            # block's to answer, what the request wrote before it taken
-            # first (SinatraExtension.dropped!), and what the block
-            # wrote taken too should it raise. It overrides filter! as
-            # well: a filter raising anything but a Refused takes back
-            # what it wrote (SinatraExtension.undone!), Sinatra ignoring
-            # an after filter's exception once an error block answered.
+            # The instance's dispatch, and a Refused taken from Sinatra,
+            # which would handle it as the exception it is: a server
+            # error to Sinatra (a Refused is no Sinatra::Error), raised
+            # again under raise_errors and shown as its exception page
+            # in development. Prepended to the application's class
+            # (#registered), it overrides Sinatra's call!, the
+            # instance's dispatch, where the request's writes reach the
+            # answer, or are dropped with an exception leaving it
+            # (Dispatch.dispatched); and handle_exception!
+            # (sinatra/base.rb, 4.2): a Refused it keeps for that
+            # dispatch to answer as sesam's refusal
+            # (Dispatch.failed!); every other exception it leaves
+            # to Sinatra, its error block's to answer, what the request
+            # wrote before it taken first (Dispatch.dropped!).
+            # It overrides filter! as well: a filter raising takes back
+            # what it wrote, and a Refused an after filter raises once an
+            # error block answered, which Sinatra ignores, is kept for
+            # the dispatch (Dispatch.filtered).
             module Refusing
+                def call!(env)
+                    Dispatch.dispatched(self, env) { super }
+                end
+
                 private
 
                 def handle_exception!(boom)
-                    unless boom.is_a?(Refused)
-                        SinatraExtension.dropped!(self)
-                        return SinatraExtension.undone!(self) { super }
-                    end
-                    SinatraExtension.failed!(self, boom)
-                    @env["sinatra.error"] = boom
-                    []
+                    return Dispatch.failed!(self, boom) if boom.is_a?(Refused)
+                    Dispatch.dropped!(self)
+                    super
                 end
 
                 def filter!(...)
-                    SinatraExtension.undone!(self, [Refused]) { super }
+                    Dispatch.filtered(self) { super }
                 end
             end
         end

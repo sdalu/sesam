@@ -3,7 +3,7 @@
 require "web_support"
 
 # What a request wrote of its answer reaches it once every filter of
-# the application's ran (SinatraExtension::Mounted, on the way out):
+# the application's ran (SinatraExtension::Dispatch, as it ends):
 # a refusal keeps its no-store under a cache policy an after filter
 # set, and a sign-in an after filter made sets its cookie.
 class SinatraAfterFiltersTest < Minitest::Test
@@ -20,6 +20,18 @@ class SinatraAfterFiltersTest < Minitest::Test
         app.post("/late") { "ok" }
         app.after("/late") do
             sesam.sign_in("alice", how: "as", by: sesam.who)
+        end
+        assert_equal 200, call(:post, "/late", {}, peer: LAN)
+        assert_match(/\Asesam_session=/, last_response.headers["set-cookie"])
+    end
+
+    # An after filter's halt is a normal end: what it wrote before it
+    # reaches the answer.
+    def test_an_after_filter_s_halt_keeps_its_sign_in
+        app.post("/late") { "ok" }
+        app.after("/late") do
+            sesam.sign_in("alice", how: "as", by: sesam.who)
+            halt 200
         end
         assert_equal 200, call(:post, "/late", {}, peer: LAN)
         assert_match(/\Asesam_session=/, last_response.headers["set-cookie"])

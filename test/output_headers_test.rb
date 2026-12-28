@@ -4,7 +4,7 @@ require "web_support"
 
 # Every header an answer carries, in the order it carries them, for the
 # answers whose headers a request's Output writes (Request#output,
-# SinatraExtension::Mounted): a refusal by the gate in front of the
+# SinatraExtension::Dispatch): a refusal by the gate in front of the
 # application, by its own route and by sesam's, a refusal counted to
 # a 429, a sign-in, an application's own route signing in without
 # rendering and after rendering, a ceremony's challenge, its cookie

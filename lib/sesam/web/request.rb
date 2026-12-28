@@ -18,6 +18,7 @@ module Sesam
             include CallerRules
             include Gone
             include Holding
+            include Reading
             include Signing
 
             # Where a front keeps a request's Requests in its env.
@@ -43,16 +44,6 @@ module Sesam
 
             # The Endpoint's Settings, as it checked them.
             def settings = @endpoint.settings
-
-            # What a hook and a renderer are handed first (Context).
-            def context
-                @context ||= Context.new(request: http, settings:, api:)
-            end
-
-            # The request's body (Body.kept), read once a request and
-            # kept in its env, or its refusal: every application seeing
-            # the env reads the same bytes by the same rules.
-            def body = @body ||= Body.kept(http)
 
             # Who is calling: a user's name, lan:ADDR, or nil before the
             # gate.
@@ -180,9 +171,9 @@ module Sesam
             def answer(data) = render(:answer, data)
 
             # The refusal `failed` rendered, at its status, the Output's
-            # body.
+            # body, the writes it does not own dropped (Output#refused!).
             def refusal(failed)
-                status(failed.status)
+                @output.refused!(failed.status)
                 @output.body = render(:refusal, failed)
             end
 
@@ -205,8 +196,6 @@ module Sesam
                 end
                 theirs(@endpoint.hooks.method(name), :call, context, ...)
             end
-
-            def env = http.env
 
             private
 

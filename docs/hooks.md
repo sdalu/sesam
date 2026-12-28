@@ -5,8 +5,8 @@ Back to the [README](../README.md).
 ## At a glance
 
 Each hook of `Sesam::Web::Hooks`: what it is called with, whether it
-runs inline, in the request, or on the outbox, after the answer, and
-what it answers where the application leaves it out.
+runs inline, in the request, or on the outbox, off the request's
+thread, and what it answers where the application leaves it out.
 
 | Hook | Runs | Default |
 | --- | --- | --- |
@@ -227,11 +227,15 @@ end
 
 ### After the answer: the outbox
 
-These four run after the answer, on the outbox's workers: a
-thread-local the application set for the request (who acts, for an
-audit) is not there, so they take what they need from the request
-itself: where it came from and how, never its body nor a credential
-it bore.
+These four run on the outbox's workers, asynchronously: the route
+queues the event while it is still answering, so a hook may start,
+or finish, before the answer is rendered or sent, and the answer
+neither waits for it nor says it ran. Only `recovery_asked` runs in
+a transaction (the invitation's), and `send_invitation` once that is
+kept. A thread-local the application set for the request (who acts,
+for an audit) is not there, so they take what they need from the
+request itself: where it came from and how, never its body nor a
+credential it bore.
 
 ### The Context an outbox hook is given
 

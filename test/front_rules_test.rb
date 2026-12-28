@@ -1,0 +1,301 @@
+# frozen_string_literal: true
+
+require "front_rules"
+require "rack/builder"
+require "sesam/web/rack_middleware"
+require "sesam/web/roda_plugin"
+require "sesam/web/sinatra_extension"
+
+# The rules (FrontErrorRules) on Sinatra: the steps its filters, the
+# error blocks its own, FrontSteps used by the class.
+class SinatraRulesTest < Minitest::Test
+    include FrontErrorRules
+    include FrontCopies
+
+    STEPS = [FrontSteps::Rescuing, FrontSteps::Raising, FrontSteps::Copying,
+             FrontSteps::Publishing].freeze
+
+    # The application, a body's close noted in `reached`
+    # (GET /proxied/closed).
+    def self.application(reached)
+        Class.new(Sinatra::Base) do
+            set :reached, reached
+            register Sesam::Web::SinatraExtension
+            SinatraRulesTest.production(self)
+            SinatraRulesTest.steps(self)
+            SinatraRulesTest.routes(self)
+            SinatraRulesTest.errors(self)
+        end
+    end
+
+    # Production's settings, sesam refusing cross-site writes itself.
+    def self.production(app)
+        app.set :protection, except: :json_csrf
+        app.set :host_authorization, { permitted_hosts: [] }
+        app.set :show_exceptions, false
+        app.set :raise_errors, false
+    end
+
+    def self.steps(app)
+        STEPS.each { app.use it }
+        app.before("/before/*") { SinatraRulesTest.before(self) }
+        app.after("/after/*") { FrontRules.signed!(sesam) }
+        app.after("/rescued/raised") { FrontRules.signed!(sesam) }
+        app.after("/handled/*") do
+            FrontErrorRules.after(sesam, request.path_info)
+        end
+        app.after("/proxied/*") { SinatraRulesTest.proxied(self) }
+    end
+
+    def self.before(app)
+        FrontRules.signed!(app.sesam)
+        path = app.request.path_info
+        app.halt 202 if path == "/before/halted"
+        app.redirect "/" if path == "/before/redirected"
+    end
+
+    def self.routes(app)
+        app.post("/refused") { FrontRules.refusing!(sesam) }
+        %w[/after/refused /copied/secret /published /proxied/refused
+           /proxied/refusing].each { |path| app.get(path) { sesam.user! } }
+        app.post("/before/refused") { sesam.user! }
+        answering(app)
+        failing(app)
+    end
+
+    def self.answering(app)
+        app.post("/copied/:how") { sesam.answer(sesam.body) }
+        app.post("/rescued/late") do
+            FrontRules.signed!(sesam)
+            sesam.answer({})
+        end
+    end
+
+    def self.failing(app)
+        app.get("/proxied/closed") do
+            Rack::BodyProxy.new(["closing"]) { settings.reached << :closed }
+        end
+        app.get("/handled/*") { raise IOError }
+        app.get("/rescued/raised") { raise IOError }
+        app.get("/rescued/missing") { halt 404 }
+        app.get("/rescued/halted") do
+            FrontRules.signed!(sesam)
+            halt 500
+        end
+    end
+
+    def self.errors(app)
+        app.error(IOError) { SinatraRulesTest.handled(self) }
+        app.not_found do
+            FrontErrorRules.status(sesam, request.path_info)
+        end
+        app.error(500) { FrontErrorRules.status(sesam, request.path_info) }
+    end
+
+    # The error block of an IOError, by path.
+    def self.handled(app)
+        api = app.sesam
+        case app.request.path_info
+        when "/handled/signed" then FrontRules.signed!(api)
+        when "/handled/refusing" then FrontRules.refusing!(api)
+        when "/handled/halted"
+            FrontRules.signed!(api)
+            app.halt 503, api.answer({})
+        when "/rescued/raised" then raise FrontCalls::Broken
+        end
+        api.answer({})
+    end
+
+    # The after step of /proxied/...: a body swapped in, whose close
+    # signs in, or refuses.
+    def self.proxied(app)
+        api = app.sesam
+        return api.user! if app.request.path_info == "/proxied/closed"
+        refusing = app.request.path_info == "/proxied/refusing"
+        app.body(Rack::BodyProxy.new([]) do
+            refusing ? api.user! : FrontRules.signed!(api)
+        end)
+    end
+
+    private
+
+    def built(given, reached)
+        Sesam::Web::SinatraExtension.bind(
+            SinatraRulesTest.application(reached), settings: given
+        )
+    end
+end
+
+# The rules (FrontRules) on bare Rack: Rescuing outside
+# RackMiddleware, the other steps behind it, the before and after
+# steps a middleware's (Stepping).
+class RackRulesTest < Minitest::Test
+    include FrontRules
+
+    API = Sesam::Web::RackMiddleware::API
+
+    def self.routed(env)
+        api = env.fetch(API)
+        case env["PATH_INFO"]
+        when "/refused" then FrontRules.refusing!(api)
+        when "/rescued/late"
+            FrontRules.signed!(api)
+            [200, {}, [api.answer({})]]
+        else api.user!
+        end
+    end
+
+    # The before step of /before/... and the after step of /after/...:
+    # a sign-in, before the application, short-circuiting it for a
+    # halt or a redirect, or once it ran, whatever it raised.
+    class Stepping < FrontSteps::Step
+        def call(env)
+            path = env["PATH_INFO"]
+            return after(env) if path.start_with?("/after/")
+            return @app.call(env) unless path.start_with?("/before/")
+            FrontRules.signed!(env.fetch(API))
+            case path
+            when "/before/halted" then [202, {}, []]
+            when "/before/redirected" then [302, { "location" => "/" }, []]
+            else @app.call(env)
+            end
+        end
+
+        def after(env)
+            @app.call(env)
+        ensure
+            FrontRules.signed!(env.fetch(API))
+        end
+    end
+
+    private
+
+    def built(given, _)
+        steps = [FrontSteps::Raising, FrontSteps::Copying,
+                 FrontSteps::Publishing, Stepping]
+        Rack::Builder.new do
+            use FrontSteps::Rescuing
+            use(Sesam::Web::RackMiddleware, settings: given)
+            steps.each { use it }
+            run ->(env) { RackRulesTest.routed(env) }
+        end.to_app
+    end
+end
+
+# The rules (FrontErrorRules) on Roda: the steps its hooks, the error
+# blocks error_handler's and status_handler's, FrontSteps used by the
+# class.
+class RodaRulesTest < Minitest::Test
+    include FrontErrorRules
+    include FrontCopies
+
+    def self.routed(r)
+        api = r.sesam
+        r.post("refused") { FrontRules.refusing!(api) }
+        r.post("before/refused") { api.user! }
+        r.post(%r{copied/(?:body|twice)}) { api.answer(api.body) }
+        r.post("rescued/late") { late(api) }
+        failing(r)
+        r.get(REFUSED) { api.user! }
+    end
+
+    def self.failing(r)
+        r.get("rescued/halted") { halted(r) }
+        r.get("proxied/closed") { r.halt([200, {}, closing(r)]) }
+        r.get(%r{(?:handled/.*|rescued/raised)}) { raise IOError }
+    end
+
+    # The paths whose route refuses.
+    REFUSED = %r{(?:after/refused|copied/secret|published|proxied/.*)}
+
+    def self.late(api)
+        FrontRules.signed!(api)
+        api.answer({})
+    end
+
+    # A body noting its close in the class's `reached`.
+    def self.closing(r)
+        Rack::BodyProxy.new(["closing"]) { r.scope.opts[:reached] << :closed }
+    end
+
+    # A 500 with no body, its status handler's to answer.
+    def self.halted(r)
+        FrontRules.signed!(r.sesam)
+        r.scope.response.status = 500
+        nil
+    end
+
+    # error_handler's block, by path; raising again else.
+    def self.handled(app, error)
+        api = app.request.sesam
+        case app.request.path
+        when "/handled/refused", "/handled/raising" then nil
+        when "/handled/signed" then FrontRules.signed!(api)
+        when "/handled/refusing" then FrontRules.refusing!(api)
+        when "/handled/halted" then halted_handling(app, api)
+        else raise error
+        end
+        api.answer({})
+    end
+
+    def self.halted_handling(app, api)
+        FrontRules.signed!(api)
+        app.request.halt([503, {}, [api.answer({})]])
+    end
+
+    def self.before(app)
+        path = app.request.path
+        return unless path.start_with?("/before/")
+        FrontRules.signed!(app.request.sesam)
+        app.request.halt([202, {}, []]) if path == "/before/halted"
+        app.request.redirect("/") if path == "/before/redirected"
+    end
+
+    # The after hook: on the tree's answer, or (nil) none.
+    def self.after(app, answer)
+        api = app.request.sesam
+        path = app.request.path
+        signing = answer ? "/after/refused" : "/rescued/raised"
+        return FrontRules.signed!(api) if path == signing
+        return unless answer
+        FrontErrorRules.after(api, path) if path.start_with?("/handled/")
+        return api.user! if path == "/proxied/closed"
+        return unless path.start_with?("/proxied/")
+        answer[2] = proxy(api, path)
+    end
+
+    def self.proxy(api, path)
+        Rack::BodyProxy.new([]) do
+            path == "/proxied/refusing" ? api.user! : FrontRules.signed!(api)
+        end
+    end
+
+    def self.handlers(klass)
+        klass.plugin :hooks
+        klass.plugin :status_handler
+        [404, 500].each do |code|
+            klass.status_handler(code) do
+                FrontErrorRules.status(request.sesam, request.path)
+            end
+        end
+        klass.plugin(:error_handler) { RodaRulesTest.handled(self, it) }
+        steps(klass)
+    end
+
+    def self.steps(klass)
+        SinatraRulesTest::STEPS.each { klass.use it }
+        klass.before { RodaRulesTest.before(self) }
+        klass.after { |answer| RodaRulesTest.after(self, answer) }
+    end
+
+    private
+
+    def built(given, reached)
+        klass = Class.new(Roda)
+        klass.opts[:reached] = reached
+        RodaRulesTest.handlers(klass)
+        klass.plugin Sesam::Web::RodaPlugin, settings: given
+        klass.route { |r| RodaRulesTest.routed(r) }
+        klass.freeze
+    end
+end

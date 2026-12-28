@@ -47,6 +47,28 @@ class RodaConfiguredTest < Minitest::Test
         end
     end
 
+    # A middleware answering GET /sub itself, never passing it on.
+    class Sub
+        def initialize(app) = @app = app
+
+        def call(env)
+            return @app.call(env) unless env["PATH_INFO"] == "/sub"
+            [200, { "content-type" => "text/plain" }, ["sub"]]
+        end
+    end
+
+    # A class whose middleware stack Roda built before a configuration
+    # refused is not served by that stack, which no gate fronts.
+    def test_a_stack_built_before_a_refused_configuration_serves_nothing
+        bare = Class.new(Roda)
+        bare.use Sub
+        bare.app
+        assert_raises(Sesam::Web::BindError) do
+            bare.plugin Sesam::Web::RodaPlugin, settings: nil
+        end
+        assert_raises(Sesam::Web::BindError) { call(bare, "GET", "/sub") }
+    end
+
     # Configured again with a keyword it does not take, a class serves
     # no longer under the Endpoint it held before either.
     def test_a_class_configured_again_with_a_bad_keyword_serves_no_longer

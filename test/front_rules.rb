@@ -1,0 +1,302 @@
+# frozen_string_literal: true
+
+require "front_contract"
+
+# The Rack middleware a front's application of FrontRules uses, each
+# acting on its own paths alone: a 500 of its own for an exception
+# reaching it (Rescuing), an exception raised once the application
+# answered (Raising), the env passed on as a copy (Copying), and a
+# cache policy of its own (Publishing).
+module FrontSteps
+    # A middleware of the front's, passing `env` to `app`.
+    class Step
+        def initialize(app)
+            @app = app
+        end
+    end
+
+    # A 500 of its own for an exception that reaches it.
+    class Rescuing < Step
+        def call(env)
+            @app.call(env)
+        rescue StandardError
+            [500, { "content-type" => "text/plain" }, ["rescued"]]
+        end
+    end
+
+    # POST /rescued/late: an IOError once the application answered,
+    # its body closed.
+    class Raising < Step
+        def call(env)
+            answer = @app.call(env)
+            return answer unless env["PATH_INFO"] == "/rescued/late"
+            answer[2].close if answer[2].respond_to?(:close)
+            raise IOError, "past the answer"
+        end
+    end
+
+    # /copied/...: the env passed on as a copy, as a middleware
+    # changing it for the application alone does; POST /copied/body's
+    # with a body of its own in place of the one sent, and POST
+    # /copied/twice's twice, each with a body of its own, the second
+    # answer the one answered.
+    class Copying < Step
+        def call(env)
+            path = env["PATH_INFO"]
+            return @app.call(env) unless path.start_with?("/copied/")
+            return twice(env) if path == "/copied/twice"
+            return @app.call(env.dup) unless path == "/copied/body"
+            @app.call(FrontSteps.input(env, { copied: true }))
+        end
+
+        def twice(env)
+            first = @app.call(FrontSteps.input(env, { call: 1 }))
+            first[2].close if first[2].respond_to?(:close)
+            @app.call(FrontSteps.input(env, { call: 2 }))
+        end
+    end
+
+    # A copy of `env` its body `body` (JSON).
+    def self.input(env, body)
+        text = JSON.generate(body)
+        env.merge("rack.input" => StringIO.new(text),
+                  "CONTENT_LENGTH" => text.bytesize.to_s)
+    end
+
+    # GET /published: Cache-Control: public set on whatever answers it.
+    class Publishing < Step
+        def call(env)
+            status, headers, body = @app.call(env)
+            published = env["PATH_INFO"] == "/published"
+            headers["cache-control"] = "public" if published
+            [status, headers, body]
+        end
+    end
+end
+
+# What a request writes reaches the answer its front's dispatch ends
+# with, wherever in the application it wrote (a route, a filter, a
+# hook); none reaches an answer an exception replaced, and a refusal
+# carries none of the application's: its status, its media type, its
+# body, no-store, and the headers it owns alone. Each front's test
+# class includes it and builds (#built) an application with these
+# routes, its "before step" and "after step" its framework's own
+# (Sinatra's filters, Roda's hooks, a middleware behind
+# RackMiddleware), the middleware FrontSteps holds used by it
+# (Rescuing outside the front's dispatch, the others inside the
+# class's stack or behind RackMiddleware):
+#
+#   POST /refused          its caller signed in (FrontRules.signed!),
+#                          then refused (api.user!: the LAN is no user)
+#   POST /before/refused   signed in by a before step, then refused
+#   GET  /after/refused    refused, then signed in by an after step
+#   POST /before/halted    signed in by a before step, which halts 202
+#   GET  /before/redirected signed in by a before step, which
+#                          redirects to /
+#   GET  /copied/secret    refused behind Copying
+#   GET  /published        refused behind Publishing
+#   POST /rescued/late     signed in and answered, then Raising
+module FrontRules
+    include FrontCalls
+
+    # `api`'s caller signed in as alice.
+    # What api.user! refuses a caller signed in "as" another.
+    PROOF = "proof_required"
+
+    def self.signed!(api) = api.sign_in("alice", how: "as", by: api.who)
+
+    # `api`'s caller signed in, then refused.
+    def self.refusing!(api)
+        signed!(api)
+        api.user!
+    end
+
+    def test_a_refusal_carries_no_sign_in_its_route_made_before_it
+        assert_refused_alone call("POST", "/refused", {}, peer: LAN), PROOF
+    end
+
+    def test_a_refusal_carries_no_sign_in_a_before_step_made
+        assert_refused_alone call("POST", "/before/refused", {}, peer: LAN),
+                             PROOF
+    end
+
+    def test_a_refusal_carries_no_sign_in_an_after_step_made_past_it
+        assert_refused_alone call("GET", "/after/refused", peer: LAN)
+    end
+
+    # A halt (Sinatra's throw :halt) is a normal end: what was written
+    # before it reaches its answer.
+    def test_a_before_step_s_halt_keeps_its_sign_in
+        got = call("POST", "/before/halted", {}, peer: LAN)
+        assert_equal [202, SESSION], [got.status, cookie(got)]
+    end
+
+    def test_a_before_step_s_redirect_keeps_its_sign_in
+        got = call("GET", "/before/redirected", peer: LAN)
+        assert_equal [302, SESSION], [got.status, cookie(got)]
+    end
+
+    def test_a_refusal_behind_a_copied_env_is_sesam_s
+        assert_refused_alone call("GET", "/copied/secret", peer: LAN)
+    end
+
+    def test_a_refusal_keeps_no_store_under_a_middleware_s_policy
+        assert_refused_alone call("GET", "/published", peer: LAN)
+    end
+
+    # An exception a middleware raises once the application answered
+    # replaces that answer: its 500 carries none of its writes.
+    def test_a_middleware_s_rescue_past_the_answer_carries_no_write
+        got = call("POST", "/rescued/late", {}, peer: LAN)
+        assert_equal [500, "rescued", nil], [got.status, got.body, cookie(got)]
+    end
+
+    private
+
+    # `got` sesam's refusal `code` (403), with no header but those it
+    # owns (none here): its media type and no-store.
+    def assert_refused_alone(got, code = "user_required")
+        assert_equal [403, code], said(got)
+        assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
+    end
+
+    # `got`'s Set-Cookie, a session's values masked; nil if none.
+    def cookie(got)
+        value = got.headers["set-cookie"]
+        value && masked(value)
+    end
+end
+
+# What the application reads of its request on a front that dispatches
+# an instance of it behind its middleware (Sinatra, Roda): the request
+# it is passed, a middleware's copy of the env among them, as without
+# middleware. Their applications answer, behind Copying:
+#
+#   POST /copied/body      the request's body (api.body)
+#   POST /copied/twice     the same
+module FrontCopies
+    include FrontCalls
+
+    def test_the_body_read_is_the_one_a_middleware_passed_on
+        got = call("POST", "/copied/body", { copied: false }, peer: LAN)
+        assert_equal [200, { "copied" => true }],
+                     [got.status, JSON.parse(got.body)["data"]]
+    end
+
+    # Dispatched twice, each time with a body of its own: the second
+    # reads its own, not the first's.
+    def test_a_second_dispatch_reads_its_own_body
+        got = call("POST", "/copied/twice", {}, peer: LAN)
+        assert_equal [200, { "call" => 2 }],
+                     [got.status, JSON.parse(got.body)["data"]]
+    end
+end
+
+# The rules of FrontRules where an error block answers (Sinatra's
+# error and not_found blocks, Roda's error_handler and status
+# handlers), held by the fronts that have them, whose applications
+# answer as well:
+#
+#   GET /handled/refused   an error block's answer, an after step on
+#                          it signing in, then refusing
+#   GET /handled/raising   the same, the after step raising instead
+#   GET /handled/signed    an error block signing in, then answering
+#   GET /handled/refusing  an error block signing in, then refusing
+#   GET /handled/halted    an error block signing in, then halting 503
+#                          with api.answer
+#   GET /rescued/missing   a 404 whose block signs in, then raises
+#   GET /rescued/halted    signed in, a 500 whose block signs in, then
+#                          raises
+#   GET /rescued/raised    an error block raising, an after step
+#                          signing in past it
+#   GET /proxied/refused   refused, then an after step swapping in a
+#                          body whose close signs in
+#   GET /proxied/refusing  the same, the close refusing
+#   GET /proxied/closed    a body whose close is noted in `reached`,
+#                          then an after step refusing
+#
+# Every route of them raises an IOError first, but the last two,
+# which refuse, and /rescued/missing and /rescued/halted.
+module FrontErrorRules
+    include FrontRules
+
+    # The block of a 404 or a 500 of `path`, answering by `api`:
+    # raising past a sign-in on /rescued/..., the not-found answer
+    # else.
+    def self.status(api, path)
+        return api.answer({ found: false }) unless path.start_with?("/rescued/")
+        FrontRules.signed!(api)
+        raise FrontCalls::Broken
+    end
+
+    # The after step of /handled/... on its error block's answer.
+    def self.after(api, path)
+        case path
+        when "/handled/refused" then FrontRules.refusing!(api)
+        when "/handled/raising"
+            FrontRules.signed!(api)
+            raise ArgumentError
+        end
+    end
+
+    def test_an_after_step_s_refusal_on_an_error_block_s_answer_is_sesam_s
+        assert_refused_alone call("GET", "/handled/refused", peer: LAN), PROOF
+    end
+
+    # The error block's own write (its media type) is its answer's.
+    def test_an_after_step_raising_on_an_error_block_s_answer_drops_its_writes
+        got = call("GET", "/handled/raising", peer: LAN)
+        assert_equal [500, "application/json", nil],
+                     [got.status, got.headers["content-type"], cookie(got)]
+    end
+
+    # An error block that ends normally is a normal end.
+    def test_an_error_block_s_sign_in_reaches_its_answer
+        got = call("GET", "/handled/signed", peer: LAN)
+        assert_equal [500, SESSION], [got.status, cookie(got)]
+    end
+
+    def test_an_error_block_s_refusal_carries_no_sign_in_it_made
+        assert_refused_alone call("GET", "/handled/refusing", peer: LAN), PROOF
+    end
+
+    def test_an_error_block_s_halt_keeps_its_writes
+        got = call("GET", "/handled/halted", peer: LAN)
+        assert_equal [503, "application/json", SESSION],
+                     [got.status, got.headers["content-type"], cookie(got)]
+    end
+
+    def test_a_raising_not_found_block_s_sign_in_reaches_no_rescue
+        assert_rescued call("GET", "/rescued/missing", peer: LAN)
+    end
+
+    def test_a_raising_status_block_s_writes_reach_no_rescue
+        assert_rescued call("GET", "/rescued/halted", peer: LAN)
+    end
+
+    def test_an_after_step_s_sign_in_reaches_no_rescue_of_an_error_block
+        assert_rescued call("GET", "/rescued/raised", peer: LAN)
+    end
+
+    def test_a_discarded_body_s_close_writes_nothing_on_a_refusal
+        assert_refused_alone call("GET", "/proxied/refused", peer: LAN)
+    end
+
+    def test_a_refusal_a_discarded_body_s_close_raises_is_sesam_s
+        assert_refused_alone call("GET", "/proxied/refusing", peer: LAN)
+    end
+
+    # A body the refusal replaced is closed, as Rack asks of whoever
+    # drops one, even one no after step swapped.
+    def test_a_body_a_refusal_replaced_is_closed
+        assert_refused_alone call("GET", "/proxied/closed", peer: LAN)
+        assert_equal [:closed], @reached
+    end
+
+    private
+
+    # `got` Rescuing's 500, no cookie on it.
+    def assert_rescued(got)
+        assert_equal [500, "rescued", nil], [got.status, got.body, cookie(got)]
+    end
+end
