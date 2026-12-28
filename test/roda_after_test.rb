@@ -50,6 +50,20 @@ class RodaAfterTest < Minitest::Test
         end
     end
 
+    # An after hook refusing the answer error_handler made of an
+    # exception (run on it alone: the first run, on no answer, passes)
+    # is answered as sesam's refusal, never logged and passed over.
+    def test_a_refusal_in_an_after_hook_on_error_handler_s_answer_is_sesam_s
+        klass = app { plugin(:error_handler) { "handled #{it.class}" } }
+        klass.plugin :hooks
+        klass.after { |answer| request.sesam.user! if answer }
+        errors = StringIO.new
+        got = call(klass, "GET", "/broken", peer: LAN,
+                                            "rack.errors" => errors)
+        assert_equal [403, "user_required"], said(got)
+        assert_empty errors.string
+    end
+
     def test_a_refusal_in_a_class_level_route_is_sesam_s
         routed = app do
             plugin :class_level_routing
