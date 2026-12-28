@@ -133,16 +133,14 @@ module SinatraErrors
     def self.proxied(app)
         api = app.sesam
         return api.user! if app.request.path_info == "/proxied/closed"
-        refusing = app.request.path_info == "/proxied/refusing"
-        app.body(Rack::BodyProxy.new([]) do
-            refusing ? api.user! : FrontRules.signed!(api)
-        end)
+        app.body(FrontErrorRules.proxy(api, app.env))
     end
 end
 
 class SinatraRulesTest < Minitest::Test
     include FrontErrorRules
     include FrontCopies
+    include FrontPublished
     include FrontNested
 
     private
@@ -173,6 +171,14 @@ class RackRulesTest < Minitest::Test
         got = call("POST", "/rescued/broken", {}, peer: LAN)
         request = @reached.first.instance_variable_get(:@request)
         assert_equal [500, 0], [got.status, request.output.pending]
+    end
+
+    # A refusal raised behind a middleware passes through it as an
+    # exception, as bare Rack has it: Publishing writes nothing over it,
+    # and RackMiddleware answers it.
+    def test_a_refusal_passes_a_middleware_behind_the_front_unanswered
+        assert_refused_alone call("GET", "/published", peer: LAN)
+        assert_empty @reached
     end
 
     # An answer with no body is disposed of before the writes are:
@@ -259,6 +265,7 @@ end
 class RodaRulesTest < Minitest::Test
     include FrontErrorRules
     include FrontCopies
+    include FrontPublished
     include FrontNested
 
     # The error an after hook raised past sesam's answer, which stands,
@@ -350,21 +357,16 @@ class RodaRulesTest < Minitest::Test
         path = app.request.path
         signing = answer ? "/after/refused" : "/rescued/raised"
         return FrontRules.signed!(api) if path == signing
-        answered(api, path, answer) if answer
+        answered(api, app.env, answer) if answer
     end
 
-    # The after hook on the tree's `answer`.
-    def self.answered(api, path, answer)
+    # The after hook on the tree's `answer` to `env`.
+    def self.answered(api, env, answer)
+        path = env["PATH_INFO"]
         FrontErrorRules.after(api, path)
         return api.user! if path == "/proxied/closed"
         return unless path.start_with?("/proxied/")
-        answer[2] = proxy(api, path)
-    end
-
-    def self.proxy(api, path)
-        Rack::BodyProxy.new([]) do
-            path == "/proxied/refusing" ? api.user! : FrontRules.signed!(api)
-        end
+        answer[2] = FrontErrorRules.proxy(api, env)
     end
 
     def self.handlers(klass)

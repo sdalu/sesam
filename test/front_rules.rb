@@ -35,7 +35,10 @@ module FrontSteps
 
         def call(env)
             path = env["PATH_INFO"]
-            return @app.call(env) unless path.start_with?("/retried/")
+            path.start_with?("/retried/") ? retried(env) : @app.call(env)
+        end
+
+        def retried(env)
             answer = @app.call(env)
             return answer if answer[0] < 400
             answer[2].close if answer[2].respond_to?(:close)
@@ -80,6 +83,7 @@ module FrontSteps
         def call(env)
             path = env["PATH_INFO"]
             return @app.call(env) unless path.start_with?("/copied/")
+            env[FrontRules::REACHED]&.push(:copied)
             return twice(env) if TWICE.include?(path)
             return @app.call(env.dup) unless path == "/copied/body"
             @app.call(FrontSteps.input(env, { copied: true }))
@@ -99,12 +103,15 @@ module FrontSteps
                   "CONTENT_LENGTH" => text.bytesize.to_s)
     end
 
-    # GET /published: Cache-Control: public set on whatever answers it.
+    # GET /published: Cache-Control: public set on whatever answers it,
+    # noted (:published, FrontRules#call).
     class Publishing < Step
         def call(env)
             status, headers, body = @app.call(env)
-            published = env["PATH_INFO"] == "/published"
-            headers["cache-control"] = "public" if published
+            if env["PATH_INFO"] == "/published"
+                headers["cache-control"] = "public"
+                env[FrontRules::REACHED]&.push(:published)
+            end
             [status, headers, body]
         end
     end
@@ -145,6 +152,15 @@ module FrontRules
 
     # What api.user! refuses a caller signed in "as" another.
     PROOF = "proof_required"
+
+    # Where a step notes what it did (#call): the test's `reached`.
+    REACHED = "test.reached"
+
+    # The answer to `verb` `path` (FrontCalls#call), `reached` in its env
+    # for a step to note what it did in.
+    def call(verb, path, body = nil, **)
+        super(verb, path, body, REACHED => @reached, **)
+    end
 
     # `api`'s caller signed in as alice.
     def self.signed!(api) = api.sign_in("alice", how: "as", by: api.who)
@@ -208,10 +224,7 @@ module FrontRules
 
     def test_a_refusal_behind_a_copied_env_is_sesam_s
         assert_refused_alone call("GET", "/copied/secret", peer: LAN)
-    end
-
-    def test_a_refusal_keeps_no_store_under_a_middleware_s_policy
-        assert_refused_alone call("GET", "/published", peer: LAN)
+        assert_equal [:copied], @reached
     end
 
     # An exception a middleware raises once the application answered
@@ -270,6 +283,21 @@ module FrontRules
     def cookie(got)
         value = got.headers["set-cookie"]
         value && masked(value)
+    end
+end
+
+# What a middleware the class uses makes of a refusal on a front that
+# dispatches an instance of it behind its middleware (Sinatra, Roda),
+# where the refusal reaches it as an answer: GET /published, refused
+# behind Publishing.
+module FrontPublished
+    include FrontCalls
+
+    # Its policy over the refusal's no-store, which it wrote (:published),
+    # reaches no client.
+    def test_a_refusal_keeps_no_store_under_a_middleware_s_policy
+        assert_refused_alone call("GET", "/published", peer: LAN)
+        assert_equal [:published], @reached
     end
 end
 
@@ -474,6 +502,17 @@ end
 module FrontErrorRules
     include FrontRules
 
+    # The body an after step of /proxied/... swaps in: its close noted
+    # (:proxied, FrontRules#call), then refusing, for
+    # /proxied/refusing, or signing in.
+    def self.proxy(api, env)
+        Rack::BodyProxy.new([]) do
+            env[FrontRules::REACHED] << :proxied
+            next api.user! if env["PATH_INFO"] == "/proxied/refusing"
+            FrontRules.signed!(api)
+        end
+    end
+
     # The route of /handled/... by `api`: an IOError, past a sign-in
     # for /handled/dropped.
     def self.raising(api, path)
@@ -551,6 +590,7 @@ module FrontErrorRules
 
     def test_a_discarded_body_s_close_writes_nothing_on_a_refusal
         assert_refused_alone call("GET", "/proxied/refused", peer: LAN)
+        assert_equal [:proxied], @reached
     end
 
     # A refusal a discarded body's close raises is no refusal sesam
@@ -558,8 +598,9 @@ module FrontErrorRules
     # AnswerError, which leaves the front, none of the writes with it.
     def test_a_discarded_body_s_close_refusing_is_an_answer_error
         got = call("GET", "/proxied/refusing", peer: LAN)
-        assert_equal [500, "Sesam::Web::AnswerError", nil],
-                     [got.status, got.headers["x-rescued"], cookie(got)]
+        assert_equal [500, "Sesam::Web::AnswerError", nil, [:proxied]],
+                     [got.status, got.headers["x-rescued"], cookie(got),
+                      @reached]
     end
 
     # What a route wrote before an exception its error block answers
