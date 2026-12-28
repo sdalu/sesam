@@ -56,6 +56,10 @@ module Sesam
         # What a session cookie's key is derived with, from the secret.
         COOKIE_KEY = "sesam cookie session"
 
+        # A cookie's name as RFC 6265 has it (a token: no space, no
+        # control, none of ()<>@,;:\"/[]?={}), the only one Rack sets.
+        COOKIE_NAME = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
+
         # A session as the cookie holds it: whose, when it was given, in
         # milliseconds (what fresh_for reads), how (Session.how?), by whom, for
         # a marked one (the application's name for who gave it), and the
@@ -95,7 +99,10 @@ module Sesam
         # cookie, ceremony:
         # the cookies' names, the application's own (a name changed signs
         # everyone out), each a frozen copy: the caller's String changed
-        # after changes nothing here.
+        # after changes nothing here; each a cookie name (COOKIE_NAME),
+        # the two apart (ArgumentError else: a name Rack refuses would
+        # raise at the first sign-in, and one for both would have every
+        # ceremony overwrite the session).
         def initialize(secret, lifetime:, marked_for: nil,
                        cookie: "sesam_session", ceremony: "sesam_ceremony")
             @keys = Signed.secrets(secret)
@@ -103,8 +110,7 @@ module Sesam
             @tokens   = Tokens.new(secret)
             @lifetime = seconds!(lifetime, :lifetime)
             @marked_for = marked_for_of(marked_for, lifetime)
-            @cookie   = -cookie.to_s
-            @ceremony = -ceremony.to_s
+            @cookie, @ceremony = cookie_names(cookie.to_s, ceremony.to_s)
             freeze
         end
 
@@ -167,6 +173,21 @@ module Sesam
             seconds = held.marked? ? @marked_for : @lifetime
             held.issued <= Stamp.ms(now + Spent::SKEW) &&
                 Stamp.ms(expires) <= held.issued + Stamp.ms(seconds)
+        end
+
+        # `cookie` and `ceremony`, each a frozen copy, unless one is no
+        # cookie name or both are the same (ArgumentError).
+        def cookie_names(cookie, ceremony)
+            { cookie:, ceremony: }.each do |key, name|
+                next if COOKIE_NAME.match?(name)
+                raise ArgumentError, "#{key}: a cookie name (an RFC 6265 " \
+                                     "token), not #{name.inspect}"
+            end
+            if cookie == ceremony
+                raise ArgumentError, "cookie and ceremony: two names, not " \
+                                     "#{cookie.inspect} for both"
+            end
+            [-cookie, -ceremony]
         end
 
         def marked_for_of(given, lifetime)

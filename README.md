@@ -159,7 +159,11 @@ The secret (32 bytes or more of randomness: a String any shorter is
 an ArgumentError, from `Session.new` as from `Tokens.new`) must
 outlive the process. The token service is the session's, made from
 that secret under a key of its own (`Settings#tokens`, nil where no
-session is given).
+session is given). The two cookie names (`sesam_session` and
+`sesam_ceremony` unless told) are apart and each a cookie name as
+RFC 6265 has it, no space nor any of `()<>@,;:\"/[]?={}`, or
+`Session.new` raises an ArgumentError: one name for both would have
+every passkey ceremony overwrite the session.
 
 To rotate the secret, give `[current, *previous]` in its place:
 cookies and tokens are signed under the current one and read under
