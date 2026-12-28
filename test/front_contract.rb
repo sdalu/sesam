@@ -44,6 +44,15 @@ module FrontCalls
     SESSION = "sesam_session=<v>; path=<v>; max-age=<v>; secure; " \
               "httponly; samesite=<v>"
 
+    # alice, with her password; no route reached yet.
+    def setup
+        @store = TestStore.fresh
+        users = Sesam::Users.new(@store)
+        users.add("alice")
+        users.password!("alice", PASSWORD)
+        @reached = []
+    end
+
     # The Settings every front's application is given: passwords and
     # passkeys signing in, the LAN (192.0.2.0/24) trusted.
     def settings
@@ -205,14 +214,6 @@ end
 # goes through Rack::Lint, over https, as a browser sends it.
 module FrontContract
     include FrontWrites
-
-    def setup
-        @store = TestStore.fresh
-        users = Sesam::Users.new(@store)
-        users.add("alice")
-        users.password!("alice", PASSWORD)
-        @reached = []
-    end
 
     # A sign-in by sesam's route sets its session's cookie; one by the
     # application's route keeps the application's own cookie before

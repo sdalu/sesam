@@ -180,9 +180,9 @@ module Sesam
             def answer(data) = render(:answer, data)
 
             # The refusal `failed` rendered, at its status, the Output's
-            # body.
+            # body, the writes it does not own dropped (Output#refused!).
             def refusal(failed)
-                status(failed.status)
+                @output.refused!(failed.status)
                 @output.body = render(:refusal, failed)
             end
 

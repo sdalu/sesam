@@ -24,12 +24,13 @@ module Sesam
                 refused!
             end
 
-            # The 401 a caller refused is answered, its headers with it:
+            # The 401 a caller refused is answered, its headers with it
+            # (the refusal's own: Output#kept_headers):
             # at the gate, or where the caller's user was removed since
             # (Request#gone!).
             def refused!
-                headers("WWW-Authenticate" => sesam.realm,
-                        sesam.sign_in_header => ways_in.join(" "))
+                kept_headers("WWW-Authenticate" => sesam.realm,
+                             sesam.sign_in_header => ways_in.join(" "))
                 sesam_request.refuse(401, :sign_in_required)
             end
 

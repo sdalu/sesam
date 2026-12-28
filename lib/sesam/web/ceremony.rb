@@ -90,10 +90,11 @@ module Sesam
 
             private
 
-            # The ceremony's token the request carries, its cookie dropped.
+            # The ceremony's token the request carries, its cookie dropped,
+            # on the ceremony's refusal too (Output#kept_cookie).
             def dropped
                 session = sesam.session
-                cookie(session.ceremony, session.forget(sesam.cookie_path))
+                kept_cookie(session.ceremony, session.forget(sesam.cookie_path))
                 session.ceremony_in(sesam_request.env)
             end
 
