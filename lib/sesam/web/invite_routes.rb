@@ -10,6 +10,7 @@ module Sesam
         # address.
         class InviteRoutes < Part
             include InvitedPasskey
+            include InviteKey
 
             ROUTES = [Route.open_to_all(:post, "/session/invite/check",
                                         :invitation_read),
@@ -18,7 +19,9 @@ module Sesam
                       Route.open_to_all(:post, "/session/invite/challenge",
                                         :invited_options),
                       Route.open_to_all(:post, "/session/invite/passkey",
-                                        :invited_passkey)].freeze
+                                        :invited_passkey),
+                      Route.open_to_all(:post, "/session/invite/key/challenge",
+                                        :invite_key_options)].freeze
 
             # Whose invitation this is, without spending it: the page
             # greets them before they choose a password or a passkey.
@@ -71,16 +74,16 @@ module Sesam
                 invite unless invite&.recovery && !sesam.recovery
             end
 
-            # Spends the invitation, the block (given the store, its
-            # user and the invitation) in the same transaction, after
-            # what they had is dropped where the policy of its issuer
-            # says (an administrator's, a recovery link's:
-            # Settings#policy): their other sessions end where it says,
-            # and the application is told, all one Change of the
-            # change's kind `kind`. The user; a refusal of the block's
-            # (a password too short), a 422; a reset the application
-            # rolls back (store.rollback! in sesam_changed), a 409, the
-            # invitation still open.
+            # Spends the invitation, the block (given the store and
+            # its user) in the same transaction, after what they had is
+            # dropped where the policy of its issuer says (an
+            # administrator's, a recovery link's: Settings#policy):
+            # their other sessions end where it says, and the
+            # application is told, all one Change of the change's kind
+            # `kind`. The
+            # user; a refusal of the block's (a password too short), a
+            # 422; a reset the application rolls back (store.rollback!
+            # in sesam_changed), a 409, the invitation still open.
             # Their failed sign-ins are forgotten once the spend is
             # kept, not inside it: a transaction rolled back leaves the
             # throttle as it was.
@@ -95,7 +98,7 @@ module Sesam
                 raise if e.said.code == :user_unknown
                 part(SessionRoutes).password_refused!(e.said)
             ensure
-                part(InviteSecond).withdrawn_if_guessed_out!(token)
+                part(InviteSecond).refusal_kept!(token)
             end
 
             # The invitation spent, in the Change of its user, which
@@ -109,7 +112,7 @@ module Sesam
                     second_recorded!(invite, store, change)
                     users = sesam.users_in(store, guarded: true)
                     users.accept_invitation(token) do |user, spent|
-                        spend(store, users, spent) { yield store, user, spent }
+                        spend(store, users, spent) { yield store, user }
                     end || closed!
                 end
             end

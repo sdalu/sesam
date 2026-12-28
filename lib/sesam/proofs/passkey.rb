@@ -31,6 +31,10 @@ module Sesam
 
             def prover = :PasskeyRoutes
 
+            # The ceremony of its assertion at an invitation's spend
+            # (Web::InviteKey).
+            INVITATION = "invite_key"
+
             def way_in? = true
 
             def holds?(user, body, role, context)
@@ -61,6 +65,30 @@ module Sesam
             def bound(role)
                 return super unless role == :confirm
                 super.with(refusal: :passkey_refused)
+            end
+
+            # A recovery link where a second step asks one: a passkey
+            # signs in alone, and the mailbox must not pass over the
+            # one held, a security key included (a link adds none
+            # beside it: Web::InvitedPasskey#passkey_unheld!).
+            def guards_invitation?(invite, settings)
+                invite.recovery && settings.second.include?(KIND)
+            end
+
+            # At an invitation's spend, an assertion with a field and a
+            # challenge of its own (`key`, the ceremony INVITATION),
+            # apart from the passkey a spend registers (`credential`);
+            # possession enough, as at a second step.
+            def invitation_field = "key"
+
+            def holds_invitation?(user, body, context)
+                proved if prover_in(context).holds?(user,
+                                                    body[invitation_field],
+                                                    INVITATION)
+            end
+
+            def refused_invitation(user, context)
+                prover_in(context).refused_spent!(user, INVITATION)
             end
 
             # The passkeys a user had, dropped by a reset where the

@@ -8,8 +8,9 @@ require "totp_held"
 # its user holds (InviteSecond): an app enrolled and kept by the
 # issuer's policy (a recovery link's always) asks its code. Every kind
 # guarding the spend is asked, each in the same body, not one of
-# them, and each proof is recorded on the spend's Change. Only an app
-# guards today; a passkey made to guard stands for a second kind.
+# them, and each proof is recorded on the spend's Change. A passkey
+# made to guard, held, stands for a second kind here
+# (RecoveryKeyAskedTest has one guarding as Settings#second says).
 class InviteSecondEachTest < Minitest::Test
     include TotpHeld
 
@@ -31,7 +32,7 @@ class InviteSecondEachTest < Minitest::Test
         token = users.invite("alice", recovery: true)
         guarded do
             assert_equal 403, spent(token, totp: code)
-            assert_equal %w[confirmation_required credential],
+            assert_equal %w[confirmation_required key],
                          reply.values_at("code", "field")
             assert_equal({ "by" => "passkey" }, reply["values"])
         end
@@ -41,7 +42,7 @@ class InviteSecondEachTest < Minitest::Test
     def test_each_proof_is_recorded
         token = users.invite("alice", recovery: true)
         guarded do
-            assert_equal 200, spent(token, totp: code, credential: {})
+            assert_equal 200, spent(token, totp: code, key: {})
         end
         assert_equal %w[passkey totp], @seen.last.proofs.map(&:kind)
     end
@@ -54,13 +55,13 @@ class InviteSecondEachTest < Minitest::Test
     end
 
     # The block run where a passkey guards an invitation, alice holding
-    # one, and holds whatever credential is given.
+    # one, and holds whatever key is given.
     def guarded(&)
         passkey = Sesam::Proofs::Passkey.new
         passkey.define_singleton_method(:guards_invitation?) { |*| true }
         passkey.define_singleton_method(:usable?) { |*| true }
-        passkey.define_singleton_method(:holds?) do |_user, body, *|
-            proved unless body["credential"].nil?
+        passkey.define_singleton_method(:holds_invitation?) do |_, body, _|
+            proved unless body["key"].nil?
         end
         Sesam::Proofs::Passkey.stub(:new, passkey, &)
     end

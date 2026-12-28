@@ -47,7 +47,7 @@ module Sesam
             ["second", 600, :ways],
             *Proofs.purposes,
             ["ceremony.sign_in", 300, :none],
-            *%w[register register_key confirm second invited]
+            *%w[register register_key confirm second invited invite_key]
                 .map { ["ceremony.#{it}", 300, :ways] }
         ].to_h { [it[0], Purpose.new(*it).freeze] }.freeze
 

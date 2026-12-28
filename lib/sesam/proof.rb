@@ -135,6 +135,22 @@ module Sesam
         # one kept by the reset that a mailbox alone must not pass over.
         def guards_invitation?(_invite, _settings) = false
 
+        # Where a body carries it at an invitation's spend
+        # (InviteSecond): where a second step's does unless said.
+        def invitation_field = field(:second)
+
+        # The proof `body` gives of `user` at an invitation's spend,
+        # checked through `context` as a second step's is (#holds?)
+        # unless said.
+        def holds_invitation?(user, body, context)
+            holds?(user, body, :second, context)
+        end
+
+        # What its refusal at an invitation's spend spends alone, once
+        # the spend rolled back, as a second step's does (#refused)
+        # unless said.
+        def refused_invitation(user, context) = refused(user, :second, context)
+
         # How its tries in `role` are counted (Bound). At a confirmation
         # they are its kind's own, never the sign-in's second step's: a
         # slip there must not lock the owner's next sign-in. A right one
