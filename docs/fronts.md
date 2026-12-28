@@ -436,23 +436,29 @@ that answers it:
 └─────────────────┬────────────────┘
                   ▼
 ┌─────────────────┴────────────────┐
-│ the first kind asked that the    ├──► 403 current_password_refused,
-│ body holds, checked; none held:  │    passkey_refused, second_refused
-│ fresh, where asked               ├──► 403 proof_required: not fresh
+│ the first kind asked that the    ├──► 400 forwarded_conflict
+│ body holds, counted, then        ├──► 429 too_many_tries
+│ checked, before any transaction; ├──► 422 ceremony_closed (passkey)
+│ none held: fresh, where asked    ├──► 403 current_password_refused,
+│                                  │    passkey_refused, second_refused
+│                                  ├──► 403 proof_required: not fresh
 │                                  ├──► 403 confirmation_required
 └─────────────────┬────────────────┘
                   ▼
 ┌─────────────────┴────────────────┐
-│ one transaction: the account     ├──► 409 change_conflict
-│ still as the caller proved it,   ├──► 409 change_refused: rolled back
-│ the proof spent; with a block,   │
-│ the block, then changed          │
+│ one transaction. With a block:   ├──► 409 change_conflict
+│ the account still as the caller  ├──► 403 the proof's refusal, if
+│ proved it, the proof spent, the  │    spent or moved meanwhile
+│ block, then changed (a kind: the ├──► 409 change_refused: rolled back
+│ links withdrawn, notice queued). │
+│ Without: the account still as    │
+│ proved, the proof spent          │
 └─────────────────┬────────────────┘
                   ▼
 ┌─────────────────┴────────────────┐
 │ the caller's name answered;      │
-│ with a kind, notify told once    │
-│ the change is kept               │
+│ with a block and a kind, notify  │
+│ told once the change is kept     │
 └──────────────────────────────────┘
 ```
 
@@ -492,15 +498,23 @@ sesam's names:
   `passkey_none` to a user with no passkey able to confirm: a security
   key cannot.
 
-`GET /session` tells the page what it takes, in `confirm`, in order:
+`GET /session` tells the page what it takes, in `confirm`:
 
 - `["password"]` (send `current`);
 - `["passkey"]` (send `credential`);
+- `["totp"]` (send `totp`): for a user whose only proof is their app,
+  one with no password and no passkey able to confirm;
 - `["password", "passkey"]` (either);
 - `["fresh"]` (signed in within `fresh_for`, else sign in again): only
   for a user who can give no kind a list names; where `confirm_only`
   names `code`, it is `["code"]` for them instead;
 - `[]` (nothing can).
+
+These are the answers of the default `confirm_by`, which asks an app
+only of a user with no password (the removal of the app asks the app
+alone). The order is that of the lists, `sign_in`, then `second`, then
+`confirm_only`; a `confirm_by` of the application's sets its own, and
+any one of the kinds named does.
 
 ### The proof checked
 
@@ -579,20 +593,22 @@ way in is too. In that transaction, in order:
 3. the block;
 4. `changed`.
 
-The name is answered.
+The name is answered. The proof is checked before the transaction
+and spent in it, so a proof refused runs no block, and `changed` sees
+every block, whatever its `kind` (nil where none is given).
 
-Given a `kind`, the block is a change of it as sesam's are:
+Given a `kind` too, the block is a change of it as sesam's are:
 
-- `changed` sees it;
 - the user's recovery links are withdrawn with it;
 - `notify(ctx, name, kind, **data)` is told once it is kept, `data`
   what the block told (`sesam.tell`).
 
-Without one, none of these. A block may remove the user
-(`Users#remove`, which takes their links with them): the change is
-answered and told alike. A proof refused runs no block, and a refusal
-in the block keeps neither the change nor the proof spent, nor tells
-anything.
+Without a `kind`, neither. Without a block there is no change: a
+`kind` reaches `confirm_by` only, and with a `by` too it raises
+`ArgumentError`, as nothing would be told it. A block may remove the
+user (`Users#remove`, which takes their links with them): the change
+is answered and told alike. A refusal in the block keeps neither the
+change nor the proof spent, nor tells anything.
 
 ### Two changes of one account
 
@@ -629,7 +645,9 @@ administrator's routes). It refuses:
 `sesam.fresh!(within: seconds)` is the caller's name, by their own
 recent proof alone (no LAN, no marked session) given at most that long
 ago (`fresh_for` unless said); 403 `proof_required` else, which the
-page answers by asking them to sign in again.
+page answers by asking them to sign in again. It refuses first as
+`sesam.user!` does: on the LAN 403 `user_required`, for a marked
+session 403 `proof_required`.
 
 - A `within` that is not a whole number of seconds more than 0, or
   past the session's `lifetime`, raises `ArgumentError`, as it does
