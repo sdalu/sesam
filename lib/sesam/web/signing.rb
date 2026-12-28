@@ -20,7 +20,11 @@ module Sesam
             # generations it carries, as its proof read them: never read
             # again, so that a reset since gives a session already ended.
             # A renderer's is AnswerError (Output#writable!) as it is
-            # asked, not once a commit made it.
+            # asked, not once a commit made it. The cookie waits for the
+            # commit of the store's transaction (Output#committed): one
+            # still open around the answer as it is made (an
+            # application's transaction around the request) gives it to
+            # that answer, one rolled back none.
             def signed_in(identity, by: nil)
                 @output.writable!(:cookie)
                 session = settings.session or refuse(404, :sign_in_off)
@@ -29,13 +33,14 @@ module Sesam
                                             now: identity.at,
                                             how: identity.how, by:)
                 caller = caller_of(identity, by)
-                store { it.after_commit { given!(session, cookie, caller) } }
+                given = -> { given!(session, cookie, caller) }
+                store { @output.committed(it, &given) }
             end
 
             private
 
             # The cookie set and the caller signed in, once the store
-            # keeps what gave them (Store#after_commit): a transaction of
+            # keeps what gave them (Output#committed): a transaction of
             # the application's that rolls back gives no session.
             def given!(session, cookie, caller)
                 @output.cookie(session.cookie, cookie)

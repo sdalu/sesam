@@ -186,10 +186,32 @@ module Sesam
 
             # The writes made since `mark` (#pending) taken back
             # unwritten: those of a step of the application's that
-            # raised, which reach no answer.
+            # raised, which reach no answer, those waiting for a commit
+            # (#committed) among them.
             def undone!(mark)
                 @writes = @writes.take(mark)
+                @awaited&.reject! { it.mark >= mark }
                 nil
+            end
+
+            # A write waiting for the commit of a store's transaction
+            # (#committed): the store, the block making it, and the
+            # mark (#pending) it was asked at.
+            Awaited = Data.define(:store, :write, :mark)
+
+            # The block (making writes of this Output's: a sign-in's
+            # cookie) run once `store`'s transaction commits
+            # (Store#after_commit: at once outside one), or where the
+            # answer is made while that transaction is still open around
+            # it (#settled!: an application's transaction around the
+            # request, which commits once the answer is made), once
+            # either way; never where it rolled back.
+            def committed(store, &write)
+                awaited = Awaited.new(store:, write:, mark: pending)
+                (@awaited ||= []) << awaited
+                store.after_commit do
+                    write.call if @awaited&.delete(awaited)
+                end
             end
 
             # The writes a refusal owns (#kept_headers, #kept_cookie) that
@@ -209,6 +231,7 @@ module Sesam
             # 500) carries one.
             def dropped!
                 @writes = []
+                @awaited = nil
                 nil
             end
 
@@ -220,6 +243,7 @@ module Sesam
             # its framework sets one: #answer and every front write an
             # Output by this one method, so that no two write it apart.
             def applied!(headers)
+                settled!
                 taken = @writes.freeze
                 @writes = []
                 taken.reduce(nil) do |status, write|
@@ -228,6 +252,16 @@ module Sesam
             end
 
             private
+
+            # The writes waiting for a commit (#committed) made where
+            # their store's transaction is still open as the answer is
+            # made, around it; none where it rolled back, its store out
+            # of any transaction. None waits past the answer.
+            def settled!
+                awaited = @awaited or return
+                @awaited = nil
+                awaited.each { it.write.call if it.store.in_transaction? }
+            end
 
             # One write (#applied!) made to `headers`; the status written,
             # `status` (the one before) else.

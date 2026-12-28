@@ -480,6 +480,44 @@ module FrontOnce
     end
 end
 
+# An application wrapping each request in a transaction of its store's
+# (the suite's: JsonStore or SequelStore), opened around the whole
+# stack, commits once the answer is made: a sign-in made in it still
+# sets its session on that answer, on sesam's own route
+# (POST /session/password) and on the application's (POST /signing),
+# and none is left pending.
+module FrontTransacted
+    include FrontCalls
+
+    def test_a_sign_in_in_a_transaction_around_it_sets_its_session
+        transacted
+        assert_match(/\Asesam_session=[^;]/, signed_in)
+    end
+
+    def test_a_route_s_sign_in_in_a_transaction_around_it_sets_it
+        transacted
+        got = call("POST", "/signing", {}, peer: LAN)
+        assert_equal [200, SESSION],
+                     [got.status, masked(got["set-cookie"].to_s)]
+        assert_equal [0], @pending
+    end
+
+    private
+
+    # The application inside a transaction of its store's, the writes
+    # its requests hold pending once the answer is made noted.
+    def transacted
+        inner = built(settings, @reached)
+        store = @store
+        @pending = pending = []
+        @app = lambda do |env|
+            answer = store.transaction { inner.call(env) }
+            pending << FrontSteps.pending(env).to_i
+            answer
+        end
+    end
+end
+
 # What a middleware the class uses makes of a refusal on a front that
 # dispatches an instance of it behind its middleware (Sinatra, Roda),
 # where the refusal reaches it as an answer: GET /published, refused
@@ -596,6 +634,10 @@ module FrontRoutes
         %w[POST /before/limited] => ->(*) { "never" },
         %w[POST /copied/again] => lambda do |api, env, _|
             FrontCopies.again(api, env)
+        end,
+        %w[POST /signing] => lambda do |api, *|
+            FrontRules.signed!(api)
+            api.answer({})
         end,
         %w[GET /counted] => lambda do |api, env, _|
             env[FrontRules::REACHED] << :counted

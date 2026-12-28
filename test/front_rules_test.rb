@@ -188,6 +188,7 @@ class SinatraRulesTest < Minitest::Test
     include FrontErrorRules
     include FrontWithin
     include FrontOnce
+    include FrontTransacted
     include FrontCopies
     include FrontPublished
     include FrontNested
@@ -233,6 +234,7 @@ class RackRulesTest < Minitest::Test
     include FrontRules
     include FrontWithin
     include FrontOnce
+    include FrontTransacted
 
     API = Sesam::Web::RackMiddleware::API
 
@@ -459,6 +461,7 @@ class RodaRulesTest < Minitest::Test
     include FrontPublished
     include FrontNested
     include FrontOnce
+    include FrontTransacted
 
     # The error an after hook raised past sesam's answer, which stands,
     # is written to rack.errors, for the server's log.
