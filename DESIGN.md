@@ -124,8 +124,9 @@ A passkey is confirmed at its challenge, before the authenticator
 makes one that could not be registered, and the challenge is kept
 in a token of what it is for (`ceremony.register`,
 `ceremony.register_key`, `ceremony.sign_in`, `ceremony.invited`,
-`ceremony.second`, `ceremony.confirm`), naming whom: an answer counts
-only for the ceremony and the caller it was asked by. Were a passkey
+`ceremony.invite_key`, `ceremony.second`, `ceremony.confirm`), naming
+whom: an answer counts only for the ceremony and the caller it was
+asked by. Were a passkey
 added on a user's being
 signed in alone, any session left open, or a key, would add its own,
 sign in with it, and come out a fresh proof, the first password and
@@ -772,9 +773,23 @@ whoever holds a link would otherwise lock its owner's sign-in; and
 past a few the invitation is withdrawn, as a mailed code's token is
 spent, so that no window passing gives a guesser more. A kind says so
 of itself (`Proof#guards_invitation?`): the app does; a passkey does
-not, since a link is how a lost one is replaced, and asking it would
-leave a user who lost it nothing to recover with; a mailed code does
-not, being the mailbox again.
+at a recovery link where `second` names it, a security key included;
+a mailed code does not, being the mailbox again.
+
+A mailbox never stands in for a factor its user holds. Where a second
+step asks a passkey, signing in takes the password and the key; a
+recovery link that set a password on the mailbox alone, or registered
+a passkey, which signs in alone, would give whoever reads the mail an
+account past the key. So a link spent on a password asks the key's
+assertion, and a link adds no passkey beside one held. The cost is
+that a lost key is not recovered by mail: as with a lost phone, an
+administrator's invitation is the way, its issuer able to tell the
+owner from a thief. Where no second step asks a passkey, a passkey is
+a way in as the password is, and a link still replaces a lost one.
+The assertion has a challenge and a field of its own, apart from the
+registration a passkey spend carries, so that neither is taken for
+the other; a refused one spends its challenge, as a ceremony's answer
+does.
 
 ## Forwarded, not X-Forwarded-For
 

@@ -708,9 +708,25 @@ by the invitation (`second_by_try`) and by address, not by the
 user's name: the fifth withdraws the invitation (404
 `invitation_closed` after), and the owner's own sign-in is not
 locked by them. The mailbox alone then sets no way in that signs in
-past the app. A passkey the user holds
-is not asked (a link is how a lost one is replaced), nor a mailed
-code (the mailbox again).
+past the app. A mailed code is not asked (the mailbox again).
+
+Where `second` names `passkey`, a recovery link asks a user holding a
+passkey (a security key included) an assertion of it too: spent on a
+password, it takes every kind held in one body, the assertion in
+`key`, over the challenge `POST /session/invite/key/challenge`
+(`{ token }`) answers, the user's credential ids offered and
+possession enough, as at a second step (403 `passkey_none` where the
+link asks none). Its challenge and its field are its own, apart from
+a passkey the spend registers (`credential`). None given, 403
+`confirmation_required` (`by: "passkey totp"` where both are held,
+`field: "key"`); a wrong one, 403 `second_refused`, counted as a
+wrong code is, its challenge spent. Nor does a recovery link add a
+passkey beside one held: `POST /session/invite/challenge` and
+`POST /session/invite/passkey` answer 403 `recovery_passkey_held`,
+the link still open for a password, since a passkey signs in alone,
+past the password and the key. A recovery link there never replaces a
+lost passkey: an administrator's invitation does. A user holding none
+is asked none, and may still spend the link on a passkey.
 
 What a user holds of a kind the settings no longer declare (an app
 where no list names `totp`, passkeys with no `passkey:` given, API
@@ -1305,13 +1321,18 @@ the recovery links as sesam's are; it still takes a key, which
   its step is spent, at a sign-in and a confirmation alike
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it, and `second`, what its spend asks besides
-  (`["totp"]`, or `[]`)
+  (`["passkey", "totp"]`, `["totp"]`, or `[]`)
 - `POST /session/invite` (open): spends it on a password, with an
-  app's code (`totp`) where `second` says so; other sessions end. The
-  token is found open first, a lookup counted as the check's, and the
-  password checked and hashed only then
+  app's code (`totp`) and a passkey's assertion (`key`) where
+  `second` says so; other sessions end. The token is found open
+  first, a lookup counted as the check's, and the password checked
+  and hashed only then
+- `POST /session/invite/key/challenge` (open, `{ token }`): the
+  challenge `key` answers, the user's credential ids offered; 403
+  `passkey_none` where the link asks no passkey
 - `POST /session/invite/challenge`, `POST /session/invite/passkey`
-  (open): spends it on a passkey
+  (open): spends it on a passkey; 403 `recovery_passkey_held` for a
+  recovery link whose user holds a passkey `second` asks
 - `POST /session/recover` (open): a link asked for by `who`, a login or
   what the application knows a user by; 202 whatever it names; 404 where
   `recovery` is off
