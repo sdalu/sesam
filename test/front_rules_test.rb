@@ -154,7 +154,7 @@ module SinatraErrors
             Rack::BodyProxy.new(["closing"]) { settings.reached << :closed }
         end
         app.get("/proxied/twice") do
-            body Rack::BodyProxy.new(["closing"]) { settings.reached << :closed }
+            body Closing.new(settings.reached)
             sesam.user!
         end
         rescued(app)
@@ -282,8 +282,9 @@ class SinatraRulesTest < Minitest::Test
     end
 
     # Every body a refusal displaced is closed, once, however many
-    # refusals follow: GET /proxied/twice, a route's body (a BodyProxy
-    # noting its close), then its refusal, then an after filter's.
+    # refusals follow: GET /proxied/twice, a route's body (noting each
+    # close: no BodyProxy, which closes once whoever asks), then its
+    # refusal, then an after filter's.
     def test_a_body_two_refusals_displaced_is_closed_once
         assert_refused_alone call("GET", "/proxied/twice", peer: LAN)
         assert_equal [:closed], @reached
