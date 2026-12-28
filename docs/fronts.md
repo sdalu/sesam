@@ -254,7 +254,18 @@ ends, so that no answer carries a write of the request, a route
 rescuing it included. A class registering sesam over a parent that
 did is one dispatch. Applications that would hand a request to one
 another are mounted side by side (`map`), each answering its own
-paths. A middleware outside the
+paths. On bare Rack, applications that try a request in turn are one
+`RackMiddleware` in front of a `Rack::Cascade` of them, none gated of
+its own: one dispatch, which keeps the cascade's fall-through (the
+second answers what the first answers 404), each reading the same
+Api:
+
+```ruby
+use(Sesam::Web::RackMiddleware, settings:)
+run Rack::Cascade.new([Pages, Api])
+```
+
+A middleware outside the
 outermost front that hands distinct copies of an env no front saw yet
 hands sesam two requests, each recorded apart.
 

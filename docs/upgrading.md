@@ -354,7 +354,15 @@ another's route, or a Sinatra route calling `call(env)` raise
 `Sesam::Web::AnswerError` at the second dispatch. Applications that
 would hand a request to one another are mounted side by side with
 `map`, each answering its own paths
-([Refusals and exceptions](fronts.md#refusals-and-exceptions)).
+([Refusals and exceptions](fronts.md#refusals-and-exceptions)). On
+bare Rack, a cascade keeps its fall-through as one dispatch: one
+`RackMiddleware` in front of a `Rack::Cascade` of the applications,
+none behind a sesam of its own:
+
+```ruby
+use(Sesam::Web::RackMiddleware, settings:)
+run Rack::Cascade.new([Pages, Api])
+```
 
 ## What changes without an error
 
