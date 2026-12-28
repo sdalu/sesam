@@ -943,6 +943,8 @@ and sends no mail; it gives the pieces:
   code sent, from `POST /session/confirm/code`, given with its `sent`
   token), `fresh`
   (their own sign-in within `within` seconds; a key gives no moment).
+  A kind in `by` that no list names, and no `fresh`, raises
+  `Sesam::Error`.
   `body` is the request's (a Hash: a `TypeError` else), read under
   sesam's names: `current` for the password, `totp` for the code,
   `credential` for the assertion (its options from
@@ -1461,7 +1463,9 @@ what is missing:
   (`password`, `passkey`) asks besides, among `usable` (the kinds in
   `second` the user can give, `first` left out); it returns an Array,
   `[]` for none,
-  which signs in at once (anything else raises `Sesam::Error`). By
+  which signs in at once (anything else raises `Sesam::Error`, as
+  does a kind `second` does not name, beside others or not; one the
+  user cannot give is dropped). By
   default, after a password, `usable` but a mailed code; after a
   passkey, nothing.
 - `sesam_confirm_by(name, usable, kind)`: what confirms a change
@@ -1469,7 +1473,9 @@ what is missing:
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
   `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
   application's own, the `kind:` `sesam_confirm!` was given, `nil`
-  for none).
+  for none). A kind no list names, and no `fresh`, raises
+  `Sesam::Error`, beside others or not; one the user cannot give is
+  dropped.
   By default, for `:totp_removed`, `totp` alone where it is usable
   (the password, which a guesser may hold, does not take the second
   proof off; a lost device is an administrator's invitation);

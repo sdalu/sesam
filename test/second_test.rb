@@ -81,7 +81,8 @@ class SecondTest < Minitest::Test
 
     # Asking what the user cannot give is refused.
     def test_the_application_asks_what_cannot_be_given
-        app.define_method(:sesam_second_by) { |*| %w[totp] }
+        Sesam::Passkeys.new(@store).clear("alice")
+        app.define_method(:sesam_second_by) { |*| %w[passkey] }
         assert_equal 403, sign_in_by_password
         assert_equal "second_unavailable", reply["code"]
     end

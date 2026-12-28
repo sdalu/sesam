@@ -93,7 +93,9 @@ module Sesam
             # asks besides, among `usable` (the kinds asked second they
             # can give, Settings#second), an Array: any one of those
             # returned completes it, in their order; [] for none, a
-            # session at once (anything but an Array raises). By
+            # session at once (anything but an Array raises, as does a
+            # kind Settings#second does not name; one they cannot
+            # give is dropped: SecondRoutes#second_by). By
             # default, after a password (Proof#asks_second?), whatever
             # they can give that is asked by default (Proof#default?, not
             # a mailed code): what a user set up is asked for.
@@ -104,7 +106,9 @@ module Sesam
 
             # What confirms a change of `name`'s (sesam_confirm! not
             # told), among `usable` (what they can give, "fresh" a recent
-            # sign-in of their own): any one of those returned. `kind` is
+            # sign-in of their own): any one of those returned (a kind
+            # no list names, and no "fresh", raises; one they cannot
+            # give is dropped: Confirm#confirmation). `kind` is
             # the change's: one of the routes' kinds (Change::KINDS but
             # :link_spent, which no confirmation asks), the application's
             # own as sesam_confirm! is given it, nil for none. By

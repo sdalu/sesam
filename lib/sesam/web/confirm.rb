@@ -116,7 +116,9 @@ module Sesam
                 usable = confirm_usable(store)
                 asked = by || sesam_confirm_by(sesam_request.who, usable,
                                                kind)
-                Array(asked).map(&:to_s) & usable
+                named!(Array(asked), [*sesam.confirms, *fresh],
+                       by ? "sesam_confirm!'s by" : "sesam_confirm_by",
+                       "Settings#confirms nor fresh") & usable
             end
 
             # What the caller can confirm by: a kind a list names
@@ -138,6 +140,9 @@ module Sesam
             # What may confirm a caller who can give it: whatever the
             # lists name (Settings#confirms), in their order.
             def confirmable = sesam.confirms.map { Proofs[it] }
+
+            # The kinds confirming by the session alone, as text.
+            def fresh = Proofs.of_session.map(&:kind)
 
             # What `name` gives to be confirmed (#sesam_confirm!),
             # checked before any transaction (Proof#checked: writing

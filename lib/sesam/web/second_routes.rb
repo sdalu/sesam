@@ -66,22 +66,26 @@ module Sesam
                 sesam_request.acting_for!(:sign_in, refused:)
                 usable = second_usable(name, first)
                 sesam_request.acting_for!(nil)
-                asked = second_by(name, first, usable).map(&:to_s)
+                asked = second_by(name, first, usable)
                 return [] if asked.empty?
                 kinds = asked & usable
                 return kinds unless kinds.empty?
                 sesam_request.refuse(403, :second_unavailable)
             end
 
-            # What sesam_second_by asks, an Array ([] for none): any
-            # other result is a programming error (Sesam::Error, the
-            # request failing as any hook raising does), never a sign-in
-            # with no second step, which nil would read as.
+            # What sesam_second_by asks, an Array ([] for none) of kinds
+            # Settings#second names: any other result is a programming
+            # error (Sesam::Error, the request failing as any hook
+            # raising does), never a sign-in with no second step, which
+            # nil would read as, nor one whose stray kind is passed over.
             def second_by(name, first, usable)
                 asked = sesam_second_by(name, first, usable)
-                return asked if asked.is_a?(Array)
-                raise Sesam::Error, "sesam_second_by returned a " \
-                                    "#{asked.class}, not an Array"
+                unless asked.is_a?(Array)
+                    raise Sesam::Error, "sesam_second_by returned a " \
+                                        "#{asked.class}, not an Array"
+                end
+                named!(asked, sesam.second, "sesam_second_by",
+                       "Settings#second")
             end
 
             # The second proofs `name` can give after `first`: those

@@ -38,6 +38,18 @@ module Sesam
 
             def sesam_request = @request
 
+            # `asked` (the kinds a hook or a `by:` gave, as text) where
+            # each is among `named`: a kind outside what the settings
+            # name (`what`) is the application's error (Sesam::Error
+            # naming `by`, the hook), never passed over.
+            def named!(asked, named, by, what)
+                kinds = asked.map(&:to_s)
+                stray = kinds - named
+                return kinds if stray.empty?
+                raise Sesam::Error, "#{by}: #{stray.join(", ")}, not in " \
+                                    "#{what}"
+            end
+
             def sesam_notify(name, kind) = @request.notify(name, kind)
 
             def sesam = @request.settings
