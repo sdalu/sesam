@@ -5,7 +5,8 @@ require "web_support"
 # sesam's routes run the gate themselves (Request#run): a write from
 # another origin's page refused, then the caller admitted unless the
 # route is open to all, whether or not the application's before
-# filter runs it too, and once a request when it does.
+# filter runs it too; and an application's route admitting again
+# reads its caller once a request.
 class WebGateTest < Minitest::Test
     include WebSupport
 
@@ -39,14 +40,20 @@ class WebGateTest < Minitest::Test
         assert_equal 200, status, "an open route is reached unadmitted"
     end
 
-    # The application's filter and sesam's route both ask: the caller
-    # is read once.
+    # The application's filter and its own route both admit, on a
+    # route of the application's (sesam's own are answered before the
+    # application runs): the caller is read once.
     def test_the_gate_runs_once_a_request
         @app = TestApp.plain(settings, @told, @profiles) do
             TestApp.gate(self)
+            get("/twice") do
+                sesam.admit!
+                sesam.answer({ who: sesam.who })
+            end
         end
-        reads = counted { call(:get, "/session", peer: LAN) }
-        assert_equal 1, reads, "the caller is read once a request"
+        reads = counted { call(:get, "/twice", peer: LAN) }
+        assert_equal [200, 1], [last_response.status, reads],
+                     "the caller is read once a request"
     end
 
     private

@@ -67,11 +67,11 @@ class RecoveryOffClosedTest < Minitest::Test
                                { token: users.invite("bruno") })
     end
 
-    # Recovery off only refuses the link, at request time: recovery
-    # turned on again before it lapses opens it again, and while open
-    # it blocks a new ask.
+    # Recovery off only refuses the link, at request time: the same
+    # link, refused while recovery is off, opens again once it is
+    # turned on again before it lapses.
     def test_recovery_on_again_opens_it_again
-        WebSupport.bind(app)
+        assert_closed(:post, "/session/invite/check", { token: @token })
         @app = nil
         @given = { recovery: {} }
         @off = false

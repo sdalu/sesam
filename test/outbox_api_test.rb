@@ -35,11 +35,12 @@ class OutboxApiTest < Minitest::Test
         refute seen.last
     end
 
+    # The very Api the application's route holds, not one of its
+    # class: a copy would be refused nothing, and act on nothing.
     def test_a_hook_on_the_request_finds_its_own_api
-        apis = []
-        hooks.define_method(:changed) { |ctx, *| apis << ctx.api.class }
-        changed
-        assert_equal [Sesam::Web::Api], apis.uniq
+        route, hook = own_change_apis
+        refute_nil hook, "the hook was not called"
+        assert_same route, hook
     end
 
     private
@@ -53,6 +54,26 @@ class OutboxApiTest < Minitest::Test
         end
         changed
         seen.first or flunk "notify was not told"
+    end
+
+    # The Api an application's route changing (confirm! of a kind of
+    # its own) holds, and the one its changed hook finds.
+    def own_change_apis
+        apis = []
+        own_change(apis)
+        hooks.define_method(:changed) { |ctx, *| apis << ctx.api }
+        signed_in_as_alice
+        assert_equal 200, call(:post, "/own/change", { current: PASSWORD })
+        apis
+    end
+
+    # POST /own/change, writing down the Api it holds in `apis`.
+    def own_change(apis)
+        app.post("/own/change") do
+            apis << sesam
+            sesam.confirm!(sesam.body, kind: :noted) { nil }
+            sesam.answer({})
+        end
     end
 
     def changed
