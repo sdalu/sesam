@@ -17,6 +17,10 @@ module FrontCalls
     WAN      = "203.0.113.7"
     PASSWORD = "a long enough password"
 
+    # The streaming body (one answering call, not each) of GET
+    # /unchanged's 304, writing nothing.
+    STREAMED = :close.to_proc
+
     # What the application's POST /broken raises.
     class Broken < StandardError; end
 
@@ -144,6 +148,15 @@ module FrontWrites
         assert_equal [304, nil], [got.status, got.headers["content-type"]]
     end
 
+    # So does one whose body streams (answers call, not each), which
+    # Rack strips no header of.
+    def test_a_not_modified_streaming_answer_carries_no_entity_header
+        got = call("GET", "/unchanged", peer: LAN)
+        assert_equal [304, nil, nil],
+                     [got.status, got.headers["content-type"],
+                      got.headers["content-length"]]
+    end
+
     # A route raising past a sign-in answers no session: none of what
     # it wrote reaches the 500, its framework's or the server's.
     def test_an_exception_after_sign_in_sets_no_session
@@ -183,6 +196,8 @@ end
 #                 then signing its caller in as alice
 #   GET /tagged   {} by api.answer, its ETag "v1": a 304 of the
 #                 application's to an If-None-Match of it
+#   GET /unchanged {} by api.answer, then a 304 of the application's
+#                 whose body streams (STREAMED)
 #
 # answering HEAD as its framework does, any other path a 404 its
 # not-found handler answers by api.answer ({ found: false }), an

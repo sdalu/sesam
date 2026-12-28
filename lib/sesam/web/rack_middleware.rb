@@ -77,7 +77,20 @@ module Sesam
                     response = ::Rack::Response.new(body, status, headers)
                     written = output.applied!(response.headers)
                     response.status = written if written
+                    entityless!(response)
                     response.finish
+                end
+
+                # `response` without the entity headers Rack forbids on
+                # a status with no body (a 304's, a 204's), whatever its
+                # body: Response#finish strips them off an enumerable
+                # one only, and a write of `output`'s (api.answer's
+                # Content-Type) would reach a streaming one.
+                def entityless!(response)
+                    return unless ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
+                                  .key?(response.status)
+                    response.delete_header(::Rack::CONTENT_TYPE)
+                    response.delete_header(::Rack::CONTENT_LENGTH)
                 end
             end
         end

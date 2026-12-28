@@ -34,11 +34,13 @@ class SinatraContractTest < Minitest::Test
     end
 
     # /broken; /cached, its cache policy set by a filter after its
-    # route; /late (#late); /tagged (#tagged); a not-found block
+    # route; /late (#late); /tagged (#tagged); /unchanged; a not-found
+    # block
     # answering by the Api.
     def self.cached(app)
         late(app)
         tagged(app)
+        unchanged(app)
         app.not_found { sesam.answer({ found: false }) }
         app.post("/broken") { FrontCalls.broken!(sesam) }
         app.get("/cached") { sesam.answer({ user: sesam.user! }) }
@@ -62,6 +64,14 @@ class SinatraContractTest < Minitest::Test
             answer = sesam.answer({})
             etag "v1"
             answer
+        end
+    end
+
+    # /unchanged, answered by the Api, then a 304 whose body streams.
+    def self.unchanged(app)
+        app.get("/unchanged") do
+            sesam.answer({})
+            halt [304, {}, FrontCalls::STREAMED]
         end
     end
 
@@ -100,6 +110,7 @@ class RackContractTest < Minitest::Test
         reached << path if ROUTES.include?(path)
         FrontCalls.broken!(api) if path == "/broken"
         return tagged(env, api) if path == "/tagged"
+        return unchanged(api) if path == "/unchanged"
         status, headers, body = answered(api, verb, path)
         [status, headers, verb == "HEAD" ? [] : body]
     end
@@ -111,6 +122,12 @@ class RackContractTest < Minitest::Test
         tag = { "etag" => '"v1"' }
         return [304, tag, []] if env["HTTP_IF_NONE_MATCH"] == tag["etag"]
         [200, tag, [answer]]
+    end
+
+    # /unchanged: {} by the Api, then a 304 whose body streams.
+    def self.unchanged(api)
+        api.answer({})
+        [304, {}, FrontCalls::STREAMED]
     end
 
     def self.answered(api, verb, path)
@@ -191,7 +208,13 @@ class RodaContractTest < Minitest::Test
         routed.post("as") { as(routed) }
         routed.post("broken") { FrontCalls.broken!(routed.sesam) }
         routed.post("late") { routed.sesam.answer({}) }
+        not_modified(routed)
+    end
+
+    # /tagged (#tagged) and /unchanged (#unchanged), each a 304.
+    def self.not_modified(routed)
         routed.get("tagged") { tagged(routed) }
+        routed.get("unchanged") { unchanged(routed) }
     end
 
     def self.plain(routed)
@@ -205,6 +228,12 @@ class RodaContractTest < Minitest::Test
         answer = routed.sesam.answer({})
         routed.etag("v1")
         answer
+    end
+
+    # /unchanged: {} by the Api, then a 304 whose body streams.
+    def self.unchanged(routed)
+        routed.sesam.answer({})
+        routed.halt([304, {}, FrontCalls::STREAMED])
     end
 
     def self.user!(routed) = routed.sesam.user!
