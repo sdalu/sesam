@@ -3,17 +3,21 @@
 require "roda_support"
 require "roda/plugins/error_handler"
 
-# RodaPlugin reaches into Roda past its public API: Gated overrides
+# RodaPlugin reaches into Roda past its public API: Gated wraps
 # error_handler's private _handle_error (a Refused raised after the
-# tree answered as sesam's refusal), Handled making its answer in its
-# place, as it does, of handle_error, _roda_handle_route and
-# _roda_after, and its _roda_handle_main_route
+# tree answered as sesam's refusal, any other handled by it, an
+# application's own override of it included), Handled.answer
+# extending the instance with Watched, which wraps the private
+# _roda_after error_handler's handling calls (an after hook's Refused
+# on its answer answered as sesam's), and its _roda_handle_main_route
 # (sesam's answer whole past the after hooks), wraps
 # _roda_run_main_route (the gate), RodaPlugin.dispatched! calls
 # the private class method use_new_dispatch_api? (an instance call
 # dispatched around the gate refused), and ClassMethods replaces the
 # private build_rack_app, building the middleware stack as it does
-# around base_rack_app_callable. Each is read against this
+# around base_rack_app_callable; RodaPlugin.configure forgets the
+# rack app Roda caches in @app (RodaConfiguredTest holds it). Each is
+# read against this
 # Roda, which this test pins: a Roda that renames one, or changes
 # what it takes, would leave a request ungated or a refusal not
 # sesam's without failing another test, so moving Roda means reading
@@ -32,15 +36,12 @@ class RodaPrivateTest < Minitest::Test
         assert_private base::ClassMethods, :use_new_dispatch_api?, []
     end
 
-    # What Handled calls in place of error_handler's _handle_error.
-    def test_error_handler_s_answer_is_read_against_this_roda
+    # The after hooks Watched wraps while error_handler handles an
+    # exception.
+    def test_the_after_hooks_watched_are_read_against_this_roda
         assert_match(/\A3\.111\./, Roda::RodaVersion)
         handling = Roda::RodaPlugins::ErrorHandler::InstanceMethods
-        assert_private handling, :handle_error, [%i[req e]]
         assert_private handling, :_roda_after, [%i[req res]]
-        base = Roda::RodaPlugins::Base::InstanceMethods
-        assert_public base, :_roda_handle_route, []
-        assert_public base, :response, []
     end
 
     def test_the_rack_app_s_build_is_read_against_this_roda

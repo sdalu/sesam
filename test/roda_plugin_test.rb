@@ -41,6 +41,21 @@ class RodaPluginTest < Minitest::Test
         assert_refused_and_handled(handled)
     end
 
+    # An application's own _handle_error, around error_handler's,
+    # decorating its answer, is still called under sesam.
+    def test_an_application_s_handle_error_still_answers
+        klass = app do
+            plugin(:error_handler) { "handled #{it.class}" }
+            define_method(:_handle_error) do |error|
+                super(error).tap { it[1]["x-decorated"] = "1" }
+            end
+            private :_handle_error
+        end
+        got = call(klass, "GET", "/broken", peer: LAN)
+        assert_equal [500, "handled IOError", "1"],
+                     [got.status, got.body, got.headers["x-decorated"]]
+    end
+
     def test_a_refusal_in_the_tree_is_sesam_s_before_error_handler
         handled = Class.new(Roda) do
             plugin(:error_handler) { "handled #{it.class}" }

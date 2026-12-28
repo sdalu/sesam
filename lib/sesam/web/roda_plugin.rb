@@ -531,58 +531,75 @@ module Sesam
                 private
 
                 def _handle_error(error)
-                    RodaPlugin::Answers.dropped!(self, error)
-                    if error.is_a?(Refused)
-                        RodaPlugin.refused(self, error)
-                    else
-                        Handled.answer(self, error)
-                    end
+                    RodaPlugin::Handled.answer(self, error) { super }
                 end
             end
 
-            # error_handler's answer to an exception made as Roda 3.111's
-            # _handle_error makes it (RodaPrivateTest pins it), in its
-            # place, but for a Refused an after hook raises on it: Roda
-            # logs such an exception to rack.errors and answers the
-            # handler's answer still; a Refused is answered as sesam's
-            # refusal, as one raised on any other answer.
+            # error_handler's handling of an exception as sesam takes part
+            # in it (Gated#_handle_error): what the request wrote before it
+            # taken unwritten, a Refused answered as sesam's refusal, any
+            # other handled as Roda handles it (`super`: an _handle_error
+            # of the application's, then error_handler's), the instance
+            # Watched meanwhile. An after hook run on the answer that makes
+            # which raises takes back what it wrote, Roda logging it and
+            # answering that answer still; one that refuses is answered
+            # as sesam's refusal in its place, unlogged.
             module Handled
-                # `app`'s answer to `error`: its handler's (handle_error)
-                # at status 500, the after hooks run on it (#after), what
-                # one raising wrote taken back.
+                # The env key holding the application instances whose
+                # error handling runs (#answer), each with the Refused an
+                # after hook raised on its answer, nil before.
+                HANDLING = "sesam.roda.handling"
+
+                # `app`'s answer to `error`, the block's (Roda's handling)
+                # but for a Refused, the error's or an after hook's
+                # (#after).
                 def self.answer(app, error)
-                    response = app.response
-                    response.send(:initialize)
-                    response.status = 500
-                    handled = app._roda_handle_route do
-                        app.send(:handle_error, error)
-                    end
-                    after(app, Answers.thrown!(app, handled))
+                    Answers.dropped!(app, error)
+                    return RodaPlugin.refused(app, error) if
+                        error.is_a?(Refused)
+                    (handling = Answers.slot(app, HANDLING))[app] = nil
+                    app.extend(Watched)
+                    answer = yield
+                    replaced(app, answer, handling.delete(app))
+                ensure
+                    handling&.delete(app)
                 end
 
-                # `answer` once `app`'s after hooks ran on it; sesam's
-                # refusal for a Refused they raise; `answer` still for any
-                # other exception, logged (#logged).
-                def self.after(app, answer)
+                # `answer`, but for `late`, a Refused an after hook raised
+                # on it: sesam's refusal in its place, its body closed.
+                def self.replaced(app, answer, late)
+                    return answer unless late
+                    answer[2].close if answer[2].respond_to?(:close)
+                    RodaPlugin.refused(app, late)
+                end
+
+                # `app`'s after hooks (the block) run on the answer
+                # error_handler made (#answer), what they wrote taken back
+                # should one raise; a Refused one raises kept for #answer,
+                # not raised: Roda would log it, and answer that answer.
+                def self.after(app)
                     mark = RodaPlugin.held(app)&.output&.pending
-                    app.send(:_roda_after, answer)
-                    answer
+                    yield
                 rescue Refused => e
-                    Answers.dropped!(app, e)
-                    RodaPlugin.refused(app, e)
-                rescue StandardError => e
+                    app.env[HANDLING][app] = e
+                    nil
+                rescue StandardError
                     RodaPlugin.held(app)&.output&.undone!(mark)
-                    logged(app.env, e)
-                    answer
+                    raise
                 end
+            end
 
-                # `error` written to `env`'s rack.errors, where it has one,
-                # as Roda writes it.
-                def self.logged(env, error)
-                    errors = env["rack.errors"] or return
-                    errors.puts "Error in after hook processing of error " \
-                                "handler: #{error.class}: #{error.message}"
-                    error.backtrace.each { errors.puts(it) }
+            # The after hooks of an instance whose exception error_handler
+            # handles (Handled.answer extends it), as Handled.after runs
+            # them: an instance's own, never a module of the class's,
+            # which Roda's def_roda_after would alias over (alias_method
+            # copies a prepended method into the class, which then calls
+            # itself).
+            module Watched
+                private
+
+                def _roda_after(answer)
+                    Handled.after(self) { super }
                 end
             end
         end
