@@ -28,8 +28,7 @@ class NoChangeNoProofTest < Minitest::Test
     end
 
     def test_no_app_set_up_counts_no_guess
-        users.password!("alice", PASSWORD)
-        cookie = held("alice")
+        cookie = held_with_password("alice")
         6.times do
             assert_equal 404, call(:delete, "/totp", { current: "wrong" },
                                    **cookie)
@@ -41,6 +40,12 @@ class NoChangeNoProofTest < Minitest::Test
     end
 
     private
+
+    # `held`, once `name` has a password to confirm with.
+    def held_with_password(name)
+        users.password!(name, PASSWORD)
+        held(name)
+    end
 
     # The cookie of a session of `name`'s by passkey, given just now.
     def held(name)

@@ -22,12 +22,7 @@ class TokenTest < Minitest::Test
     # no token of this purpose, nor this token one of theirs.
     def test_a_token_is_its_purpose_s_alone
         token = minted("alice")
-        link = issued("link", data: "root")
-        other = issued("app.phone", seconds: 60)
-        gens = gens_of("alice")
-        cookie = session.cookie_for("alice", "/", how: "password",
-                                                  gens:)[:value]
-        [link, other, cookie].each { assert_equal 404, confirm(it) }
+        others.each { assert_equal 404, confirm(it) }
         assert_equal 404, call(:post, "/session/link", { token: })
     end
 
@@ -86,6 +81,14 @@ class TokenTest < Minitest::Test
     end
 
     private
+
+    # What is no token of this purpose: a link's, another purpose's, a
+    # session cookie.
+    def others
+        gens = gens_of("alice")
+        [issued("link", data: "root"), issued("app.phone", seconds: 60),
+         session.cookie_for("alice", "/", how: "password", gens:)[:value]]
+    end
 
     def minted(name)
         data = Rack::Utils.escape(ADDRESS)
