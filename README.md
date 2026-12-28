@@ -932,7 +932,8 @@ and sends no mail; it gives the pieces:
   `credential` for the assertion (its options from
   `POST /session/confirm/challenge`, offering the user's passkeys and
   never a security key, the authenticator verifying its user; 404
-  `passkey_off` there where no `passkey` is given).
+  `passkey_off` there where no `passkey` is given, 403
+  `passkey_none` to a user with no passkey).
   The first named that `body` holds is checked. A wrong password is 403
   `current_password_refused`, counted as a failed sign-in, by the same
   keys: five wrong ones lock that name's password sign-in from that

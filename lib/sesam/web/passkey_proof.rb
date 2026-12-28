@@ -16,14 +16,12 @@ module Sesam
             # verifies no user), a ceremony of theirs alone. Open wherever a
             # Passkey is given, which is where passkeys are accepted or
             # offered (Settings::WayChecks#passkey_of), either of which
-            # confirms; 404 passkey_off where none is.
+            # confirms; 404 passkey_off where none is, 403 passkey_none
+            # where the caller has none that can (#confirming_ids).
             def confirm_challenge
                 name = sesam_request.user!
                 passkey!
-                ids = passkey_keys do |keys|
-                    keys.of(name).select(&:discoverable).map(&:id)
-                end
-                options = passkey!.authentication(allow: ids)
+                options = passkey!.authentication(allow: confirming_ids(name))
                 ceremony.remember(options.challenge, "confirm", name)
                 answer(options.as_json)
             end
@@ -95,6 +93,17 @@ module Sesam
             def possession_of(name)
                 ids = passkey_keys { it.of(name).map(&:id) }
                 passkey!.possession(allow: ids)
+            end
+
+            # The ids of `name`'s passkeys that can confirm; 403
+            # passkey_none where there is none: an empty allow-list
+            # would ask a browser for any passkey it holds.
+            def confirming_ids(name)
+                ids = passkey_keys do |keys|
+                    keys.of(name).select(&:discoverable).map(&:id)
+                end
+                sesam_request.refuse(403, :passkey_none) if ids.empty?
+                ids
             end
         end
     end

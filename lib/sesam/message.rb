@@ -44,6 +44,7 @@ module Sesam
         current_password_refused: "the current password is refused",
         passkey_refused: "passkey refused",
         passkey_unknown: "no such passkey",
+        passkey_none: "no passkey of yours can confirm this",
         passkey_not_registered: "this passkey could not be registered",
         passkey_registered: "this passkey is registered already",
         totp_enrolled: "an authenticator app is set up already",
