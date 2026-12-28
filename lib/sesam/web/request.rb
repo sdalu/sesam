@@ -94,16 +94,15 @@ module Sesam
             # application's own, as Change.applications! marks it.
             def confirm!(given, by: nil, within: settings.fresh_for,
                          kind: nil)
+                within!(within)
                 own = Change.applications!(kind)
                 confirm = part(Confirm)
                 return confirm.caller!(given, by:, within:, kind:) unless
                     block_given?
-                name = nil
                 confirm.changed!(given, own, by:, within:) do |user, store|
-                    name = user
                     yield user, store
+                    user
                 end
-                name
             end
 
             # A one-shot link's token, an application's token, and one

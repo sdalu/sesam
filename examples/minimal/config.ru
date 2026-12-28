@@ -41,7 +41,8 @@ sesam = Sesam::Settings.new(
     store:, sign_in: %w[password],
     invitation: { sessions: :end }, # an administrator's (Users#invite)
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
-                                lifetime: 7 * 86_400)
+                                lifetime: 7 * 86_400),
+    fresh_for: 600 # how recent a sign-in confirms (seconds)
 )
 MinimalApp.set :sesam, sesam
 

@@ -76,16 +76,29 @@ module Sesam
 
             # The caller by their own proof (not the LAN, not a
             # session given on their behalf), given at most `within`
-            # seconds ago (Settings#fresh_for unless said). 403
+            # seconds ago (Settings#fresh_for unless said, at most the
+            # session's lifetime: #within!). 403
             # proof_required else; a key gives no moment, so it is
             # never fresh. Not enough for a change of a way in, where
             # a password is asked of whoever has one (#confirm!).
             def fresh!(within: settings.fresh_for)
+                within!(within)
                 name = user!
                 issued = @caller.issued
                 fresh = issued && issued >= Stamp.ms(Time.now - within)
                 refuse(403, :proof_required) unless fresh
                 name
+            end
+
+            # A route's freshness, `within` seconds, checked as
+            # fresh_for is (Settings#fresh!): past the session's
+            # lifetime it would bound nothing, and is a programming
+            # error (ArgumentError).
+            def within!(within)
+                lifetime = settings.session&.lifetime
+                return unless lifetime && within > lifetime
+                raise ArgumentError, "within: at most the session's " \
+                                     "lifetime (#{lifetime})"
             end
         end
     end

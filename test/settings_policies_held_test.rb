@@ -68,7 +68,7 @@ class SettingsPoliciesHeldTest < Minitest::Test
 
     def test_a_link_wants_a_sign_in
         refused("recovery: given, and sign_in is empty",
-                api_keys: true, session: SESSION,
+                api_keys: true, session: SESSION, fresh_for: 600,
                 recovery: { lasts: 60, sessions: :end })
     end
 
@@ -83,7 +83,8 @@ class SettingsPoliciesHeldTest < Minitest::Test
     def test_a_second_passkey_wants_a_password
         refused("second: passkey, asked only after a password, and " \
                 "sign_in names no password",
-                session: SESSION, passkey: PASSKEY, sign_in: %w[passkey],
+                session: SESSION, fresh_for: 600, passkey: PASSKEY,
+                sign_in: %w[passkey],
                 second: %w[passkey totp], totp: TOTP)
     end
 end

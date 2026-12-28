@@ -53,6 +53,7 @@ RecoveryApp.set :sesam, Sesam::Settings.new(
     store:, sign_in: %w[password],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
+    fresh_for: 600, # how recent a sign-in confirms (seconds)
     # What a spent invitation does to the account, by who issued it:
     # an administrator (Users#invite) or the mailbox (a link asked for,
     # lasting an hour). Each ends the other sessions; with passwords

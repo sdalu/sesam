@@ -11,7 +11,7 @@ class SettingsStringsCopiedTest < Minitest::Test
     SESSION = Sesam::Session.new(SECRET, lifetime: 60)
 
     def settings(**)
-        Sesam::Settings.new(store: STORE, session: SESSION,
+        Sesam::Settings.new(store: STORE, session: SESSION, fresh_for: 60,
                             invitation: { sessions: :end }, **)
     end
 

@@ -72,7 +72,8 @@ class SettingsTest < Minitest::Test
     def test_the_role_lists_are_as_given
         assert_empty settings.sign_in
         session = Sesam::Session.new("s" * 40, lifetime: 60)
-        made = settings(session:, sign_in: %w[password], api_keys: false)
+        made = settings(session:, fresh_for: 60, sign_in: %w[password],
+                        api_keys: false)
         assert_equal %w[password], made.sign_in
         refute made.api_keys?
         assert settings.api_keys?
@@ -85,9 +86,10 @@ class SettingsTest < Minitest::Test
         assert_raises(Sesam::Settings::Error) { settings(passkey:) }
         session = Sesam::Session.new("s" * 40, lifetime: 60)
         assert_same passkey,
-                    settings(passkey:, session:, sign_in: %w[passkey]).passkey
+                    settings(passkey:, session:, fresh_for: 60,
+                             sign_in: %w[passkey]).passkey
         assert_raises(Sesam::Settings::Error) do
-            settings(passkey:, session:, sign_in: %w[password])
+            settings(passkey:, session:, fresh_for: 60, sign_in: %w[password])
         end
     end
 
@@ -96,8 +98,8 @@ class SettingsTest < Minitest::Test
     def test_second_proofs_are_checked
         passkey = Sesam::Passkey.new("https://app.example.org")
         session = Sesam::Session.new("s" * 40, lifetime: 60)
-        kept = settings(passkey:, session:, sign_in: %w[password],
-                        second: %w[passkey])
+        kept = settings(passkey:, session:, fresh_for: 60,
+                        sign_in: %w[password], second: %w[passkey])
         assert_same passkey, kept.passkey
         [{ second: %w[sms], session: }, { second: %w[passkey], session: },
          { second: %w[passkey], passkey: }].each do |given|
@@ -110,10 +112,12 @@ class SettingsTest < Minitest::Test
     def test_an_app_wants_its_totp
         session = Sesam::Session.new("s" * 40, lifetime: 60)
         totp = Sesam::Totp.new("t" * 32, issuer: "app")
-        assert_same totp, settings(session:, sign_in: %w[password],
+        assert_same totp, settings(session:, fresh_for: 60,
+                                   sign_in: %w[password],
                                    second: %w[totp], totp:).totp
         assert_raises(Sesam::Settings::Error) do
-            settings(second: %w[totp], sign_in: %w[password], session:)
+            settings(second: %w[totp], sign_in: %w[password], session:,
+                     fresh_for: 60)
         end
     end
 end

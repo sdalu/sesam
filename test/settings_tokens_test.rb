@@ -9,7 +9,8 @@ class SettingsTokensTest < Minitest::Test
 
     def test_the_tokens_are_the_session_s
         session = Sesam::Session.new("s" * 40, lifetime: 60)
-        settings = Sesam::Settings.new(store: STORE, api_keys: true, session:)
+        settings = Sesam::Settings.new(store: STORE, api_keys: true, session:,
+                                       fresh_for: 60)
         assert_same session.tokens, settings.tokens
         assert_nil Sesam::Settings.new(store: STORE, api_keys: true).tokens
     end

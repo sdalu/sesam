@@ -61,18 +61,29 @@ class SettingsFailEarlyTest < Minitest::Test
     end
 
     def test_fresh_for_is_whole_seconds_more_than_zero
-        [1.9, nil, "abc", "600", 0, -1].each { refused(:fresh_for, it) }
-        assert_equal 60, settings(fresh_for: 60).fresh_for
+        [1.9, nil, "abc", "600", 0, -1].each do |value|
+            refused(:fresh_for, value, session:)
+        end
+        assert_equal 60, settings(fresh_for: 60, session:).fresh_for
+    end
+
+    # How recent a proof must be is the application's to say: no
+    # default stands in for it where there is a session, and with none
+    # there is no moment for it to bound.
+    def test_fresh_for_goes_with_a_session_alone
+        error = assert_raises(Sesam::Settings::Error) { settings(session:) }
+        assert_match(/\Afresh_for: /, error.message)
+        refused(:fresh_for, 600)
+        assert_nil settings.fresh_for
     end
 
     # A proof is never older than the session holding it: a fresh_for
-    # past the session's lifetime would do nothing. With no session,
-    # fresh_for has its own check alone.
+    # past the session's lifetime would do nothing; one equal to it
+    # counts every live session as fresh.
     def test_fresh_for_is_at_most_the_session_s_lifetime
         error = refused(:fresh_for, 3601, session:)
         assert_match(/lifetime \(3600\)/, error.message)
         assert_equal 3600, settings(fresh_for: 3600, session:).fresh_for
-        assert_equal 86_400, settings(fresh_for: 86_400).fresh_for
     end
 
     def test_a_cookie_path_holds_a_path_s_characters_alone

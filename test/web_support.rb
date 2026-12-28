@@ -54,7 +54,8 @@ module WebSupport
     # invitations' policies SuitePolicies'.
     def settings(**given)
         given = { app: "app", lan: ["127.0.0.0/8", "192.0.2.0/24"],
-                  session:, api_keys: true, sign_in: %w[password passkey],
+                  session:, fresh_for: 600, api_keys: true,
+                  sign_in: %w[password passkey],
                   passkey: Sesam::Passkey.new(ORIGIN), **given }
         Sesam::Settings.new(store: ->(&block) { block.call(@store) },
                             **SuitePolicies.laid(given))

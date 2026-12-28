@@ -50,6 +50,7 @@ PasskeysApp.set :sesam, Sesam::Settings.new(
                   password_on_passkey: :drop },
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
+    fresh_for: 600, # how recent a sign-in confirms (seconds)
     passkey: Sesam::Passkey.new(
         SesamExample.url("PASSKEY_ORIGIN"), # the passkeys' origin, for good
         name: "Example", handle: "example/"

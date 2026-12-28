@@ -34,7 +34,8 @@ class ReviewDecisionsTest < Minitest::Test
     def test_the_ways_in_are_what_is_said
         assert Sesam::Settings.new(store: STORE, api_keys: true).api_keys?
         assert_empty Sesam::Settings.new(store: STORE, api_keys: true,
-                                         session: SESSION).sign_in
+                                         session: SESSION,
+                                         fresh_for: 60).sign_in
         assert_raises(Sesam::Settings::Error) do
             Sesam::Settings.new(store: STORE, sign_in: %w[password])
         end
