@@ -362,6 +362,7 @@ end
 #   GET /handled/refusing  an error block signing in, then refusing
 #   GET /handled/halted    an error block signing in, then halting 503
 #                          with api.answer
+#   GET /before/missing    signed in by a before step, no route then
 #   GET /rescued/missing   a 404 whose block signs in, then raises
 #   GET /rescued/halted    signed in, a 500 whose block signs in, then
 #                          raises
@@ -422,6 +423,14 @@ module FrontErrorRules
         got = call("GET", "/handled/halted", peer: LAN)
         assert_equal [503, "application/json", SESSION],
                      [got.status, got.headers["content-type"], cookie(got)]
+    end
+
+    # A request no route answers ends normally, its not-found answer
+    # with what a before step wrote.
+    def test_a_before_step_s_sign_in_reaches_the_answer_no_route_made
+        got = call("GET", "/before/missing", peer: LAN)
+        assert_equal [404, { "found" => false }, SESSION],
+                     [got.status, JSON.parse(got.body)["data"], cookie(got)]
     end
 
     def test_a_raising_not_found_block_s_sign_in_reaches_no_rescue

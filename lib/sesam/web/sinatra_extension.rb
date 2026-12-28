@@ -163,6 +163,13 @@ module Sesam
                 # by once Sinatra answered (#dispatched).
                 FAILED = "sesam.sinatra.failed"
 
+                # Where the NotFound Sinatra raises itself for a request no
+                # route answers (Refusing#route_missing: a pass to none,
+                # a path none matches) is kept, for the instance, compared
+                # by identity: no exception of the application's, but
+                # Sinatra's normal end, its writes kept (#dropped!).
+                MISSING = "sesam.sinatra.missing"
+
                 # The headers Rack forbids on an answer that has no body.
                 ENTITY = [::Rack::CONTENT_TYPE, ::Rack::CONTENT_LENGTH].freeze
 
@@ -271,8 +278,15 @@ module Sesam
                 # (Output#replaced!): the answer it was written for is
                 # replaced, by the one its error block, or Sinatra, makes
                 # of the exception, which is what that block writes.
-                def self.dropped!(app)
+                def self.dropped!(app, boom)
+                    return if app.env[MISSING]&.delete(app).equal?(boom)
                     SinatraExtension.kept(app)&.output&.replaced!
+                end
+
+                # `missing`, the NotFound Sinatra raises for `app`'s request
+                # no route answers, kept (MISSING) for #dropped!.
+                def self.missing!(app, missing)
+                    (app.env[MISSING] ||= {}.compare_by_identity)[app] = missing
                 end
 
                 # The block's value (a filter's, Refusing#filter!), what
@@ -394,7 +408,9 @@ module Sesam
             # dispatch to answer as sesam's refusal
             # (Dispatch.failed!); every other exception it leaves
             # to Sinatra, its error block's to answer, what the request
-            # wrote before it taken first (Dispatch.dropped!).
+            # wrote before it taken first (Dispatch.dropped!), but for
+            # the NotFound Sinatra raises itself for a request no route
+            # answers, which is its normal end (route_missing).
             # It overrides filter! as well: a filter raising takes back
             # what it wrote, and a Refused an after filter raises once an
             # error block answered, which Sinatra ignores, is kept for
@@ -408,8 +424,15 @@ module Sesam
 
                 def handle_exception!(boom)
                     return Dispatch.failed!(self, boom) if boom.is_a?(Refused)
-                    Dispatch.dropped!(self)
+                    Dispatch.dropped!(self, boom)
                     super
+                end
+
+                def route_missing
+                    super
+                rescue ::Sinatra::NotFound => e
+                    Dispatch.missing!(self, e)
+                    raise
                 end
 
                 def filter!(...)
