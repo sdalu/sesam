@@ -941,7 +941,8 @@ publishes the Endpoint on that class alone; it returns the
 application itself. Anything it refuses raises
 `Sesam::Web::BindError` there, a `Sesam::Error`, saying so, and
 leaves the class unbound: bound again, a class is checked anew, its
-Endpoint taken away first. A class never bound, a subclass of a bound
+Endpoint taken away first, before its arguments (an unknown keyword,
+or no `settings:`, an ArgumentError). A class never bound, a subclass of a bound
 one among them, serves none of sesam's routes nor its helper: each
 raises `Sesam::Web::BindError` (a 500). `hosts` are the hosts it
 answers under (examples/minimal takes APP_URL's), named as every

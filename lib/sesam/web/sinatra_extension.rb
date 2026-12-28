@@ -53,17 +53,23 @@ module Sesam
             # `hooks` and `replies` (Endpoint.new: BindError naming the
             # first failure): its helper `sesam` its own, no sesam_*
             # method left on it. It returns `app` itself; bound again it
-            # is checked anew, its Endpoint taken away first, so that an
-            # application failing its checks again is served no longer,
-            # not left serving under the Endpoint it held before.
-            def self.bind(app, settings:, hooks: Hooks.new,
-                          replies: Replies.new)
+            # is checked anew, its Endpoint taken away first, then the
+            # arguments taken (#made), so that an application failing its
+            # checks again, or bound with what bind does not take (an
+            # ArgumentError), is served no longer, not left serving under
+            # the Endpoint it held before.
+            def self.bind(app, **given)
                 registered!(app)
                 app.instance_variable_set(MARK, nil)
-                endpoint = Endpoint.new(settings:, hooks:, replies:)
+                endpoint = made(**given)
                 helper!(app)
                 app.instance_variable_set(MARK, endpoint)
                 app
+            end
+
+            # The Endpoint bind makes, of what it takes.
+            def self.made(settings:, hooks: Hooks.new, replies: Replies.new)
+                Endpoint.new(settings:, hooks:, replies:)
             end
 
             # The Endpoint `klass` (a request's application class) is
