@@ -82,7 +82,7 @@ class RecoveryOffClosedTest < Minitest::Test
     end
 
     def test_revoking_the_recovery_links_closes_it
-        assert_equal 1, users.recovery_closed!
+        assert_equal 1, users.revoke_recovery_links!
         @app = nil
         @given = { recovery: {} }
         @off = false
@@ -95,7 +95,7 @@ class RecoveryOffClosedTest < Minitest::Test
     # An administrator's invitation is no recovery link: kept.
     def test_revoking_keeps_an_administrator_s_invitation
         token = users.invite("bruno")
-        users.recovery_closed!
+        users.revoke_recovery_links!
         refute_nil users.invitation(token)
     end
 

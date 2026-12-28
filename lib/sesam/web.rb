@@ -104,7 +104,7 @@ module Sesam
         # an application not bound with the Settings it holds now fails
         # (Request.of). It opens no store: recovery off refuses its
         # links at each request (Settings#policy?), it deletes none
-        # (Users#recovery_closed!).
+        # (Users#revoke_recovery_links!).
         def self.bind(app) = Bind.new(app).bind!
 
         # Whether `verb` and `path` are one of sesam's routes open to all

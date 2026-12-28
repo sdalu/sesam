@@ -119,7 +119,7 @@ module Sesam
             # off and their outboxes have drained, so that recovery
             # turned on again opens no link mailed before. How many
             # there were.
-            def recovery_closed!
+            def revoke_recovery_links!
                 @store.transaction { @store.delete(:invites, recovery: true) }
             end
 
