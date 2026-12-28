@@ -9,10 +9,10 @@ module Sesam
     # What an application tells sesam, in one place: where its users are
     # (`store`, a store or a callable yielding one to its block),
     # its trusted networks (`lan`) and proxies (`proxies`, each a list
-    # or Networks), what a caller
-    # may present (`accept`), the cookie path (`mount`), the Session and
-    # Passkey it made, the Throttle counting failures, the names no user
-    # may take (`reserved`), and the application's name (`app`), which
+    # or Networks), what a caller may present (`accept`), the cookies'
+    # path (`cookie_path`), the Session and Passkey it made, the
+    # Throttle counting failures, the names no user may take
+    # (`reserved`), and the application's name (`app`), which
     # names the realm of a 401, its sign-in header, and the requests it
     # makes to itself; and the limits each route counts against
     # (`limits`, LIMITS unless given). Frozen once made. What runs
@@ -26,7 +26,7 @@ module Sesam
         include WayChecks
 
         # Each setting but `store`, as it is unless given.
-        DEFAULTS = { lan: [], proxies: [], accept: nil, mount: "",
+        DEFAULTS = { lan: [], proxies: [], accept: nil, cookie_path: "/",
                      session: nil, passkey: nil, throttle: nil,
                      recovery_daily: nil, outbox_timeout: 30, limits: {},
                      reserved: [], app: "sesam", reset_passkeys: "keep",
@@ -50,7 +50,7 @@ module Sesam
         # Explicit ranges minding case: see Users::NAME.
         APP = /\A[A-Za-z][A-Za-z0-9-]*\z/
 
-        attr_reader :accept, :mount, :session, :passkey,
+        attr_reader :accept, :cookie_path, :session, :passkey,
                     :reset_passkeys, :reset_sessions, :recovery,
                     :recovery_for, :reserved, :app, :access, :fresh_for,
                     :proofs, :totp, :reset_totp, :reset_keys,
@@ -153,7 +153,7 @@ module Sesam
         def ways!(set)
             @session  = session_of(set[:session])
             @accept   = accept_of(set[:accept], @session, set[:passkey])
-            @mount    = mount_of(set[:mount])
+            @cookie_path = cookie_path_of(set[:cookie_path])
             proofs!(set)
         end
 

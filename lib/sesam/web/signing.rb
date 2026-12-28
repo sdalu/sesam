@@ -7,7 +7,7 @@ module Sesam
         # the request now has, once the store keeps what gave them.
         module Signing
             # The browser signed in as `name`: a session (the name, signed;
-            # no secret in it) scoped to the mount; 404 where there is no
+            # no secret in it) scoped to the cookie path; 404 where there is no
             # session to give. `how` says how (Proofs::HOWS): an
             # application giving one on a user's behalf says "link" or
             # "as", and `by` whom, which marks it (Session::MARKED).
@@ -21,7 +21,7 @@ module Sesam
             # again, so that a reset since gives a session already ended.
             def signed_in(identity, by: nil)
                 session = settings.session or refuse(404, :sign_in_off)
-                cookie = session.cookie_for(identity.name, settings.mount,
+                cookie = session.cookie_for(identity.name, settings.cookie_path,
                                             gens: identity.gens,
                                             now: identity.at,
                                             how: identity.how, by:)

@@ -6,8 +6,8 @@ require "test_helper"
 # at the request they would first reach: a throttle that does not
 # count, a session or a passkey of another kind, an app's Totp nothing
 # offers, a freshness that is not whole seconds or outlasts the
-# session, a recovery link that signs in to nothing, and a mount that
-# would end the cookie's Path.
+# session, a recovery link that signs in to nothing, and a cookie
+# path that would end the cookie's Path.
 class SettingsFailEarlyTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
 
@@ -79,10 +79,11 @@ class SettingsFailEarlyTest < Minitest::Test
         assert settings(recovery: true, session:).recovery
     end
 
-    def test_a_mount_holds_a_path_s_characters_alone
+    def test_a_cookie_path_holds_a_path_s_characters_alone
         ["/a;Domain=evil", "/a,b", "/a b", "/a\tb", "/a\nb", "/é"].each do |bad|
-            refused(:mount, bad)
+            refused(:cookie_path, bad)
         end
-        assert_equal "/app-1/x_y.z~", settings(mount: "/app-1/x_y.z~").mount
+        assert_equal "/app-1/x_y.z~",
+                     settings(cookie_path: "/app-1/x_y.z~").cookie_path
     end
 end

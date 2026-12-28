@@ -5,7 +5,7 @@ require "base64"
 require "test_helper"
 
 # A browser's session: a name signed with an expiry and its user's
-# generations, no secret in it, scoped to the application's mount,
+# generations, no secret in it, scoped to the application's cookie path,
 # under the cookie names the application gives.
 class SessionTest < Minitest::Test
     Session = Sesam::Session
@@ -98,7 +98,7 @@ class SessionTest < Minitest::Test
         assert_nil session.name_from(env(value), now: Time.now + 61)
     end
 
-    def test_the_cookie_is_confined_to_the_mount
+    def test_the_cookie_is_confined_to_the_cookie_path
         cookie = session.cookie_for("alice", "/a", how: "password", gens: GENS)
         assert_equal "/a", cookie[:path]
         assert cookie[:secure]
@@ -109,7 +109,7 @@ class SessionTest < Minitest::Test
     end
 
     # A ceremony's cookie lasts as long as the token it carries, and is
-    # confined to the mount as a session's is.
+    # confined to the cookie path as a session's is.
     def test_a_ceremony_cookie_lasts_its_token_s_seconds
         cookie = session.ceremony_for("abc", "/a", 300)
         assert_equal ["abc", 300, "/a"],

@@ -50,10 +50,10 @@ class GateTest < Minitest::Test
         assert_equal "alice", reply.dig("data", "who")
     end
 
-    # The session is set for the mount, Secure and HttpOnly, and holds
+    # The session is set for the cookie path, Secure and HttpOnly, and holds
     # the name, never the password.
-    def test_a_password_signs_in_for_the_mount
-        @given = { mount: "/app" }
+    def test_a_password_signs_in_for_the_cookie_path
+        @given = { cookie_path: "/app" }
         assert_equal 200, signed_in_as_alice
         cookie = last_response.headers["Set-Cookie"]
         assert_match(%r{\Asesam_session=.*path=/app;.*secure.*httponly}i,

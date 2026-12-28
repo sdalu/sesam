@@ -214,7 +214,8 @@ the user proved before is refused (409 `change_conflict`). An
 application calls `#recovery_withdrawn!` when it changes the address
 recovery mails to.
 No one session or token is ended alone: none is stored.
-A cookie is Secure, HttpOnly, SameSite=Lax, its path the mount given.
+A cookie is Secure, HttpOnly, SameSite=Lax, its path `cookie_path`
+(`/` unless given; it scopes the cookies and routes nothing).
 A forged, tampered or expired cookie reads as nil. Nothing on the
 server holds a session: its holder decides whether the name still
 counts, its `sessions` generation (and a marked one's `given`) against
@@ -581,7 +582,7 @@ the page to name in its own language.
 SESAM = Sesam::Settings.new(
     store: Sesam::SequelStore.new(db),  # or a callable yielding a store
     lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
-    accept: %w[key passkey password], mount: "/app",
+    accept: %w[key passkey password], cookie_path: "/app",
     session:, passkey:, reserved: %w[root], app: "app"
 )
 found = SESAM.access.caller_for(env)
@@ -729,7 +730,7 @@ session, passkeys only where a `passkey` is given, keys alone where
 there is none; a password or a passkey named with no session is
 refused, and passkeys named with no `passkey`: nothing the sign-in
 header advertises answers 404), `reserved` that is not an Array of
-Strings, a `mount` neither empty nor a path from `/` of a URI path's
+Strings, a `cookie_path` not a path from `/` of a URI path's
 characters but `;` and `,` (Rack writes it into Set-Cookie as given),
 a passkey given that neither `accept` nor `proofs` names or that is
 not a `Sesam::Passkey`, a `session` not a `Sesam::Session`, a

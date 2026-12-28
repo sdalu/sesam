@@ -17,7 +17,7 @@ module Sesam
             # characters (RFC 3986) but ";" and ",", which Rack writes
             # into Set-Cookie as given, and where they would end the
             # Path or the cookie.
-            MOUNT = %r{\A(?:/[A-Za-z0-9\-._~!$&'()*+=:@%]*)+\z}
+            COOKIE_PATH = %r{\A(?:/[A-Za-z0-9\-._~!$&'()*+=:@%]*)+\z}
 
             private
 
@@ -97,15 +97,16 @@ module Sesam
                       "reserved: an Array of Strings, not #{given.inspect}"
             end
 
-            # The cookie path: none (the whole site), or a path from "/"
-            # (MOUNT); any other would be a cookie no browser sends
-            # back, or one whose Set-Cookie it ends. A frozen copy, as
-            # every String taken here.
-            def mount_of(given)
-                mount = -given.to_s
-                return mount if mount.empty? || MOUNT.match?(mount)
+            # The cookies' path, which scopes them and routes nothing:
+            # a path from "/" (COOKIE_PATH), "/" for the whole site; any
+            # other would be a cookie no browser sends back, or one
+            # whose Set-Cookie it ends. A frozen copy, as every String
+            # taken here.
+            def cookie_path_of(given)
+                path = -given.to_s
+                return path if COOKIE_PATH.match?(path)
                 raise Error,
-                      "mount: empty or a path from /, not #{mount.inspect}"
+                      "cookie_path: a path from /, not #{path.inspect}"
             end
 
             # The application's name, which names a header, a realm and an

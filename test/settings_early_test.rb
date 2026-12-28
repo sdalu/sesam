@@ -3,8 +3,8 @@
 require "test_helper"
 
 # Settings no gate could work with are refused when given, not at the
-# first request they reach: the reserved names, the mount, and a passkey
-# nothing would use.
+# first request they reach: the reserved names, the cookie path, and a
+# passkey nothing would use.
 class SettingsEarlyTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
 
@@ -21,14 +21,25 @@ class SettingsEarlyTest < Minitest::Test
         assert_equal %w[root], settings(reserved: %w[root]).reserved
     end
 
-    def test_the_mount_is_a_path_or_none
-        ["app", "app/", " /app"].each do |bad|
-            assert_raises(Sesam::Settings::Error, "mount: #{bad.inspect}") do
-                settings(mount: bad)
+    # The cookies' path is a path from "/", the whole site unless
+    # given: "" is refused, "/" saying the whole site.
+    def test_the_cookie_path_is_a_path_from_the_root
+        ["", "app", "app/", " /app"].each do |bad|
+            assert_raises(Sesam::Settings::Error,
+                          "cookie_path: #{bad.inspect}") do
+                settings(cookie_path: bad)
             end
         end
-        assert_equal "/app", settings(mount: "/app").mount
-        assert_equal "", settings.mount
+        assert_equal "/app", settings(cookie_path: "/app").cookie_path
+        assert_equal "/", settings.cookie_path
+    end
+
+    # `mount` is no setting: the cookies' path is `cookie_path`.
+    def test_mount_is_not_a_setting
+        error = assert_raises(Sesam::Settings::Error) do
+            settings(mount: "/app")
+        end
+        assert_equal "not a setting: mount", error.message
     end
 
     # A passkey neither accepted nor a proof is a setting that does

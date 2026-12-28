@@ -32,7 +32,7 @@ module Sesam
                 response.set_cookie(
                     session.ceremony,
                     session.ceremony_for(issued(purpose, name, data, gens),
-                                         sesam.mount,
+                                         sesam.cookie_path,
                                          Tokens.purpose(purpose).longest)
                 )
             end
@@ -94,7 +94,7 @@ module Sesam
             def dropped
                 session = sesam.session
                 response.set_cookie(session.ceremony,
-                                    session.forget(sesam.mount))
+                                    session.forget(sesam.cookie_path))
                 session.ceremony_in(sesam_request.env)
             end
 

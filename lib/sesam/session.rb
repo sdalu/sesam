@@ -108,19 +108,20 @@ module Sesam
         end
 
         # The cookie for `name`, given under `gens` (Users#gens: its
-        # sessions and given generations), scoped to `mount`: the
-        # application's (its prefix), not a sub-application's
+        # sessions and given generations), scoped to `cookie_path`:
+        # the application's (its prefix), not a sub-application's
         # SCRIPT_NAME, or a page mounted beside it would never receive
         # it. Secure, so never sent in clear; HttpOnly, away from
         # scripts; SameSite=Lax, not spent by another site's request.
         # `marked` is `how:` and `by:`, as Held says (ArgumentError for
         # a `how` Session.how? refuses, `by` holding a space, a marked
         # one without `by`, or no generations). A marked one lasts marked_for.
-        def cookie_for(name, mount, gens:, now: Time.now, **marked)
+        def cookie_for(name, cookie_path, gens:, now: Time.now, **marked)
             how, by = marked.values_at(:how, :by)
             held = [name, Stamp.ms(now), *generations(gens), *mark(how, by)]
             seconds = MARKED.include?(how) ? @marked_for : @lifetime
-            attributes(stamp(held.join(":"), now + seconds), mount, seconds)
+            attributes(stamp(held.join(":"), now + seconds), cookie_path,
+                       seconds)
         end
 
         # The name the request's session says, or nil: forged,
@@ -144,8 +145,8 @@ module Sesam
 
         # The cookie carrying a ceremony's `token` (Tokens, ceremony.KIND),
         # lasting `seconds`, as long as the token.
-        def ceremony_for(token, mount, seconds)
-            attributes(token, mount, seconds)
+        def ceremony_for(token, cookie_path, seconds)
+            attributes(token, cookie_path, seconds)
         end
 
         # The ceremony's token the request carries, "" for none.
@@ -154,7 +155,7 @@ module Sesam
         # What replaces a cookie to drop it: every attribute as it was
         # set, the path above all, or the browser keeps the old one
         # and stores this beside it.
-        def forget(mount) = attributes("", mount, 0)
+        def forget(cookie_path) = attributes("", cookie_path, 0)
 
         private
 
@@ -212,9 +213,9 @@ module Sesam
             [how, by.to_s]
         end
 
-        def attributes(value, mount, seconds)
+        def attributes(value, cookie_path, seconds)
             { value:, max_age: seconds,
-              path: mount.to_s.empty? ? "/" : mount.to_s,
+              path: cookie_path.to_s.empty? ? "/" : cookie_path.to_s,
               secure: true, httponly: true, same_site: :lax }
         end
 
