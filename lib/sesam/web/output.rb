@@ -82,10 +82,21 @@ module Sesam
                 [status, copy, copied(body)]
             end
 
-            # The refusal kept (#refusal!) taken, nil if none.
+            # The refusal kept (#refusal!) taken, nil if none: answered
+            # once, by the outermost layer that asks.
             def refusal
                 kept = @refusal
                 @refusal = nil
+                kept
+            end
+
+            # `answer` (what a middleware made of the dispatch's answer),
+            # but for a refusal the dispatch kept (#refusal!): that one as
+            # made, in its place, `answer`'s body closed, as Rack asks of
+            # whoever drops one.
+            def restored(answer)
+                kept = refusal or return answer
+                answer[2].close if answer[2].respond_to?(:close)
                 kept
             end
 

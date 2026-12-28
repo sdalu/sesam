@@ -140,6 +140,10 @@ module FrontRules
         assert_refused_alone call("GET", "/copied/secret", peer: LAN)
     end
 
+    def test_a_refusal_keeps_no_store_under_a_middleware_s_policy
+        assert_refused_alone call("GET", "/published", peer: LAN)
+    end
+
     # An exception a middleware raises once the application answered
     # replaces that answer: its 500 carries none of its writes.
     def test_a_middleware_s_rescue_past_the_answer_carries_no_write
@@ -237,6 +241,13 @@ module FrontErrorRules
         assert_refused_alone call("GET", "/handled/refused", peer: LAN), PROOF
     end
 
+    # The error block's own write (its media type) is its answer's.
+    def test_an_after_step_raising_on_an_error_block_s_answer_drops_its_writes
+        got = call("GET", "/handled/raising", peer: LAN)
+        assert_equal [500, "application/json", nil],
+                     [got.status, got.headers["content-type"], cookie(got)]
+    end
+
     # An error block that ends normally is a normal end.
     def test_an_error_block_s_sign_in_reaches_its_answer
         got = call("GET", "/handled/signed", peer: LAN)
@@ -263,6 +274,14 @@ module FrontErrorRules
 
     def test_an_after_step_s_sign_in_reaches_no_rescue_of_an_error_block
         assert_rescued call("GET", "/rescued/raised", peer: LAN)
+    end
+
+    def test_a_discarded_body_s_close_writes_nothing_on_a_refusal
+        assert_refused_alone call("GET", "/proxied/refused", peer: LAN)
+    end
+
+    def test_a_refusal_a_discarded_body_s_close_raises_is_sesam_s
+        assert_refused_alone call("GET", "/proxied/refusing", peer: LAN)
     end
 
     private

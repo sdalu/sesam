@@ -312,29 +312,17 @@ module Sesam
                 # application called. A Refused at the gate is answered as
                 # sesam's refusal (#refused), and no filter, route nor
                 # static file of the application's runs; one the
-                # dispatch answered (Output#refusal!) is answered as it
-                # made it (#answered).
+                # dispatch answered is answered as it made it, in place of
+                # what the class's middleware made of it (Output#restored),
+                # so that no middleware's write (a cache policy over
+                # no-store) changes it.
                 def passed(env)
                     request = kept(env)
                     request.same_origin!
                     request.admit!
-                    answered(request, super)
+                    request.output.restored(super)
                 rescue Refused => e
                     refused(env, request, e)
-                end
-
-                # The application's answer (`answer`, what its middleware
-                # made of the dispatch's), but for a refusal the dispatch
-                # answered: that one as it made it, in place of the
-                # answer (its body closed, as Rack asks of whoever drops
-                # one), so that no middleware of the class's (a cache
-                # policy over no-store) changes it. The refusal is taken,
-                # so that a Mounted around this one (the class mounted
-                # twice) answers nothing twice.
-                def answered(request, answer)
-                    refusal = request.output.refusal or return answer
-                    answer[2].close if answer[2].respond_to?(:close)
-                    refusal
                 end
 
                 # `failed` answered as sesam's refusal (Request#refusal),
