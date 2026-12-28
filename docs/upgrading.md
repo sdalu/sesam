@@ -25,7 +25,7 @@ it is meant.
 | `proofs: %w[passkey]`, kept to confirm a change and never asked after a sign-in | `confirm_only: %w[passkey]` |
 | `reset_sessions: "end"` | `sessions: :end`, in `invitation:` and in `recovery:` |
 | `reset_keys: "drop"` | `keys: :drop`, said where `api_keys` is true |
-| `reset_passkeys: "keep"` | `passkeys: :keep`, said where `passkey:` is given |
+| `reset_passkeys: "keep"` | `passkeys: :keep`, said where `passkey:` is given, not in `recovery:` under `second: %w[passkey]` |
 | `reset_totp: "drop_unless_recovery"` | `totp: :drop` in `invitation:` alone: a recovery link never drops an app |
 | `reset_password: "drop_unless_recovery"` | `password_on_passkey: :drop` in `invitation:`, `:keep` in `recovery:` |
 | `recovery: true`, `recovery_for: 3600` | `recovery: { lasts: 3600, ... }`, from 1 to 86400 seconds, and wants `invitation:` |
@@ -48,6 +48,21 @@ What follows from the table:
   recovery: { lasts: 3600, sessions: :end, keys: :drop,
               passkeys: :keep, password_on_passkey: :keep }
   ```
+
+- Where `second` names `passkey`, write `recovery:` without
+  `passkeys`: a passkey asked second is a second factor, which a
+  mailbox never takes off, so the field given is refused at boot
+  (`recovery: passkeys: given, and second names passkey`), whatever
+  the 0.8.1 setting said, and `reset_passkeys: "drop"` cannot be said
+  for a link. `invitation:` keeps its `passkeys`. A recovery link then
+  asks what 0.8.1's did not: a user holding a passkey (a security key
+  included) gives an assertion of it in `key`, over the challenge
+  `POST /session/invite/key/challenge` answers (`{ token }`), beside
+  the password, a wrong one being 403 `second_refused`; and the link
+  adds no passkey beside a held one (403 `recovery_passkey_held`, the
+  link still open for a password), replacing one being an
+  administrator's invitation. A user holding none is asked none
+  ([What a spent invitation does](proxies.md#what-a-spent-invitation-does)).
 
 - `invitation:` and `recovery:` are Hashes of Symbols with no
   default: each names every field the other settings can answer, and
