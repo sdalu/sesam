@@ -5,8 +5,9 @@ require "roda_support"
 # What a request wrote through r.sesam of the application's own
 # answer is written over it once every after hook ran: no hook drops
 # it, one a hook makes reaches the answer, and an exception
-# error_handler answers takes every write with it; an answer Rack
-# allows no entity header (1xx, 204, 304) gets none from them.
+# error_handler or a middleware answers takes every write with it;
+# sesam's refusal takes none an after hook made past it; an answer
+# Rack allows no entity header (1xx, 204, 304) gets none from them.
 class RodaWritesTest < Minitest::Test
     include RodaSupport
 
@@ -35,6 +36,47 @@ class RodaWritesTest < Minitest::Test
         got = call(klass, "POST", "/as", {}, peer: LAN)
         assert_equal [500, "handled IOError", nil],
                      [got.status, got.body, got.headers["set-cookie"]]
+    end
+
+    # A middleware passing every request on, answering a 500 of its
+    # own for an IOError raised behind it.
+    class Rescuing
+        def initialize(app) = @app = app
+
+        def call(env)
+            @app.call(env)
+        rescue IOError
+            [500, {}, ["rescued"]]
+        end
+    end
+
+    # A sign-in the tree made before raising sets no cookie on the 500
+    # a middleware answers for the exception.
+    def test_a_middleware_s_500_past_an_exception_gets_no_write
+        klass = app { use Rescuing }
+        klass.route do |r|
+            r.post("as") do
+                r.sesam.sign_in("alice", how: "as", by: r.sesam.who)
+                raise IOError, "past the sign-in"
+            end
+        end
+        got = call(klass, "POST", "/as", {}, peer: LAN)
+        assert_equal [500, "rescued", nil],
+                     [got.status, got.body, got.headers["set-cookie"]]
+    end
+
+    # A sign-in an after hook makes past a refusal of the tree's sets
+    # no cookie on sesam's refusal, behind a middleware as without.
+    def test_a_refusal_gets_no_write_of_an_after_hook_s
+        [app { use Rescuing }, app].each do |klass|
+            klass.plugin :hooks
+            klass.after do |_|
+                request.sesam.sign_in("alice", how: "as", by: "after")
+            end
+            got = call(klass, "GET", "/secret", peer: LAN)
+            assert_equal [403, "user_required", nil],
+                         [*said(got), got.headers["set-cookie"]]
+        end
     end
 
     # A 304 an after hook makes of an answer the tree rendered by

@@ -152,31 +152,6 @@ module Sesam
             # where none was made.
             def self.held(app) = app.env[Request::KEY]&.[](app)
 
-            # The env key holding the application instances whose
-            # dispatch (#dispatch) runs, compared by identity.
-            DISPATCHING = "sesam.roda.dispatching"
-
-            # `app`'s answer once its dispatch (the block: Roda's, which
-            # runs the after hooks) ran, made at the outermost Gated
-            # alone: a subclass configured again holds Gated twice, and
-            # an after hook of its own, run between them, is given the
-            # answer thrown, never the one Answers.whole makes of it.
-            def self.dispatch(app, &)
-                outer = Answers.slot(app, DISPATCHING)
-                return yield if outer[app]
-                outer[app] = true
-                Answers.whole(app, answered(app, &))
-            end
-
-            # What `app`'s dispatch (the block) answers, a Refused raised
-            # past the tree answered as sesam's refusal (#refused).
-            def self.answered(app)
-                yield
-            rescue Refused => e
-                Answers.dropped!(app, e)
-                refused(app, e)
-            end
-
             # sesam's refusal of `app`'s request for `failed` (a
             # Refused), its answer whole (Output#answer, Answers.bodied).
             def self.refused(app, failed)
@@ -219,6 +194,45 @@ module Sesam
                 # variable of the application's.
                 WHOLE = "sesam.roda.whole"
 
+                # The env key holding the application instances whose
+                # dispatch (#dispatch) runs, compared by identity.
+                DISPATCHING = "sesam.roda.dispatching"
+
+                # `app`'s answer once its dispatch (the block: Roda's,
+                # which runs the after hooks) ran, made at the outermost
+                # Gated alone (#outermost): a subclass configured again
+                # holds Gated twice, and an after hook of its own, run
+                # between them, is given the answer thrown, never the one
+                # #whole makes of it.
+                def self.dispatch(app, &)
+                    outer = slot(app, DISPATCHING)
+                    return yield if outer[app]
+                    outer[app] = true
+                    outermost(app, &)
+                end
+
+                # `app`'s answer whole (#whole), the one place the
+                # request's writes reach an answer of the application's;
+                # an exception raised past it takes them unwritten
+                # (#unwritten!), so that no answer made in its place (a
+                # 500 of a middleware rescuing it) sets the cookie of a
+                # sign-in made before it, nor does Admitted write them.
+                def self.outermost(app, &)
+                    answer = whole(app, answered(app, &))
+                ensure
+                    unwritten!(app) unless answer
+                end
+
+                # What `app`'s dispatch (the block) answers, a Refused
+                # raised past the tree answered as sesam's refusal
+                # (RodaPlugin.refused).
+                def self.answered(app)
+                    yield
+                rescue Refused => e
+                    dropped!(app, e)
+                    RodaPlugin.refused(app, e)
+                end
+
                 # `answer`, one of sesam's to `app`'s request, kept as it
                 # is (its headers and its body copied, each String of
                 # them, #copied) for #whole: the after hooks Roda runs on
@@ -254,7 +268,10 @@ module Sesam
 
                 # What `app` answers once every after hook ran (`answer`):
                 # sesam's own answer whole (#kept!) where it made one, a
-                # body an after hook put in its place closed (#closed!);
+                # body an after hook put in its place closed (#closed!),
+                # what the request wrote past it (an after hook's sign-in)
+                # taken unwritten, so that no middleware's Admitted writes
+                # it on sesam's answer either;
                 # else the application's, what its request's Api wrote
                 # (in the tree or in an after hook) written over it
                 # (#applied), so that no after hook undoes a write, and
@@ -262,7 +279,10 @@ module Sesam
                 # Sinatra past its filters.
                 def self.whole(app, answer)
                     kept = app.env[WHOLE]&.[](app)
-                    return closed!(answer, kept) if kept
+                    if kept
+                        unwritten!(app)
+                        return closed!(answer, kept)
+                    end
                     request = RodaPlugin.held(app)
                     request ? applied(answer, request.output) : answer
                 end
@@ -286,8 +306,14 @@ module Sesam
                 # are its refusal's (RodaPlugin.refused).
                 def self.dropped!(app, error)
                     app.env[WHOLE]&.delete(app)
-                    return if error.is_a?(Refused)
+                    unwritten!(app) unless error.is_a?(Refused)
+                end
+
+                # What `app`'s request wrote and no answer took yet taken
+                # unwritten (Output#applied!).
+                def self.unwritten!(app)
                     RodaPlugin.held(app)&.output&.applied!({})
+                    nil
                 end
 
                 # An answer of sesam's (`answer`, a Rack triplet) whose body
@@ -460,7 +486,7 @@ module Sesam
             # configured again holds it twice, and is answered alike: its
             # request admitted once (Request#admit!), the inner answer
             # the outer one's, made whole by the outer alone
-            # (RodaPlugin.dispatch). A Refused raised after the tree, by an
+            # (Answers.dispatch). A Refused raised after the tree, by an
             # after hook or a class_level_routing route (both run by
             # error_handler, which the after hooks load), is answered as
             # sesam's refusal (RodaPlugin.refused) in place of
@@ -476,7 +502,7 @@ module Sesam
             # there, never raised past the front.
             module Gated
                 def _roda_handle_main_route
-                    RodaPlugin.dispatch(self) { super }
+                    RodaPlugin::Answers.dispatch(self) { super }
                 end
 
                 def _roda_run_main_route(routed)
