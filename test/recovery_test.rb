@@ -27,6 +27,13 @@ module RecoveryAsking
             true
         end
     end
+
+    # The invitations a read from another thread finds within a
+    # second; nil where it waits on a transaction still open (one
+    # connection to the database, one lock to the file).
+    def committed_invites
+        Thread.new { @store.count(:invites) }.join(1)&.value
+    end
 end
 
 # A link asked for from the sign-in screen (recovery): by a login name
@@ -128,11 +135,19 @@ class RecoveryTest < Minitest::Test
     end
 
     # The link is handed over once its invitation is kept: after the
-    # transaction that told sesam_recovery_asked.
+    # transaction that told sesam_recovery_asked, its row committed,
+    # which a read from another thread then sees at once rather than
+    # waiting on a transaction still open.
     def test_the_link_is_handed_over_after_the_invitation_is_kept
+        seen = []
+        handing do |*given|
+            seen << committed_invites
+            @told << [:invited, *given]
+        end
         ask("alice")
         order = @told.map(&:first) & %i[asked invited]
         assert_equal %i[asked invited], order, "handed over before kept"
+        assert_equal [1], seen, "handed over before its row was committed"
     end
 
     # Who is named is looked up off the request, so that its answer
