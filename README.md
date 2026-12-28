@@ -1479,8 +1479,10 @@ How sesam's answers and refusals render is declared, never taken
 from a method's name: `set :sesam_replies, MyReplies`, a module
 defining either or both of these, each run as the application (its
 `content_type`, `status`); what it leaves out is sesam's
-(`Sesam::Web::Replies`), and a method of another name raises
-`Sesam::Error` at the first answer or refusal:
+(`Sesam::Web::Replies`). A Class, a method of another name, or one
+that cannot take its one argument is refused at boot by
+`Sesam::Web.bind` (`Sesam::Web::BindError`), read off its
+parameters, never called:
 
 - `answer(data)`: every answer; by default `{"data": …}`.
 - `refusal(failed)`: what a `Refused` answers; by default

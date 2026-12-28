@@ -176,13 +176,9 @@ module Sesam
             # keywords are what the application told, none for sesam's
             # kinds).
             def takes?(name)
-                kinds = @app.instance_method(name).parameters.map(&:first)
                 given = Hooks.instance_method(name).parameters
                              .count { it.first == :req }
-                required = kinds.count(:req)
-                !kinds.include?(:keyreq) && required <= given &&
-                    (kinds.include?(:rest) ||
-                     required + kinds.count(:opt) >= given)
+                Web.takes?(@app.instance_method(name), given)
             end
         end
 

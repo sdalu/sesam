@@ -30,6 +30,21 @@ class BindRefusalsTest < Minitest::Test
         assert_refused(/sesam_replies.*rendered/) { Sesam::Web.bind(built) }
     end
 
+    # A renderer is checked by what it takes, never called: an answer
+    # taking no argument would raise at the first answer instead.
+    def test_a_renderer_unable_to_take_what_it_renders_is_refused
+        built.set(:sesam_replies, Module.new { def answer = nil })
+        assert_refused(/sesam_replies.*answer/) { Sesam::Web.bind(built) }
+        built.set(:sesam_replies, Module.new { def refusal(_, _) = nil })
+        assert_refused(/sesam_replies.*refusal/) { Sesam::Web.bind(built) }
+    end
+
+    # A Class is a Module too, but is not included as a renderer is.
+    def test_a_class_as_renderer_is_refused
+        built.set(:sesam_replies, Class.new { def answer(data) = data })
+        assert_refused(/sesam_replies is a Module/) { Sesam::Web.bind(built) }
+    end
+
     def test_a_misspelt_hook_is_refused
         built.define_method(:sesam_send_invite) { |_name, _token| true }
         assert_refused(/sesam_send_invite is no hook/) { Sesam::Web.bind(built) }

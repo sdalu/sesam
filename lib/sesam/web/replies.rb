@@ -42,19 +42,43 @@ module Sesam
         # content_type, status); what it leaves out is rendered here.
         module Replies
             # `replies`, the application's declared module, checked: a
-            # Module rendering only what sesam renders (a method of
-            # another name would be a renderer never called).
+            # Module, not a Class, which is never included as a
+            # renderer is; rendering only what sesam renders
+            # (#strays!); each taking the one argument sesam passes
+            # (#unable!).
             def self.declared(replies)
-                unless replies.is_a?(Module)
+                unless replies.instance_of?(Module)
                     raise Sesam::Error, "sesam: sesam_replies is a Module, " \
                                         "not a #{replies.class}"
                 end
+                strays!(replies)
+                unable!(replies)
+                replies
+            end
+
+            # A method of `replies` of a name sesam does not render
+            # refused: a renderer never called.
+            def self.strays!(replies)
                 stray = replies.instance_methods(false) -
                         instance_methods(false)
-                return replies if stray.empty?
+                return if stray.empty?
                 raise Sesam::Error, "sesam: sesam_replies renders " \
                                     "#{instance_methods(false).join(", ")}" \
                                     ", not #{stray.join(", ")}"
+            end
+
+            # Each renderer of `replies` able to take the one argument
+            # sesam renders (Web.takes?), read off its parameters and
+            # never called: one that cannot would raise at the first
+            # answer rather than at boot.
+            def self.unable!(replies)
+                unable = replies.instance_methods(false).reject do |name|
+                    Web.takes?(replies.instance_method(name), 1)
+                end
+                return if unable.empty?
+                raise Sesam::Error, "sesam: sesam_replies' " \
+                                    "#{unable.join(", ")} cannot take the " \
+                                    "one argument sesam renders"
             end
 
             def answer(data)

@@ -150,6 +150,18 @@ module Sesam
                                 "#{taken.join(", ")}, sesam's own (Web::Api)"
         end
 
+        # Whether `method` (an UnboundMethod) takes `given` positional
+        # arguments and no required keyword, read off its parameters,
+        # never called: a hook's or a renderer's (Bind, Replies), so
+        # that one unable to take sesam's call is refused at boot.
+        def self.takes?(method, given)
+            kinds = method.parameters.map(&:first)
+            required = kinds.count(:req)
+            !kinds.include?(:keyreq) && required <= given &&
+                (kinds.include?(:rest) ||
+                 required + kinds.count(:opt) >= given)
+        end
+
         # `defaults`' methods the app does not have yet, as a module:
         # the hooks, each named sesam_*, so that a method of the
         # application's by that name is its hook and nothing else.
