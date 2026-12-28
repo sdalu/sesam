@@ -185,23 +185,29 @@ module Sesam
                 WHOLE = "sesam.roda.whole"
 
                 # `answer`, one of sesam's to `app`'s request, kept as it
-                # is (its headers, its body and each String of it copied)
-                # for #whole: the after hooks Roda runs on the answer
-                # thrown (error_handler's) change that one in place, a
-                # cache policy over no-store among them, or a body its
-                # content-length no longer measures.
+                # is (its headers and its body copied, each String of
+                # them, #copied) for #whole: the after hooks Roda runs on
+                # the answer thrown (error_handler's) change that one in
+                # place, a cache policy over no-store among them, a
+                # content-length or a cookie changed in place, or a body
+                # its content-length no longer measures.
                 def self.kept!(app, answer)
                     status, headers, body = answer
                     kept = app.env[WHOLE] ||= {}.compare_by_identity
-                    kept[app] = [status, headers.dup, copied(body)]
+                    copy = headers.dup.transform_values! { copied(it) }
+                    kept[app] = [status, copy, copied(body)]
                     answer
                 end
 
-                # `body` (a Rack body of sesam's), an Array of it copied
-                # with each String: NOTHING, an Enumerator, holds none.
-                def self.copied(body)
-                    return body unless body.is_a?(Array)
-                    body.map { it.frozen? ? it : it.dup }
+                # `value` (a header's value, or a Rack body of sesam's)
+                # copied, each String and Array in it: a String frozen is
+                # its own copy, and NOTHING, an Enumerator, holds none.
+                def self.copied(value)
+                    case value
+                    when Array then value.map { copied(it) }
+                    when String then value.frozen? ? value : value.dup
+                    else value
+                    end
                 end
 
                 # What `app` answers once every after hook ran (`answer`):
