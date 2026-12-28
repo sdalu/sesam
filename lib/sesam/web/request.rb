@@ -49,10 +49,10 @@ module Sesam
                 @context ||= Context.new(request: http, settings:, api:)
             end
 
-            # The request's body (Body.of), read once a request and
-            # kept in its env (Body::KEY): every application seeing the
-            # env reads the same bytes by the same rules.
-            def body = @body ||= env[Body::KEY] ||= Body.of(http)
+            # The request's body (Body.kept), read once a request and
+            # kept in its env, or its refusal: every application seeing
+            # the env reads the same bytes by the same rules.
+            def body = @body ||= Body.kept(http)
 
             # Who is calling: a user's name, lan:ADDR, or nil before the
             # gate.

@@ -5,8 +5,9 @@ require "web_support"
 # A request's body is read once: the object sesam.body gives is the
 # one every later call returns, and another application seeing the
 # env (a middleware in front of sesam's) reads it first, sesam after.
-# A body said to be nothing is taken only empty: a page elsewhere can
-# send a typeless one without a preflight.
+# A body refused is kept refused, so that every Request on the env
+# answers alike. A body said to be nothing is taken only empty: a page
+# elsewhere can send a typeless one without a preflight.
 class BodyOnceTest < Minitest::Test
     include WebSupport
 
@@ -67,7 +68,27 @@ class BodyOnceTest < Minitest::Test
         assert_equal({}, reply.dig("data", "body"))
     end
 
+    # A body refused is refused alike to every Request on its env: the
+    # refusal is kept as the body would be, never a {} for the second.
+    def test_a_refused_body_is_refused_to_every_request_on_its_env
+        env = Rack::MockRequest.env_for(
+            "https://#{HOST}/session/password",
+            method: "POST", input: "{", "CONTENT_TYPE" => "application/json"
+        )
+        said = Array.new(2) do
+            refused = assert_raises(Sesam::Web::Refused) { body_of(env) }
+            [refused.status, refused.said.code]
+        end
+        assert_equal [[422, :body_not_json]] * 2, said
+    end
+
     private
+
+    # The body a Request of the application's Endpoint reads of `env`.
+    def body_of(env)
+        endpoint = Sesam::Web::SinatraExtension.endpoint(app)
+        endpoint.request(Rack::Request.new(env)).body
+    end
 
     # A POST whose request says no media type at all: rack-test sets
     # none for an input given whole.
