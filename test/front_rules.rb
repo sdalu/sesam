@@ -76,7 +76,9 @@ module FrontSteps
     # changing it for the application alone does; POST /copied/body's
     # with a body of its own in place of the one sent, and POST
     # /copied/twice's and /copied/again's twice, each with a body of
-    # its own, the second answer the one answered.
+    # its own, the second answer the one answered; POST
+    # /copied/after's with the env as it came, then a copy of it with a
+    # body of its own.
     class Copying < Step
         TWICE = %w[/copied/twice /copied/again].freeze
 
@@ -85,8 +87,15 @@ module FrontSteps
             return @app.call(env) unless path.start_with?("/copied/")
             env[FrontRules::REACHED]&.push(:copied)
             return twice(env) if TWICE.include?(path)
+            return after(env) if path == "/copied/after"
             return @app.call(env.dup) unless path == "/copied/body"
             @app.call(FrontSteps.input(env, { copied: true }))
+        end
+
+        def after(env)
+            first = @app.call(env)
+            first[2].close if first[2].respond_to?(:close)
+            @app.call(FrontSteps.input(env, { call: 2 }))
         end
 
         def twice(env)
@@ -308,6 +317,7 @@ end
 #
 #   POST /copied/body      the request's body (api.body)
 #   POST /copied/twice     the same
+#   POST /copied/after     the same
 #   POST /copied/again     refused (api.user!) for the first body
 #                          (FrontCopies.again), the same else
 #   POST /retried/raising  signed in, then Broken raised; answered once
@@ -348,6 +358,15 @@ module FrontCopies
     def test_a_dispatch_again_past_a_refusal_carries_none_of_its_writes
         got = call("POST", "/retried/refused", {}, peer: LAN)
         assert_equal [200, nil], [got.status, got.headers["set-cookie"]]
+    end
+
+    # Dispatched as it came, its body read, then with a body of its
+    # own: the second reads its own, the body kept with the input it
+    # was read from.
+    def test_a_dispatch_of_another_input_reads_its_own_body
+        got = call("POST", "/copied/after", { call: 1 }, peer: LAN)
+        assert_equal [200, { "call" => 2 }],
+                     [got.status, JSON.parse(got.body)["data"]]
     end
 
     # A refusal belongs to the dispatch that made it: the first
@@ -425,11 +444,13 @@ end
 module FrontNested
     include FrontCalls
 
-    # The outer route's answer by `api`: signed in, then the inner call
-    # of `env` to `path` made by `again`, the application called on the
-    # env given (its body its own), then answered.
+    # The outer route's answer by `api`: signed in, its body read, then
+    # the inner call of `env` to `path` made by `again`, the
+    # application called on the env given (its body its own, which the
+    # inner route reads), then answered.
     def self.outer(api, env, path, again)
         FrontRules.signed!(api)
+        api.body
         given = FrontSteps.input(env, { call: "inner" })
         answered(api, again.call(given.merge("PATH_INFO" => path)))
     end

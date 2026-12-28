@@ -9,10 +9,11 @@ module Sesam
         module Reading
             def env = http.env
 
-            # The request's body (Body.kept), read once a request and
-            # kept in its env, or its refusal: every application seeing
-            # the env reads the same bytes by the same rules.
-            def body = @body ||= Body.kept(http)
+            # The request's body (Body.kept), read once an input and
+            # kept in its env with it, or its refusal: every application
+            # seeing the env reads the same bytes by the same rules, and
+            # an env given another input reads its own.
+            def body = Body.kept(http)
 
             # What a hook and a renderer are handed first (Context).
             def context
@@ -24,12 +25,12 @@ module Sesam
             # dispatched, which a middleware between may have passed as
             # a copy (its rack.input another), so that the application
             # reads the request it is dispatched, as without middleware,
-            # its body read anew from it (a middleware dispatching twice,
-            # each time with a body of its own).
+            # its body read from it (a middleware dispatching twice, each
+            # time with a body of its own).
             def reach!(env)
                 return if env.equal?(http.env)
                 @http = http.class.new(env)
-                @context = @body = nil
+                @context = nil
             end
 
             # The block run with this request read from `env` (#reach!),
@@ -37,11 +38,11 @@ module Sesam
             # nested in another (Sinatra's call(env) from a route) reads
             # its own, and the outer one its own again past it.
             def reached(env)
-                held = [@http, @context, @body]
+                held = [@http, @context]
                 reach!(env)
                 yield
             ensure
-                @http, @context, @body = held
+                @http, @context = held
             end
         end
     end
