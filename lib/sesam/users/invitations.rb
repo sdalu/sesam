@@ -109,6 +109,14 @@ module Sesam
                 end
             end
 
+            # Withdraws every recovery link (Invite#recovery), whoever holds
+            # it, in one transaction: what an application served with
+            # recovery off calls (Web.bind), so that recovery turned on
+            # again opens no link mailed before. How many there were.
+            def recovery_closed!
+                @store.transaction { @store.delete(:invites, recovery: true) }
+            end
+
             # Whether `name` holds an open recovery link
             # (Invite#recovery): one mailed them that still works.
             def recovering?(name, now: Time.now)

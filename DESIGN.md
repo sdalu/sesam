@@ -681,7 +681,9 @@ an address is one more door, and answering it differently for a name
 that exists would tell who does. Turned off, it closes the links it
 mailed while on as well: an application turning recovery off over a
 leak must not leave the mailboxes it fears holding links that still
-work. It answers the same in every case,
+work, nor leave them to open again once it is turned back on:
+binding an application without recovery withdraws them all. It
+answers the same in every case,
 in the same time too, by the same work: the request checks the shape
 and counts the address, and the outbox's workers do the rest after
 the answer, since looking a name up and mailing it take long and

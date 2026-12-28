@@ -661,9 +661,11 @@ who issued it, each in a policy of its own: `invitation`, an
 administrator's (`Users#invite`), wanted wherever `sign_in` names a
 way in and refused where it names none; and `recovery`, a link asked
 for from the sign-in screen (`POST /session/recover`), off where not
-given: a link mailed while it was on then opens nothing, its check,
-challenge and spend refused as a token that opens nothing (404
-`invitation_closed`, a failed lookup). Each is a Hash of Symbols
+given: a link mailed while it was on then opens nothing, withdrawn
+when the application is bound (`Users#recovery_closed!`, every
+recovery link at once), so that recovery turned on again opens none
+of them: its check, challenge and spend are refused as a token that
+opens nothing is (404 `invitation_closed`, a failed lookup). Each is a Hash of Symbols
 naming every field the rest of the settings can answer, and no
 other: there are no defaults, so that what an account loses is
 always written where it is decided.

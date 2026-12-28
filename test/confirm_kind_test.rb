@@ -14,8 +14,11 @@ require "web_support"
 class ConfirmKindTest < Minitest::Test
     include WebSupport
 
+    # Recovery on, as where a recovery link is mailed: an application
+    # bound without it withdraws them all (Sesam::Web.bind).
     def setup
         super
+        @given = { recovery: {} }
         signed_in_as_alice
         @link = users.invite("alice", recovery: true)
     end
@@ -139,11 +142,9 @@ class ConfirmKindTest < Minitest::Test
         call(:post, "/own/confirm", { current: PASSWORD })
     end
 
-    # The kind the next call's route confirms for.
-    def asked(kind)
-        app
-        @asked << kind
-    end
+    # The kind the next call's route confirms for, once the app that
+    # holds them (@asked) is built.
+    def asked(kind) = app.then { @asked << kind }
 
     def assert_refused(said, &)
         refused = assert_raises(ArgumentError, &)

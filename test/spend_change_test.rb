@@ -27,8 +27,11 @@ class SpendChangeTest < Minitest::Test
     end
     Sesam::Tokens.prepend(ReadThen)
 
+    # Recovery on, as where a recovery link is mailed: an application
+    # bound without it withdraws them all (Sesam::Web.bind).
     def setup
         super
+        @given = { recovery: {} }
         @link = users.invite("bruno", recovery: true)
     end
 
