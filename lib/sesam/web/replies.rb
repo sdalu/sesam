@@ -45,18 +45,15 @@ module Sesam
             # Output#answer makes it: an Output of its own, holding the
             # writes the refusal owns (Refused#owned; else those the
             # request's Output holds unclaimed, Output#owned!), its
-            # status, and the media type and body its renderer gives it,
-            # marked in the env as a refusal's (Refused.answered), and
-            # as this Request's (Refused.fronted!). No
-            # write of the request's Output reaches it, made before the
-            # refusal or past it, and none is taken from there: what
+            # status, and the media type and body its renderer gives it.
+            # No write of the request's Output reaches it, made before
+            # the refusal or past it, and none is taken from there: what
             # becomes of those is the front's rule.
             def refused(failed)
                 output = Output.new(failed.owned || @output.owned!)
                 output.status(failed.status)
                 output.body = render(:refusal, failed, output)
-                answer = output.answer(head: http.head?)
-                Refused.fronted!(env, self, Refused.answered(env, answer))
+                output.answer(head: http.head?)
             end
 
             private

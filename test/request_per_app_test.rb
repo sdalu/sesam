@@ -3,9 +3,9 @@
 require "web_support"
 
 # A request's Web::Request belongs to the application class whose
-# front made it: two applications seeing one env (Rack::Cascade) each run
-# their own gate, with their own Endpoint, the first's admission
-# never the second's.
+# front made it, and a request is dispatched once, through one front:
+# two applications seeing one env (Rack::Cascade) never share an
+# admission, the second being an AnswerError before its gate runs.
 class RequestPerAppTest < Minitest::Test
     include WebSupport
 
@@ -16,10 +16,11 @@ class RequestPerAppTest < Minitest::Test
                                                            secret: true)])
     end
 
-    def test_the_second_application_runs_its_own_gate
-        assert_refusal 401, "sign_in_required",
-                       call(:get, "/secret", peer: LAN),
-                       "the second application took the first's admission"
+    def test_the_second_application_is_an_answer_error
+        error = assert_raises(Sesam::Web::AnswerError) do
+            call(:get, "/secret", peer: LAN)
+        end
+        assert_match(/was dispatched again/, error.message)
     end
 
     def test_each_application_still_admits_by_its_own_settings

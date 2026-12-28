@@ -38,12 +38,13 @@ module Sesam
             # call wrote of its Output written to the application's
             # answer. A Refused raised there, by the gate or by the
             # application (api.user!), is answered as sesam's refusal
-            # (Request#refused). Another RackMiddleware on
-            # the same env (Rack::Cascade, a nested mount) makes its own
-            # Request, so admits by its own Settings, and the Api of the
-            # one around it is put back once its own answered; a refusal
-            # it answered (Refused.answer?) is answered as it is, no write
-            # of this one's on it.
+            # (Request#refused). The call is the request's one dispatch:
+            # once it ended, its Api is past it (Output#ended!: a
+            # streamed body's, a middleware's that kept it); a front
+            # dispatching it again from within (a RackMiddleware mounted
+            # behind the application) is AnswerError (Dispatched), which
+            # the call raises again as it ends, whatever the application
+            # made of it.
             class Gated
                 # The statuses Rack allows no body on.
                 BARE = ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
@@ -54,15 +55,11 @@ module Sesam
                 end
 
                 def call(env)
-                    Refused.unfronted!(env)
-                    Refused.answers!(env)
+                    record = Dispatched.of(env)
                     request = @endpoint.request(::Rack::Request.new(env))
-                    around = env.fetch(API, nil)
-                    begin
-                        answered(env, request)
-                    ensure
-                        around ? env[API] = around : env.delete(API)
-                    end
+                    answered(env, record.joined(request), record)
+                ensure
+                    env.delete(API)
                 end
 
                 private
@@ -75,15 +72,17 @@ module Sesam
                 # its place (a 500 of a middleware rescuing it) carries
                 # one. A refusal's answer carries none either: what it
                 # owns is its own.
-                def answered(env, request)
+                def answered(env, request, record)
                     request.same_origin!
                     request.admit!
                     env[API] = request.api
-                    own(env, request, @app.call(env))
+                    own(record, request, @app.call(env))
                 rescue Refused => e
+                    record.raised!
                     request.refused(e)
                 ensure
                     request.output.dropped!
+                    request.output.ended!
                 end
 
                 # The application's `answer` (a Rack triplet), with what
@@ -104,14 +103,15 @@ module Sesam
                 end
 
                 # The application's `answer`, written (#written), but for
-                # a refusal a front behind made (Refused.fronted),
-                # answered as it made it, `answer`'s body closed, whatever
-                # wrapped it.
-                def own(env, request, answer)
-                    inner = Refused.fronted(env, request) or
-                        return written(answer, request.output)
+                # a request dispatched again from within (Dispatched
+                # #raised!), whose AnswerError leaves, `answer`'s body
+                # closed.
+                def own(record, request, answer)
+                    record.raised!
+                    written(answer, request.output)
+                rescue AnswerError
                     request.output.closed!(answer[2])
-                    inner
+                    raise
                 end
 
                 # `body`, closed (Output#closed!), as an answer with no

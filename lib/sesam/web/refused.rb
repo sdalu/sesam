@@ -11,12 +11,11 @@ module Sesam
         # front as any exception does, none of the request's writes with
         # it.
         class AnswerError < Sesam::Error
-            # The error of `what` (an application class) dispatched again
-            # once its request was (Output#again!, Roda's
-            # Answers.again!).
+            # The error of `what` (an application class, a front)
+            # dispatched again (Dispatched#front!, #instance!).
             def self.again(what)
-                new("sesam: #{what} was dispatched again once its request " \
-                    "was: a request is dispatched once")
+                new("sesam: #{what} was dispatched again: a request is " \
+                    "dispatched once, through one front")
             end
         end
 
@@ -36,74 +35,6 @@ module Sesam
         # writes); nil where whoever raised it took none, its answer then
         # taking those the request holds unclaimed.
         class Refused < StandardError
-            # Where the answers that are refusals (Request#refused) are
-            # marked in a request's env, by their body, compared by
-            # identity: a dispatch of the same Request around a nested
-            # one (Sinatra's call(env) from a route) answers one its
-            # route returns as it is, none of its own writes on it; a
-            # front around another tells the other's by FRONTED. Made by
-            # each front as it takes the request in (#answers!), so that
-            # a copy of the env a middleware passes on shares it.
-            ANSWERS = "sesam.refused"
-
-            # The marks of `env` (ANSWERS), made where none are.
-            def self.answers!(env) = env[ANSWERS] ||= {}.compare_by_identity
-
-            # `answer` (a Rack triplet), marked in `env` as a refusal's;
-            # itself.
-            def self.answered(env, answer)
-                answers!(env)[answer[2]] = true
-                answer
-            end
-
-            # Whether `answer` is a refusal's a front marked in `env`.
-            def self.answer?(env, answer)
-                env[ANSWERS]&.key?(answer[2]) || false
-            end
-
-            # Where the last refusal a Request answered (Request#refused)
-            # is kept in its env, with that Request, as made: a front
-            # around another (an application mounting one behind a sesam
-            # of its own) answers the refusal the one within made as it
-            # was made, whatever a body wrapper between the two
-            # (Rack::CommonLogger, Rack::Lint, a HEAD's) or the outer
-            # application's steps (an after filter's cache policy) made
-            # of it. Each front taking the request in takes the mark
-            # away first (#unfronted!), so that a refusal made before it
-            # (an application Rack::Cascade tried first) is no answer of
-            # what it calls.
-            FRONTED = "sesam.fronted"
-
-            # `answer`, a refusal `request` answered, marked in `env`
-            # (FRONTED), a copy of it kept; itself.
-            def self.fronted!(env, request, answer)
-                env[FRONTED] = [request, copy(answer)]
-                answer
-            end
-
-            # A copy of the refusal a front within made (#fronted!): one
-            # another Request than `request` answered since its front
-            # took the request in; nil for none.
-            def self.fronted(env, request)
-                by, answer = env[FRONTED]
-                copy(answer) unless by.nil? || by.equal?(request)
-            end
-
-            # The mark of FRONTED taken away, as a front takes the
-            # request in.
-            def self.unfronted!(env) = env.delete(FRONTED)
-
-            # `value` (a Rack triplet, or a part of one) copied, each
-            # String, Array and Hash in it.
-            def self.copy(value)
-                case value
-                when Array then value.map { copy(it) }
-                when Hash then value.to_h { |name, item| [name, copy(item)] }
-                when String then value.dup
-                else value
-                end
-            end
-
             attr_reader :status, :said, :field, :owned
 
             def initialize(status, said, field = nil, owned: nil)

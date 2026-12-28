@@ -2,12 +2,11 @@
 
 module Sesam
     module Web
-        # What an Output keeps across the application's dispatches of its
-        # request (Output's): which dispatch runs, the outermost or one
-        # nested in it, and what it wrote (#dispatched, #replaced!); the
-        # refusal it answered, for the front's outermost layer to answer
-        # as made (#refusal!, #restored); and the bodies sesam discards,
-        # each closed once (#closed!).
+        # What an Output keeps of its request's one dispatch (Output's):
+        # whether it ended (#ended!); the refusal it answered, for the
+        # front's outermost layer to answer as made (#refusal!,
+        # #restored); and the bodies sesam discards, each closed once
+        # (#closed!).
         module Dispatching
             # `body`, a Rack body sesam discards, closed, as Rack asks of
             # whoever drops one, and once: a body closed already is not
@@ -62,53 +61,12 @@ module Sesam
                 kept
             end
 
-            # The block run as one of the application's dispatches (a
-            # front's: Sinatra's instance call! of `what`, a class),
-            # given whether it is the outermost one of the request: one
-            # nested in another (Sinatra's call(env) from a route, a
-            # class registered on a parent and its child) applies none
-            # of the writes, and takes back only its own (#replaced!).
-            # The request is dispatched once: another outermost
-            # dispatch (#again!) is AnswerError.
-            def dispatched(what)
-                marks = @marks ||= []
-                again!(what) if marks.empty?
-                marks << pending
-                yield marks.size == 1
-            ensure
-                ended! if marks.pop && marks.empty?
-            end
-
-            # Nothing, where the request's outermost dispatch is the
-            # first, noted; AnswerError naming `what` dispatched again
-            # else, every write taken back (#dropped!), and the refusal
-            # kept for the front's outermost layer (#refusal!), which
-            # would answer in its place: once it answered
-            # or refused (a middleware retrying, or keeping one of two
-            # answers, a Roda class called from its own route), a
-            # second answer would be made of a request already answered
-            # (its body read, its caller signed in or refused).
-            def again!(what)
-                unless @dispatching
-                    @dispatching = true
-                    return
-                end
-                dropped!
-                @refusal = nil
-                raise AnswerError.again(what)
-            end
-
-            # The request's outermost dispatch ended (#dispatched): its
-            # Api is not used past it (Request#live!).
+            # The request's dispatch ended, its front's: its Api is not
+            # used past it (Request#live!).
             def ended! = @ended = true
 
-            # Whether the request's outermost dispatch ended (#ended!).
+            # Whether the request's dispatch ended (#ended!).
             def ended? = @ended || false
-
-            # The writes the current dispatch made (#dispatched) taken
-            # back unwritten (#undone!): those of an answer an exception
-            # or a refusal replaced. Outside a dispatch, every one.
-            def replaced! = undone!(@marks&.last || 0)
 
             private
 

@@ -51,12 +51,23 @@ module Sesam
             # (Request#run: the gate, then the route set's action), and
             # what it wrote answered whole (Output#answer), a HEAD with
             # no body; a Refused it raises answered as its refusal
-            # (Request#refused), what it wrote then dropped.
+            # (Request#refused), what it wrote then dropped. A Request
+            # of its own ends with the call, however it ends: nothing it
+            # wrote left pending (an exception's, a renderer's), its Api
+            # past its dispatch (Output#ended!: one a renderer kept).
             def call(env, route: Web.route(env["REQUEST_METHOD"],
                                            env["PATH_INFO"].to_s),
                      request: nil)
                 return unless route
-                request ||= self.request(::Rack::Request.new(env))
+                own = self.request(::Rack::Request.new(env)) unless request
+                answered(env, route, request || own)
+            ensure
+                own&.output&.dropped!
+                own&.output&.ended!
+            end
+
+            # `route` run by `request`, its answer whole, or its refusal.
+            def answered(env, route, request)
                 request.run(route.set, route.action, open: route.open,
                                                      params: route.params)
                 request.output.answer(head: env["REQUEST_METHOD"] == "HEAD")

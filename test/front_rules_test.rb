@@ -105,11 +105,19 @@ module SinatraRules
             status 204
             body Refusing.new(sesam, settings.reached)
         end
-        app.post("/copied/:how") { sesam.answer(sesam.body) }
+        copied(app)
         app.post("/rescued/late") do
             FrontRules.signed!(sesam)
             sesam.answer({})
         end
+    end
+end
+
+# POST /copied/...: the body, the route's entry noted.
+def SinatraRules.copied(app)
+    app.post("/copied/:how") do
+        FrontRules.routed(env)
+        sesam.answer(sesam.body)
     end
 end
 
@@ -179,6 +187,7 @@ end
 class SinatraRulesTest < Minitest::Test
     include FrontErrorRules
     include FrontWithin
+    include FrontOnce
     include FrontCopies
     include FrontPublished
     include FrontNested
@@ -223,6 +232,7 @@ end
 class RackRulesTest < Minitest::Test
     include FrontRules
     include FrontWithin
+    include FrontOnce
 
     API = Sesam::Web::RackMiddleware::API
 
@@ -276,6 +286,46 @@ class RackRulesTest < Minitest::Test
         end
     end
 
+    # An Api used once its request's dispatch ended (one a middleware
+    # outside the front kept, GET /kept) is an AnswerError, not a
+    # refusal; one a streamed body uses (GET /streamed, signing in as
+    # the body is read) too, not a write dropped.
+    def test_an_api_used_past_its_request_is_an_answer_error
+        assert_answer_error call("GET", "/kept", peer: LAN),
+                            /api\.user! once its request was answered/
+    end
+
+    def test_an_api_a_streamed_body_uses_is_an_answer_error
+        error = assert_raises(Sesam::Web::AnswerError) do
+            call("GET", "/streamed", peer: LAN)
+        end
+        assert_match(/api\.sign_in once its request was answered/,
+                     error.message)
+    end
+
+    # So is one a renderer of sesam's own route kept (GET /session):
+    # that route's request ends with its answer.
+    def test_an_api_a_renderer_kept_is_past_its_dispatch
+        kept = []
+        replies = Kept.new(kept)
+        @app = Sesam::Web::RackMiddleware.new(->(_) {}, settings:, replies:)
+        assert_equal 200, call("GET", "/session", peer: LAN).status
+        assert_raises(Sesam::Web::AnswerError) { kept.first.user! }
+    end
+
+    # A renderer keeping the Api of each answer it renders in `kept`.
+    class Kept < Sesam::Web::Replies
+        def initialize(kept)
+            super()
+            @kept = kept
+        end
+
+        def answer(ctx, data)
+            @kept << ctx.api
+            super
+        end
+    end
+
     # A refusal raised behind a middleware passes through it as an
     # exception, as bare Rack has it: Publishing writes nothing over it,
     # and RackMiddleware answers it.
@@ -307,7 +357,14 @@ class RackRulesTest < Minitest::Test
             raise path.end_with?("script") ? NotImplementedError : FrontCalls::Broken
         when "/bodiless"
             [204, {}, Rack::BodyProxy.new([]) { FrontRules.signed!(api) }]
+        when "/streamed" then [200, {}, Enumerator.new { streamed(api, it) }]
         end
+    end
+
+    # A streamed body's text, its caller signed in as it is read.
+    def self.streamed(api, out)
+        FrontRules.signed!(api)
+        out << "streamed"
     end
 
     def self.failing(env, api)
@@ -358,6 +415,7 @@ class RackRulesTest < Minitest::Test
                  FrontSteps::Publishing, Stepping]
         Rack::Builder.new do
             use FrontSteps::Rescuing
+            use FrontSteps::Keeping
             use(Sesam::Web::RackMiddleware, settings: given)
             steps.each { use it }
             run ->(env) { RackRulesTest.routed(env, reached) }
@@ -399,17 +457,8 @@ class RodaRulesTest < Minitest::Test
     include FrontWithin
     include FrontCopies
     include FrontPublished
-
-    # A class called from its own route dispatches its request again:
-    # an AnswerError, no write of the request on any answer, the route
-    # calling it on the application's path or on one of sesam's.
-    def test_a_class_call_from_its_own_route_is_an_answer_error
-        assert_again call("POST", "/nested/outer", { call: "outer" }, peer: LAN)
-    end
-
-    def test_a_class_call_on_sesam_s_route_is_an_answer_error
-        assert_again call("POST", "/nested/session", { call: "o" }, peer: LAN)
-    end
+    include FrontNested
+    include FrontOnce
 
     # The error an after hook raised past sesam's answer, which stands,
     # is written to rack.errors, for the server's log.
@@ -431,7 +480,10 @@ class RodaRulesTest < Minitest::Test
         api = r.sesam
         r.post("refused") { FrontRules.refusing!(api) }
         r.post("before/refused") { api.user! }
-        r.post(%r{copied/(?:body|twice|after)}) { api.answer(api.body) }
+        r.post(%r{copied/(?:body|twice|after)}) do
+            FrontRules.routed(r.env)
+            api.answer(api.body)
+        end
         r.post("rescued/late") { late(api) }
         failing(r)
         r.get(REFUSED) { api.user! }
@@ -554,5 +606,35 @@ class RodaNarrowHandlerTest < Minitest::Test
         klass.plugin Sesam::Web::RodaPlugin, settings: given
         klass.route { |r| r.get("stood") { r.sesam.user! } }
         klass.freeze
+    end
+end
+
+# A Roda child mounting its configured parent (r.run) dispatches its
+# request a second time: an AnswerError before the parent's route
+# runs, whichever class names it.
+class RodaMountedParentTest < Minitest::Test
+    include FrontCalls
+
+    def test_a_child_mounting_its_parent_is_an_answer_error
+        error = assert_raises(Sesam::Web::AnswerError) do
+            call("GET", "/parent", peer: LAN)
+        end
+        assert_match(/was dispatched again/, error.message)
+        assert_empty @reached
+    end
+
+    private
+
+    def built(given, reached)
+        parent = Class.new(Roda)
+        parent.plugin Sesam::Web::RodaPlugin, settings: given
+        parent.route do |r|
+            reached << :parent
+            r.sesam.answer({})
+        end
+        child = Class.new(parent)
+        child.plugin Sesam::Web::RodaPlugin, settings: given
+        child.route { |r| r.run(parent.freeze) }
+        child.freeze
     end
 end

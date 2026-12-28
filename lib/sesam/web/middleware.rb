@@ -8,7 +8,10 @@ module Sesam
         # its filters, and any other passed to the application (#passed).
         # A front builds on it (SinatraExtension::Mounted), giving its
         # Endpoint its own way (#endpoint) and admitting the request
-        # before the application (#passed).
+        # before the application (#passed). It takes the request in
+        # first, as its one dispatch (Dispatched#front!): a request
+        # another front, or this one, took in already is AnswerError
+        # before anything of it runs.
         class Middleware
             # `app`: the Rack application behind; `endpoint`: the
             # Endpoint answering sesam's routes.
@@ -18,6 +21,7 @@ module Sesam
             end
 
             def call(env)
+                Dispatched.of(env).front!(dispatching)
                 route = Web.route(env["REQUEST_METHOD"], env["PATH_INFO"].to_s)
                 return passed(env) unless route
                 endpoint.call(env, route:)
@@ -28,6 +32,9 @@ module Sesam
             # Any other request, the application's: passed to it as it
             # came (a front's own gates it first: Mounted).
             def passed(env) = @app.call(env)
+
+            # What a dispatch again names (AnswerError.again).
+            def dispatching = self.class
 
             # The Endpoint answering a route of sesam's, asked for at
             # each such request alone.

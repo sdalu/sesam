@@ -6,9 +6,9 @@ require "rack_support"
 
 # sesam's Rack front among other Rack applications: a public one
 # mounted outside it served unadmitted; two of them on one env (a
-# nested mount, Rack::Cascade) each admitting by its own Settings and
-# handing its own Api; and a configuration sesam cannot serve refused
-# when the stack is built.
+# nested mount, Rack::Cascade) an AnswerError, a request being
+# dispatched once, through one front; and a configuration sesam cannot
+# serve refused when the stack is built.
 class RackMountsTest < Minitest::Test
     include RackSupport
 
@@ -20,27 +20,29 @@ class RackMountsTest < Minitest::Test
         assert_equal 401, call("GET", "/secret").status
     end
 
-    # A RackMiddleware behind another's application (a nested mount)
-    # admits by its own Settings and hands its own Api, and the outer
-    # application finds its own again once the inner answered.
-    def test_a_nested_middleware_keeps_its_own_api
+    # A RackMiddleware behind another's application (a nested mount) is
+    # a second front of the request: an AnswerError before the inner
+    # application runs.
+    def test_a_nested_middleware_is_an_answer_error
         @app = built(settings, nesting(built(settings(app: "inner"),
                                              downstream)))
-        call("GET", "/who", peer: LAN)
-        inner_api, outer_kept = @reached
-        assert_equal "inner", inner_api.settings.app
-        assert outer_kept, "the outer application lost its own Api"
+        assert_raises(Sesam::Web::AnswerError) do
+            call("GET", "/who", peer: LAN)
+        end
+        assert_empty @reached
     end
 
-    # Rack::Cascade hands one env to each: the second admits by its own
-    # Settings (the LAN untrusted there), not by the first's admission.
-    def test_a_cascade_admits_at_each_middleware
+    # Rack::Cascade hands one env to each: the second front is an
+    # AnswerError before its application runs.
+    def test_a_cascade_of_two_middlewares_is_an_answer_error
         lost = ->(_) { [404, { "content-type" => "text/plain" }, ["no"]] }
         @app = Rack::Cascade.new(
             [built(settings, lost), built(settings(lan: []), downstream)]
         )
-        got = call("GET", "/who", peer: LAN)
-        assert_equal [401, "sign_in_required"], said(got)
+        assert_raises(Sesam::Web::AnswerError) do
+            call("GET", "/who", peer: LAN)
+        end
+        assert_empty @reached
     end
 
     def test_a_configuration_sesam_cannot_serve_is_refused_at_build
@@ -71,14 +73,6 @@ class RackMountsTest < Minitest::Test
         end
     end
 
-    # An application calling `inner`, then recording whether its env
-    # holds its own Api again.
-    def nesting(inner)
-        lambda do |env|
-            mine = env.fetch(Sesam::Web::RackMiddleware::API)
-            answer = inner.call(env)
-            @reached << env.fetch(Sesam::Web::RackMiddleware::API).equal?(mine)
-            answer
-        end
-    end
+    # An application calling `inner`.
+    def nesting(inner) = ->(env) { inner.call(env) }
 end
