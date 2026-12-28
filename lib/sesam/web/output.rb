@@ -70,6 +70,25 @@ module Sesam
                 [status, headers, head ? [] : body]
             end
 
+            # A refusal's answer whole (#answer), kept as made for the
+            # front's outermost layer to answer in place of what a
+            # middleware between made of it (#refusal), a copy of it
+            # returned: no middleware's write, Cache-Control: public
+            # over no-store, reaches a refusal.
+            def refusal!(head: false)
+                @refusal = answer(head:)
+                status, headers, body = @refusal
+                copy = headers.to_h { |name, value| [name, copied(value)] }
+                [status, copy, copied(body)]
+            end
+
+            # The refusal kept (#refusal!) taken, nil if none.
+            def refusal
+                kept = @refusal
+                @refusal = nil
+                kept
+            end
+
             # How many writes are pending: the mark #undone! takes the
             # later ones back to.
             def pending = @writes.size
@@ -140,6 +159,15 @@ module Sesam
                 list = headers[SET_COOKIE]
                 headers[SET_COOKIE] = list.dup if list.is_a?(Array)
                 ::Rack::Utils.set_cookie_header!(headers, name, value)
+            end
+
+            # `value` (a header's, or a body) copied, each String in it.
+            def copied(value)
+                case value
+                when Array then value.map { copied(it) }
+                when String then value.dup
+                else value
+                end
             end
 
             def written(kind, *args, kept: false)

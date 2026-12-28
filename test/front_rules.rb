@@ -105,6 +105,29 @@ module FrontRules
         assert_refused_alone call("GET", "/after/refused", peer: LAN)
     end
 
+    # A halt (Sinatra's throw :halt) is a normal end: what was written
+    # before it reaches its answer.
+    def test_a_before_step_s_halt_keeps_its_sign_in
+        got = call("POST", "/before/halted", {}, peer: LAN)
+        assert_equal [202, SESSION], [got.status, cookie(got)]
+    end
+
+    def test_a_before_step_s_redirect_keeps_its_sign_in
+        got = call("GET", "/before/redirected", peer: LAN)
+        assert_equal [302, SESSION], [got.status, cookie(got)]
+    end
+
+    def test_a_refusal_behind_a_copied_env_is_sesam_s
+        assert_refused_alone call("GET", "/copied/secret", peer: LAN)
+    end
+
+    # An exception a middleware raises once the application answered
+    # replaces that answer: its 500 carries none of its writes.
+    def test_a_middleware_s_rescue_past_the_answer_carries_no_write
+        got = call("POST", "/rescued/late", {}, peer: LAN)
+        assert_equal [500, "rescued", nil], [got.status, got.body, cookie(got)]
+    end
+
     private
 
     # `got` sesam's refusal `code` (403), with no header but those it
@@ -164,6 +187,38 @@ module FrontErrorRules
             FrontRules.signed!(api)
             raise ArgumentError
         end
+    end
+
+    def test_an_after_step_s_refusal_on_an_error_block_s_answer_is_sesam_s
+        assert_refused_alone call("GET", "/handled/refused", peer: LAN), PROOF
+    end
+
+    # An error block that ends normally is a normal end.
+    def test_an_error_block_s_sign_in_reaches_its_answer
+        got = call("GET", "/handled/signed", peer: LAN)
+        assert_equal [500, SESSION], [got.status, cookie(got)]
+    end
+
+    def test_an_error_block_s_refusal_carries_no_sign_in_it_made
+        assert_refused_alone call("GET", "/handled/refusing", peer: LAN), PROOF
+    end
+
+    def test_an_error_block_s_halt_keeps_its_writes
+        got = call("GET", "/handled/halted", peer: LAN)
+        assert_equal [503, "application/json", SESSION],
+                     [got.status, got.headers["content-type"], cookie(got)]
+    end
+
+    def test_a_raising_not_found_block_s_sign_in_reaches_no_rescue
+        assert_rescued call("GET", "/rescued/missing", peer: LAN)
+    end
+
+    def test_a_raising_status_block_s_writes_reach_no_rescue
+        assert_rescued call("GET", "/rescued/halted", peer: LAN)
+    end
+
+    def test_an_after_step_s_sign_in_reaches_no_rescue_of_an_error_block
+        assert_rescued call("GET", "/rescued/raised", peer: LAN)
     end
 
     private
