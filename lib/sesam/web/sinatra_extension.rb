@@ -439,7 +439,9 @@ module Sesam
             # dispatch to answer as sesam's refusal
             # (Dispatch.failed!); every other exception it leaves
             # to Sinatra, its error block's to answer, what the request
-            # wrote before it taken first (Dispatch.dropped!), but for
+            # wrote before it taken first (Dispatch.dropped!), a Refused
+            # that block raises kept as well, before the after filters
+            # run (a halt of theirs would else replace it), but for
             # the NotFound Sinatra raises itself for a request no route
             # answers, which is its normal end (route_missing).
             # It overrides filter! as well: a filter raising takes back
@@ -457,6 +459,8 @@ module Sesam
                     return Dispatch.failed!(self, boom) if boom.is_a?(Refused)
                     Dispatch.dropped!(self, boom)
                     super
+                rescue Refused => e
+                    Dispatch.failed!(self, e)
                 end
 
                 def route_missing

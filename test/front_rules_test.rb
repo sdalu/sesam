@@ -49,6 +49,7 @@ module SinatraRules
             app.after(path) { FrontErrorRules.after(sesam, request.path_info) }
         end
         app.after("/proxied/*") { SinatraErrors.proxied(self) }
+        app.after("/handled/redirected") { redirect "/" }
     end
 
     def self.before(app)
@@ -114,12 +115,15 @@ module SinatraErrors
         app.error(500) { FrontErrorRules.status(sesam, request.path_info) }
     end
 
+    # The paths whose error block refuses.
+    REFUSING = %r{\A/handled/re(?:fusing|directed)\z}
+
     # The error block of an IOError, by path.
     def self.handled(app)
         api = app.sesam
         case app.request.path_info
         when "/handled/signed" then FrontRules.signed!(api)
-        when "/handled/refusing" then FrontRules.refusing!(api)
+        when REFUSING then FrontRules.refusing!(api)
         when "/handled/halted"
             FrontRules.signed!(api)
             app.halt 503, api.answer({})
@@ -142,6 +146,16 @@ class SinatraRulesTest < Minitest::Test
     include FrontCopies
     include FrontPublished
     include FrontNested
+
+    # An error block's refusal is kept before the after filters run: one
+    # redirecting past it (a halt, which would replace an exception
+    # leaving the block) changes nothing of it. GET /handled/redirected:
+    # an error block signing in, then refusing, an after filter
+    # redirecting.
+    def test_an_error_block_s_refusal_stands_past_an_after_filter_s_halt
+        got = call("GET", "/handled/redirected", peer: LAN)
+        assert_refused_alone got, FrontRules::PROOF
+    end
 
     private
 
