@@ -125,17 +125,18 @@ module Sesam
 
             # The throttles of `counts` (throttle => limit) that counted
             # `key` at `now`, each in turn, all of them; nil where one is
-            # at its limit, what the others counted taken back.
+            # at its limit, what the others counted taken back, as where
+            # one raises: an ask counted by some alone would hold the
+            # name back for nothing mailed.
             def counted_by_all(key, counts, now)
                 counted = []
                 counts.each do |count, limit|
-                    if count.attempt!(key, limit, now:)
-                        counted.each { it.release!(key, now) }
-                        return nil
-                    end
+                    return nil if count.attempt!(key, limit, now:)
                     counted << count
                 end
-                counted
+                all = counted
+            ensure
+                counted.each { it.release!(key, now) } unless all
             end
 
             # An invitation for `name`, issued by recovery

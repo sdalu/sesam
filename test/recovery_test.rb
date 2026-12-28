@@ -85,6 +85,18 @@ class RecoveryTest < Minitest::Test
         assert_equal 3, invited.size
     end
 
+    # An ask a later count fails on (the day's, raising) keeps no
+    # count by name: the next asks are counted from zero, three of
+    # them mailed in the window.
+    def test_an_ask_a_count_fails_on_keeps_no_count
+        daily = app.settings.sesam.recovery_daily
+        daily.stub(:attempt!, ->(*, **) { raise IOError, "no count" }) do
+            capture_io { ask("alice") }
+        end
+        3.times { asked_and_spent(it) }
+        assert_equal 3, invited.size, "the failed ask kept its count"
+    end
+
     # An address asks twenty times a window, then waits.
     def test_an_address_asks_twenty_times_a_window
         20.times { ask("carol#{it}") }
@@ -159,6 +171,13 @@ class RecoveryTest < Minitest::Test
     end
 
     def invited = @told.select { it.first == :invited }.map { it.drop(1) }
+
+    # alice asked for from an address of its own, so that the count by
+    # address plays no part, and the links mailed spent.
+    def asked_and_spent(round)
+        ask("alice", peer: "198.51.100.#{round}")
+        invited.each { users.accept_invitation(it.last) }
+    end
 end
 
 # A hand-over that does not return, failed or cut by the outbox's
