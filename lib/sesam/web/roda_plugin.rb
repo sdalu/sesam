@@ -46,12 +46,13 @@ module Sesam
             # away before the checks, so that a class failing them, the
             # first time or again, fails closed on every request rather
             # than serving its tree ungated or under the Endpoint it held
-            # before.
-            def self.configure(app, settings: nil, hooks: Hooks.new,
-                               replies: Replies.new)
+            # before. The arguments are taken by Endpoint.new, after that
+            # (`given`: settings:, hooks:, replies:), so that one it does
+            # not take (ArgumentError) leaves no Endpoint either.
+            def self.configure(app, *, **given)
                 app.instance_variable_set(MARK, nil)
                 app.prepend(Gated)
-                endpoint = Endpoint.new(settings:, hooks:, replies:)
+                endpoint = Endpoint.new(*, settings: nil, **given)
                 served!(app)
                 app.instance_variable_set(MARK, endpoint)
             end

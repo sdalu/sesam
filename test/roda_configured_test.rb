@@ -47,6 +47,18 @@ class RodaConfiguredTest < Minitest::Test
         end
     end
 
+    # Configured again with a keyword it does not take, a class serves
+    # no longer under the Endpoint it held before either.
+    def test_a_class_configured_again_with_a_bad_keyword_serves_no_longer
+        configured = app
+        assert_raises(ArgumentError) do
+            configured.plugin Sesam::Web::RodaPlugin, settings:, setings: 1
+        end
+        assert_raises(Sesam::Web::BindError) do
+            call(configured, "GET", "/session", peer: LAN)
+        end
+    end
+
     def test_a_sesam_of_the_application_s_own_is_refused
         own = Class.new(Roda)
         own::RodaRequest.define_method(:sesam) { :own }
