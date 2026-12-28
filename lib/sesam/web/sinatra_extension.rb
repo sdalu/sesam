@@ -52,17 +52,18 @@ module Sesam
             # extension, served by the Endpoint made of `settings`,
             # `hooks` and `replies` (Endpoint.new: BindError naming the
             # first failure): its helper `sesam` its own, no sesam_*
-            # method left on it. It returns `app` itself; bound again it
-            # is checked anew, its Endpoint taken away first, then the
-            # arguments taken (#made), so that an application failing its
-            # checks again, or bound with what bind does not take (an
-            # ArgumentError), is served no longer, not left serving under
-            # the Endpoint it held before.
+            # method nor setting of sesam's left on it. It returns `app`
+            # itself; bound again it is checked anew, its Endpoint taken
+            # away first, then the arguments taken (#made), so that an
+            # application failing its checks again, or bound with what
+            # bind does not take (an ArgumentError), is served no longer,
+            # not left serving under the Endpoint it held before.
             def self.bind(app, **given)
                 registered!(app)
                 app.instance_variable_set(MARK, nil)
                 endpoint = made(**given)
                 helper!(app)
+                settings!(app)
                 app.instance_variable_set(MARK, endpoint)
                 app
             end
@@ -132,6 +133,21 @@ module Sesam
                 raise BindError, "sesam: #{left.sort.join(", ")}: no method " \
                                  "of the application's is sesam's; hooks " \
                                  "are a Sesam::Web::Hooks (bind's hooks:)"
+            end
+
+            # The Sinatra settings no sesam reads, each with what bind
+            # takes in its place.
+            SETTINGS = { sesam: "settings:", sesam_replies: "replies:" }.freeze
+
+            # No setting of `app`'s (its own or its parent's) among
+            # SETTINGS: a renderer, or Settings, set there would be
+            # silently replaced by what bind is given.
+            def self.settings!(app)
+                name, taken = SETTINGS.find { app.respond_to?(it.first) }
+                return unless name
+                raise BindError, "sesam: #{app} has set :#{name}, which no " \
+                                 "sesam reads: Sesam::Web::SinatraExtension" \
+                                 ".bind takes it as bind's #{taken}"
             end
 
             # Where the Refused `app`'s request raised is kept (a
