@@ -1077,9 +1077,10 @@ and sends no mail; it gives the pieces:
   name and address (not by name alone: any session or key reaches a
   confirmation). Either is counted by the
   caller's credential too, a session by its moment and a key as one:
-  five wrong a window, whatever addresses they come from, and the
-  credential confirms nothing more until the window passes; the
-  owner's other sessions go on. None held: `fresh`
+  five wrong a window for each kind of proof, whatever addresses they
+  come from, and the credential confirms no more by that kind until
+  the window passes (by another kind it still may); the owner's
+  other sessions go on. None held: `fresh`
   where named, else 403 `confirmation_required` (value `by`, the kinds
   space-joined; field `current` where the password is the one asked,
   `credential` where the passkey is), never
@@ -1363,10 +1364,11 @@ the recovery links as sesam's are; it still takes a key, which
   its step is spent, at a sign-in and a confirmation alike
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it, and `second`, what its spend asks besides
-  (`["passkey", "totp"]`, `["totp"]`, or `[]`)
+  (`["passkey", "totp"]`, `["passkey"]`, `["totp"]`, or `[]`)
 - `POST /session/invite` (open): spends it on a password, with an
   app's code (`totp`) and a passkey's assertion (`key`) where
-  `second` says so; other sessions end. The token is found open
+  `second` says so; the user's other sessions end where the issuer's
+  `sessions` says `:end`. The token is found open
   first, a lookup counted as the check's, and the password checked
   and hashed only then
 - `POST /session/invite/key/challenge` (open, `{ token }`): the
