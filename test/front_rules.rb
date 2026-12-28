@@ -575,8 +575,9 @@ end
 # and none is left pending. One rolled back before the answer is made
 # gives none, nor any session past it: POST /signing/savepoint, a
 # sign-in in a savepoint of the route's own, rolled back (SequelStore
-# alone: JsonStore has no savepoint); POST /signing/rolled, a sign-in in
-# a transaction of the route's own, rolled back (store.rollback!).
+# alone: JsonStore has no savepoint); POST /signing/rolled, with no
+# transaction around the request, a sign-in in a transaction of the
+# route's own, rolled back (store.rollback!), the route answering 200.
 module FrontTransacted
     include FrontCalls
 
@@ -614,9 +615,10 @@ module FrontTransacted
     end
 
     def test_a_sign_in_in_a_route_s_transaction_rolled_back_sets_none
-        transacted
-        assert_no_session call("POST", "/signing/rolled", {},
-                               peer: LAN, STORE => @store)
+        got = call("POST", "/signing/rolled", {},
+                   peer: LAN, STORE => @store)
+        assert_equal 200, got.status, "the route did not answer"
+        assert_no_session got
     end
 
     def test_a_sign_in_in_a_transaction_around_it_sets_its_session
