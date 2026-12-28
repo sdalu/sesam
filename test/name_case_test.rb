@@ -47,8 +47,9 @@ class NameCaseTest < Minitest::Test
             call(:post, "/session/password",
                  { name:, password: "wrong password!!" })
         end
-        assert_equal 429, call(:post, "/session/password",
-                               { name: "alice", password: PASSWORD })
+        assert_refusal 429, "too_many_tries",
+                       call(:post, "/session/password",
+                            { name: "alice", password: PASSWORD })
     end
 
     def test_a_link_is_asked_for_whatever_the_case

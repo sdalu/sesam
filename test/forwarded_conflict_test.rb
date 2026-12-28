@@ -36,7 +36,8 @@ class ForwardedConflictTest < Minitest::Test
     # The same client in both: the sign-in checked, a wrong password
     # counted, a right one admitted.
     def test_agreeing_headers_proceed
-        assert_equal 403, sign_in("wrong password!", "for=#{WAN}", WAN)
+        assert_refusal 403, "sign_in_refused",
+                       sign_in("wrong password!", "for=#{WAN}", WAN)
         refute_equal 0, app.settings.sesam.throttle.size
         assert_equal 200, sign_in(PASSWORD, "for=#{WAN}", WAN)
     end

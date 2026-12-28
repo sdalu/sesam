@@ -28,12 +28,14 @@ class SpendBlockTest < Minitest::Test
         assert_equal 200, call(:post, "/email/apply", { token: }, peer: LAN)
         assert_equal [["fresh", true]], @seen,
                      "the block not run in the spend's transaction"
-        assert_equal 404, call(:post, "/email/apply", { token: }, peer: LAN)
+        assert_refusal 404, "token_closed",
+                       call(:post, "/email/apply", { token: }, peer: LAN)
     end
 
     def test_a_block_refusing_leaves_the_token_open
         token = email_token("stale")
-        assert_equal 409, call(:post, "/email/apply", { token: }, peer: LAN)
+        assert_refusal 409, "change_conflict",
+                       call(:post, "/email/apply", { token: }, peer: LAN)
         assert_equal 200, call(:post, "/email/confirm", { token: }, peer: LAN),
                      "the token spent though its block refused"
     end

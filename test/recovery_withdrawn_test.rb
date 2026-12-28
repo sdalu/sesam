@@ -37,8 +37,9 @@ class RecoveryWithdrawnTest < Minitest::Test
     # A change refused withdraws nothing.
     def test_a_refused_change_keeps_the_link
         token = users.invite("alice", recovery: true)
-        assert_equal 403, call(:put, "/session/password",
-                               { current: "wrong", password: "n" * 12 })
+        assert_refusal 403, "current_password_refused",
+                       call(:put, "/session/password",
+                            { current: "wrong", password: "n" * 12 })
         refute_nil users.invitation(token), "a refused change withdrew it"
     end
 

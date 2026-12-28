@@ -33,8 +33,9 @@ class ProofTwoPhaseTest < Minitest::Test
         assertion = asserted_by_a_second_passkey
         moved = ->(*) { @store.update(:passkeys, { sign_count: 99 }) }
         stubbed(app.settings.sesam.passkey, :verified, moved) do
-            assert_equal 403, call(:post, "/change", { credential: assertion }),
-                         "a passkey kept though its counter moved"
+            assert_refusal 403, "passkey_refused",
+                           call(:post, "/change", { credential: assertion }),
+                           "a passkey kept though its counter moved"
         end
     end
 

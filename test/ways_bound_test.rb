@@ -20,9 +20,9 @@ class WaysBoundTest < Minitest::Test
         call(:post, "/session/password", { name: "alice", password: PASSWORD })
         pending = reply.dig("data", "pending")
         way_in_changed("alice")
-        assert_equal 404, call(:post, "/session/second",
-                               { pending:, totp: code }),
-                     "a pending step outlived a change of a way in"
+        assert_refusal 404, "pending_closed",
+                       call(:post, "/session/second", { pending:, totp: code }),
+                       "a pending step outlived a change of a way in"
     end
 
     def test_a_ceremony_spent_inside_its_own_change_is_kept

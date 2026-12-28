@@ -60,8 +60,9 @@ class AfterCommitEffectsTest < Minitest::Test
         token = email_token
         call(:post, "/within/spend/commit", { token: }, peer: LAN)
         assert_equal 200, last_response.status, "the spend refused"
-        assert_equal 404, call(:post, "/email/confirm", { token: }, peer: LAN),
-                     "the token open after its spend was kept"
+        assert_refusal 404, "token_closed",
+                       call(:post, "/email/confirm", { token: }, peer: LAN),
+                       "the token open after its spend was kept"
     end
 
     private

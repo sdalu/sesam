@@ -51,15 +51,16 @@ class MailedCodeTest < Minitest::Test
         sent = code_for(first)
         code = @sent.last[1]
         other = first_proof
-        assert_equal 403, second(other, sent, code),
-                     "a code sent for one pending sign-in completed another"
+        assert_refusal 403, "second_refused",
+                       second(other, sent, code),
+                       "a code sent for one pending sign-in completed another"
         assert_equal 200, second(first, sent, code)
     end
 
     def test_codes_sent_are_counted
         pending = first_proof
         3.times { assert_equal 202, request_code(pending) }
-        assert_equal 429, request_code(pending)
+        assert_refusal 429, "too_many_tries", request_code(pending)
     end
 
     def test_a_code_not_sent_is_said

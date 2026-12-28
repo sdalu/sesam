@@ -27,27 +27,29 @@ class ConfirmKindsCountedTest < Minitest::Test
     def test_a_right_password_leaves_the_app_s_count
         secret = enrolled
         PEERS.first(5).each_index { remove_by(:totp, "000000", it) }
-        assert_equal 403, last_response.status
+        assert_refusal 403, "second_refused", last_response.status
         assert_equal 200, confirm(:current, PASSWORD, 5),
                      "the app's failures held up the password"
-        assert_equal 429, remove_by(:totp, code(secret, 1), 6),
-                     "a right password forgot the app's failures"
+        assert_refusal 429, "too_many_tries",
+                       remove_by(:totp, code(secret, 1), 6),
+                       "a right password forgot the app's failures"
     end
 
     def test_a_right_app_code_leaves_the_password_s_count
         secret = enrolled
         PEERS.first(5).each_index { confirm(:current, "not it", it) }
-        assert_equal 403, last_response.status
+        assert_refusal 403, "current_password_refused", last_response.status
         assert_equal 200, confirm(:totp, code(secret, 1), 5),
                      "the password's failures held up the app"
-        assert_equal 429, confirm(:current, PASSWORD, 6),
-                     "a right app code forgot the password's failures"
+        assert_refusal 429, "too_many_tries",
+                       confirm(:current, PASSWORD, 6),
+                       "a right app code forgot the password's failures"
     end
 
     def test_confirmation_slips_leave_the_sign_in_second_open
         secret = enrolled
         5.times { confirm(:totp, "000000", 0) }
-        assert_equal 403, last_response.status
+        assert_refusal 403, "second_refused", last_response.status
         pending = signed_in_again
         assert_equal 200, call(:post, "/session/second",
                                { pending:, totp: code(secret, 1) },
@@ -59,7 +61,7 @@ class ConfirmKindsCountedTest < Minitest::Test
         mailed = codes_confirming
         enrolled
         5.times { confirm(:totp, "000000", 0) }
-        assert_equal 403, last_response.status
+        assert_refusal 403, "second_refused", last_response.status
         call(:post, "/session/confirm/code", peer: PEERS.first)
         body = { sent: reply.dig("data", "sent"), code: mailed.last }
         assert_equal 200, call(:post, "/confirm", body, peer: PEERS.first),

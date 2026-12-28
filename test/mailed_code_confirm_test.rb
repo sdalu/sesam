@@ -15,7 +15,8 @@ class MailedCodeConfirmTest < Minitest::Test
         sent = reply.dig("data", "sent")
         clear_cookies
         @asks[0] = true
-        assert_equal 403, second(first_proof, sent, @sent.last[1])
+        assert_refusal 403, "second_refused",
+                       second(first_proof, sent, @sent.last[1])
     end
 
     def test_a_mailed_code_confirms_where_named
@@ -24,7 +25,7 @@ class MailedCodeConfirmTest < Minitest::Test
         assert_equal 202, call(:post, "/session/confirm/code")
         body = { sent: reply.dig("data", "sent"), code: @sent.last[1] }
         assert_equal 200, call(:post, "/confirm", body)
-        assert_equal 403, call(:post, "/confirm", body)
+        assert_refusal 403, "second_refused", call(:post, "/confirm", body)
     end
 
     # A sign-in's codes and a confirmation's are counted apart: who

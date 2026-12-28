@@ -24,9 +24,10 @@ class RefusedOwnTest < Minitest::Test
 
     def test_a_route_of_sesam_s_still_refuses
         users.password!("alice", PASSWORD)
-        assert_equal 403, call(:post, "/session/password",
-                               { name: "alice", password: "wrong one" }),
-                     "a wrong password signed in"
+        assert_refusal 403, "sign_in_refused",
+                       call(:post, "/session/password",
+                            { name: "alice", password: "wrong one" }),
+                       "a wrong password signed in"
         assert_nil last_response.headers["Set-Cookie"]
     end
 end

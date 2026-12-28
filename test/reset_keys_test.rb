@@ -29,8 +29,9 @@ class ResetKeysTest < Minitest::Test
     # A reset refused (a password too short) leaves the keys.
     def test_a_refused_reset_leaves_the_keys
         token = users.invite("alice")
-        assert_equal 422, call(:post, "/session/invite",
-                               { token:, password: "short" })
+        assert_refusal 422, "password_too_short",
+                       call(:post, "/session/invite",
+                            { token:, password: "short" })
         assert_equal 1, @store.count(:user_keys, user: "alice")
     end
 

@@ -42,9 +42,10 @@ class InvitationRefusedChangeTest < Minitest::Test
                  { name: "alice", password: "wrong" })
         end
         call(:post, "/session/invite", { token: @token, password: "z" * 12 })
-        assert_equal 429, call(:post, "/session/password",
-                               { name: "alice", password: PASSWORD }),
-                     "the tries were forgotten"
+        assert_refusal 429, "too_many_tries",
+                       call(:post, "/session/password",
+                            { name: "alice", password: PASSWORD }),
+                       "the tries were forgotten"
     end
 
     private

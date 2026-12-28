@@ -56,9 +56,10 @@ class RecoveryOffClosedTest < Minitest::Test
 
     def test_each_refusal_is_a_failed_lookup
         3.times { call(:post, "/session/invite/check", { token: @token }) }
-        assert_equal 429, call(:post, "/session/invite/check",
-                               { token: users.invite("bruno") }),
-                     "a closed link went uncounted"
+        assert_refusal 429, "too_many_tries",
+                       call(:post, "/session/invite/check",
+                            { token: users.invite("bruno") }),
+                       "a closed link went uncounted"
     end
 
     def test_an_administrator_s_invitation_still_opens

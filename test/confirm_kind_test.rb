@@ -44,13 +44,15 @@ class ConfirmKindTest < Minitest::Test
     end
 
     def test_a_refused_proof_tells_and_withdraws_nothing
-        assert_equal 403, changed(:email_changed, current: "wrong")
+        assert_refusal 403, "current_password_refused",
+                       changed(:email_changed, current: "wrong")
         assert_empty notices(:email_changed), "a refused change was told"
         refute_nil users.invitation(@link), "a refused change withdrew it"
     end
 
     def test_a_rollback_tells_and_withdraws_nothing
-        assert_equal 409, changed(:email_changed, rollback: true)
+        assert_refusal 409, "change_refused",
+                       changed(:email_changed, rollback: true)
         assert_empty notices(:email_changed), "a rolled back change was told"
         refute_nil users.invitation(@link), "a rolled back change withdrew it"
     end
