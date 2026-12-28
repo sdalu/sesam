@@ -749,12 +749,15 @@ administrator's invitation is the way.
 
 `fresh_for` (seconds, no default: given wherever a session is, and
 refused without one) is how recent a user's own proof
-must be where there is neither password nor passkey to give: setting
+must be where there is nothing else to give: setting
 a first password, a passkey added and any other sensitive change
-(`sesam_confirm!`) by a user with neither to give (one the
-application signed in itself, `sesam_sign_in`, or one whose password
-`Users#unpassword!` took while their sessions stayed; a security key
-is neither), and what the application asks `sesam_fresh!` for. It
+(`sesam_confirm!`) by a user who can give no kind a list names (one
+the application signed in itself, `sesam_sign_in`, or one whose
+password `Users#unpassword!` took while their sessions stayed; a
+security key is neither), and what the application asks
+`sesam_fresh!` for. A recent sign-in confirms only such a user: where
+`confirm_only` names `code`, which anyone can be sent, it confirms no
+one, and `GET /session` says `["code"]` in `confirm`. It
 may equal the session's `lifetime`, which counts every live session
 of the user's own as fresh.
 
@@ -1076,7 +1079,9 @@ and sends no mail; it gives the pieces:
   `GET /session` tells the page what it takes, in `confirm`, in order:
   `["password"]` (send `current`), `["passkey"]` (send `credential`),
   `["password", "passkey"]` (either), `["fresh"]` (signed in within
-  `fresh_for`, else sign in again), or
+  `fresh_for`, else sign in again: only for a user who can give no
+  kind a list names; where `confirm_only` names `code`, it is
+  `["code"]` for them instead), or
   `[]` (nothing can).
   `kind:` (a Symbol, the application's own: `:email_asked`) is
   what `sesam_confirm_by` is told, so that a change of its own may ask
@@ -1480,7 +1485,10 @@ from a method's name: `set :sesam_replies, MyReplies`, a module
 defining either or both of these, each run as the application (its
 `content_type`, `status`); what it leaves out is sesam's
 (`Sesam::Web::Replies`), and a method of another name raises
-`Sesam::Error` at the first answer or refusal:
+`Sesam::Web::BindError` at `Sesam::Web.bind`, at boot. A renderer
+changed after bind is not lost to that check: each answer or refusal
+checks it again and raises `Sesam::Error`; bind again to have it
+refused at boot:
 
 - `answer(data)`: every answer; by default `{"data": …}`.
 - `refusal(failed)`: what a `Refused` answers; by default

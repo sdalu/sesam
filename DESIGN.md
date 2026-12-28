@@ -45,8 +45,10 @@ elsewhere counts until it lapses. Signing out everywhere (`DELETE
 /sessions`) renews the sessions generation, and is confirmed as a
 change of a way in is: a stolen cookie alone must not sign the real
 user out of every browser they use. Alone means with nothing else:
-for a user with no password, passkey or app, a session fresh within
-`fresh_for` is the proof, as for every change of theirs.
+for a user who can give no kind a list names (no password, passkey or
+app, and no mailed `code` asked), a session fresh within `fresh_for`
+is the proof, as for every change of theirs; where `code` is asked,
+`GET /session` says `["code"]` in `confirm`, never `["fresh"]`.
 
 A session says how it was given: by its user's proof (a password, a
 passkey) or on their behalf (a one-shot link, an administrator acting
