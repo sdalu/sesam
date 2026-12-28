@@ -711,11 +711,12 @@ recovery, while counted per link the most they cause is one mail a
 link's life. The invitation is kept in a short transaction and
 handed over after it commits: no mail waits inside a transaction.
 One whose hand-over does not return, failed or cut by the outbox's
-timeout, is withdrawn, rather than left open for nobody, where it
-would hold back the next ask until it lapses. A mail cut may have
-gone out all the same: its link then no longer works, and its user
-asks again, which is better than being locked out of recovery for as
-long as the link lasts.
+timeout, or whose transaction fails after its commit (an
+`after_commit` raising), is withdrawn, rather than left open for
+nobody, where it would hold back the next ask until it lapses. A
+mail cut may have gone out all the same: its link then no longer
+works, and its user asks again, which is better than being locked
+out of recovery for as long as the link lasts.
 
 A reset follows the policy of whoever issued the invitation, which
 the invitation records (`invites.recovery`): an administrator's

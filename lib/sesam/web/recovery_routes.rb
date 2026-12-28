@@ -80,15 +80,24 @@ module Sesam
             end
 
             # Whether a link was made for `name`, the application
-            # reaching them, and handed over.
+            # reaching them, and handed over. The invitation withdrawn
+            # on any way out but a link handed over, issuance and
+            # hand-over alike: a transaction failing after its commit
+            # (an after_commit of sesam_recovery_asked's raising), a
+            # hand-over failed, not returning true or cut (outbox_timeout,
+            # whose exception is no StandardError, landing in either). An
+            # open link nobody may hold would hold back the next ask
+            # (#recovered), and a link mailed before a cut then stops
+            # working, its user asking again.
             def mailed?(name)
-                token = made(name) or return false
-                handed_over(name, token)
+                return false unless sesam_reachable?(name)
+                token = nil
+                kept = invited(name) { token = it }
+                handed = kept && handed_over(name, token)
+            ensure
+                with_users { it.withdraw_invitation(token) } if
+                    token && !handed
             end
-
-            # The link made for `name` where the application reaches
-            # them: its token, nil for none.
-            def made(name) = (invited(name) if sesam_reachable?(name))
 
             # The user `who` names: a login, else whom the application
             # knows by it, both asked whichever answers; nil for none.
@@ -142,12 +151,15 @@ module Sesam
             # An invitation for `name`, issued by recovery
             # (Invite#recovery), kept in a short transaction that tells
             # it (sesam_recovery_asked); its token, nil where that rolled
-            # it back: nothing to hand over.
+            # it back: nothing to hand over. The token is given to the
+            # block first, inside the transaction, so that one failing
+            # after its commit leaves it known to withdraw (#mailed?).
             def invited(name)
                 store do |store|
                     seconds = sesam.recovery[:lasts]
                     users = sesam.users_in(store)
-                    users.invite(name, seconds:, recovery: true) do
+                    users.invite(name, seconds:, recovery: true) do |token|
+                        yield token
                         sesam_recovery_asked(name, store)
                     end
                 end
@@ -156,25 +168,17 @@ module Sesam
             # Whether `token`, kept, was handed to `name` (true); a
             # failure said on the server's output, the only one left to
             # tell: by its class and a random id to find it by, never its
-            # message, which may hold an address or the link itself. The
-            # invitation withdrawn unless the hand-over returned true, a
-            # cut one too (outbox_timeout, whose exception is no
-            # StandardError): an open link nobody may hold would hold
-            # back the next ask (#recovered), and a link mailed before
-            # the cut then stops working, its user asking again. Any
+            # message, which may hold an address or the link itself. Any
             # other result (the default's nil, a return forgotten) is
             # said by its class, never its value, which may be the mail
-            # itself.
+            # itself; the invitation is then withdrawn (#mailed?).
             def handed_over(name, token)
                 result = sesam_send_invitation(name, token)
-                handed = true.equal?(result)
-                return true if handed
+                return true if true.equal?(result)
                 warn "sesam: no link for #{name}: sesam_send_invitation " \
                      "returned #{result.class}"
             rescue StandardError => e
                 warn "sesam: no link for #{name}: #{Sesam.failure(e)}"
-            ensure
-                with_users { it.withdraw_invitation(token) } unless handed
             end
         end
     end

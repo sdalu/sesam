@@ -236,6 +236,20 @@ class RecoveryHandOverTest < Minitest::Test
                      "a hand-over returning true was withdrawn"
     end
 
+    # A link kept whose transaction then fails (an after_commit of
+    # sesam_recovery_asked's raising) is never handed over: withdrawn
+    # as a failed hand-over's is, the next ask mailing a new one.
+    def test_a_link_failing_after_its_commit_leaves_no_invitation
+        failing_after_commit_once
+        capture_io { ask("alice") }
+        assert_equal 0, @store.count(:invites),
+                     "a link never handed over was kept"
+        sent = []
+        handing { |_, token| sent << token }
+        ask("alice")
+        assert_equal 1, sent.size, "the next ask mailed no link"
+    end
+
     # A hand-over the outbox cuts (outbox_timeout: Timeout's own
     # exception, no StandardError) withdraws its invitation as a failed
     # one does: the next ask mails a new link rather than finding the
@@ -262,5 +276,14 @@ class RecoveryHandOverTest < Minitest::Test
             never.pop(timeout: 5) if sent.one?
         end
         sent
+    end
+
+    # The transaction telling sesam_recovery_asked failing after its
+    # commit the first time, an after_commit of the hook's raising.
+    def failing_after_commit_once
+        raising = [true]
+        app.define_method(:sesam_recovery_asked) do |_, store|
+            store.after_commit { raise IOError, "no audit" if raising.pop }
+        end
     end
 end

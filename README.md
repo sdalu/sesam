@@ -1630,7 +1630,9 @@ what is missing:
 - `sesam_recovery_asked(name, store)`: a link about to be handed to
   `name`, in the invitation's transaction in `store`; by default
   nothing. One it rolls back (`store.rollback!`) keeps no invitation,
-  and nothing is handed over.
+  and nothing is handed over; one whose transaction fails after its
+  commit (an `after_commit` of its raising) is withdrawn, never
+  handed over.
 - `sesam_send_invitation(name, token)`: hand the invitation over (mail
   it), once it is kept, and return `true`; by default nothing (`nil`).
   One returning anything but `true` (said on the server's output by
