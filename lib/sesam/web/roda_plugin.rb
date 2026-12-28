@@ -1,0 +1,169 @@
+# frozen_string_literal: true
+
+begin
+    require "roda"
+rescue LoadError
+    raise LoadError, "sesam/web/roda_plugin needs the roda gem: " \
+                     "add it to the application's Gemfile"
+end
+
+require "sesam/web"
+
+module Sesam
+    module Web
+        # sesam's front for Roda: `plugin Sesam::Web::RodaPlugin,
+        # settings:, hooks:, replies:` in the application's class body,
+        # before it is frozen, makes the Endpoint (the whole check of the
+        # Settings, the hooks and the renderer) and publishes it on that
+        # class. It wraps the main route (Gated, ahead of every plugin's
+        # own): a request for one of sesam's routes is the Endpoint's to
+        # answer (Endpoint#call: the gate, the route, its refusal,
+        # no-store) before the routing tree, or any before hook, runs;
+        # every other request is admitted first (same_origin!, then
+        # admit!), so that no route of the tree can forget the gate; a
+        # Refused raised in the tree is answered as sesam's refusal
+        # (Request#refusal) before error_handler sees it. The tree
+        # reaches the request's Api as `r.sesam`.
+        #
+        # A route that must answer a caller not signed in (a recovery
+        # link's landing page) is no route of this class's: it is
+        # another application, mounted beside it in config.ru, which
+        # sesam does not gate:
+        #
+        #   map("/welcome") { run WelcomePage }
+        #   run App.freeze
+        module RodaPlugin
+            # The class's instance variable holding its Endpoint: an
+            # instance variable of the class alone, never an opts entry,
+            # which a subclass inherits, so that a subclass is not served
+            # by its parent's.
+            MARK = :@sesam_endpoint
+
+            # `app` served by the Endpoint made of `settings`, `hooks` and
+            # `replies` (Endpoint.new: BindError naming the first
+            # failure), `r.sesam` its own. Configured again, it is checked
+            # anew, its Endpoint taken away first, so that a class failing
+            # its checks again is served no longer, not left serving under
+            # the Endpoint it held before.
+            def self.configure(app, settings: nil, hooks: Hooks.new,
+                               replies: Replies.new)
+                app.instance_variable_set(MARK, nil)
+                endpoint = Endpoint.new(settings:, hooks:, replies:)
+                own!(app)
+                app.prepend(Gated)
+                app.instance_variable_set(MARK, endpoint)
+            end
+
+            # The Endpoint `klass` (a request's application class) is
+            # configured with; BindError naming it else: a class never
+            # configured, a subclass among them, serves no route.
+            def self.endpoint(klass)
+                endpoint = klass.instance_variable_get(MARK)
+                return endpoint if endpoint
+                raise BindError, "sesam: #{klass} is not configured: its " \
+                                 "class body loads plugin Sesam::Web::" \
+                                 "RodaPlugin, settings: ..."
+            end
+
+            # The Request of `app`'s current request (`app` an instance
+            # of the application's), made at its first call by its
+            # class's Endpoint and kept in the env (Request::KEY) for
+            # `app` alone, the instance compared by identity.
+            def self.request(app)
+                endpoint = endpoint(app.class)
+                kept = app.env[Request::KEY] ||= {}.compare_by_identity
+                kept[app] ||= endpoint.request(app.request)
+            end
+
+            # `r.sesam` sesam's own (RequestMethods), never shadowed by
+            # one of the application's.
+            def self.own!(app)
+                owner = app::RodaRequest.instance_method(:sesam).owner
+                return if owner.equal?(RequestMethods)
+                raise BindError, "sesam: #{app} defines its own r.sesam, " \
+                                 "the method sesam's Api is reached by"
+            end
+
+            # `app`'s request (`routed`, its RodaRequest) answered behind
+            # sesam: one of sesam's routes by the Endpoint; any other
+            # admitted, then the tree (the block) run, what its Api wrote
+            # added to its answer, a halt of the tree's included; a
+            # Refused answered as sesam's refusal. The answer is thrown
+            # as a halt is, which Roda answers as it is.
+            def self.gated(app, routed, &)
+                answered = endpoint(app.class).call(app.env)
+                throw :halt, answered if answered
+                request = request(app)
+                answer = treed(app, routed, request, &)
+                throw :halt, applied(answer, request.output)
+            rescue Refused => e
+                request.refusal(e)
+                throw :halt, request.output.answer(head: routed.head?)
+            end
+
+            # The tree's answer (a Rack triplet), its caller admitted
+            # first, as Roda makes it of what the tree returned, or of
+            # the halt the tree threw.
+            def self.treed(app, routed, request)
+                catch(:halt) do
+                    request.same_origin!
+                    request.admit!
+                    routed.block_result(yield)
+                    app.response.finish
+                end
+            end
+
+            # What `output` (Request#output) holds, written to `answer`
+            # (the tree's Rack triplet) in the order it was written, and
+            # taken from it (Output#taken!): a status over the tree's,
+            # headers over its own, each cookie a Set-Cookie line.
+            def self.applied(answer, output)
+                status, headers, body = answer
+                output.taken!.each do |kind, *args|
+                    next status = args.first if kind == :status
+                    written!(headers, kind, *args)
+                end
+                [status, headers, body]
+            end
+
+            # A write but a status (Output#taken!) made to `headers`.
+            def self.written!(headers, kind, *)
+                case kind
+                when :headers then headers.merge!(*)
+                when :cookie then ::Rack::Utils.set_cookie_header!(headers, *)
+                else raise ArgumentError, "sesam: #{kind} is no write"
+                end
+            end
+
+            # The class's checks when it is frozen: configured (a
+            # subclass is not by its parent), and `r.sesam` still
+            # sesam's.
+            module ClassMethods
+                def freeze
+                    RodaPlugin.endpoint(self)
+                    RodaPlugin.own!(self)
+                    super
+                end
+            end
+
+            # The tree's one method of sesam's.
+            module RequestMethods
+                # The request's Api (Request#api).
+                def sesam = RodaPlugin.request(scope).api
+            end
+
+            # The main route behind sesam (RodaPlugin.gated): prepended
+            # to the configured class, it runs before any plugin's own
+            # _roda_run_main_route (Roda 3.111's hook around the tree; a
+            # before hook is one), which are included. A subclass
+            # configured again holds it twice, and is answered alike: its
+            # request admitted once (Request#admit!), the inner answer
+            # the outer one's.
+            module Gated
+                def _roda_run_main_route(routed)
+                    RodaPlugin.gated(self, routed) { super }
+                end
+            end
+        end
+    end
+end
