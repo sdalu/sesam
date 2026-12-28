@@ -12,10 +12,11 @@ module Sesam
             # in (a password, a passkey) said where there is no session
             # is refused: it would sign in to nothing; passkeys said
             # where no Passkey is given too: nothing advertised answers
-            # 404.
+            # 404. Accept's own refusal is a setting's (Error), for a
+            # caller rescuing Settings::Error to catch it.
             def accept_of(given, session, passkey)
                 return accepted_by_default(session, passkey) if given.nil?
-                accept = given.is_a?(Accept) ? given : Accept.new(given)
+                accept = given.is_a?(Accept) ? given : accept!(given)
                 unless session || accept.sign_in.empty?
                     raise Error, "accept: #{accept.sign_in.join(", ")} " \
                                  "wants a session, and there is none"
@@ -23,6 +24,14 @@ module Sesam
                 return accept if passkey || !accept.include?("passkey")
                 raise Error, "accept: passkey wants a passkey, and none " \
                              "is given"
+            end
+
+            # An Accept of `given`, refused as a setting: Accept's
+            # messages name it already ("accept: ").
+            def accept!(given)
+                Accept.new(given)
+            rescue Accept::Error => e
+                raise Error, e.message
             end
 
             # Every way in where there is a session, passkeys only where

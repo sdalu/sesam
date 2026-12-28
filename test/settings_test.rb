@@ -79,9 +79,14 @@ class SettingsTest < Minitest::Test
                      settings(session:, passkey:).accept.to_a
     end
 
+    # Refused as every setting is (Settings::Error), so that rescuing
+    # it catches an accept no gate could work with.
     def test_an_accept_naming_nothing_known_is_refused
         [[], ["pin"], %w[key pin]].each do |given|
-            assert_raises(Sesam::Accept::Error) { settings(accept: given) }
+            error = assert_raises(Sesam::Settings::Error) do
+                settings(accept: given)
+            end
+            assert_match(/\Aaccept: /, error.message)
         end
     end
 
