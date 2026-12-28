@@ -550,9 +550,10 @@ The web layer is shared, and knows no framework: `require
 routes from a Rack env (`Endpoint#call`), matched by one table
 (`Web::TABLE`); a front (`Web::SinatraExtension`,
 `Web::RackMiddleware`, `Web::RodaPlugin`) puts it in front of the
-application and writes what the application's own routes wrote of
-their Output to its answer, by one method (`Output#applied!`), so
-that no front writes an Output its own way.
+application. What the application's own routes wrote of their Output
+reaches its answer at one place in each front, its instance
+dispatch, by one method (`Output#applied!`), so that no front writes
+an Output its own way (the rule is under the refusal, below).
 What the application gives sesam is
 three objects, the same for every front: its Settings, its hooks (an
 instance of a subclass of `Web::Hooks`) and its renderer (a
@@ -605,7 +606,15 @@ application's own routes too (the gate's 401 and 403, a Refused its
 route raises): its status, headers and `Cache-Control: no-store`
 are Output#answer's, in place of whatever the route had written, so
 that what a refusal says and what a cache may keep of it never
-depends on the framework. One contract suite builds the same small
+depends on the framework. It carries only the writes it owns, the
+headers and cookies the refusal itself sets (the gate's
+`WWW-Authenticate`, the limits' `Retry-After`, a ceremony's cookie
+dropped: `Output#kept_headers`, `#kept_cookie`), and every other
+write of the request is taken back (`Output#refused!`), made before
+the refusal or after it: a sign-in an application made before a
+`user!` that refuses would else set its session cookie on a 403, and
+a refusal answers what it says, not what the application had begun
+to say. One contract suite builds the same small
 application on each front and asks the same answers of all three
 (test/front_contract.rb). An exception that is no Refused is not
 sesam's to answer, and goes where the front stands: out of the
@@ -618,10 +627,11 @@ too, and change none of them: the plugin keeps each answer it makes
 the hooks changed in place, is what Roda's dispatch returns, as
 sesam's middleware returns its own past Sinatra's after filters.
 What a request wrote of the application's own answer is written over
-it there too, once every after hook ran, as sesam's middleware writes
-it past Sinatra's filters: no hook undoes a write, one a hook makes
-through `r.sesam` reaches the client, and an exception error_handler
-answers takes every write with it. A Refused one raises (a
+it there too, once every after hook ran, as Sinatra's dispatch writes
+it past its filters: no hook undoes a write, and one a hook makes
+through `r.sesam` reaches the client. An exception error_handler
+answers takes what was written before it, and what the handler
+writes itself reaches its answer. A Refused one raises (a
 `class_level_routing` route among them)
 is answered as sesam's refusal in place of error_handler's handling;
 a HEAD sesam answers has an empty body that is no empty Array, which
@@ -669,13 +679,25 @@ application's. In Sinatra the middleware is mounted with `use`, and
 given the class being built rather than the one registering
 (`SinatraExtension::Mounting`): a subclass inherits its parent's
 middleware, and would else be served by its parent's Endpoint. The
-same middleware finishes the application's answer on its way out,
-what its Output holds written over the answer Sinatra built, a
-Refused raised in a route or a filter answered as sesam's refusal in
-its place: an after filter of sesam's would run before the
-application's own, which could then set a cache policy over a
-refusal's no-store, or write what no one applies. The
-route sets and the request's
+middleware answers its own routes and admits the others, and writes
+none of the application's: the writes reach the answer in the
+instance's dispatch (Sinatra's `call!`, overridden by `Refusing`,
+past every filter and error block), where a Refused raised in a
+route, a filter or a block is answered as sesam's refusal too, and
+the middleware gives that answer as made, whatever a middleware
+between made of it (`Output#restored`). The rule is the same in
+every front. A normal end of the dispatch (a return, a halt, a
+redirect, an error block or `error_handler` that completes) keeps
+the writes, and any exception leaving it drops them
+(`Output#dropped!`), the 500 of a middleware rescuing it with no
+session cookie of a sign-in made before it; a filter or a hook that
+raises takes back its own alone (`Output#undone!`). It is one place
+because the design that applied them at several points (the
+middleware's end, a filter, an after hook) missed a path at each. It
+is the instance dispatch, not the middleware's end, so that a write
+is judged by how the dispatch ended, before a middleware or the
+server can make of an exception an answer that would carry it.
+The route sets and the request's
 collaborators are plain objects (`Web::Part`), so that what they
 name is never a method of the application's.
 
