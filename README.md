@@ -1051,14 +1051,15 @@ the refusal's own status, the answer sesam's whole
 the application's own route did. On Sinatra it is answered before
 Sinatra handles it as an exception (a 500, its exception page in
 development), and no error block of the application's runs over it;
-on Roda, before `error_handler` sees it. Any other exception raised
-in one of sesam's routes is not sesam's to answer. On Sinatra and
-bare Rack it leaves sesam's middleware, past every error block of
-the application's, to what stands outside it: the server's 500, or
-Sinatra's exception page in development. On Roda, whose plugin wraps
-`_roda_run_main_route` inside `error_handler`'s
-`_roda_handle_main_route`, the application's `error_handler` sees
-it.
+on Roda, before `error_handler` sees it, raised in the tree, in an
+after hook or in a `class_level_routing` route alike. Any other
+exception raised in one of sesam's routes is not sesam's to answer.
+On Sinatra and bare Rack it leaves sesam's middleware, past every
+error block of the application's, to what stands outside it: the
+server's 500, or Sinatra's exception page in development. On
+Roda, whose plugin wraps `_roda_run_main_route` inside
+`error_handler`'s `_roda_handle_main_route`, the application's
+`error_handler` sees it.
 
 sesam's own routes are mounted in front of the application, Rack
 middleware registering adds with Sinatra's `use`

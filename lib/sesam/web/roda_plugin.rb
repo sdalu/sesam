@@ -102,21 +102,44 @@ module Sesam
             end
 
             # `app`'s request (`routed`, its RodaRequest) answered behind
-            # sesam: one of sesam's routes by the Endpoint; any other
-            # admitted, then the tree (the block) run, what its Api wrote
-            # added to its answer, a halt of the tree's included; a
-            # Refused answered as sesam's refusal. The answer is thrown
-            # as a halt is, which Roda answers as it is.
+            # sesam: one of sesam's routes by the Endpoint, by the
+            # request's one Request (#request), which an after hook's
+            # r.sesam reaches too; any other admitted, then the tree (the
+            # block) run, what its Api wrote added to its answer, a halt
+            # of the tree's included; a Refused answered as sesam's
+            # refusal (#refused). The answer is thrown as a halt is,
+            # which Roda answers as it is.
             def self.gated(app, routed, &)
-                answered = endpoint(app.class).call(app.env)
-                throw :halt, answered if answered
                 request = request(app)
+                answered = endpoint(app.class).call(app.env, request:)
+                throw :halt, bodied(answered) if answered
                 answer = treed(app, routed, request, &)
                 throw :halt, applied(answer, request.output)
             rescue Refused => e
-                request.refusal(e)
-                throw :halt, request.output.answer(head: routed.head?)
+                throw :halt, refused(app, e)
             end
+
+            # sesam's refusal of `app`'s request for `failed` (a
+            # Refused), its answer whole (Output#answer, #bodied).
+            def self.refused(app, failed)
+                request = request(app)
+                request.refusal(failed)
+                bodied(request.output.answer(head: app.request.head?))
+            end
+
+            # An answer of sesam's (`answer`, a Rack triplet) whose body
+            # is no empty Array: status_handler and class_level_routing
+            # take one for an answer not given, and replace it after the
+            # tree, a HEAD's headers (no-store, WWW-Authenticate) and
+            # status with it.
+            def self.bodied(answer)
+                status, headers, body = answer
+                return answer unless body.is_a?(Array) && body.empty?
+                [status, headers, NOTHING]
+            end
+
+            # An empty body, no Array.
+            NOTHING = [].each
 
             # The tree's answer (a Rack triplet), its caller admitted
             # first, as Roda makes it of what the tree returned, or of
@@ -183,10 +206,23 @@ module Sesam
             # before hook is one), which are included. A subclass
             # configured again holds it twice, and is answered alike: its
             # request admitted once (Request#admit!), the inner answer
-            # the outer one's.
+            # the outer one's. A Refused raised after the tree, by an
+            # after hook or a class_level_routing route (both run by
+            # error_handler, which the after hooks load), is answered as
+            # sesam's refusal (RodaPlugin.refused) in place of
+            # error_handler's own handling: no error_handler block of
+            # the application's runs over it, as over one the tree
+            # raised.
             module Gated
                 def _roda_run_main_route(routed)
                     RodaPlugin.gated(self, routed) { super }
+                end
+
+                private
+
+                def _handle_error(error)
+                    return super unless error.is_a?(Refused)
+                    RodaPlugin.refused(self, error)
                 end
             end
         end

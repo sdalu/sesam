@@ -42,15 +42,18 @@ module Sesam
             # sesam's answer to `env` (a Rack env), [status, headers,
             # body], where it asks one of sesam's routes (`route`, its
             # Match: Web.route), nil for any other, which is the
-            # application's: the route run by a Request of its own
+            # application's: the route run by a Request of its own, or
+            # by `request` where a front keeps the request's one (its
+            # Api then the same through the whole dispatch: RodaPlugin)
             # (Request#run: the gate, then the route set's action), a
             # Refused it raises rendered as its refusal
             # (Request#refusal), and what it wrote answered whole
             # (Output#answer), a HEAD with no body.
             def call(env, route: Web.route(env["REQUEST_METHOD"],
-                                           env["PATH_INFO"].to_s))
+                                           env["PATH_INFO"].to_s),
+                     request: nil)
                 return unless route
-                request = request(::Rack::Request.new(env))
+                request ||= self.request(::Rack::Request.new(env))
                 begin
                     request.run(route.set, route.action, open: route.open,
                                                          params: route.params)

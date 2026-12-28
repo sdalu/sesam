@@ -612,6 +612,14 @@ sesam's to answer, and goes where the front stands: out of the
 middleware on Sinatra and bare Rack, to the server or what wraps
 it; to the application's error_handler on Roda, whose plugin runs
 inside Roda's main route rather than in front of the application.
+Roda's after hooks run outside that main route, over sesam's answers
+too: a Refused one raises (a `class_level_routing` route among them)
+is answered as sesam's refusal in place of error_handler's handling;
+a HEAD sesam answers has an empty body that is no empty Array, which
+`status_handler` and `class_level_routing` take for an answer not
+given and replace, its headers and status with it; and the Request
+that answered one of sesam's routes is the one an after hook's
+`r.sesam` reaches, one Api through the whole dispatch.
 
 What sesam keeps of a request (the caller the gate admitted, the
 body read once) is a `Web::Request` in its env, never an instance
