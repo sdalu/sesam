@@ -57,6 +57,16 @@ class BindOwnTest < Minitest::Test
         assert_match(IDLE, out, "the top-level def was not taken as a hook")
     end
 
+    # The default answers over a top-level def written after the
+    # registration, which bind refuses rather than leave unheard.
+    def test_a_classic_hook_defined_after_registering_is_refused
+        out, err, status = Open3.capture3(RbConfig.ruby, "-Ilib", "-e",
+                                          late(CLASSIC))
+        assert status.success?, err
+        assert_match(/sesam_named.*defined after Sesam::Web was registered/,
+                     out)
+    end
+
     CLASSIC = <<~RUBY
         require "sesam/web"
         def sesam_named(_text) = nil
@@ -72,6 +82,14 @@ class BindOwnTest < Minitest::Test
     RUBY
 
     private
+
+    # CLASSIC with its top-level def moved after the registration.
+    def late(script)
+        def_line = "def sesam_named(_text) = nil\n"
+        register = "Sinatra::Application.register Sesam::Web\n"
+        assert_includes script, def_line + register
+        script.sub(def_line + register, register + def_line)
+    end
 
     def registered(parent = Sinatra::Base)
         @registered ||= begin

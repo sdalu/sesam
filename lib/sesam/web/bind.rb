@@ -67,6 +67,7 @@ module Sesam
                 rewrapped { Replies.declared(@app.sesam_replies) }
                 rewrapped { Web.clashes!(@app) }
                 stray!
+                reachable!
                 calls!
                 Uses.new(@app, settings).check!
                 @app.instance_variable_set(MARK, settings)
@@ -113,6 +114,36 @@ module Sesam
                 return if stray.empty?
                 raise BindError, "sesam: #{stray.sort.join(", ")} is no hook " \
                                  "of sesam's (Web::Hooks)"
+            end
+
+            # Each hook found and answered by the application's own or
+            # by sesam's default, never by one hiding the other.
+            def reachable!
+                late!
+            end
+
+            # A hook the default answers though an ancestor after the
+            # default's module defines it (a classic application's
+            # top-level def, written after Sesam::Web was registered, is
+            # a method of Object): the default would win unheard.
+            def late!
+                late = Hooks.instance_methods(false).select do |name|
+                    shadowed?(name)
+                end
+                return if late.empty?
+                raise BindError, "sesam: #{late.sort.join(", ")} was " \
+                                 "defined after Sesam::Web was registered, " \
+                                 "so that sesam's default answers instead"
+            end
+
+            def shadowed?(name)
+                owner = @app.instance_method(name).owner
+                return false unless owner.is_a?(Defaults)
+                after = @app.ancestors.drop_while { !it.equal?(owner) }.drop(1)
+                after.any? do |mod|
+                    mod.method_defined?(name, false) ||
+                        mod.private_method_defined?(name, false)
+                end
             end
 
             # Each hook of the application's own taking the arguments
