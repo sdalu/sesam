@@ -76,12 +76,18 @@ module Sesam
             # the Endpoint's Replies).
             def answer(data) = @request.answer(data)
 
-            # Each operation of Api's asking its request live first
-            # (Request#live!): an Api kept past its request's dispatch
-            # (by a middleware, once the application answered) reads no
-            # caller and writes no answer of a request already answered.
+            # What an Api only reads (the settings, the caller as the
+            # dispatch admitted them, the body it read): a streamed body
+            # runs once the dispatch ended and still reads them.
+            READS = %i[settings open? who caller body].freeze
+
+            # Each other operation of Api's asking its request live
+            # first (Request#live!): an Api kept past its request's
+            # dispatch (by a middleware, once the application answered,
+            # or a streamed body) admits, signs in, refuses and answers
+            # nothing of a request already answered.
             module Live
-                Api.public_instance_methods(false).each do |name|
+                (Api.public_instance_methods(false) - READS).each do |name|
                     define_method(name) do |*args, **given, &block|
                         @request.live!(name)
                         super(*args, **given, &block)

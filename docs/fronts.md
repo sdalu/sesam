@@ -306,8 +306,10 @@ case, and these are its limits:
   writes still pending are taken back, and no refusal kept is
   answered in place of what leaves. An answer the first dispatch made
   and a middleware keeps carries what that dispatch wrote. An Api used
-  once its request's dispatch ended (one a middleware kept past it)
-  raises `AnswerError` naming the call, not a refusal.
+  once its request's dispatch ended (one a middleware kept past it,
+  or a streamed body) still reads: `settings`, `open?`, `who`,
+  `caller` and `body` answer as the dispatch had them. Any other
+  call raises `AnswerError` naming it, not a refusal.
 - A refusal the refusal's renderer raises, or the close of a body
   sesam discards (one a refusal replaces), is `AnswerError`, not
   answered as a refusal. It leaves the front as any exception does,
