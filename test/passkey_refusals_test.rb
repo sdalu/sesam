@@ -66,11 +66,14 @@ class PasskeyRefusalsTest < Minitest::Test
         assert_equal [[alice, "alice"]], kept
     end
 
-    def test_client_data_that_is_no_json_is_refused
+    def test_client_data_that_is_no_json_is_refused_at_sign_in
         ceremony, got = signed_out_with_an_answer
         got["response"]["clientDataJSON"] = "eHh4"
         assert_equal 403, call(:post, "/session", { credential: got },
                                "HTTP_COOKIE" => ceremony)
+    end
+
+    def test_client_data_that_is_no_json_is_refused_at_registration
         signed_in_as_alice
         call(:post, "/passkeys/challenge", { current: PASSWORD })
         made = @client.create(challenge: reply.dig("data", "challenge"),
