@@ -76,5 +76,29 @@ module Sesam
             # the Endpoint's Replies).
             def answer(data) = @request.answer(data)
         end
+
+        # What a hook the outbox runs finds as `ctx.api` (Detached):
+        # the request it runs for was answered, and its Request holds a
+        # copy of the env alone, so that an operation reading the
+        # caller or writing an answer (admit!, same_origin!, who,
+        # user!, confirm!, sign_in, a token, a refusal, the body...)
+        # would act on that copy, admit no one sesam knows and write
+        # to no answer. Each raises Sesam::Error naming it; what a hook
+        # there uses stays: the Settings (#settings), and the store
+        # through the hooks' own data.
+        class OutboxApi < Api
+            # Api's operations that read neither the caller nor an
+            # answer.
+            KEPT = %i[settings open?].freeze
+
+            (Api.public_instance_methods(false) - KEPT).each do |name|
+                define_method(name) do |*, **|
+                    raise Sesam::Error, "sesam: api.#{name} in a hook the " \
+                                        "outbox runs, after the answer: no " \
+                                        "caller is read nor answer written " \
+                                        "there"
+                end
+            end
+        end
     end
 end

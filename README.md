@@ -1703,9 +1703,13 @@ thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
 itself: where it came from and how, never its body nor a credential
 it bore. Each is given the Context of a request of its own, not the
-route's: no caller admitted, no `params`, `rack.input` empty,
-`ctx.api.body` `{}`, and a Rack request whose env holds only these
-keys of the request's (`Web::Detached::KEPT`):
+route's: no caller admitted, no `params`, `rack.input` empty, a
+`ctx.api` (`Web::OutboxApi`) that keeps `settings` and `open?` and
+raises `Sesam::Error` for every operation reading the caller or
+writing an answer (`admit!`, `who`, `sign_in`, `token`, `body`,
+`answer`...), which would act on a copy of the env, and a Rack
+request whose env holds only these keys of the request's
+(`Web::Detached::KEPT`):
 `REQUEST_METHOD`, `SCRIPT_NAME`, `PATH_INFO`, `QUERY_STRING`,
 `SERVER_NAME`, `SERVER_PORT`, `HTTP_HOST`, `rack.url_scheme`,
 `HTTPS`, `REMOTE_ADDR`, `HTTP_FORWARDED`, `HTTP_X_FORWARDED_FOR`,

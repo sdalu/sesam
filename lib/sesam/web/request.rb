@@ -30,20 +30,19 @@ module Sesam
             # (::Rack::Request).
             attr_reader :endpoint, :http
 
-            # What the request writes of its answer (Output).
-            attr_reader :output
+            # What the request writes of its answer (Output), and what
+            # the application calls of it (`api`: an Api, one).
+            attr_reader :output, :api
 
-            def initialize(endpoint, http)
+            def initialize(endpoint, http, api: Api)
                 @endpoint = endpoint
                 @http = http
+                @api = api.new(self)
                 @output = Output.new
             end
 
             # The Endpoint's Settings, as it checked them.
             def settings = @endpoint.settings
-
-            # What the application calls of the request (Api), one.
-            def api = @api ||= Api.new(self)
 
             # What a hook and a renderer are handed first (Context).
             def context

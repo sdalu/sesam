@@ -10,7 +10,8 @@ module Sesam
         # later reads where the request came from and how (its Context),
         # and nothing it bore or the route held (a credential, the
         # cookie, the body, params, the caller) outlives the answer. The
-        # route's own request is left as it was.
+        # route's own request is left as it was. A hook finds there an
+        # OutboxApi as `ctx.api`.
         module Detached
             # The env keys a hook run later finds: the request's method,
             # path and query, its host, port and scheme, the address it
@@ -29,11 +30,12 @@ module Sesam
             module_function
 
             # A Request of `request`'s Endpoint, its env the request's
-            # KEPT keys, its input empty.
+            # KEPT keys, its input empty, its Api an OutboxApi.
             def of(request)
                 env = request.env.slice(*KEPT)
                 env["rack.input"] = StringIO.new("".b)
-                request.endpoint.request(::Rack::Request.new(env))
+                request.endpoint.request(::Rack::Request.new(env),
+                                         api: OutboxApi)
             end
 
             # Work calling `target`'s `method` with the arguments: made here,

@@ -26,10 +26,21 @@ class OutboxNoBodyTest < Minitest::Test
     # What the hook given `ctx` finds of the request, told `kind`.
     def self.seen(ctx, kind)
         env = ctx.request.env
-        { kind:, body: ctx.api.body, input: ctx.request.body.read,
-          env: env.inspect, keys: env.keys, host: env["HTTP_HOST"],
+        { kind:, input: ctx.request.body.read, env: env.inspect,
+          keys: env.keys, host: env["HTTP_HOST"],
           url: ctx.request.base_url, errors: env.key?("rack.errors"),
-          who: ctx.api.who }
+          **refused(ctx.api) }
+    end
+
+    # What reading the Api's body and caller raises.
+    def self.refused(api)
+        { body: raised { api.body }, who: raised { api.who } }
+    end
+
+    def self.raised
+        yield
+    rescue Sesam::Error => e
+        e.message
     end
 
     # notify writing down what it finds of the request.
@@ -44,7 +55,8 @@ class OutboxNoBodyTest < Minitest::Test
 
     def test_a_queued_hook_finds_no_body
         seen = password_changed
-        assert_equal({}, seen[:body], "the hook read the body")
+        assert_match(/api\.body .*outbox/, seen[:body],
+                     "the hook read the body")
         assert_equal "", seen[:input], "the hook read the input"
         refute_includes seen[:env], NEW, "the new password is in its env"
         refute_includes seen[:env], PASSWORD, "the password is in its env"
@@ -59,7 +71,8 @@ class OutboxNoBodyTest < Minitest::Test
         refute_includes seen[:keys], "HTTP_AUTHORIZATION",
                         "the hook found the Authorization header"
         refute_includes seen[:keys], "HTTP_COOKIE", "the hook found the cookie"
-        assert_nil seen[:who], "the hook found the request's caller"
+        assert_match(/api\.who .*outbox/, seen[:who],
+                     "the hook found the request's caller")
         assert_empty seen[:keys] - KEPT, "the hook's env is not the allowlist"
     end
 

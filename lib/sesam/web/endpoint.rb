@@ -34,8 +34,10 @@ module Sesam
                 freeze
             end
 
-            # The Request of the request `http` (a ::Rack::Request).
-            def request(http) = Request.new(self, http)
+            # The Request of the request `http` (a ::Rack::Request), the
+            # application reaching it through an `api` (Api; OutboxApi
+            # for one the outbox runs a hook on: Detached).
+            def request(http, api: Api) = Request.new(self, http, api:)
 
             # sesam's answer to `env` (a Rack env), [status, headers,
             # body], where it asks one of sesam's routes (`route`, its
