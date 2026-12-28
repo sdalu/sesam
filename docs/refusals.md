@@ -77,9 +77,10 @@ its English there and its values named (`%{shortest}`): a
 `Sesam::Message`, `code` and `values`, its `to_s` the English.
 
 The routes answer the code and values beside the English, and hand the
-application's `refusal` the Message itself, so a page in another
-language translates by code and places the values where its own words
-want them; it never matches on the English, which may be reworded.
+application's `refusal` the `Refused` (`failed`), its Message at
+`failed.said`, so a page in another language translates by code and
+places the values where its own words want them; it never matches on
+the English, which may be reworded.
 
 A `Users::Error` carries one too (`said`), for what an administrator
 names (a user, a key, an address) and the rules of a new password.
