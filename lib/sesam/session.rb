@@ -83,10 +83,12 @@ module Sesam
         # secret: a String of 32 bytes or more, or [current, *previous]
         # of them (Signed.secrets; ArgumentError else): cookies are
         # signed under the current one and read under any;
-        # lifetime: in seconds; marked_for: a marked session's, MARKED_FOR
-        # or lifetime unless given, the shorter (ArgumentError for one
-        # given longer than lifetime: a marked session outliving any
-        # other is a mistake, not a wish to shorten). cookie, ceremony:
+        # lifetime: in seconds, a whole number more than 0 (none, or a
+        # fraction, would last no session); marked_for: a marked
+        # session's, the same, MARKED_FOR or lifetime unless given, the
+        # shorter (ArgumentError for one given longer than lifetime: a
+        # marked session outliving any other is a mistake, not a wish to
+        # shorten). cookie, ceremony:
         # the cookies' names, the application's own (a name changed signs
         # everyone out), each a frozen copy: the caller's String changed
         # after changes nothing here.
@@ -95,7 +97,7 @@ module Sesam
             @keys = Signed.secrets(secret)
                           .map { OpenSSL::HMAC.digest("SHA256", it, COOKIE_KEY) }
             @tokens   = Tokens.new(secret)
-            @lifetime = lifetime
+            @lifetime = seconds!(lifetime, :lifetime)
             @marked_for = marked_for_of(marked_for, lifetime)
             @cookie   = -cookie.to_s
             @ceremony = -ceremony.to_s
@@ -164,8 +166,15 @@ module Sesam
 
         def marked_for_of(given, lifetime)
             return [MARKED_FOR, lifetime].min if given.nil?
-            return given if given <= lifetime
+            return given if seconds!(given, :marked_for) <= lifetime
             raise ArgumentError, "marked_for: at most lifetime (#{lifetime})"
+        end
+
+        # `given`, seconds as a whole number more than 0 (ArgumentError
+        # naming `key` else).
+        def seconds!(given, key)
+            return given if given.is_a?(Integer) && given.positive?
+            raise ArgumentError, "#{key}: seconds, a whole number more than 0"
         end
 
         # The session the fields read say, nil for a how unknown, no

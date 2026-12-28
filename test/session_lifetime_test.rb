@@ -38,6 +38,25 @@ class SessionLifetimeTest < Minitest::Test
                    "a marked session longer than marked_for now admitted"
     end
 
+    # A lifetime, and a marked_for given, are seconds, a whole number
+    # more than 0: none, less, or a fraction would last no session.
+    def test_a_duration_is_whole_seconds_more_than_zero
+        [0, -5, 1.5, "60"].each do |bad|
+            assert_raises(ArgumentError, "lifetime #{bad.inspect}") do
+                session(bad)
+            end
+            assert_raises(ArgumentError, "marked_for #{bad.inspect}") do
+                session(7200, marked_for: bad)
+            end
+        end
+    end
+
+    def test_a_duration_of_whole_seconds_is_taken
+        assert session(1)
+        assert session(7200, marked_for: 1)
+        assert session(7200, marked_for: 7200)
+    end
+
     # The edge: a session lasting exactly the lifetime is the lifetime's.
     def test_a_session_of_the_lifetime_is_admitted
         cookie = session(600).cookie_for("alice", "/", how: "password",
