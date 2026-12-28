@@ -71,16 +71,16 @@ module Sesam
                 invite unless invite&.recovery && !sesam.recovery
             end
 
-            # Spends the invitation, the block (given the store and
-            # its user) in the same transaction, after what they had is
-            # dropped where the policy of its issuer says (an
-            # administrator's, a recovery link's: Settings#policy):
-            # their other sessions end where it says, and the
-            # application is told, all one Change of the change's kind
-            # `kind`. The
-            # user; a refusal of the block's (a password too short), a
-            # 422; a reset the application rolls back (store.rollback!
-            # in sesam_changed), a 409, the invitation still open.
+            # Spends the invitation, the block (given the store, its
+            # user and the invitation) in the same transaction, after
+            # what they had is dropped where the policy of its issuer
+            # says (an administrator's, a recovery link's:
+            # Settings#policy): their other sessions end where it says,
+            # and the application is told, all one Change of the
+            # change's kind `kind`. The user; a refusal of the block's
+            # (a password too short), a 422; a reset the application
+            # rolls back (store.rollback! in sesam_changed), a 409, the
+            # invitation still open.
             # Their failed sign-ins are forgotten once the spend is
             # kept, not inside it: a transaction rolled back leaves the
             # throttle as it was.
@@ -109,7 +109,7 @@ module Sesam
                     second_recorded!(invite, store, change)
                     users = sesam.users_in(store, guarded: true)
                     users.accept_invitation(token) do |user, spent|
-                        spend(store, users, spent) { yield store, user }
+                        spend(store, users, spent) { yield store, user, spent }
                     end || closed!
                 end
             end

@@ -7,9 +7,12 @@ module Sesam
         # spending its ceremony once, a refused one alone.
         module InvitedPasskey
             # The options to register a passkey for the invitation's
-            # user; the invitation stays open.
+            # user, where it may add one (#passkey_unheld!); the
+            # invitation stays open.
             def invited_options
-                name = invited!.user
+                invite = invited!
+                store { passkey_unheld!(invite, it) }
+                name = invite.user
                 passkeys = part(PasskeyRoutes)
                 options = passkeys.passkey_keys do |keys|
                     passkeys.passkey_sign_in!.registration_for(name, keys)
@@ -35,10 +38,12 @@ module Sesam
 
             private
 
-            # The invitation spent on the passkey the answer registers;
-            # its user.
+            # The invitation spent on the passkey the answer registers,
+            # where it may add one (#passkey_unheld!, in the spend's
+            # transaction, before its ceremony is spent); its user.
             def invited_registration(credential, label)
-                accepted(:passkey_added) do |store, user|
+                accepted(:passkey_added) do |store, user, invite|
+                    passkey_unheld!(invite, store)
                     keys = sesam.passkeys_in(store, guarded: true)
                     passkey = part(PasskeyRoutes).passkey_sign_in!
                     challenge = ceremony.recalled!("invited", user)
@@ -53,6 +58,20 @@ module Sesam
             def invited_unverified!(error)
                 invited_spent_alone!
                 part(PasskeyRoutes).unregistered!(error)
+            end
+
+            # A recovery link adds no passkey while its user holds one
+            # a second step asks (Settings#second, a security key
+            # included), read in `store`: a passkey signs in alone, and
+            # the mailbox would stand in for the password and the key.
+            # 403 recovery_passkey_held, the link left for a password;
+            # an administrator's invitation is the way to replace one.
+            def passkey_unheld!(invite, store)
+                proof = Proofs::Passkey.new
+                return unless invite.recovery &&
+                              sesam.second.include?(proof.kind) &&
+                              proof.usable?(invite.user, store, :second)
+                sesam_request.refuse(403, :recovery_passkey_held)
             end
 
             # An answer refused spends its ceremony on its own, as a

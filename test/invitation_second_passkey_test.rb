@@ -6,8 +6,8 @@ require "totp_held"
 # A recovery link spent on a passkey (POST /session/invite/passkey)
 # where the reset keeps the user's app asks a code of it as a password
 # spend does (InvitationSecondTest); a wrong one spends the ceremony
-# alone, as a refused answer does. A passkey they hold is not asked
-# (a link is how a lost one is replaced).
+# alone, as a refused answer does. Where a second step asks a passkey,
+# a link adds none beside one held (RecoveryPasskeyHeldTest).
 class InvitationSecondPasskeyTest < Minitest::Test
     include TotpHeld
 
