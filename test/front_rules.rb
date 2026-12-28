@@ -103,6 +103,9 @@ end
 #   POST /before/limited   the same in a before step
 #   POST /limited/rescued  the same, the 429 rescued, then refused 403
 #                          user_required
+#   POST /fronted          signed in, then answered by an application
+#                          behind a RackMiddleware of its own, which
+#                          refuses (FrontRules.fronted)
 module FrontRules
     include FrontCalls
 
@@ -121,6 +124,13 @@ module FrontRules
         rescue Sesam::Web::Refused => e
             raise if e.status == 429
         end
+    end
+
+    # The answer to `env` of an application behind a RackMiddleware of
+    # its own, given `settings`, which refuses (api.user!).
+    def self.fronted(env, settings)
+        inner = ->(given) { given.fetch(Sesam::Web::RackMiddleware::API).user! }
+        Sesam::Web::RackMiddleware.new(inner, settings:).call(env)
     end
 
     # The same, the 429 rescued, then another refusal, which owns no
@@ -175,6 +185,13 @@ module FrontRules
     def test_a_middleware_s_rescue_past_the_answer_carries_no_write
         got = call("POST", "/rescued/late", {}, peer: LAN)
         assert_equal [500, "rescued", nil], [got.status, got.body, cookie(got)]
+    end
+
+    # A refusal a front within made is answered as it is: no write of
+    # the outer application's (its sign-in) reaches it.
+    def test_a_refusal_a_front_within_made_carries_no_outer_write
+        got = call("POST", "/fronted", {}, peer: LAN)
+        assert_equal [403, "user_required", nil], [*said(got), cookie(got)]
     end
 
     # A refusal raised in the application's own route carries the
@@ -267,7 +284,7 @@ end
 # alike, from its route: [verb, path] => the block, given the request's
 # Api, its env, and `again`, a callable dispatching the application
 # anew on an env given (nil on bare Rack, which has no dispatch of
-# its own: FrontNested).
+# its own: FrontNested), its answer a body or a Rack triplet.
 module FrontRoutes
     def self.nested(path)
         ->(api, env, again) { FrontNested.outer(api, env, path, again) }
@@ -278,11 +295,20 @@ module FrontRoutes
         %w[POST /limited/rescued] => ->(api, *) { FrontRules.rescued!(api) },
         %w[POST /before/limited] => ->(*) { "never" },
         %w[POST /copied/again] => ->(api, *) { FrontCopies.again(api) },
+        %w[POST /fronted] => lambda do |api, env, _|
+            FrontRules.signed!(api)
+            FrontRules.fronted(env, api.settings)
+        end,
         %w[POST /nested/inner] => ->(api, *) { api.answer(api.body) },
         %w[POST /nested/inner/refused] => ->(api, *) { api.user! },
         %w[POST /nested/outer] => nested("/nested/inner"),
         %w[POST /nested/refused] => nested("/nested/inner/refused")
     }.freeze
+
+    # `answer` (a body or a Rack triplet) a Rack triplet.
+    def self.answer(answer)
+        answer.is_a?(Array) ? answer : [200, {}, [answer]]
+    end
 
     # The block of `env`'s route, nil for none.
     def self.act(env) = TABLE[[env["REQUEST_METHOD"], env["PATH_INFO"]]]

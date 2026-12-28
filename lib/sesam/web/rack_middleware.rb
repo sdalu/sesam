@@ -41,7 +41,9 @@ module Sesam
             # (Request#refused). Another RackMiddleware on
             # the same env (Rack::Cascade, a nested mount) makes its own
             # Request, so admits by its own Settings, and the Api of the
-            # one around it is put back once its own answered.
+            # one around it is put back once its own answered; a refusal
+            # it answered (Refused.answer?) is answered as it is, no write
+            # of this one's on it.
             class Gated
                 def initialize(app, endpoint)
                     @app = app
@@ -49,6 +51,7 @@ module Sesam
                 end
 
                 def call(env)
+                    Refused.answers!(env)
                     request = @endpoint.request(::Rack::Request.new(env))
                     around = env.fetch(API, nil)
                     begin
@@ -64,7 +67,10 @@ module Sesam
                     request.same_origin!
                     request.admit!
                     env[API] = request.api
-                    written(*@app.call(env), request.output)
+                    answer = @app.call(env)
+                    return answer.tap { request.output.dropped! } if
+                        Refused.answer?(env, answer)
+                    written(*answer, request.output)
                 rescue Refused => e
                     request.refused(e).tap { request.output.dropped! }
                 end

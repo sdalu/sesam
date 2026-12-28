@@ -18,6 +18,30 @@ module Sesam
         # writes); nil where whoever raised it took none, its answer then
         # taking those the request holds unclaimed.
         class Refused < StandardError
+            # Where the answers that are refusals (Request#refused) are
+            # marked in a request's env, by their body, compared by
+            # identity: a front around another (an application mounting
+            # another behind a sesam of its own) answers one as it is,
+            # none of its own writes on it. Made by each front as it takes
+            # the request in (#answers!), so that a copy of the env a
+            # middleware passes on shares it.
+            ANSWERS = "sesam.refused"
+
+            # The marks of `env` (ANSWERS), made where none are.
+            def self.answers!(env) = env[ANSWERS] ||= {}.compare_by_identity
+
+            # `answer` (a Rack triplet), marked in `env` as a refusal's;
+            # itself.
+            def self.answered(env, answer)
+                answers!(env)[answer[2]] = true
+                answer
+            end
+
+            # Whether `answer` is a refusal's a front marked in `env`.
+            def self.answer?(env, answer)
+                env[ANSWERS]&.key?(answer[2]) || false
+            end
+
             attr_reader :status, :said, :field, :owned
 
             def initialize(status, said, field = nil, owned: nil)

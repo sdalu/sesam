@@ -221,14 +221,28 @@ module Sesam
                 # whoever drops one (a close raising a Refused answered
                 # alike: #dispatched); else, at the `outermost` dispatch,
                 # what the request's Output holds written over it
-                # (#applied), and as it is at a nested one.
+                # (#applied), but for a refusal (#within), and as it is at
+                # a nested one.
                 def self.answered(app, request, answer, outermost)
                     failed = app.env[FAILED]&.delete(app)
                     if failed
                         answer[2].close if answer[2].respond_to?(:close)
                         return refused(request, failed, outermost)
                     end
-                    outermost ? applied(answer, request.output) : answer
+                    return answer unless outermost
+                    return within(app, request, answer) if
+                        Refused.answer?(app.env, answer)
+                    applied(answer, request.output)
+                end
+
+                # `answer`, a refusal a front within made (a Sinatra
+                # dispatch nested in this one, an application mounted
+                # behind a sesam of its own: Refused.answer?), answered as
+                # it is, kept for Mounted (Output#refusal!), none of the
+                # dispatch's writes on it (Output#replaced!).
+                def self.within(app, request, answer)
+                    request.output.replaced!
+                    Refused.answered(app.env, request.output.refusal!(answer))
                 end
 
                 # `failed` answered as sesam's refusal (Request#refused),
@@ -364,6 +378,7 @@ module Sesam
                 # Endpoint where none is (a class mounted twice on its
                 # own, a subclass bound again, admits once).
                 def kept(env)
+                    Refused.answers!(env)
                     kept = env[Request::KEY] ||= {}.compare_by_identity
                     kept[@klass] ||= endpoint.request(::Sinatra::Request.new(env))
                 end

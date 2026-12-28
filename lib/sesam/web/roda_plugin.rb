@@ -109,6 +109,7 @@ module Sesam
             # for `app` alone, the instance compared by identity.
             def self.request(app)
                 endpoint = endpoint(app.class)
+                Refused.answers!(app.env)
                 kept = app.env[Request::KEY] ||= {}.compare_by_identity
                 kept[app] ||= admitted(app) || endpoint.request(app.request)
             end
@@ -165,7 +166,8 @@ module Sesam
             # (Output#refusal!).
             def self.refused(app, failed)
                 request = request(app)
-                Answers.bodied(request.output.refusal!(request.refused(failed)))
+                refused = request.output.refusal!(request.refused(failed))
+                Refused.answered(app.env, Answers.bodied(refused))
             end
 
             # The tree's answer (a Rack triplet), its caller admitted
@@ -261,6 +263,8 @@ module Sesam
                     kept = slot(app, WHOLE)
                     copy = headers.dup.transform_values! { copied(it) }
                     kept[app] = [status, copy, copied(body)]
+                    Refused.answered(app.env, kept[app]) if
+                        Refused.answer?(app.env, answer)
                     thrown!(app, answer)
                 end
 
@@ -279,7 +283,8 @@ module Sesam
 
                 # `value` (a header's value, or a Rack body of sesam's)
                 # copied, each String and Array in it: a String frozen is
-                # its own copy, and NOTHING, an Enumerator, holds none.
+                # its own copy, and an empty Enumerator (#bodied) holds
+                # none.
                 def self.copied(value)
                     case value
                     when Array then value.map { copied(it) }
@@ -298,7 +303,10 @@ module Sesam
                 # (in the tree or in an after hook) written over it
                 # (#applied), so that no after hook undoes a write, and
                 # one made in a late hook reaches the answer, as on
-                # Sinatra past its filters.
+                # Sinatra past its filters; but for a refusal a front
+                # within made (an application mounted behind a sesam of
+                # its own: Refused.answer?), answered as it is, kept for
+                # Admitted, none of the writes on it.
                 def self.whole(app, answer)
                     kept = app.env[WHOLE]&.[](app)
                     if kept
@@ -306,8 +314,17 @@ module Sesam
                         unwritten!(app)
                         return refusal || kept
                     end
-                    request = RodaPlugin.held(app)
-                    request ? applied(answer, request.output) : answer
+                    request = RodaPlugin.held(app) or return answer
+                    return within(app, request, answer) if
+                        Refused.answer?(app.env, answer)
+                    applied(answer, request.output)
+                end
+
+                # `answer`, a refusal a front within made, as #whole
+                # answers it.
+                def self.within(app, request, answer)
+                    unwritten!(app)
+                    Refused.answered(app.env, request.output.refusal!(answer))
                 end
 
                 # The answer thrown to `app`'s after hooks (#thrown!) not
@@ -354,11 +371,8 @@ module Sesam
                 def self.bodied(answer)
                     status, headers, body = answer
                     return answer unless body.is_a?(Array) && body.empty?
-                    [status, headers, NOTHING]
+                    [status, headers, [].each]
                 end
-
-                # An empty body, no Array.
-                NOTHING = [].each
 
                 # What `output` (Request#output) holds, written to `answer`
                 # (the application's Rack triplet, Output#applied!): a status
@@ -421,6 +435,7 @@ module Sesam
 
                 def call(env)
                     return @base.call(env) if sesams?(env)
+                    Refused.answers!(env)
                     request = RodaPlugin.endpoint(@klass)
                                         .request(::Rack::Request.new(env))
                     refused = refused(request)

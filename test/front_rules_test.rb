@@ -149,7 +149,7 @@ class RackRulesTest < Minitest::Test
     def self.routed(env)
         api = env.fetch(API)
         act = FrontRoutes.act(env)
-        return [200, {}, [act.call(api, env, nil)]] if act
+        return FrontRoutes.answer(act.call(api, env, nil)) if act
         case env["PATH_INFO"]
         when "/refused" then FrontRules.refusing!(api)
         when "/rescued/late"
@@ -214,7 +214,9 @@ class RodaRulesTest < Minitest::Test
     # call.
     def self.tabled(r)
         act = FrontRoutes.act(r.env) or return
-        act.call(r.sesam, r.env, ->(given) { r.scope.class.call(given) })
+        again = ->(given) { r.scope.class.call(given) }
+        answer = act.call(r.sesam, r.env, again)
+        answer.is_a?(Array) ? r.halt(answer) : answer
     end
 
     def self.routed(r)
