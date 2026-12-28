@@ -40,10 +40,12 @@ class RecoveryApp < Sinatra::Base
 
         # The mail, printed here: the link to the page that spends it,
         # at the application's base URL, never at the request's host
-        # (url()), which the asker wrote.
+        # (url()), which the asker wrote; true once handed, or sesam
+        # withdraws the link.
         def sesam_send_invitation(name, token)
             puts "mail to #{settings.emails.fetch(name)}: " \
                  "#{settings.base_url}/welcome##{token}"
+            true
         end
     end
 end

@@ -211,13 +211,14 @@ module WebSupport
         end
 
         # Reachable where a profile has an email, and a link mailed to
-        # them told.
+        # them told (true: handed).
         def self.reaching(defaults, told, profiles)
             defaults.define_method(:sesam_reachable?) do |name|
                 !profiles.dig(name, :email).nil?
             end
             defaults.define_method(:sesam_send_invitation) do |name, token|
                 told << [:invited, name, token]
+                true
             end
         end
     end

@@ -18,6 +18,15 @@ module RecoveryAsking
     # Asked; what the tests read is written once the outbox ran
     # (WebSupport#call).
     def ask(who, peer: WAN) = call(:post, "/session/recover", { who: }, peer:)
+
+    # The hand-over doing `block` with what it is given, then handed
+    # (true).
+    def handing(&block)
+        app.define_method(:sesam_send_invitation) do |*given|
+            block.call(*given)
+            true
+        end
+    end
 end
 
 # A link asked for from the sign-in screen (recovery): by a login name
@@ -132,9 +141,7 @@ class RecoveryTest < Minitest::Test
     def test_the_answer_does_not_wait_for_the_link
         mailed = Thread::Queue.new
         reached = []
-        app.define_method(:sesam_send_invitation) do |*|
-            reached << mailed.pop(timeout: 5)
-        end
+        handing { reached << mailed.pop(timeout: 5) }
         assert_equal 202, unwaited("alice")
         assert_empty reached, "the answer waited for the link"
         mailed << true
@@ -174,6 +181,30 @@ class RecoveryHandOverTest < Minitest::Test
                      "a failed hand-over left its invitation open"
     end
 
+    # Only true says the link was handed: any other result (a default
+    # no-op's nil, a forgotten return) withdraws it as a failure does,
+    # said by the hook and the result's class, so the user may ask
+    # again at once rather than wait out a link nobody received.
+    def test_a_hand_over_not_returning_true_leaves_no_invitation
+        sent = []
+        app.define_method(:sesam_send_invitation) do |_, token|
+            sent << token
+            nil
+        end
+        said = /alice: sesam_send_invitation returned NilClass/
+        assert_output(nil, said) { ask("alice") }
+        assert_equal 0, @store.count(:invites), "a nil kept its link"
+        capture_io { ask("alice") }
+        assert_equal 2, sent.size, "the next ask mailed no new link"
+    end
+
+    def test_a_hand_over_returning_true_keeps_its_invitation
+        handing { nil }
+        assert_output(nil, "") { ask("alice") }
+        assert_equal 1, @store.count(:invites),
+                     "a hand-over returning true was withdrawn"
+    end
+
     # A hand-over the outbox cuts (outbox_timeout: Timeout's own
     # exception, no StandardError) withdraws its invitation as a failed
     # one does: the next ask mails a new link rather than finding the
@@ -195,7 +226,7 @@ class RecoveryHandOverTest < Minitest::Test
     def cut_once
         sent = []
         never = Thread::Queue.new
-        app.define_method(:sesam_send_invitation) do |_, token|
+        handing do |_, token|
             sent << token
             never.pop(timeout: 5) if sent.one?
         end

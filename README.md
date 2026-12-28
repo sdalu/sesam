@@ -1307,8 +1307,9 @@ vain, and never while they hold one an administrator gave them,
 which the link would withdraw, nor while a recovery link mailed them
 is still open, which their mailbox holds (the answer the same,
 nothing mailed); kept first, then handed over
-(`sesam_send_invitation`): a mail failing or cut withdraws it, so
-that no link nobody holds stands in the next one's way. An address
+(`sesam_send_invitation`, `true` once handed): a mail failing or
+cut, or any other result, withdraws it, so that no link nobody
+holds stands in the next one's way. An address
 asks 20 times a window (429 after); a name is mailed 3 times a window
 and 10 times a day (silently after), counted only when a link is
 made: asks over an open link count nothing, so that however many
@@ -1474,9 +1475,10 @@ what is missing:
   nothing. One it rolls back (`store.rollback!`) keeps no invitation,
   and nothing is handed over.
 - `sesam_send_invitation(name, token)`: hand the invitation over (mail
-  it), once it is kept; by default nothing. One that does not return,
-  raising or cut by the outbox (`outbox_timeout`), withdraws the
-  invitation: a mail cut may have gone out, its link then no longer
+  it), once it is kept, and return `true`; by default nothing (`nil`).
+  One returning anything but `true` (said on the server's output by
+  the hook and the result's class), or not returning, raising or cut
+  by the outbox (`outbox_timeout`), withdraws the invitation: a mail cut may have gone out, its link then no longer
   works and its user asks again, rather than wait out the open one.
 
 These four run after the answer, on the outbox's workers: a

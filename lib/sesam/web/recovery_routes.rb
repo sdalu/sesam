@@ -134,14 +134,19 @@ module Sesam
             # server's output, the only one left to tell: by its class
             # and a random id to find it by, never its message, which
             # may hold an address or the link itself. The invitation
-            # withdrawn unless the hand-over returned, a cut one too
-            # (outbox_timeout, whose exception is no StandardError): an
-            # open link nobody may hold would hold back the next ask
+            # withdrawn unless the hand-over returned true, a cut one
+            # too (outbox_timeout, whose exception is no StandardError):
+            # an open link nobody may hold would hold back the next ask
             # (#recovered), and a link mailed before the cut then stops
-            # working, its user asking again.
+            # working, its user asking again. Any other result (the
+            # default's nil, a return forgotten) is said by its class,
+            # never its value, which may be the mail itself.
             def handed_over(name, token)
-                sesam_send_invitation(name, token)
-                handed = true
+                result = sesam_send_invitation(name, token)
+                handed = true.equal?(result)
+                return if handed
+                warn "sesam: no link for #{name}: sesam_send_invitation " \
+                     "returned #{result.class}"
             rescue StandardError => e
                 warn "sesam: no link for #{name}: #{Sesam.failure(e)}"
             ensure
