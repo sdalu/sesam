@@ -13,9 +13,11 @@ module Sesam
         # RackMiddleware exists without one. A request for one of sesam's
         # routes is the Endpoint's (Middleware); every other is gated
         # (Gated) before the application, always: an application, or a
-        # part of one, open to all is mounted outside it (`map`, or a
-        # middleware before it in the stack). The application reaches
-        # the request's Api as `env.fetch("sesam.api")` (API).
+        # part of one, open to all is mounted outside it, by a
+        # middleware before it in the stack or in a `map` branch beside
+        # the one that `use`s it (a `map` beside a `use` at the top of
+        # one Rack::Builder sits behind it, gated). The application
+        # reaches the request's Api as `env.fetch("sesam.api")` (API).
         class RackMiddleware < Middleware
             # Where the application finds the request's Api in its env.
             API = "sesam.api"
