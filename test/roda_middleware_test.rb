@@ -52,6 +52,25 @@ class RodaMiddlewareTest < Minitest::Test
         assert_equal "Sesam::Web::Api alice true", got.body
     end
 
+    # A middleware that would answer sesam's own path itself.
+    class Grab
+        def initialize(app) = @app = app
+
+        def call(env)
+            return @app.call(env) unless env["PATH_INFO"] == "/session"
+            [200, { "content-type" => "text/plain" }, ["grabbed"]]
+        end
+    end
+
+    # sesam's own routes are answered before any middleware the class
+    # mounts: one that would answer /session itself never sees it.
+    def test_sesam_s_routes_are_answered_before_the_middleware
+        got = call(app { use Grab }, "GET", "/session", peer: LAN)
+        assert_equal 200, got.status
+        refute_equal "grabbed", got.body
+        assert_equal "lan", JSON.parse(got.body).dig("data", "via")
+    end
+
     # A middleware passing on a copy of the env with another body.
     class Swap
         def initialize(app) = @app = app
