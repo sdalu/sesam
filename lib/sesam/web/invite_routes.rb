@@ -59,10 +59,16 @@ module Sesam
             # counted by address, and refused alike.
             def invited!
                 sesam_request.acting_for!(:invitation)
-                invite = lookup_counted do
-                    with_users { it.invitation(token) }
-                end
+                invite = lookup_counted { with_users { open_in(it) } }
                 invite || closed!
+            end
+
+            # The open invitation the token is in `users`, nil for none:
+            # a recovery link opens nothing where recovery is off, a
+            # link mailed before as well as any other.
+            def open_in(users)
+                invite = users.invitation(token)
+                invite unless invite&.recovery && !sesam.recovery
             end
 
             # Spends the invitation, the block (given the store and
@@ -98,8 +104,7 @@ module Sesam
             # closed, the change refused with nothing kept.
             def spent(kind)
                 sesam_request.acting_for!(:invitation)
-                invite = with_users { it.invitation(token) } or
-                    return nil
+                invite = with_users { open_in(it) } or return nil
                 change(invite.user, kind) do |store, change|
                     second_recorded!(invite, store, change)
                     users = sesam.users_in(store, guarded: true)

@@ -1,0 +1,75 @@
+# frozen_string_literal: true
+
+require "web_support"
+
+# A recovery link mailed while recovery was on opens nothing once the
+# application runs without it (no `recovery:`): its check, its
+# passkey's challenge and its spend are refused as a token that opens
+# nothing is (404 invitation_closed), each counted as a failed lookup.
+# An administrator's invitation still opens.
+class RecoveryOffClosedTest < Minitest::Test
+    include WebSupport
+
+    def setup
+        super
+        @given = { recovery: {} }
+        @profiles["alice"] = { email: "alice@example.org" }
+        call(:post, "/session/recover", { who: "alice" })
+        @token = @told.find { it.first == :invited }.last
+        @app = nil
+        @given = { limits: { lookups_by_peer: 3 } }
+        @off = true
+    end
+
+    # Each call once the link is mailed to the application built
+    # again, recovery off, from a session of its own (rack-test keeps
+    # the app a session first called).
+    def call(*, **)
+        return super unless @off
+        with_session(:off) { super }
+    end
+
+    def reply
+        return super unless @off
+        with_session(:off) { super }
+    end
+
+    def test_its_check_is_closed
+        assert_closed(:post, "/session/invite/check", { token: @token })
+    end
+
+    def test_its_challenge_is_closed
+        assert_closed(:post, "/session/invite/challenge", { token: @token })
+    end
+
+    def test_its_spend_on_a_password_is_closed
+        assert_closed(:post, "/session/invite",
+                      { token: @token, password: "z" * 12 })
+        refute users.password?("alice"), "the link set a password"
+    end
+
+    def test_its_spend_on_a_passkey_is_closed
+        assert_closed(:post, "/session/invite/passkey",
+                      { token: @token, credential: { id: "x" } })
+        assert_empty Sesam::Passkeys.new(@store).of("alice")
+    end
+
+    def test_each_refusal_is_a_failed_lookup
+        3.times { call(:post, "/session/invite/check", { token: @token }) }
+        assert_equal 429, call(:post, "/session/invite/check",
+                               { token: users.invite("bruno") }),
+                     "a closed link went uncounted"
+    end
+
+    def test_an_administrator_s_invitation_still_opens
+        assert_equal 200, call(:post, "/session/invite/check",
+                               { token: users.invite("bruno") })
+    end
+
+    private
+
+    def assert_closed(*)
+        assert_equal 404, call(*)
+        assert_equal "invitation_closed", reply["code"]
+    end
+end
