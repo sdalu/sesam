@@ -1677,7 +1677,9 @@ application defines it: `recovery` needs `sesam_reachable?` and
 `sesam_send_invitation` (`sesam_named` and `sesam_recovery_asked`
 stay optional), `code` in any list needs `sesam_send_code`, and
 `code` in `second` needs `sesam_second_by` too, whose default never
-asks a code. `sesam_confirm_by` is never needed: a page asks a code
+asks a code, as does any `second` where `sign_in` names no password:
+the default asks nothing after a passkey, so that `second` would be
+asked of nobody. `sesam_confirm_by` is never needed: a page asks a code
 by `sesam_confirm!(body, by: %w[code])`. A hook its settings would
 never call is refused as well: the four recovery hooks without
 `recovery`, `sesam_send_code` with no `code` in any list, and

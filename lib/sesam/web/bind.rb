@@ -205,15 +205,33 @@ module Sesam
             private
 
             # Recovery hands no link without sesam_reachable? and
-            # sesam_send_invitation, a code is sent by sesam_send_code
-            # alone, and the default sesam_second_by never asks one.
+            # sesam_send_invitation, and a code is sent by
+            # sesam_send_code alone.
             def needed!
                 recovery = %i[sesam_reachable? sesam_send_invitation]
                 want(recovery, "recovery is on") if @settings.recovery
                 want(%i[sesam_send_code], "a list names code") if code?
-                return unless @settings.second.include?("code")
-                want(%i[sesam_second_by], "second names code, which " \
-                                          "the default never asks")
+                second_needed!
+            end
+
+            # The default sesam_second_by never asks a code, and asks
+            # nothing after a first proof that asks no second
+            # (Proof#asks_second?): where no sign_in kind does, `second`
+            # is asked of nobody but by the application's own.
+            def second_needed!
+                second = @settings.second
+                if second.include?("code")
+                    want(%i[sesam_second_by], "second names code, which " \
+                                              "the default never asks")
+                elsif !second.empty? && !second_asked?
+                    want(%i[sesam_second_by],
+                         "second (#{second.join(", ")}) is asked of nobody " \
+                         "by default: no sign_in kind asks a second")
+                end
+            end
+
+            def second_asked?
+                @settings.sign_in.any? { Proofs[it]&.asks_second? }
             end
 
             def idle!
