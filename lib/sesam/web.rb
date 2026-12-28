@@ -14,6 +14,7 @@ require "sesam/web/caller_rules"
 require "sesam/web/gone"
 require "sesam/web/holding"
 require "sesam/web/signing"
+require "sesam/web/output"
 require "sesam/web/request"
 require "sesam/web/detached"
 require "sesam/web/api"
@@ -87,11 +88,17 @@ module Sesam
             routes(app)
         end
 
-        # sesam's routes on `app`, its refusals rendered, and every
-        # answer of theirs kept by no cache (NoStore).
+        # sesam's routes on `app`, its refusals rendered, what a request
+        # wrote of its answer written to the response after every route,
+        # the application's own too (#applied!), and every answer of
+        # sesam's kept by no cache (NoStore).
         def self.routes(app)
             app.error(Refused) do
                 Request.of(self).refusal(env["sinatra.error"])
+            end
+            app.after do
+                kept = Request.kept(self)
+                Web.applied!(self, kept.output) if kept
             end
             SETS.each { draw(app, it) }
             app.use NoStore, app
@@ -132,6 +139,26 @@ module Sesam
             set::ROUTES.each do |route|
                 app.public_send(route.verb, route.path) do
                     Request.of(self).run(set, route.action, open: route.open)
+                end
+            end
+        end
+
+        # What `output` (Request#output) holds, written to `app`'s
+        # response (Sinatra's) in the order it was written, and taken
+        # from it (Output#taken!): before a render (Request#render), so
+        # that the renderer, run as the application, writes over it, and
+        # after the route, for what a helper the application's own route
+        # called wrote, or a transaction committed after the render. Its
+        # status but after an error (sinatra.error), whose status Sinatra
+        # set over it.
+        def self.applied!(app, output)
+            errored = app.env["sinatra.error"]
+            output.taken!.each do |kind, *args|
+                case kind
+                when :status then app.status(*args) unless errored
+                when :headers then app.headers(*args)
+                when :cookie then app.response.set_cookie(*args)
+                else raise ArgumentError, "sesam: #{kind.inspect} is no write"
                 end
             end
         end
