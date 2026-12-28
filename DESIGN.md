@@ -697,7 +697,10 @@ redirect, an error block or `error_handler` that completes) keeps
 the writes, and any exception leaving it drops them
 (`Output#dropped!`), the 500 of a middleware rescuing it with no
 session cookie of a sign-in made before it; a filter or a hook that
-raises takes back its own alone (`Output#undone!`). It is one place
+raises takes back its own alone (`Output#undone!`), its writes and
+those waiting for a commit marked in one sequence (`Output#mark`), so
+that a sign-in made before it, its cookie waiting, is not its own. It
+is one place
 because the design that applied them at several points (the
 middleware's end, a filter, an after hook) missed a path at each. It
 is the instance dispatch, not the middleware's end, so that a write
@@ -746,8 +749,8 @@ Where a refusal sesam made meets an
 exception past it (an after filter or hook raising), the refusal
 stands where the front can keep it at no cost (Sinatra ignores the
 filter's exception, Roda's plugin answers its kept answer and logs
-the exception, whatever error_handler rescues); docs/fronts.md lists
-the limits.
+the exception, whatever error_handler rescues), and a refusal past it
+is answered in its place; docs/fronts.md lists the limits.
 The route sets and the request's
 collaborators are plain objects (`Web::Part`), so that what they
 name is never a method of the application's.

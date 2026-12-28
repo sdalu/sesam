@@ -218,7 +218,8 @@ the class uses.
   included) or in a `class_level_routing` route alike. The after
   hooks, which still run on it as on the answer of a sesam route,
   change nothing of either: sesam's answer reaches the client as sesam
-  made it.
+  made it. A refusal an after hook raises is the exception: it is
+  answered in place of sesam's answer, whatever that was (below).
 - On both, a middleware the class uses changes nothing of it either:
   a cache policy it sets over the refusal's no-store never reaches
   the client.
@@ -337,7 +338,12 @@ case, and these are its limits:
   `error_handler` block run over it, whatever classes `error_handler`
   rescues (none loaded included). An error block's refusal on Sinatra
   is kept before the after filters run: a halt or a redirect of
-  theirs does not replace it. On bare Rack a middleware behind
+  theirs does not replace it. A refusal they raise does: a later
+  refusal is answered in place of the earlier, on Sinatra over a
+  route's or an error block's refusal, on Roda over any answer of
+  sesam's (a 401, a sign-in's or a sign-out's answer), which loses
+  what that answer set: the 401's challenge, the sign-in's cookie, the
+  sign-out's dropping of the session cookie, which the browser keeps. On bare Rack a middleware behind
   `RackMiddleware` that raises as the refusal passes through it
   replaces it: the exception leaves the front, the server's 500 in
   place of the refusal.
@@ -345,6 +351,23 @@ case, and these are its limits:
   Sinatra runs a class's after filters as one run, Roda its after
   hooks, so a sign-in an earlier one made is taken back with the one
   that raised.
+- On Roda, an `initialize` of the application's runs before the
+  dispatch is recorded: a class called twice on one env runs it twice
+  before the `AnswerError`, and a refusal it raises (`r.sesam.user!`
+  there) leaves the front unanswered, its Api not ended.
+- On Sinatra, a refusal an application's own `call!` raises before its
+  `super` (a body refused, read through `Body.kept`) is a
+  `NoMethodError`, Sinatra having no response yet.
+- On Sinatra, a route calling `call!` (not `call`) on its own instance
+  is taken for the nested dispatch of a class registering sesam over
+  a parent that did: it runs, no `AnswerError` raised.
+- On Sinatra and bare Rack, a request of sesam's own routes is not
+  joined to the dispatch record: a renderer that dispatches it again
+  and rescues the `AnswerError` answers as if it had not, its
+  sign-in's cookie with it. Roda raises the error again.
+- On Roda, an after hook's exception leaving the dispatch, then the
+  close of a body sesam discards refusing (an `AnswerError`), leaves
+  the Api not ended: one kept past it still writes.
 
 ## sesam's own routes
 
