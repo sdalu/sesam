@@ -2,6 +2,41 @@
 
 Back to the [README](../README.md).
 
+## At a glance
+
+Each route of sesam's route table, whether it is open to all (a
+caller not signed in reaches it) and what it does:
+
+| Verb | Path | Open | What it does |
+| --- | --- | --- | --- |
+| `GET` | `/session` | no | who is calling, and what confirming takes |
+| `POST` | `/session/password` | yes | sign in by name and password |
+| `PUT` | `/session/password` | no | change one's password |
+| `DELETE` | `/session` | yes | sign out this browser |
+| `DELETE` | `/sessions` | no | sign out everywhere |
+| `POST` | `/session/challenge` | yes | passkey sign-in: the options |
+| `POST` | `/session` | yes | passkey sign-in: the answer |
+| `GET` | `/passkeys` | no | list one's passkeys |
+| `POST` | `/passkeys/challenge` | no | add a passkey: the options |
+| `POST` | `/passkeys` | no | add a passkey: the answer |
+| `DELETE` | `/passkeys/:id` | no | remove a passkey |
+| `POST` | `/session/confirm/challenge` | no | confirm by passkey: the options |
+| `POST` | `/session/second/challenge` | yes | second proof by passkey: the options |
+| `POST` | `/session/second` | yes | give the second proof of a sign-in |
+| `GET` | `/totp` | no | whether one's app is set up |
+| `POST` | `/totp/secret` | no | a new app secret, shown once |
+| `POST` | `/totp` | no | keep the app, once its first code is right |
+| `DELETE` | `/totp` | no | remove the app |
+| `POST` | `/session/second/code` | yes | send a code for a second proof |
+| `POST` | `/session/confirm/code` | no | send a code to confirm a change |
+| `POST` | `/session/invite/check` | yes | whose invitation, not spent |
+| `POST` | `/session/invite` | yes | spend an invitation on a password |
+| `POST` | `/session/invite/challenge` | yes | spend one on a passkey: the options |
+| `POST` | `/session/invite/passkey` | yes | spend one on a passkey: the answer |
+| `POST` | `/session/invite/key/challenge` | yes | the key an invitation asks: the options |
+| `POST` | `/session/recover` | yes | ask for a recovery link |
+| `POST` | `/session/link` | yes | spend a one-shot link |
+
 ## Route by route
 
 - `GET /session`: who is calling: name, via, how and by (as
