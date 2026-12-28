@@ -77,7 +77,28 @@ class RodaPluginTest < Minitest::Test
         assert_equal %i[before tree], @ran
     end
 
+    # A Set-Cookie the tree set as an Array (frozen, or shared with
+    # another answer) is copied before sesam adds its cookie to it.
+    def test_a_cookie_array_of_the_tree_s_is_not_changed
+        got = call(cookied(["theme=dark"].freeze), "POST", "/as", peer: LAN)
+        assert_equal 302, got.status
+        assert_match(/\Atheme=dark\nsesam_session=/,
+                     Array(got.headers["set-cookie"]).join("\n"))
+    end
+
     private
+
+    # The application whose every route sets `cookies` as its
+    # Set-Cookie, then signs its caller in as alice (POST /as).
+    def cookied(cookies)
+        klass = Class.new(Roda)
+        klass.plugin Sesam::Web::RodaPlugin, settings: settings
+        klass.route do |r|
+            response.headers["set-cookie"] = cookies
+            RodaSupport.as(r)
+        end
+        klass
+    end
 
     # Its refusal sesam's, at its status, the error handler never run
     # over it; any other exception the error handler's.

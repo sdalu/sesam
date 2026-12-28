@@ -1,0 +1,97 @@
+# frozen_string_literal: true
+
+require "roda_support"
+
+# What Roda's after hooks do around sesam's answers: a HEAD sesam
+# answers is no empty answer for status_handler nor
+# class_level_routing to replace, an after hook's r.sesam is the
+# request's one Api, and a Refused raised after the tree (an after
+# hook, a class_level_routing route) is answered as sesam's refusal.
+class RodaAfterTest < Minitest::Test
+    include RodaSupport
+
+    # A HEAD of sesam's route and a HEAD the gate refuses keep their
+    # GET's status and headers: no-store, WWW-Authenticate.
+    def test_a_head_is_not_replaced_by_status_handler
+        handled = app do
+            plugin :status_handler
+            status_handler(200) { "" }
+            status_handler(401) { "" }
+        end
+        assert_head_as_get(handled, "/session", peer: LAN)
+        assert_head_as_get(handled, "/secret")
+    end
+
+    # A 404 of sesam's (passkeys off) stays one on HEAD.
+    def test_a_head_is_not_routed_again_by_class_level_routing
+        routed = app do
+            plugin :class_level_routing
+            on { "class level" }
+        end
+        assert_head_as_get(routed, "/passkeys",
+                           "HTTP_COOKIE" => signed_in(routed))
+    end
+
+    def test_an_after_hook_s_r_sesam_is_the_renderer_s_api
+        seen = []
+        klass = rendering(seen)
+        klass.after { |_| seen << request.sesam }
+        assert_equal 200, call(klass, "GET", "/session", peer: LAN).status
+        assert_equal 2, seen.size
+        assert seen.first.equal?(seen.last), "two Apis for one request"
+    end
+
+    def test_a_refusal_in_an_after_hook_is_sesam_s
+        assert_after_refused { nil }
+        assert_after_refused { plugin(:error_handler) { "handled" } }
+    end
+
+    def test_a_refusal_in_a_class_level_route_is_sesam_s
+        routed = app do
+            plugin :class_level_routing
+            get("nowhere") { request.sesam.user! }
+        end
+        assert_equal [403, "user_required"],
+                     said(call(routed, "GET", "/nowhere", peer: LAN))
+    end
+
+    private
+
+    # HEAD `path` answered as its GET, with no body.
+    def assert_head_as_get(klass, path, **given)
+        get = call(klass, "GET", path, **given)
+        head = call(klass, "HEAD", path, **given)
+        assert_equal [get.status, get.headers.to_h],
+                     [head.status, head.headers.to_h]
+        assert_equal "", head.body
+    end
+
+    # An after hook asking a user of a caller from the LAN, the block
+    # run on the class first, answered as sesam's 403.
+    def assert_after_refused(&)
+        klass = app(&)
+        klass.plugin :hooks
+        klass.after { |_| request.sesam.user! }
+        assert_equal [403, "user_required"],
+                     said(call(klass, "GET", "/api", peer: LAN))
+    end
+
+    # The application, with after hooks, its renderer writing down in
+    # `seen` the Api it renders each answer for.
+    def rendering(seen)
+        klass = Class.new(Roda)
+        klass.plugin Sesam::Web::RodaPlugin, settings:,
+                                             replies: replies(seen)
+        klass.plugin :hooks
+        tree(klass)
+    end
+
+    def replies(seen)
+        Class.new(Sesam::Web::Replies) do
+            define_method(:answer) do |ctx, data|
+                seen << ctx.api
+                super(ctx, data)
+            end
+        end.new
+    end
+end

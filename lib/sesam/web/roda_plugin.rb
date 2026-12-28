@@ -41,17 +41,35 @@ module Sesam
 
             # `app` served by the Endpoint made of `settings`, `hooks` and
             # `replies` (Endpoint.new: BindError naming the first
-            # failure), `r.sesam` its own. Configured again, it is checked
-            # anew, its Endpoint taken away first, so that a class failing
-            # its checks again is served no longer, not left serving under
-            # the Endpoint it held before.
-            def self.configure(app, settings: nil, hooks: Hooks.new,
-                               replies: Replies.new)
+            # failure), `r.sesam` its own, dispatched by Roda through the
+            # gate (#served!). Gated is prepended and any Endpoint taken
+            # away before the checks, so that a class failing them, the
+            # first time or again, fails closed on every request rather
+            # than serving its tree ungated or under the Endpoint it held
+            # before. The arguments are taken by Endpoint.new, after that
+            # (`given`: settings:, hooks:, replies:), so that one it does
+            # not take (ArgumentError) leaves no Endpoint either.
+            def self.configure(app, *, **given)
                 app.instance_variable_set(MARK, nil)
-                endpoint = Endpoint.new(settings:, hooks:, replies:)
-                own!(app)
                 app.prepend(Gated)
+                endpoint = Endpoint.new(*, settings: nil, **given)
+                served!(app)
                 app.instance_variable_set(MARK, endpoint)
+            end
+
+            # `klass` served as configured: its Endpoint (#endpoint), and
+            # what #served! asks.
+            def self.checked!(klass)
+                endpoint(klass)
+                served!(klass)
+            end
+
+            # `klass`'s requests reaching the gate: `r.sesam` sesam's own
+            # (#own!), and no instance call of its own nor of a plugin's
+            # (#dispatched!).
+            def self.served!(klass)
+                own!(klass)
+                dispatched!(klass)
             end
 
             # The Endpoint `klass` (a request's application class) is
@@ -85,21 +103,44 @@ module Sesam
             end
 
             # `app`'s request (`routed`, its RodaRequest) answered behind
-            # sesam: one of sesam's routes by the Endpoint; any other
-            # admitted, then the tree (the block) run, what its Api wrote
-            # added to its answer, a halt of the tree's included; a
-            # Refused answered as sesam's refusal. The answer is thrown
-            # as a halt is, which Roda answers as it is.
+            # sesam: one of sesam's routes by the Endpoint, by the
+            # request's one Request (#request), which an after hook's
+            # r.sesam reaches too; any other admitted, then the tree (the
+            # block) run, what its Api wrote added to its answer, a halt
+            # of the tree's included; a Refused answered as sesam's
+            # refusal (#refused). The answer is thrown as a halt is,
+            # which Roda answers as it is.
             def self.gated(app, routed, &)
-                answered = endpoint(app.class).call(app.env)
-                throw :halt, answered if answered
                 request = request(app)
+                answered = endpoint(app.class).call(app.env, request:)
+                throw :halt, bodied(answered) if answered
                 answer = treed(app, routed, request, &)
                 throw :halt, applied(answer, request.output)
             rescue Refused => e
-                request.refusal(e)
-                throw :halt, request.output.answer(head: routed.head?)
+                throw :halt, refused(app, e)
             end
+
+            # sesam's refusal of `app`'s request for `failed` (a
+            # Refused), its answer whole (Output#answer, #bodied).
+            def self.refused(app, failed)
+                request = request(app)
+                request.refusal(failed)
+                bodied(request.output.answer(head: app.request.head?))
+            end
+
+            # An answer of sesam's (`answer`, a Rack triplet) whose body
+            # is no empty Array: status_handler and class_level_routing
+            # take one for an answer not given, and replace it after the
+            # tree, a HEAD's headers (no-store, WWW-Authenticate) and
+            # status with it.
+            def self.bodied(answer)
+                status, headers, body = answer
+                return answer unless body.is_a?(Array) && body.empty?
+                [status, headers, NOTHING]
+            end
+
+            # An empty body, no Array.
+            NOTHING = [].each
 
             # The tree's answer (a Rack triplet), its caller admitted
             # first, as Roda makes it of what the tree returned, or of
@@ -115,19 +156,46 @@ module Sesam
 
             # What `output` (Request#output) holds, written to `answer`
             # (the tree's Rack triplet, Output#applied!): a status over
-            # the tree's.
+            # the tree's. A Set-Cookie Array of the tree's is copied
+            # first, since a cookie is appended to it in place: one
+            # frozen, or shared with another answer, is never changed.
             def self.applied(answer, output)
                 status, headers, body = answer
+                key = ::Rack::SET_COOKIE
+                cookies = headers[key]
+                headers[key] = cookies.dup if cookies.is_a?(Array)
                 [output.applied!(headers) || status, headers, body]
             end
 
-            # The class's checks when it is frozen: configured (a
-            # subclass is not by its parent), and `r.sesam` still
-            # sesam's.
+            # Roda's dispatch through the gate: an instance call of the
+            # class's or of a plugin's makes Roda 3.111 answer by its old
+            # API (Roda#call), which never runs _roda_run_main_route, so
+            # never Gated.
+            def self.dispatched!(klass)
+                return if klass.send(:use_new_dispatch_api?)
+                raise BindError, "sesam: #{klass} defines an instance " \
+                                 "call, which Roda dispatches around " \
+                                 "sesam's gate: override " \
+                                 "_roda_run_main_route instead"
+            end
+
+            # The class's checks (RodaPlugin.checked!) when it is frozen,
+            # and whenever its rack app is built, which every request to
+            # a class not frozen asks first: a class not configured, a
+            # subclass among them (its parent's Endpoint is not its own),
+            # answers no request, before any code of its own (a before
+            # hook of a plugin it loads, which precedes the Gated of its
+            # parent's) can run.
             module ClassMethods
                 def freeze
-                    RodaPlugin.endpoint(self)
-                    RodaPlugin.own!(self)
+                    RodaPlugin.checked!(self)
+                    super
+                end
+
+                private
+
+                def build_rack_app
+                    RodaPlugin.checked!(self)
                     super
                 end
             end
@@ -144,10 +212,23 @@ module Sesam
             # before hook is one), which are included. A subclass
             # configured again holds it twice, and is answered alike: its
             # request admitted once (Request#admit!), the inner answer
-            # the outer one's.
+            # the outer one's. A Refused raised after the tree, by an
+            # after hook or a class_level_routing route (both run by
+            # error_handler, which the after hooks load), is answered as
+            # sesam's refusal (RodaPlugin.refused) in place of
+            # error_handler's own handling: no error_handler block of
+            # the application's runs over it, as over one the tree
+            # raised.
             module Gated
                 def _roda_run_main_route(routed)
                     RodaPlugin.gated(self, routed) { super }
+                end
+
+                private
+
+                def _handle_error(error)
+                    return super unless error.is_a?(Refused)
+                    RodaPlugin.refused(self, error)
                 end
             end
         end
