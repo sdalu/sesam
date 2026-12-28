@@ -55,27 +55,41 @@ The ceremony, in two calls:
      │                            │                  │
 ```
 
+### The origin and the names
+
 The origin is what the browser's address bar shows: `https://HOST`
 with an optional port, or `http://localhost`; anything else is
-refused (`Sesam::Passkey::Error`). `name` is what the browser shows
-when it asks for a finger; each user's handle is derived from
-`handle` and their name, so changing it makes every device register
-a second credential. The challenge between the two calls of a
-ceremony is the caller's to carry: sesam's routes carry it as a
-`ceremony.KIND` token (Tokens) in a cookie (Session#ceremony_for).
-`authenticate!` answers nil for a signature, challenge, origin or
-credential that is not right, and for a user handle returned that is
-not the credential's owner's; `register!` raises `WebAuthn::Error`,
-for a passkey whose authenticator did not verify its user too (the
-options `registration_for` gives require it; a security key,
-`discoverable: false`, is registered without).
-What the store raises (`Passkeys#add`, `#seen!`, the lookup), and
-what sesam's own code raises while the gem verifies, propagate from
-both as they were rather than as a refused passkey: only what the
-gem and its decoders raise on the answer is a refusal.
-`authenticate!` refuses a security key's assertion whatever `stored`
-is (a second factor, no proof of the person); `stored: true`, as
-`POST /session` passes it, also wants a user handle returned.
+refused (`Sesam::Passkey::Error`).
+
+- `name` is what the browser shows when it asks for a finger;
+- each user's handle is derived from `handle` and their name, so
+  changing it makes every device register a second credential.
+
+### The challenge between the calls
+
+The challenge between the two calls of a ceremony is the caller's to
+carry: sesam's routes carry it as a `ceremony.KIND` token (Tokens) in
+a cookie (Session#ceremony_for).
+
+### What is refused, and what is raised
+
+- `authenticate!` answers nil for a signature, challenge, origin or
+  credential that is not right, and for a user handle returned that is
+  not the credential's owner's;
+- `register!` raises `WebAuthn::Error`, for a passkey whose
+  authenticator did not verify its user too (the options
+  `registration_for` gives require it; a security key,
+  `discoverable: false`, is registered without);
+- what the store raises (`Passkeys#add`, `#seen!`, the lookup), and
+  what sesam's own code raises while the gem verifies, propagate from
+  both as they were rather than as a refused passkey: only what the
+  gem and its decoders raise on the answer is a refusal;
+- `authenticate!` refuses a security key's assertion whatever
+  `stored` is (a second factor, no proof of the person);
+  `stored: true`, as `POST /session` passes it, also wants a user
+  handle returned.
+
+### The person, or a device
 
 `authentication` and `authenticate!` prove the person: the options
 require their authenticator to verify them (a PIN, a finger), and the
@@ -84,6 +98,9 @@ A second step after a first proof wants possession of a device alone,
 which is its own pair of calls: `possession(allow: ids)` for the
 options (user verification not asked, so a security key without a PIN
 answers) and `possessed!(credential, challenge, keys)` for the check.
+
+### Labels
+
 A label is text, cut at 60 graphemes and 255 code points (one grapheme
 may be many), never inside a grapheme, spaces and invisible marks at
 either end dropped; none given, or nothing left, is none (nil), for
