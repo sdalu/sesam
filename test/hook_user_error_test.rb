@@ -2,16 +2,25 @@
 
 require "web_support"
 
-# A Users::Error a hook raises is the application's own failure,
-# raised as any other of its failures is: sesam translates only those
-# of its own store operations (a user removed meanwhile, a password
-# refused), never a hook's, which a translation would answer as a
-# refusal naming another user (a changed hook's, as a 422) or as what
-# the route acts for closed (a profile hook's, as a 404).
+# A Users::Error a hook or the renderer (Replies) raises is the
+# application's own failure, raised as any other of its failures is:
+# sesam translates only those of its own store operations (a user
+# removed meanwhile, a password refused), never the application's,
+# which a translation would answer as a refusal naming another user
+# (a changed hook's, as a 422) or as what the route acts for closed
+# (a profile hook's or a renderer's, as a 404).
 class HookUserErrorTest < Minitest::Test
     include WebSupport
 
     NEW = "a new password, long enough"
+
+    # A renderer whose answer raises a Users::Error user_unknown naming
+    # bruno.
+    RAISING = Class.new(Sesam::Web::Replies) do
+        def answer(*)
+            raise Sesam::Users::Error.new(:user_unknown, name: "bruno")
+        end
+    end
 
     def test_a_changed_hook_s_user_unknown_is_raised
         changing_raises(:user_unknown)
@@ -31,6 +40,19 @@ class HookUserErrorTest < Minitest::Test
         end
         signed_in_as_alice
         assert_hook_error(:user_unknown) { call(:get, "/session") }
+    end
+
+    # The renderer's answer on a route acting for an invitation, and
+    # on one acting for its caller alone.
+    def test_a_renderer_s_error_is_raised
+        token = users.invite("alice")
+        app.set :test_replies, RAISING
+        assert_hook_error(:user_unknown) do
+            call(:post, "/session/invite/check", { token: })
+        end
+        assert_hook_error(:user_unknown) do
+            call(:get, "/session", peer: LAN)
+        end
     end
 
     private
