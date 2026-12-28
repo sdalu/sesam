@@ -160,7 +160,7 @@ module Sesam
                 admit! unless open
                 @output.body = part(set).public_send(action)
             rescue Users::Error => e
-                raise unless e.said.code == :user_unknown
+                raise if theirs?(e) || e.said.code != :user_unknown
                 gone!(e)
             end
 
@@ -203,7 +203,7 @@ module Sesam
                 unless Hooks::NAMES.include?(name)
                     raise ArgumentError, "sesam: #{name} is no hook"
                 end
-                @endpoint.hooks.method(name).call(context, ...)
+                theirs(@endpoint.hooks.method(name), :call, context, ...)
             end
 
             def env = http.env
@@ -215,7 +215,7 @@ module Sesam
             # Content-Type, its body returned. Sesam::Error for a result
             # that is not those two Strings.
             def render(name, given)
-                rendered = @endpoint.replies.public_send(name, context, given)
+                rendered = theirs(@endpoint.replies, name, context, given)
                 type, body = rendered if rendered.is_a?(Array)
                 unless rendered.is_a?(Array) && rendered.size == 2 &&
                        type.is_a?(String) && body.is_a?(String)
