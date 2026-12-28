@@ -175,11 +175,12 @@ module Sesam
                 # whatever a middleware or the server makes of it. A Refused
                 # Sinatra leaves to it (a status error block's, an error
                 # block's: Sinatra's call! runs them past handle_exception!)
-                # is answered as sesam's refusal. An instance reached past
-                # its class's Mounted has no Request (Helpers refuses it).
+                # is answered as sesam's refusal. The Request reads the env
+                # dispatched (Request#reach!). An instance reached past its
+                # class's Mounted has no Request (Helpers refuses it).
                 def self.dispatched(app, env)
-                    request = env[Request::KEY]&.[](app.settings)
-                    return yield unless request
+                    request = kept(env, app) or return yield
+                    request.reach!(env)
                     left = true
                     answered(app, env, request, yield).tap { left = false }
                 rescue Refused => e
@@ -189,6 +190,10 @@ module Sesam
                 ensure
                     request.output.dropped! if left
                 end
+
+                # The Request `app`'s class's Mounted made for `env`, nil
+                # where none did.
+                def self.kept(env, app) = env[Request::KEY]&.[](app.settings)
 
                 # `answer`, the Rack triplet Sinatra made: a Refused the
                 # dispatch raised (Refusing: FAILED) answered as sesam's

@@ -36,12 +36,22 @@ module FrontSteps
     end
 
     # /copied/...: the env passed on as a copy, as a middleware
-    # changing it for the application alone does.
+    # changing it for the application alone does; POST /copied/body's
+    # with a body of its own in place of the one sent.
     class Copying < Step
         def call(env)
-            copied = env["PATH_INFO"].start_with?("/copied/")
-            @app.call(copied ? env.dup : env)
+            path = env["PATH_INFO"]
+            return @app.call(env) unless path.start_with?("/copied/")
+            return @app.call(env.dup) unless path == "/copied/body"
+            @app.call(FrontSteps.input(env, { copied: true }))
         end
+    end
+
+    # A copy of `env` its body `body` (JSON).
+    def self.input(env, body)
+        text = JSON.generate(body)
+        env.merge("rack.input" => StringIO.new(text),
+                  "CONTENT_LENGTH" => text.bytesize.to_s)
     end
 
     # GET /published: Cache-Control: public set on whatever answers it.
@@ -141,6 +151,22 @@ module FrontRules
     def cookie(got)
         value = got.headers["set-cookie"]
         value && masked(value)
+    end
+end
+
+# What the application reads of its request on a front that dispatches
+# an instance of it behind its middleware (Sinatra, Roda): the request
+# it is passed, a middleware's copy of the env among them, as without
+# middleware. Their applications answer, behind Copying:
+#
+#   POST /copied/body      the request's body (api.body)
+module FrontCopies
+    include FrontCalls
+
+    def test_the_body_read_is_the_one_a_middleware_passed_on
+        got = call("POST", "/copied/body", { copied: false }, peer: LAN)
+        assert_equal [200, { "copied" => true }],
+                     [got.status, JSON.parse(got.body)["data"]]
     end
 end
 

@@ -10,6 +10,7 @@ require "sesam/web/sinatra_extension"
 # error blocks its own, FrontSteps used by the class.
 class SinatraRulesTest < Minitest::Test
     include FrontErrorRules
+    include FrontCopies
 
     STEPS = [FrontSteps::Rescuing, FrontSteps::Raising, FrontSteps::Copying,
              FrontSteps::Publishing].freeze
@@ -50,11 +51,16 @@ class SinatraRulesTest < Minitest::Test
         %w[/after/refused /copied/secret /published /proxied/refused
            /proxied/refusing].each { |path| app.get(path) { sesam.user! } }
         app.post("/before/refused") { sesam.user! }
+        answering(app)
+        failing(app)
+    end
+
+    def self.answering(app)
+        app.post("/copied/body") { sesam.answer(sesam.body) }
         app.post("/rescued/late") do
             FrontRules.signed!(sesam)
             sesam.answer({})
         end
-        failing(app)
     end
 
     def self.failing(app)
@@ -168,15 +174,14 @@ end
 # class.
 class RodaRulesTest < Minitest::Test
     include FrontErrorRules
+    include FrontCopies
 
     def self.routed(r)
         api = r.sesam
         r.post("refused") { FrontRules.refusing!(api) }
         r.post("before/refused") { api.user! }
-        r.post("rescued/late") do
-            FrontRules.signed!(api)
-            api.answer({})
-        end
+        r.post("copied/body") { api.answer(api.body) }
+        r.post("rescued/late") { late(api) }
         r.get("rescued/halted") { halted(r) }
         r.get(%r{(?:handled/.*|rescued/raised)}) { raise IOError }
         r.get(REFUSED) { api.user! }
@@ -184,6 +189,11 @@ class RodaRulesTest < Minitest::Test
 
     # The paths whose route refuses.
     REFUSED = %r{(?:after/refused|copied/secret|published|proxied/.*)}
+
+    def self.late(api)
+        FrontRules.signed!(api)
+        api.answer({})
+    end
 
     # A 500 with no body, its status handler's to answer.
     def self.halted(r)
