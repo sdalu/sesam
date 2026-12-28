@@ -18,7 +18,8 @@ class PasskeyProofTest < Minitest::Test
         assert_equal 201, register
         assert_equal 404, call(:post, "/session/challenge")
         assert_equal "passkey_off", reply["code"]
-        assert_equal 404, call(:post, "/session", { credential: {} })
+        assert_refusal 404, "passkey_off",
+                       call(:post, "/session", { credential: {} })
     end
 
     private

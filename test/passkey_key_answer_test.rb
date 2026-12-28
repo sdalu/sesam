@@ -21,12 +21,15 @@ class PasskeyKeyAnswerTest < Minitest::Test
     end
 
     def test_a_security_key_assertion_confirms_nothing
-        assert_equal 403, call(:post, "/confirm",
-                               { credential: assertion_of(@key) })
-        assert_equal 403, call(:delete, "/passkeys/#{passkey_id}",
-                               { credential: assertion_of(@key) })
-        assert_equal 403, call(:post, "/passkeys/challenge",
-                               { credential: assertion_of(@key) })
+        assert_refusal 403, "passkey_refused",
+                       call(:post, "/confirm",
+                            { credential: assertion_of(@key) })
+        assert_refusal 403, "passkey_refused",
+                       call(:delete, "/passkeys/#{passkey_id}",
+                            { credential: assertion_of(@key) })
+        assert_refusal 403, "passkey_refused",
+                       call(:post, "/passkeys/challenge",
+                            { credential: assertion_of(@key) })
     end
 
     def test_the_passkey_beside_it_confirms

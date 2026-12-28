@@ -29,7 +29,9 @@ class PasskeySignInLimitsTest < Minitest::Test
     end
 
     def test_refused_assertions_are_counted_by_client
-        FAILURES.times { assert_equal 403, refused_sign_in }
+        FAILURES.times do
+            assert_refusal 403, "passkey_refused", refused_sign_in
+        end
         spent = @store.all(:spent).size
         assert_equal 429, refused_sign_in, "refused past the limit"
         assert_equal "too_many_tries", reply["code"]

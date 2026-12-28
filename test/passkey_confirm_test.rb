@@ -24,7 +24,7 @@ class PasskeyConfirmTest < Minitest::Test
         assert_equal 403, add_with_a_sign_in_challenge(key)
         assert_equal "session_required", reply["code"]
         assert_no_passkey_for("bruno")
-        assert_equal 403, call(:post, "/confirm", {}, **key)
+        assert_refusal 403, "proof_required", call(:post, "/confirm", {}, **key)
     end
 
     # A session older than fresh_for, though still open, adds none

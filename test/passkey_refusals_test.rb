@@ -61,7 +61,7 @@ class PasskeyRefusalsTest < Minitest::Test
         clear_cookies
         users.password!("bruno", PASSWORD)
         call(:post, "/session/password", { name: "bruno", password: PASSWORD })
-        assert_equal 422, register(impostor(alice))
+        assert_refusal 422, "passkey_registered", register(impostor(alice))
         kept = @store.all(:passkeys).map { it.values_at(:id, :user) }
         assert_equal [[alice, "alice"]], kept
     end
@@ -69,8 +69,9 @@ class PasskeyRefusalsTest < Minitest::Test
     def test_client_data_that_is_no_json_is_refused_at_sign_in
         ceremony, got = signed_out_with_an_answer
         got["response"]["clientDataJSON"] = "eHh4"
-        assert_equal 403, call(:post, "/session", { credential: got },
-                               "HTTP_COOKIE" => ceremony)
+        assert_refusal 403, "passkey_refused",
+                       call(:post, "/session", { credential: got },
+                            "HTTP_COOKIE" => ceremony)
     end
 
     def test_client_data_that_is_no_json_is_refused_at_registration
@@ -79,7 +80,8 @@ class PasskeyRefusalsTest < Minitest::Test
         made = @client.create(challenge: reply.dig("data", "challenge"),
                               user_verified: true)
         made["response"]["clientDataJSON"] = "eHh4"
-        assert_equal 422, call(:post, "/passkeys", { credential: made })
+        assert_refusal 422, "passkey_not_registered",
+                       call(:post, "/passkeys", { credential: made })
     end
 
     private
