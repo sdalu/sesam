@@ -119,7 +119,20 @@ module Sesam
             # Each hook found and answered by the application's own or
             # by sesam's default, never by one hiding the other.
             def reachable!
+                present!
                 late!
+            end
+
+            # A hook method undefined outright (undef_method) leaves
+            # sesam a NoMethodError at the first request calling it.
+            def present!
+                gone = Hooks.instance_methods(false).reject do |name|
+                    @app.method_defined?(name) ||
+                        @app.private_method_defined?(name)
+                end
+                return if gone.empty?
+                raise BindError, "sesam: #{gone.sort.join(", ")} is not " \
+                                 "defined: the application removed it"
             end
 
             # A hook the default answers though an ancestor after the

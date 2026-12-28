@@ -92,6 +92,11 @@ class BindRefusalsTest < Minitest::Test
         end
     end
 
+    def test_a_hook_removed_outright_is_refused
+        built.send(:undef_method, :sesam_profile)
+        assert_refused(/sesam_profile/) { Sesam::Web.bind(built) }
+    end
+
     private
 
     # An application registering sesam and defining nothing else,
