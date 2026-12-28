@@ -5,7 +5,9 @@ require "roda/plugins/error_handler"
 
 # RodaPlugin reaches into Roda past its public API: Gated overrides
 # error_handler's private _handle_error (a Refused raised after the
-# tree answered as sesam's refusal) and its _roda_handle_main_route
+# tree answered as sesam's refusal), Handled making its answer in its
+# place, as it does, of handle_error, _roda_handle_route and
+# _roda_after, and its _roda_handle_main_route
 # (sesam's answer whole past the after hooks), wraps
 # _roda_run_main_route (the gate), RodaPlugin.dispatched! calls
 # the private class method use_new_dispatch_api? (an instance call
@@ -28,6 +30,17 @@ class RodaPrivateTest < Minitest::Test
                       [%i[req r]]
         assert_public base::InstanceMethods, :_roda_handle_main_route, []
         assert_private base::ClassMethods, :use_new_dispatch_api?, []
+    end
+
+    # What Handled calls in place of error_handler's _handle_error.
+    def test_error_handler_s_answer_is_read_against_this_roda
+        assert_match(/\A3\.111\./, Roda::RodaVersion)
+        handling = Roda::RodaPlugins::ErrorHandler::InstanceMethods
+        assert_private handling, :handle_error, [%i[req e]]
+        assert_private handling, :_roda_after, [%i[req res]]
+        base = Roda::RodaPlugins::Base::InstanceMethods
+        assert_public base, :_roda_handle_route, []
+        assert_public base, :response, []
     end
 
     def test_the_rack_app_s_build_is_read_against_this_roda
