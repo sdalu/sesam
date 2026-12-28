@@ -45,6 +45,10 @@ module Sesam
     #   back alone (a store that has them); at once outside a
     #   transaction. What a change gives beyond the store (a cookie, a
     #   notice) waits there.
+    # - after_rollback { }: the block run where the transaction, or the
+    #   savepoint, it was registered in keeps nothing (a rollback!, an
+    #   exception); never on a commit nor outside a transaction. What
+    #   waited for a commit is taken back there.
     #
     # A table not among the seven is an Error. A store does not cascade:
     # Users and Passkeys check a user there in the transaction that
