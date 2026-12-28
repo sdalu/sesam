@@ -206,11 +206,13 @@ module Sesam
             def reach(name, ...) = @app.method(name).call(...)
 
             # `name` (answer, refusal) rendered by the application's
-            # declared module (Replies.declared), run as the application
-            # (its content_type, status), else by Replies.
+            # declared module (Replies.declared: what it checks is what
+            # is found here, a public method, inherited or not), run as
+            # the application (its content_type, status), else by
+            # Replies.
             def render(name, ...)
                 replies = Replies.declared(@app.settings.sesam_replies)
-                replies = Replies unless replies.method_defined?(name)
+                replies = Replies unless replies.public_method_defined?(name)
                 replies.instance_method(name).bind_call(@app, ...)
             end
         end

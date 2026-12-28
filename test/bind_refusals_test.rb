@@ -39,6 +39,19 @@ class BindRefusalsTest < Minitest::Test
         assert_refused(/sesam_replies.*refusal/) { Sesam::Web.bind(built) }
     end
 
+    # What a render finds is checked, an included module's methods
+    # too: an answer it inherits unable to take its one argument would
+    # raise at the first answer, and one of another name is never
+    # called.
+    def test_a_renderer_s_inherited_methods_are_checked
+        inherited = Module.new { def answer(_, _) = nil }
+        built.set(:sesam_replies, Module.new { include inherited })
+        assert_refused(/sesam_replies.*answer/) { Sesam::Web.bind(built) }
+        inherited = Module.new { def rendered(_) = nil }
+        built.set(:sesam_replies, Module.new { include inherited })
+        assert_refused(/sesam_replies.*rendered/) { Sesam::Web.bind(built) }
+    end
+
     # A Class is a Module too, but is not included as a renderer is.
     def test_a_class_as_renderer_is_refused
         built.set(:sesam_replies, Class.new { def answer(data) = data })
