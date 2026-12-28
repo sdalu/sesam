@@ -12,7 +12,7 @@ module PoliciesGiven
     PASSKEY = Sesam::Passkey.new("https://app.example.org")
     TOTP = Sesam::Totp.new("t" * 32, issuer: "app")
 
-    ALL = { api_keys: true, session: SESSION, passkey: PASSKEY,
+    ALL = { api_keys: true, session: SESSION, fresh_for: 600, passkey: PASSKEY,
             sign_in: %w[password passkey], second: %w[totp],
             totp: TOTP }.freeze
 

@@ -14,7 +14,8 @@ module RoleLists
     TOTP = Sesam::Totp.new("t" * 32, issuer: "app")
 
     def settings(**)
-        given = { session: SESSION, sign_in: %w[password], ** }
+        given = { session: SESSION, fresh_for: 600, sign_in: %w[password],
+                  ** }
         Sesam::Settings.new(store: STORE, **SuitePolicies.laid(given))
     end
 

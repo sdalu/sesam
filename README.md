@@ -181,8 +181,9 @@ those playing `second` are `passkey`, `totp` and `code`; every one is
 in `Proofs.hows`; `Held#proofs` and `Caller#proofs` split it), or
 on their behalf by the application, `link` or `as`, with `by` naming
 who gave it. Those two are marked (`Held#marked?`): they last
-`marked_for` (an hour, or `lifetime` where shorter, unless
-`Session.new` is told; one told longer than `lifetime` raises), and
+`marked_for` (an hour unless `Session.new` is told; one longer than
+`lifetime` raises, told or not, so a `lifetime` under the hour needs
+a `marked_for` given), and
 sesam's routes that change a way in refuse them. A session lasts what
 the settings say when it is read: one whose expiry lies past its
 issue plus the current `lifetime` (`marked_for`, for a marked one)
@@ -605,7 +606,7 @@ SESAM = Sesam::Settings.new(
     store: Sesam::SequelStore.new(db),  # or a callable yielding a store
     lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
     api_keys: true, sign_in: %w[password passkey], cookie_path: "/app",
-    session:, passkey:, reserved: %w[root], app: "app",
+    session:, fresh_for: 600, passkey:, reserved: %w[root], app: "app",
     invitation: { sessions: :end, keys: :drop, passkeys: :drop,
                   password_on_passkey: :drop }
 )
@@ -746,13 +747,16 @@ link is refused while its user holds an app it cannot ask (403
 the link still open): the mailbox alone never takes it off, and an
 administrator's invitation is the way.
 
-`fresh_for` (ten minutes by default) is how recent a user's own proof
+`fresh_for` (seconds, no default: given wherever a session is, and
+refused without one) is how recent a user's own proof
 must be where there is neither password nor passkey to give: setting
 a first password, a passkey added and any other sensitive change
 (`sesam_confirm!`) by a user with neither to give (one the
 application signed in itself, `sesam_sign_in`, or one whose password
 `Users#unpassword!` took while their sessions stayed; a security key
-is neither), and what the application asks `sesam_fresh!` for.
+is neither), and what the application asks `sesam_fresh!` for. It
+may equal the session's `lifetime`, which counts every live session
+of the user's own as fresh.
 
 Four settings say what a caller may present or be asked, each as
 given and none worked out from the objects given. `api_keys` (false
@@ -831,8 +835,9 @@ given), a passkey given that no list names or that is not a
 `window` of ten minutes at the least where a list names `code` (a
 mailed code's life, so its guesses are counted while it lives), a
 `totp` given where no list names `totp`, or none (no
-`Sesam::Totp`) where one does, `fresh_for` not a whole number of
-seconds more than 0 or given past the session's `lifetime` (no proof
+`Sesam::Totp`) where one does, `fresh_for` missing where a session
+is given, given where none is, not a whole number of
+seconds more than 0 or past the session's `lifetime` (no proof
 is older than its session), `invitation` or `recovery` not as said
 above, and `passkey` in `second` with no `password` in `sign_in`. The
 caller is, in order:
@@ -1035,7 +1040,10 @@ and sends no mail; it gives the pieces:
   asked), `totp` (their app's code), `code` (a
   code sent, from `POST /session/confirm/code`, given with its `sent`
   token), `fresh`
-  (their own sign-in within `within` seconds; a key gives no moment).
+  (their own sign-in within `within` seconds; a key gives no moment),
+  this one only for a user who can give none of the others: where a
+  password, a passkey, an app or a code can be, `fresh` is nothing
+  they can give, whatever `by` or `sesam_confirm_by` names.
   A kind in `by` that no list names, and no `fresh`, raises
   `Sesam::Error`.
   `body` is the request's (a Hash: a `TypeError` else), read under
@@ -1062,7 +1070,9 @@ and sends no mail; it gives the pieces:
   space-joined; field `current` where the password is the one asked,
   `credential` where the passkey is), never
   counted. The LAN is refused (403 `user_required`), as is a marked
-  session (403 `proof_required`), and a caller nothing can confirm.
+  session (403 `proof_required`), and a caller nothing can confirm;
+  asked for nothing the caller can give (a `fresh` withheld among
+  them), 403 `confirmation_unavailable`, with no `by`.
   `GET /session` tells the page what it takes, in `confirm`, in order:
   `["password"]` (send `current`), `["passkey"]` (send `credential`),
   `["password", "passkey"]` (either), `["fresh"]` (signed in within
@@ -1123,7 +1133,9 @@ and sends no mail; it gives the pieces:
   `proof_required` for a marked session (someone acting as them).
 - `sesam_fresh!(within: seconds)`: the caller's name, by their own
   recent proof alone (no LAN, no marked session) given at most that
-  long ago (`fresh_for` unless said); 403 `proof_required` else,
+  long ago (`fresh_for` unless said; a `within` past the session's
+  `lifetime` raises `ArgumentError`, as it does for
+  `sesam_confirm!`); 403 `proof_required` else,
   which the page answers by asking them to sign in again. A key gives
   no moment, so it is never fresh. It is for freshness alone: a change
   of a way in asks `sesam_confirm!`, which asks a password of whoever
@@ -1580,7 +1592,9 @@ what is missing:
   (the password, which a guesser may hold, does not take the second
   proof off; a lost device is an administrator's invitation);
   otherwise all but a mailed code, and but `totp` where `password` is
-  among them, and `fresh` only where nothing else.
+  among them; `code` where it is all they can give (a code not sent,
+  422 `code_not_sent`, never falls back to `fresh`); and `fresh` only
+  where nothing else.
 - `sesam_send_code(name, code, why)`: hands a code over (mailed, to
   the address the application keeps), `why` `:second` or `:confirm`;
   `true` once it is, and anything else is a code not sent (422

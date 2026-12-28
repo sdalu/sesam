@@ -11,7 +11,7 @@ class SigningLengthTest < Minitest::Test
     def test_a_session_refuses_a_short_secret
         SHORT.each do |secret|
             assert_raises(ArgumentError, "session took #{secret.inspect}") do
-                Sesam::Session.new(secret, lifetime: 60)
+                Sesam::Session.new(secret, lifetime: 60, marked_for: 60)
             end
         end
     end
@@ -26,6 +26,6 @@ class SigningLengthTest < Minitest::Test
 
     def test_thirty_two_bytes_are_enough
         assert Sesam::Tokens.new("s" * 32)
-        assert Sesam::Session.new("é" * 16, lifetime: 60)
+        assert Sesam::Session.new("é" * 16, lifetime: 60, marked_for: 60)
     end
 end

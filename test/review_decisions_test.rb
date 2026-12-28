@@ -6,7 +6,7 @@ require "test_helper"
 # length, and that the ways in are what is said.
 class ReviewDecisionsTest < Minitest::Test
     STORE = Sesam::JsonStore.new(File.join(Dir.mktmpdir, "s.json"))
-    SESSION = Sesam::Session.new("s" * 40, lifetime: 60)
+    SESSION = Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 60)
 
     # A cost outside the bounds is neither written nor read: N a power
     # of two from 2^10 to 2^22, r and p from 1 to 16.
@@ -20,12 +20,16 @@ class ReviewDecisionsTest < Minitest::Test
     end
 
     # A marked session lasting longer than any session is refused when
-    # asked for; unless asked, it is the shorter of the two.
+    # asked for; unless asked, it is an hour, and a lifetime shorter
+    # than that is refused too: nothing is derived from the lifetime.
     def test_a_marked_session_given_too_long_is_refused
         assert_raises(ArgumentError) do
             Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 120)
         end
-        Sesam::Session.new("s" * 40, lifetime: 60)
+        assert_raises(ArgumentError) do
+            Sesam::Session.new("s" * 40, lifetime: 60)
+        end
+        Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 60)
     end
 
     # Nothing is derived: keys and browsers' ways in are what is
@@ -34,7 +38,8 @@ class ReviewDecisionsTest < Minitest::Test
     def test_the_ways_in_are_what_is_said
         assert Sesam::Settings.new(store: STORE, api_keys: true).api_keys?
         assert_empty Sesam::Settings.new(store: STORE, api_keys: true,
-                                         session: SESSION).sign_in
+                                         session: SESSION,
+                                         fresh_for: 60).sign_in
         assert_raises(Sesam::Settings::Error) do
             Sesam::Settings.new(store: STORE, sign_in: %w[password])
         end

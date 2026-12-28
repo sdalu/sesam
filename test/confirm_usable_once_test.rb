@@ -16,7 +16,7 @@ class ConfirmUsableOnceTest < Minitest::Test
             usable
         end
         call(:get, "/session")
-        assert_equal [%w[password passkey fresh]], told,
+        assert_equal [%w[password passkey]], told,
                      "a kind was told twice"
     end
 

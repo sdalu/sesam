@@ -41,9 +41,17 @@ class SessionTest < Minitest::Test
         short = session(7200, marked_for: 600)
         linked = short.cookie_for("bo", "/", how: "link", by: "x", gens: GENS)
         assert_equal 600, linked[:max_age]
-        brief = session(60).cookie_for("bo", "/", how: "link", by: "x",
-                                                  gens: GENS)
-        assert_equal 60, brief[:max_age]
+    end
+
+    # A lifetime shorter than the hour wants marked_for told, never
+    # worked out from the lifetime.
+    def test_a_short_lifetime_wants_marked_for_told
+        error = assert_raises(ArgumentError) { session(60) }
+        assert_match(/marked_for: 3600, at most lifetime \(60\)/,
+                     error.message)
+        brief = session(60, marked_for: 60)
+        linked = brief.cookie_for("bo", "/", how: "link", by: "x", gens: GENS)
+        assert_equal 60, linked[:max_age]
     end
 
     def test_a_session_given_some_other_way_is_refused
@@ -93,8 +101,9 @@ class SessionTest < Minitest::Test
     end
 
     def test_an_expired_session_is_nobody
-        value = session(60).cookie_for("alice", "/", how: "password",
-                                                     gens: GENS)[:value]
+        value = session(60, marked_for: 60).cookie_for("alice", "/",
+                                                       how: "password",
+                                                       gens: GENS)[:value]
         assert_nil session.name_from(env(value), now: Time.now + 61)
     end
 

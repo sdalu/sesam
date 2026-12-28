@@ -48,7 +48,8 @@ LanAndKeysApp.set :sesam, Sesam::Settings.new(
     # sessions and drops the API keys, one that leaked among them.
     invitation: { sessions: :end, keys: :drop },
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
-                                lifetime: 7 * 86_400)
+                                lifetime: 7 * 86_400),
+    fresh_for: 600 # how recent a sign-in confirms (seconds)
 )
 
 run Sesam::Web.bind(LanAndKeysApp)

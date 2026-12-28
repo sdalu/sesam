@@ -57,8 +57,8 @@ class ProofsTest < Minitest::Test
     private
 
     def settings(**)
-        session = Sesam::Session.new("s" * 40, lifetime: 60)
-        given = { session:, sign_in: %w[password], ** }
+        session = Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 60)
+        given = { session:, fresh_for: 60, sign_in: %w[password], ** }
         Sesam::Settings.new(store: STORE, **SuitePolicies.laid(given))
     end
 end

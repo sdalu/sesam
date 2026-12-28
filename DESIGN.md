@@ -88,7 +88,14 @@ to sign in, or asked as a second proof, is trusted to confirm, so no
 setting takes one out of that set. A recent
 session alone would let whoever finds a browser left open within
 `fresh_for` move the account's way back in elsewhere; a password is
-what such a browser does not hold. A password's failures count as a
+what such a browser does not hold. So a fresh proof is offered only
+where nothing a body carries can be given: not beside a password, a
+passkey, an app or a mailed code, whatever the application asks, and
+a code that cannot be sent never falls back to it. That costs
+availability: a user whose only way is a mailed code, and whom the
+application cannot mail, cannot confirm a change at all (403
+`confirmation_unavailable`). The way out is an invitation, which sets
+a password on its link alone. A password's failures count as a
 sign-in's, under the same keys, so that it is no second place to
 guess a password; a password not given is no guess, and is not
 counted. What the rule

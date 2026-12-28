@@ -85,7 +85,7 @@ class KeyRotationTest < Minitest::Test
 
     def test_no_secret_at_all_is_refused
         [[], [NEW, "short"], [NEW, nil]].each do |secret|
-            assert_raises(ArgumentError) { Sesam::Session.new(secret, lifetime: 60) }
+            assert_raises(ArgumentError) { Sesam::Session.new(secret, lifetime: 60, marked_for: 60) }
             assert_raises(ArgumentError) { Sesam::Totp.new(secret, issuer: "a") }
         end
     end

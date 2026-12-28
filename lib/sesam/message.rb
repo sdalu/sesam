@@ -21,6 +21,9 @@ module Sesam
         session_required: "this change needs a signed-in session, not " \
                           "a key",
         confirmation_required: "this needs your %{by} to confirm it is you",
+        confirmation_unavailable: "this cannot be confirmed by what " \
+                                  "you can give here: ask for an " \
+                                  "invitation",
         cross_origin: "a write from another origin is refused",
         change_refused: "the application refused this change",
         change_conflict: "this changed meanwhile: look again and retry",

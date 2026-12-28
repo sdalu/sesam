@@ -22,6 +22,7 @@ module Sesam
         # are too. One rule, so that a session or a key left somewhere
         # is never enough to move the account's way back in elsewhere.
         class Confirm < Part
+            include ConfirmAsked
             include ConfirmSpend
 
             # The caller's name, confirmed for a sensitive change (a new
@@ -40,7 +41,9 @@ module Sesam
             # else), else 403
             # confirmation_required, saying by what, uncounted. The LAN
             # and a marked session are refused (Request#user!), as is a
-            # caller nothing can confirm (proof_required). `kind` is
+            # caller nothing can confirm (proof_required); one asked for
+            # nothing they may confirm by is 403
+            # confirmation_unavailable. `kind` is
             # what sesam_confirm_by is told: the change's, the
             # application's own as sesam_confirm! is given it; with a `by`
             # that is not false or nil too, ArgumentError, as nothing
@@ -103,47 +106,6 @@ module Sesam
                 refused_spent
             end
 
-            # What confirming the caller takes, in `store` (held open by
-            # the caller, which every check here reads: a store that is a
-            # lock is taken once): the kinds any one of which does, in
-            # order, among what they can give (#confirm_usable), as `by`
-            # says or the application (sesam_confirm_by, told the change's
-            # `kind`, a Change's: the application's own as
-            # sesam_confirm! is given it, nil for none); []
-            # where nothing can (the LAN, a marked session, a key with
-            # nothing beside it).
-            def confirmation(store, by = nil, kind = nil)
-                usable = confirm_usable(store)
-                asked = by || sesam_confirm_by(sesam_request.who, usable,
-                                               kind)
-                named!(Array(asked), [*sesam.confirms, *fresh],
-                       by ? "sesam_confirm!'s by" : "sesam_confirm_by",
-                       "Settings#confirms nor fresh") & usable
-            end
-
-            # What the caller can confirm by: a kind a list names
-            # (Settings#confirms: a way in no page offers is not asked
-            # for) that they can give; "fresh", a recent sign-in
-            # of their own (Proofs.of_session), where their session gives
-            # a moment (a key gives none).
-            def confirm_usable(store)
-                admitted = sesam_request
-                return [] unless admitted.credential?
-                return [] if admitted.caller.marked?
-                proofs = confirmable.select do |proof|
-                    proof.usable?(admitted.who, store, :confirm)
-                end
-                proofs.concat(Proofs.of_session) if admitted.caller.issued
-                proofs.map(&:kind)
-            end
-
-            # What may confirm a caller who can give it: whatever the
-            # lists name (Settings#confirms), in their order.
-            def confirmable = sesam.confirms.map { Proofs[it] }
-
-            # The kinds confirming by the session alone, as text.
-            def fresh = Proofs.of_session.map(&:kind)
-
             # What `name` gives to be confirmed (#sesam_confirm!),
             # checked before any transaction (Proof#checked: writing
             # nothing for a costly one), among what the caller can give
@@ -156,8 +118,11 @@ module Sesam
             # spends no try. Any one of the kinds confirms; a fresh
             # sign-in, within `within` seconds (Proof::Proved, as it is).
             def checking(name, given, by, kind, within)
-                asked = store { confirmation(it, by, kind) }
-                sesam_request.refuse(403, :proof_required) if asked.empty?
+                usable, asked = store do |store|
+                    usable = confirm_usable(store)
+                    [usable, asked_of(usable, by, kind)]
+                end
+                unavailable!(usable) if asked.empty?
                 proofs = asked.map { Proofs[it] }
                 held = held_of(name, proofs, given, within) and
                     return held

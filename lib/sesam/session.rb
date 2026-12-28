@@ -88,10 +88,11 @@ module Sesam
         # signed under the current one and read under any;
         # lifetime: in seconds, a whole number more than 0 (none, or a
         # fraction, would last no session); marked_for: a marked
-        # session's, the same, MARKED_FOR or lifetime unless given, the
-        # shorter (ArgumentError for one given longer than lifetime: a
-        # marked session outliving any other is a mistake, not a wish to
-        # shorten). cookie, ceremony:
+        # session's, the same, MARKED_FOR unless given, never more than
+        # lifetime (ArgumentError for one longer, given or not: a
+        # marked session outliving any other is a mistake, and one
+        # worked out from the lifetime would be a choice nobody made).
+        # cookie, ceremony:
         # the cookies' names, the application's own (a name changed signs
         # everyone out), each a frozen copy: the caller's String changed
         # after changes nothing here.
@@ -169,9 +170,10 @@ module Sesam
         end
 
         def marked_for_of(given, lifetime)
-            return [MARKED_FOR, lifetime].min if given.nil?
-            return given if seconds!(given, :marked_for) <= lifetime
-            raise ArgumentError, "marked_for: at most lifetime (#{lifetime})"
+            marked_for = given.nil? ? MARKED_FOR : seconds!(given, :marked_for)
+            return marked_for if marked_for <= lifetime
+            raise ArgumentError, "marked_for: #{marked_for}, at most " \
+                                 "lifetime (#{lifetime}): give one"
         end
 
         # `given`, seconds as a whole number more than 0 (ArgumentError

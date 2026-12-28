@@ -36,7 +36,7 @@ module Sesam
                      session: nil, passkey: nil, throttle: nil,
                      recovery_daily: nil, outbox_timeout: 30, limits: {},
                      reserved: [], app: "sesam", invitation: nil,
-                     recovery: nil, fresh_for: 600, totp: nil }.freeze
+                     recovery: nil, fresh_for: nil, totp: nil }.freeze
 
         # What an application's name may be (#app_of).
         # Explicit ranges minding case: see Users::NAME.
@@ -72,7 +72,7 @@ module Sesam
             network!(set, given.key?(:proxies))
             ways!(set)
             policies!(set)
-            fresh!(set, given.key?(:fresh_for))
+            fresh!(set)
             @access = Access.new(self)
             @limits = limits_of(set[:limits])
             freeze
@@ -168,13 +168,19 @@ module Sesam
         # How recent a proof must be where there is no password to
         # give (fresh_for, in seconds): setting a first password, a
         # sensitive change (sesam_confirm!), or what an application
-        # asks sesam_fresh! for. One given past the session's lifetime
-        # is refused: no proof is older than the session holding it,
-        # so it would do nothing.
-        def fresh!(set, given)
-            @fresh_for = seconds!(set, :fresh_for)
+        # asks sesam_fresh! for. The application's to say wherever
+        # there is a session, no default standing in for it; refused
+        # without one, there being no moment for it to bound (nil
+        # then). One past the session's lifetime is refused: no proof
+        # is older than the session holding it, so it would do nothing.
+        def fresh!(set)
             lifetime = @session&.lifetime
-            return unless given && lifetime && @fresh_for > lifetime
+            if lifetime.nil?
+                return @fresh_for = nil if set[:fresh_for].nil?
+                raise Error, "fresh_for: given with no session"
+            end
+            @fresh_for = seconds!(set, :fresh_for)
+            return if @fresh_for <= lifetime
             raise Error, "fresh_for: at most the session's lifetime " \
                          "(#{lifetime})"
         end
