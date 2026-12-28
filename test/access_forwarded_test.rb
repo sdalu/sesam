@@ -69,7 +69,7 @@ class AccessForwardedTest < Minitest::Test
     end
 
     def test_an_x_forwarded_for_naming_no_client_admits_nothing
-        ["unknown", "#{PHONE}:80", OUTER, "", "#{PHONE},"].each do |hops|
+        ["unknown", OUTER, "", "#{PHONE},"].each do |hops|
             assert_predicate both("for=#{PHONE}", hops), :refused?, hops
         end
         assert_predicate both("for=unknown", "unknown"), :refused?

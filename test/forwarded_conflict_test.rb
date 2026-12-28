@@ -41,6 +41,14 @@ class ForwardedConflictTest < Minitest::Test
         assert_equal 200, sign_in(PASSWORD, "for=#{WAN}", WAN)
     end
 
+    # A hop's port names no other client: Forwarded's node drops it,
+    # and X-Forwarded-For's hop is read the same way.
+    def test_a_port_in_x_forwarded_for_is_the_same_client
+        assert_equal 200, sign_in(PASSWORD, "for=#{WAN}", "#{WAN}:4711")
+        assert_equal 200, sign_in(PASSWORD, "for=\"[2001:db8::7]\"",
+                                  "[2001:db8::7]:4711")
+    end
+
     def test_a_session_counting_no_address_is_served_under_conflict
         status = call(:get, "/session", peer: PROXY,
                                         "HTTP_FORWARDED" => "for=#{WAN}",
