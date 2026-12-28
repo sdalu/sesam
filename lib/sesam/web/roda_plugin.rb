@@ -353,11 +353,19 @@ module Sesam
             # answers no request, before any code of its own (a before
             # hook of a plugin it loads, which precedes the Gated of its
             # parent's) can run. A class mounting middleware is served
-            # through Admitted.
+            # through Admitted. A plugin :middleware loaded after sesam's
+            # is refused there and then (RodaPlugin.unmiddled!): a Rack
+            # `use` of the class, not frozen, makes Roda's subclass of it
+            # without freezing it or building its rack app.
             module ClassMethods
                 def freeze
                     RodaPlugin.checked!(self)
                     super
+                end
+
+                def plugin(...)
+                    super
+                    RodaPlugin.unmiddled!(self)
                 end
 
                 private
