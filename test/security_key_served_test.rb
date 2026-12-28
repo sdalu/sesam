@@ -6,7 +6,9 @@ require "web_support"
 # alone: it signs no one in and confirms nothing, and serves only as a
 # second proof. Where `second` names no passkey it would serve for
 # nothing, so its registration is refused (404 security_key_off)
-# before the confirmation is checked.
+# before the confirmation is checked, and again at the answer: one
+# begun before a redeploy that took passkeys out of `second` stores no
+# key.
 class SecurityKeyServedTest < Minitest::Test
     include WebSupport
 
@@ -24,7 +26,21 @@ class SecurityKeyServedTest < Minitest::Test
                      reply.dig("data", "authenticatorSelection", "residentKey")
     end
 
+    def test_a_security_key_answered_after_second_lost_it_is_refused
+        @given = { second: %w[passkey] }
+        signed_in_as_alice
+        assert_equal 200, asked
+        made = WebAuthn::FakeClient.new(ORIGIN).create(challenge:)
+        app.set :sesam, settings
+        assert_refusal 404, "security_key_off",
+                       call(:post, "/passkeys", { credential: made })
+        assert_empty Sesam::Passkeys.new(@store).of("alice"),
+                     "a key serving nothing was stored"
+    end
+
     private
+
+    def challenge = reply.dig("data", "challenge")
 
     def asked
         call(:post, "/passkeys/challenge",
