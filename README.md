@@ -835,7 +835,9 @@ admitted), a list naming `passkey` with no `passkey` given (nothing
 the sign-in header advertises answers 404), `reserved` that is not
 an Array of Strings, a `cookie_path` not a path from `/` of a URI
 path's characters but `;` and `,` (Rack writes it into Set-Cookie as
-given), a passkey given that no list names or that is not a
+given), or holding a `.` or `..` segment (which no browser asks for:
+`Session`'s cookies refuse the same path, an ArgumentError), a
+passkey given that no list names or that is not a
 `Sesam::Passkey`, a `session` not a `Sesam::Session`, a
 `throttle` or `recovery_daily` not answering `attempt!`, `release!`,
 `retry_in`, `clear!` and `clear_prefix!`, a `throttle` without a

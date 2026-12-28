@@ -5,6 +5,7 @@ require "openssl"
 
 require "rack"
 
+require "sesam/cookie_path"
 require "sesam/opaque"
 require "sesam/proofs"
 require "sesam/signed"
@@ -236,11 +237,13 @@ module Sesam
             [how, by.to_s]
         end
 
-        # The cookie's attributes, its path refused unless a String from
-        # "/" (ArgumentError): an empty one made the root, which would
-        # scope a cookie wider than the application asked.
+        # The cookie's attributes, its path refused unless one
+        # CookiePath.taken? (ArgumentError): an empty one made
+        # the root, which would scope a cookie wider than the
+        # application asked, and one no browser asks for a cookie never
+        # sent back.
         def attributes(value, cookie_path, seconds)
-            unless cookie_path.is_a?(String) && cookie_path.start_with?("/")
+            unless CookiePath.taken?(cookie_path)
                 raise ArgumentError,
                       "cookie_path: a path from /, not #{cookie_path.inspect}"
             end

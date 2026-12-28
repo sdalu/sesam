@@ -6,10 +6,15 @@ require "test_helper"
 # at the request they would first reach: a throttle that does not
 # count, a session or a passkey of another kind, an app's Totp no list
 # names, a freshness that is not whole seconds or outlasts the
-# session, and a cookie path that would end the cookie's Path (a
-# recovery link's: test/settings_policies_test.rb).
+# session, and a cookie path that would end the cookie's Path or
+# that no browser asks for (a recovery link's:
+# test/settings_policies_test.rb).
 class SettingsFailEarlyTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
+
+    # Paths holding a dot segment, as written or encoded.
+    DOT_PATHS = %w[/app/.. /app/./x /. /.. /app/. /a/../b /app/%2e
+                   /app/%2E%2e/x /app/.%2e].freeze
 
     # What sesam asks of a throttle.
     class Counting
@@ -92,5 +97,15 @@ class SettingsFailEarlyTest < Minitest::Test
         end
         assert_equal "/app-1/x_y.z~",
                      settings(cookie_path: "/app-1/x_y.z~").cookie_path
+    end
+
+    # A browser removes "." and ".." segments from every path it asks
+    # for (written %2e too), so that a cookie scoped under one is never
+    # sent back; a dot within a segment is a name.
+    def test_a_cookie_path_holds_no_dot_segment
+        DOT_PATHS.each { refused(:cookie_path, it) }
+        %w[/app/.well /app/..x /a.b/c /...].each do |path|
+            assert_equal path, settings(cookie_path: path).cookie_path
+        end
     end
 end

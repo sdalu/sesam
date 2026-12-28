@@ -13,12 +13,6 @@ module Sesam
             THROTTLE = %i[attempt! release! retry_in clear!
                           clear_prefix!].freeze
 
-            # A cookie's path: segments from "/", each of a URI path's
-            # characters (RFC 3986) but ";" and ",", which Rack writes
-            # into Set-Cookie as given, and where they would end the
-            # Path or the cookie.
-            COOKIE_PATH = %r{\A(?:/[A-Za-z0-9\-._~!$&'()*+=:@%]*)+\z}
-
             private
 
             # The Session, or none.
@@ -80,13 +74,13 @@ module Sesam
             end
 
             # The cookies' path, which scopes them and routes nothing:
-            # a path from "/" (COOKIE_PATH), "/" for the whole site; any
+            # a path from "/" (CookiePath), "/" for the whole site; any
             # other would be a cookie no browser sends back, or one
             # whose Set-Cookie it ends. A frozen copy, as every String
             # taken here.
             def cookie_path_of(given)
                 path = -given.to_s
-                return path if COOKIE_PATH.match?(path)
+                return path if CookiePath.taken?(path)
                 raise Error,
                       "cookie_path: a path from /, not #{path.inspect}"
             end
