@@ -99,8 +99,9 @@ caller not signed in reaches it) and what it does:
 - `POST /session/confirm/challenge`: the options of a passkey that
   confirms a change (its assertion goes in `credential`, as
   `sesam.confirm!` says), offering the caller's passkeys able to
-  confirm and never a security key; 404 `passkey_off` where no
-  `passkey` is given, 403 `passkey_none` to a user with none able
+  confirm and never a security key; 403 `user_required` to a LAN
+  caller with no session, 404 `passkey_off` where no `passkey` is
+  given, 403 `passkey_none` to a user with none able
 - `POST /session/second/code` (open), `POST /session/confirm/code`: a
   code made and handed to `send_code`, 202 `{ sent }`, the token
   to give back with it: ten minutes, once, for its own purpose (a
@@ -259,15 +260,37 @@ passkey of theirs, from that address; an invitation spent, from
 every address, since it is often opened on another device (a one-shot
 link spent forgets nothing). An
 address's own count (20) is never forgotten: a reset does not lift
-it. A kind no list names answers 404 on its routes; every passkey
-route, the listing and the deletion among them, answers 404
-`passkey_off` where no `passkey` is given, before anything else (a
-registration's confirmation is then neither checked nor counted), except
-the invitation's key challenge (`POST /session/invite/key/challenge`):
-it finds the invitation first (404 `invitation_closed` for none open),
-then answers 403 `passkey_none` where no passkey is given, as where its
-link asks none; and the second step's (`POST /session/second/challenge`):
-it reads the pending token first (404 `pending_closed` for none
-open), then answers 403 `confirmation_required`, naming the kinds the
-pending sign-in takes, where passkey is not among them, as it never
-is where no `passkey` is given.
+it. A kind no list names answers 404 on its routes. The passkey routes
+answer 404 `passkey_off` where no `passkey` is given (and, on the
+sign-in and invitation routes, where `sign_in` names none), each at
+a point of its own, after the gate every route passes: a cross-site
+write is 403 `cross_origin`, and a route not open to all refuses a
+caller not admitted, 401 `sign_in_required`. What a route reads
+first decides which refusal a request meets:
+
+- nothing, so `passkey_off` stands first: `POST /session/challenge`,
+  `GET /passkeys`, `POST /passkeys/challenge` (its confirmation is
+  then neither checked nor counted), `POST /passkeys` and
+  `DELETE /passkeys/:id`;
+- the caller: `POST /session/confirm/challenge` wants a user, so a
+  LAN caller with no session is 403 `user_required`;
+- the body's `credential`: `POST /session` and
+  `POST /session/invite/passkey` read it first, and a body whose
+  `credential` is no JSON object is 422 `credential_missing`; with
+  one, 404 `passkey_off`, before the invitation's token is looked up
+  and before any proof beside it is checked or counted;
+- the invitation: `POST /session/invite/challenge` finds it first
+  (404 `invitation_closed` for none open), then refuses a link its
+  user cannot spend (403 `recovery_unavailable`, an app no list
+  names);
+- the invitation, then `passkey_none` where `passkey_off` would be:
+  the key challenge (`POST /session/invite/key/challenge`) finds the
+  invitation first (404 `invitation_closed` for none open), then
+  answers 403 `passkey_none` where no passkey is given, as where its
+  link asks none;
+- the pending token: the second step's challenge
+  (`POST /session/second/challenge`) reads it first (404
+  `pending_closed` for none open), then answers 403
+  `confirmation_required`, naming the kinds the pending sign-in
+  takes, where passkey is not among them, as it never is where no
+  `passkey` is given.
