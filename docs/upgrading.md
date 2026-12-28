@@ -1,0 +1,271 @@
+# Upgrading from 0.8.1
+
+Back to the [README](../README.md).
+
+sesam is before 1.0: 0.9.0 is not compatible with 0.8.1, and no old
+name is kept as an alias. What 0.9.0 does not take is refused where it
+is first met: a setting as a `Sesam::Settings::Error` when the
+Settings is made, a front's configuration as a
+`Sesam::Web::BindError` at boot. What it does take but now does
+otherwise changes without an error, and is listed apart
+([What changes without an error](#what-changes-without-an-error)).
+
+## The settings
+
+`accept`, `proofs` and the `reset_*` settings are gone: 0.9.0 works
+nothing out of the objects given, and every list and policy is said as
+it is meant.
+
+| 0.8.1 | 0.9.0 |
+| --- | --- |
+| `accept: %w[key ...]` (every way in that answers where unset) | `api_keys: true` (false unless given) |
+| `accept: %w[password passkey]` | `sign_in: %w[password passkey]` (empty unless given) |
+| `proofs: %w[totp]` | `second: %w[totp]` |
+| `proofs: %w[passkey]`, asked after a password | `second: %w[passkey]`, with `sign_in` naming `password` |
+| `proofs: %w[passkey]`, kept to confirm a change and never asked after a sign-in | `confirm_only: %w[passkey]` |
+| `reset_sessions: "end"` | `sessions: :end`, in `invitation:` and in `recovery:` |
+| `reset_keys: "drop"` | `keys: :drop`, said where `api_keys` is true |
+| `reset_passkeys: "keep"` | `passkeys: :keep`, said where `passkey:` is given |
+| `reset_totp: "drop_unless_recovery"` | `totp: :drop` in `invitation:` alone: a recovery link never drops an app |
+| `reset_password: "drop_unless_recovery"` | `password_on_passkey: :drop` in `invitation:`, `:keep` in `recovery:` |
+| `recovery: true`, `recovery_for: 3600` | `recovery: { lasts: 3600, ... }`, from 1 to 86400 seconds, and wants `invitation:` |
+| `mount: ""` | `cookie_path: "/"`, the default; `""` is refused |
+| `fresh_for` unset (600) | `fresh_for: 600`, given wherever a session is, at most its `lifetime` |
+| `lan: [...]` alone | `lan: [...], proxies: []`, or the proxies; `[]` says none |
+| `Session.new(secret, lifetime: 1800)` | `marked_for:` given too where `lifetime` is under an hour: it is an hour unless given, never above `lifetime` |
+
+What follows from the table:
+
+- `drop_unless_recovery` of `reset_keys`, `reset_passkeys`,
+  `reset_totp` and `reset_password` is two fields, `:drop` in
+  `invitation:` and `:keep` in `recovery:` (`reset_totp` has none in
+  `recovery:`). 0.8.1's defaults, written out where every field
+  answers:
+
+  ```ruby
+  invitation: { sessions: :end, keys: :drop, passkeys: :keep,
+                totp: :drop, password_on_passkey: :drop },
+  recovery: { lasts: 3600, sessions: :end, keys: :drop,
+              passkeys: :keep, password_on_passkey: :keep }
+  ```
+
+- `invitation:` and `recovery:` are Hashes of Symbols with no
+  default: each names every field the other settings can answer, and
+  no other (`keys` where `api_keys` is true, `passkeys` where
+  `passkey:` is given, `totp` where a list names `totp`,
+  `password_on_passkey` where `sign_in` names both `password` and
+  `passkey`), so a missing or a stray field is refused, naming the
+  issuer and the field (`invitation: keys: missing`). `invitation:` is
+  wanted wherever `sign_in` names a way in; `recovery:` is off unless
+  given, and wants a session, a `sign_in` and `invitation:`
+  ([Proxies](proxies.md#what-a-spent-invitation-does)).
+- `accept` filled itself in from the objects given. `sign_in`,
+  `second` and `confirm_only` are each as given, and whatever any of
+  them names confirms a change; `second` naming `passkey` wants
+  `sign_in` to name `password`. A `second` naming `code`, or a kind
+  no `sign_in` kind asks (by default only a password asks a second),
+  wants the application's own `second_by`, or the boot is refused
+  ([What a caller may present](proxies.md#what-a-caller-may-present)).
+- A `lan` or `proxies` that is no list, `nil` among them, is refused.
+- Readers: `Settings#mount` is `Settings#cookie_path`; `Sesam::Accept`,
+  `Settings#accept` and `Settings#proofs` are gone for
+  `Settings#sign_in`, `#second`, `#confirm_only`, `#api_keys?`,
+  `#invitation` and `#recovery`.
+
+Every setting, its default and where it is described:
+[The settings](settings.md).
+
+## The web layer
+
+0.8.1 had Sinatra alone; 0.9.0 has three fronts over one shared
+layer, each given the same `settings:`, `hooks:` and `replies:`,
+checked once into a `Sesam::Web::Endpoint` ([The fronts](fronts.md)).
+`hooks:` and `replies:` are sesam's own where left out.
+
+| Front | Require | Form |
+| --- | --- | --- |
+| Sinatra | `sesam/web/sinatra_extension` | `register Sesam::Web::SinatraExtension` in the class; `run Sesam::Web::SinatraExtension.bind(App, settings:, hooks:, replies:)` last in config.ru |
+| Rack | `sesam/web/rack_middleware` | `use(Sesam::Web::RackMiddleware, settings:, hooks:, replies:)`, then `run App.new` |
+| Roda | `sesam/web/roda_plugin` | `app.plugin(Sesam::Web::RodaPlugin, settings:, hooks:, replies:)` before `app.freeze` |
+
+Rack's parentheses are needed: a `settings:` ending a line takes the
+next line for its value. `require "sesam/web"` is the shared layer,
+which needs Rack alone.
+
+| 0.8.1 | 0.9.0 |
+| --- | --- |
+| `require "sesam/web"`; `register Sesam::Web` | the front's require and form, above |
+| `set :sesam, settings`; `run App` | `settings:` of `bind`, `use` or `plugin`; `bind` refuses a class that set `:sesam` |
+| `set :sesam_replies, Mod` | `replies:`, a `Sesam::Web::Replies`; `bind` refuses a class that set `:sesam_replies` |
+| hooks as `sesam_*` methods of the application | `hooks:`, an instance of a `Sesam::Web::Hooks` subclass |
+| `sesam_admit!`, `sesam_user!`, ... | `sesam.admit!`, `sesam.user!`, ...: Sinatra's `sesam`, Rack's `env["sesam.api"]`, Roda's `r.sesam` |
+| `settings.sesam` in a route | `sesam.settings` |
+
+Every `sesam_NAME` helper of 0.8.1 that is no hook is `sesam.NAME` of
+the request's one `Sesam::Web::Api`: `admit!`, `answer`, `body`,
+`caller`, `confirm!`, `fresh!`, `link`, `open?`, `refuse`,
+`same_origin!`, `sign_in`, `spend!`, `tell`, `token`, `user!` and
+`who`.
+
+### Hooks
+
+The hooks are the public methods of one object of the application's,
+`class MailHooks < Sesam::Web::Hooks` built with its own data
+(`MailHooks.new(emails:)`), shared by every request and frozen at
+boot. Each loses its `sesam_` prefix and takes the request's Context
+first (`ctx.request`, `ctx.settings`, `ctx.api`):
+
+```ruby
+changed(ctx, change, store)          notify(ctx, name, kind, **data)
+second_by(ctx, name, first, usable)  confirm_by(ctx, name, usable, kind)
+send_code(ctx, name, code, why)      profile(ctx, name)
+named(ctx, text)                     reachable?(ctx, name)
+send_invitation(ctx, name, token)    recovery_asked(ctx, name, store)
+```
+
+A hook no longer runs as the application: no Sinatra settings,
+helpers or status (`halt`, `params`, `settings`) are its own, and
+what it needs is data of the hooks object. A hook the outbox runs
+(`notify`, `named`, `reachable?`, `send_invitation`,
+`recovery_asked`) runs after the answer, and its `ctx.api` refuses
+what reads the caller or writes an answer (`admit!`, `user!`,
+`confirm!`, `sign_in`, `token`, `body`...) with a `Sesam::Error`
+([Replies and hooks](hooks.md#replies-and-hooks)).
+
+### Replies
+
+`set :sesam_replies, Mod` becomes `replies:`, an instance of a
+`Sesam::Web::Replies` subclass. Its `answer(ctx, data)` and
+`refusal(ctx, failed)` no longer set `content_type` and `status` as
+the application did: each returns `[media type, body]`, two Strings,
+and sesam sets the status (a refusal's own) and every other header.
+
+### What boot refuses
+
+Each is a `Sesam::Web::BindError`: a public method of the hooks
+object that is no hook, a hook that cannot take the arguments above
+(a `notify` without `**` among them), a hook a setting needs left at
+its default (`send_invitation` where recovery is on), a hook no
+setting would call, a hooks object or a Replies overriding a public
+method of Object (`freeze`, `respond_to?`, `to_json`...), a
+`sesam_*` method left on a Sinatra class, and a class that set
+`:sesam` or `:sesam_replies`. Helpers of a hooks object are private.
+
+## A Sinatra application, before and after
+
+config.ru in 0.8.1:
+
+```ruby
+require_relative "app"
+
+store = Sesam::JsonStore.new("users.json")
+MinimalApp.set :host_authorization, { permitted_hosts: hosts }
+
+MinimalApp.set :sesam, Sesam::Settings.new(
+    store:, accept: %w[password],
+    session: Sesam::Session.new(ENV.fetch("SESSION_SECRET"),
+                                lifetime: 7 * 86_400)
+)
+
+run MinimalApp
+```
+
+and in 0.9.0:
+
+```ruby
+require_relative "app"
+
+store = Sesam::JsonStore.new("users.json")
+MinimalApp.set :host_authorization, { permitted_hosts: hosts }
+
+settings = Sesam::Settings.new(
+    store:, sign_in: %w[password],
+    invitation: { sessions: :end },
+    session: Sesam::Session.new(ENV.fetch("SESSION_SECRET"),
+                                lifetime: 7 * 86_400),
+    fresh_for: 600
+)
+
+run Sesam::Web::SinatraExtension.bind(MinimalApp, settings:)
+```
+
+app.rb in 0.8.1:
+
+```ruby
+require "sinatra/base"
+require "sesam/web"
+
+class MinimalApp < Sinatra::Base
+    register Sesam::Web
+
+    before do
+        sesam_same_origin!
+        sesam_admit! unless sesam_open?
+    end
+
+    get("/secret") { sesam_answer({ user: sesam_user! }) }
+end
+```
+
+and in 0.9.0:
+
+```ruby
+require "sinatra/base"
+require "sesam/web/sinatra_extension"
+
+class MinimalApp < Sinatra::Base
+    register Sesam::Web::SinatraExtension
+    set :protection, except: :json_csrf
+
+    get("/secret") { sesam.answer({ user: sesam.user! }) }
+end
+```
+
+The `register` is the front's, the `before` gate filter is deleted,
+and `set :protection, except: :json_csrf` is added (both below). The
+Rack and Roda forms are in the README and
+[The fronts](fronts.md).
+
+## What changes without an error
+
+- Every request the application receives is gated by the front
+  before any filter, route or `public/` file of the application's
+  runs: the cross-site check (`same_origin!`), then `admit!`. The
+  application writes no gate of its own, so the 0.8.1 `before` filter
+  is deleted, not kept. A page that must answer a caller not signed
+  in is another application, mounted outside the gate with `map` in
+  config.ru. On bare Rack a `map` beside a `use` at the top level of
+  one builder is still behind it: the `use` goes inside the branch of
+  the application it gates:
+
+  ```ruby
+  map("/welcome") { run WelcomePage }
+  map("/") do
+      use(Sesam::Web::RackMiddleware, settings:)
+      run App.new
+  end
+  ```
+
+- Sinatra's JsonCsrf is turned off (`set :protection, except:
+  :json_csrf`, as every example does): it answers a JSON reply to a
+  cross-site request carrying no Origin with a text/plain `403
+  Forbidden`, in place of what sesam said, its own 403 `cross_origin`
+  among them, and `sesam.same_origin!` refuses a cross-site write
+  already
+  ([Sinatra's own protections](fronts.md#sinatras-own-protections)).
+- An exception other than a refusal, raised in an application's
+  route, drops the writes the request made before it: a route that
+  called `sesam.sign_in` and then raised answers its 500 with no
+  session cookie. What a Sinatra error block writes itself reaches
+  its answer
+  ([Refusals and exceptions](fronts.md#refusals-and-exceptions)).
+- Recovery turned off refuses the links mailed before (404
+  `invitation_closed`); it does not revoke them, so they open again
+  if recovery returns within their `lasts`. Once every process serves
+  with recovery off and the outboxes have drained,
+  `settings.with_users(&:revoke_recovery_links!)` revokes them
+  ([Proxies](proxies.md#what-a-spent-invitation-does)).
+- `fresh_for` and the `Session`'s `marked_for` are told, as the table
+  above says: a Settings with a session and no `fresh_for` is refused,
+  and a `Session` of a lifetime under an hour with no `marked_for` is
+  an `ArgumentError`, where each had a default of its own.
