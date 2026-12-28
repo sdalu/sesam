@@ -7,9 +7,11 @@ require "roda/plugins/error_handler"
 # error_handler's private _handle_error (a Refused raised after the
 # tree answered as sesam's refusal) and its _roda_handle_main_route
 # (sesam's answer whole past the after hooks), wraps
-# _roda_run_main_route (the gate), and RodaPlugin.dispatched! calls
+# _roda_run_main_route (the gate), RodaPlugin.dispatched! calls
 # the private class method use_new_dispatch_api? (an instance call
-# dispatched around the gate refused). Each is read against this
+# dispatched around the gate refused), and ClassMethods replaces the
+# private build_rack_app, building the middleware stack as it does
+# around base_rack_app_callable. Each is read against this
 # Roda, which this test pins: a Roda that renames one, or changes
 # what it takes, would leave a request ungated or a refusal not
 # sesam's without failing another test, so moving Roda means reading
@@ -26,6 +28,13 @@ class RodaPrivateTest < Minitest::Test
                       [%i[req r]]
         assert_public base::InstanceMethods, :_roda_handle_main_route, []
         assert_private base::ClassMethods, :use_new_dispatch_api?, []
+    end
+
+    def test_the_rack_app_s_build_is_read_against_this_roda
+        assert_match(/\A3\.111\./, Roda::RodaVersion)
+        base = Roda::RodaPlugins::Base::ClassMethods
+        assert_private base, :build_rack_app, []
+        assert_private base, :base_rack_app_callable, [%i[opt new_api]]
     end
 
     private

@@ -52,6 +52,21 @@ class RodaMiddlewareTest < Minitest::Test
         assert_equal "Sesam::Web::Api alice true", got.body
     end
 
+    # The class's rack app is published gated or not at all: no
+    # caller asking it while it is first built (a class not frozen)
+    # is handed the middleware alone.
+    def test_the_rack_app_is_published_gated_only
+        klass = mounting
+        seen = []
+        trace = TracePoint.new(:return) do |point|
+            next unless point.method_id == :build_rack_app
+            seen << point.self.instance_variable_get(:@app)
+        end
+        trace.enable { klass.app }
+        refute_empty seen
+        seen.each { assert_kind_of(Sesam::Web::RodaPlugin::Admitted, it) }
+    end
+
     private
 
     def mounting = app { use Sub }

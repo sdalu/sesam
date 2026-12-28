@@ -370,12 +370,26 @@ module Sesam
 
                 private
 
+                # The rack app published once whole: Roda's own publishes
+                # its middleware stack (@app) before Admitted could wrap
+                # it, which a request to a class not frozen, asking it
+                # meanwhile, would be served by ungated. The stack is built
+                # here as Roda builds it (#stacked).
                 def build_rack_app
                     RodaPlugin.checked!(self)
-                    built = super
-                    return built if @middleware.empty?
+                    return super if @middleware.empty?
                     base = base_rack_app_callable(use_new_dispatch_api?)
-                    @app = Admitted.new(self, base, built)
+                    @app = Admitted.new(self, base, stacked(base))
+                end
+
+                # `base` behind the class's middleware, the first used
+                # outermost, each frozen where Roda freezes it.
+                def stacked(base)
+                    @middleware.reverse_each.reduce(base) do |inner, (args, bl)|
+                        mid, *given = args
+                        built = mid.new(inner, *given, &bl)
+                        opts[:freeze_middleware] ? built.freeze : built
+                    end
                 end
             end
 
