@@ -365,8 +365,10 @@ Rack and Roda forms are in the README and
 - An exception other than a refusal, raised in an application's
   route, drops the writes the request made before it: a route that
   called `sesam.sign_in` and then raised answers its 500 with no
-  session cookie. What a Sinatra error block writes itself reaches
-  its answer
+  session cookie. What an error block writes itself reaches its
+  answer. A refusal carries no write of the application's either: a
+  `sesam.sign_in` before a refusal, or after it in an after filter or
+  hook, sets no cookie on it
   ([Refusals and exceptions](fronts.md#refusals-and-exceptions)).
 - Recovery turned off refuses the links mailed before (404
   `invitation_closed`); it does not revoke them, so they open again
