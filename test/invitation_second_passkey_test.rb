@@ -50,6 +50,22 @@ class InvitationSecondPasskeyTest < Minitest::Test
                      "a wrong code left the ceremony open"
     end
 
+    # With passkeys off, the spend on one is a route that is not
+    # there: 404 passkey_off before the code beside it is checked, a
+    # wrong one counted nowhere and never withdrawing the link.
+    def test_with_passkeys_off_a_wrong_code_counts_nothing
+        @given = @given.merge(sign_in: %w[password], passkey: nil)
+        token = users.invite("alice", recovery: true)
+        6.times do
+            call(:post, "/session/invite/passkey",
+                 { token:, credential: {}, totp: wrong })
+            assert_refusal 404, "passkey_off"
+        end
+        assert_equal 0, app.settings.sesam.throttle.size,
+                     "a wrong code was counted"
+        refute_nil users.invitation(token), "the link was withdrawn"
+    end
+
     private
 
     # A recovery link mailed to alice and its passkey ceremony begun:
