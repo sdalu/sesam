@@ -1,0 +1,117 @@
+# Passwords and sessions
+
+Back to the [README](../README.md).
+
+## Passwords
+
+```ruby
+require "sesam"
+
+kept = Sesam::Password.digest("a long enough password")
+# => "scrypt$16384$8$1$SALT$HASH"
+Sesam::Password.match?("a long enough password", kept)  # => true
+Sesam::Password.refusal("short")
+# => #<data Sesam::Message code=:password_too_short,
+#           values={shortest: 12}>
+```
+
+`match?` reads the cost from the hash, so a hash made at another cost
+still checks. A right password whose hash is weaker than
+`Password::COST` (less work, N*r*p, or less memory, N) is kept again
+at it; one as strong or stronger is kept as it is. Anything not an
+scrypt hash as `digest` writes it (six fields, the cost in plain
+decimal) matches nothing, and so does one
+whose cost is out of bounds (`Password::BOUNDS`: N a power of two
+from 2^10 to 2^22, r and p from 1 to 16; `digest` refuses the same)
+or the KDF refuses: `match?` never raises over what is kept.
+
+## Sessions
+
+```ruby
+session = Sesam::Session.new(secret, lifetime: 30 * 86_400,
+                             cookie: "app_session",
+                             ceremony: "app_ceremony")
+attributes = session.cookie_for("alice", "/app", how: "password",
+                                gens: users.gens("alice"))
+# set it as the response's `app_session` cookie (Rack's set_cookie)
+session.held_from(env)  # => Held(name: "alice", issued: MILLISECONDS,
+                        #         how: "password", by: nil,
+                        #         sessions: GEN, given: GEN)
+session.forget("/app")  # the attributes that drop it
+```
+
+The secret (32 bytes or more of randomness: a String any shorter is
+an ArgumentError, from `Session.new` as from `Tokens.new`) must
+outlive the process. The token service is the session's, made from
+that secret under a key of its own (`Settings#tokens`, nil where no
+session is given). The two cookie names (`sesam_session` and
+`sesam_ceremony` unless told) are apart and each a cookie name as
+RFC 6265 has it, no space nor any of `()<>@,;:\"/[]?={}`, or
+`Session.new` raises an ArgumentError: one name for both would have
+every passkey ceremony overwrite the session.
+
+To rotate the secret, give `[current, *previous]` in its place:
+cookies and tokens are signed under the current one and read under
+any, so no one is signed out; drop the previous one once the longest
+session it signed has lapsed (`lifetime`). A mailed code's digest is
+under the current secret alone (`Tokens#digest`): a code sent just
+before the rotation is refused, and the user asks for another; it
+lasts minutes, so nothing more is lost. `Sesam::Totp.new` takes the
+same: a sealed app secret names its key, opens under whichever it
+is, and is sealed again under the current one at its next code
+accepted, so the previous key is dropped once every enrolment has
+served a code since.
+
+A session says how it was given (`how`, one `Session.how?` takes): by
+its user's own proof, `password` or `passkey` (the proofs playing
+`first` in `Proofs::ALL`), followed by a second one where the
+application asks for it, the pair written `F+S` (`password+totp`;
+those playing `second` are `passkey`, `totp` and `code`; every one is
+in `Proofs.hows`; `Held#proofs` and `Caller#proofs` split it), or
+on their behalf by the application, `link` or `as`, with `by` naming
+who gave it. Those two are marked (`Held#marked?`): they last
+`marked_for` (an hour unless `Session.new` is told; one longer than
+`lifetime` raises, told or not, so a `lifetime` under the hour needs
+a `marked_for` given), and
+sesam's routes that change a way in refuse them. A session lasts what
+the settings say when it is read: one whose expiry lies past its
+issue plus the current `lifetime` (`marked_for`, for a marked one)
+is refused, so lowering either shortens the sessions already given.
+
+A session is given under its user's generations (`Users#gens`: 16
+random base64url characters each, `sessions`, `given` and `ways`),
+and its cookie carries the first two, as
+`NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY`, signed under a key derived
+from the secret for session cookies, so that no token passes for one.
+The format before generations (`NAME:ISSUED_MS`, under the secret
+itself) is not read: upgrading to it signs everybody out once.
+
+`Users#end_given!(name)` ends what was given on a user's behalf (a
+marked session, a one-shot link, an application's token still
+pending) and leaves their own sessions; `Users#end_sessions!(name)`
+ends both. Each writes a new random generation, so a session given
+the very millisecond before ends too, and a name removed and added
+again holds none of the old sessions. `Users#uninvite(name)`
+withdraws their open invitations, a mailed recovery link among them;
+`Users#recovery_withdrawn!(name)` their recovery links alone, an
+administrator's invitation kept. Every change of a way in, whoever
+makes it, calls the latter in its transaction and renews the user's
+ways generation: `Users#password!` and `#unpassword!`,
+`Passkeys#add`, `#clear` and `#remove`, `Totps#enrol` and `#remove`,
+an administrator's call included. A link mailed before opens nothing
+after, a second step or a ceremony begun before closes, and a change
+the user proved before is refused (409 `change_conflict`). An
+application calls `#recovery_withdrawn!` when it changes the address
+recovery mails to.
+No one session or token is ended alone: none is stored.
+A cookie is Secure, HttpOnly, SameSite=Lax, its path `cookie_path`
+(`/` unless given; it scopes the cookies and routes nothing).
+A forged, tampered or expired cookie reads as nil. Nothing on the
+server holds a session: its holder decides whether the name still
+counts, its `sessions` generation (and a marked one's `given`) against
+the user's; `issued` serves `fresh_for`, and names the session a
+confirmation's failures are counted by (`confirm_by_credential`, each
+kind of proof apart: a right one forgets its own kind's count only).
+The cookies' names default to `sesam_session` and `sesam_ceremony`;
+changing one signs everybody out.
+

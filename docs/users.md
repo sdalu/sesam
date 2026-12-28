@@ -1,0 +1,171 @@
+# Users
+
+Back to the [README](../README.md).
+
+```ruby
+require "sesam/sequel"       # SequelStore and Sesam.migrate
+
+db = Sequel.sqlite("app.db")
+Sesam.migrate(db)            # sesam's tables, before the application's
+store = Sesam::SequelStore.new(db)
+# or, with no database: store = Sesam::JsonStore.new("users.json")
+users = Sesam::Users.new(store, reserved: %w[root])
+
+users.add("alice")
+token = users.invite("alice")          # shown once; its digest kept
+users.invitation(token).recovery       # => false: not a recovery link
+# `seconds:` defaults to a week; a recovery link (`recovery: true`)
+# lasts a day by default and at most a day (ArgumentError above).
+users.accept_invitation(token) do |name|  # spent once, the block in it
+    users.password!(name, "a long enough password")
+end
+users.uninvite("alice")                # their open links, withdrawn
+users.recovery_withdrawn!("alice")     # their recovery links alone
+users.recovering?("alice")             # => false: no recovery link open
+users.withdraw_invitation(token)       # that one, open or not: 0 or 1
+users.password_match?("alice", "a long enough password")  # => true
+users.unpassword!("alice")             # even their last way in
+key = users.key("alice", label: "script")                 # shown once
+users.key_owner(key)                                      # => "alice"
+users.key_identity(key)  # her Identity: key, row, key again, unlocked
+users.address!("alice", "192.0.2.7")   # a LAN caller named, not proved
+users.gens("alice")                    # => Gens(sessions, given, ways)
+users.end_sessions!("alice")           # her sessions and tokens end
+users.end_given!("alice")              # what others hold for her ends
+users.remove("alice")                  # their ways in go with them
+Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey
+```
+
+Users and Passkeys take a store, never a database given bare (an
+`Error` naming `SequelStore`). Both stores answer `all`, `first`,
+`locked`, `count`, `insert`, `claim`, `update`, `delete`,
+`delete_before`, `transaction`, `rollback!`, `in_transaction?` and
+`after_commit` alike (lib/sesam/store.rb): a transaction opened
+inside another joins it, and a `rollback!` anywhere in it undoes
+the whole, which answers nil. `after_commit { }` runs its block once
+the outermost transaction keeps its writes, never where it keeps
+none (nor where a Sequel savepoint it was registered in rolls back
+alone), and at once outside one: the cookie and the notice a change
+gives wait there.
+Each holds the keys of `Sesam::Store::KEYS` (a user's key digest, an
+address, a passkey's id, one invitation per user...): `insert` on a
+taken one raises `Sesam::Conflict`, `claim` answers false and writes
+nothing. A store of the application's own answers these calls too.
+A user removed takes their keys,
+invitations, addresses and passkeys along in Users itself, as a file
+has no foreign keys.
+
+`Sesam::JsonStore.new(path)` keeps the seven tables as one JSON
+document, made at the first write (mode 0600; a rewrite keeps the
+file's mode, and its owner when written by root), its lock file
+`PATH.lock` at the first use. A symlinked path is resolved once, so
+writes reach its target. Each transaction reads the document fresh
+under an exclusive lock on `PATH.lock`, and writes it whole only if
+something changed: to a temporary file, synced, renamed over it, so
+an interrupted write leaves the old one. A block left early (`return`,
+`break`, `throw`) keeps its writes, as on Sequel; an exception keeps
+none. Text JSON cannot hold (not UTF-8) is refused, an `Error`,
+nothing written. Its `"sesam"` is the document's format, refused when
+newer than this sesam's; an older one is upgraded to this sesam's and
+written back at the first read, so that it is upgraded once, as a
+database is migrated. One process keeps one JsonStore per file:
+two on the same file, one used inside the other's transaction, wait
+for each other forever. Its limits are in the known shortfalls.
+
+On Sequel (`require "sesam/sequel"`), `Sesam.migrate` keeps its own
+version (`sesam_schema`), apart from the application's migrations, and
+refuses a database newer than this sesam. Its seven tables are
+`users` (`name`, `password`, `created_at`, `name_key`,
+`sessions_gen`, `given_gen`, `ways_gen`),
+`user_keys`, `invites`, `user_addresses`, `passkeys`, `totps` and
+`spent`, the first five made only where missing. `name_key` is the
+name in lower case, unique; the three generations are 16 random
+base64url characters each, filled for every user when migrated, as an
+enrolment's `id` is, where missing only: a run again draws none anew,
+and signs nobody out. An invitation is one per user (unique): when
+migrated, a user's several rows become the newest open one, else the
+newest, and two users whose names differ by case alone are refused,
+an `Error` naming them, the database left as it was. The moments a
+user's sessions once ended by (`sessions_since`, `given_since`) are
+dropped (migration 10): generations alone end them. An invitation
+says whether recovery issued it (`recovery`, migration 11), those
+kept before an administrator's. Every open invitation not marked as
+recovery's is then withdrawn (migration 14), since a recovery link
+issued before 11 reads as an administrator's: once upgraded, an
+administrator issues the open invitations again, once. A store
+holding a user whose name `Users#add` would refuse now (not ASCII,
+or outside `Users::NAME`: an older sesam took U+212A KELVIN SIGN for
+k) is refused (migration 15), an `Error` naming each such name as
+`inspect` shows it, nothing changed: such a name is found by no key,
+so rename those users, then migrate again. sesam renames no one: give
+the row a new `name` and its lower case as `name_key`, and the same
+name to the `user` column of `user_keys`, `user_addresses`, `invites`,
+`passkeys`, `totps` and of the application's own tables (where
+foreign keys are enforced, insert the renamed row, move the others to
+it, then delete the old one; in a JsonStore's document, edit the same
+fields). A renamed user's passkeys answer with their old name's
+handle, so they register again. A JsonStore's document is upgraded
+alike, each of these steps, at its first read. Anything else the
+application knows of a person (names, an email address) goes in a
+table of its own keyed by `user`, a foreign key to `users` cascading
+on delete, migrated after sesam's. A passkey's `public_key` is text
+where a String would be `varchar(255)` (MySQL), an RSA key being
+longer; SQLite's table is left as it is. A passkey's `label` may be
+null, and the labels sesam once wrote as `unnamed` become null when
+migrated. A passkey's `sign_count` is a 64-bit integer, WebAuthn's
+counter being unsigned 32-bit, and `user_keys` and `passkeys` are
+indexed on `user` (one index of the application's there already is
+kept, and no second made); `invites` by its unique key on `user`
+alone (`invites_user_key`), one invitation per user. Every moment
+(`created_at`, an invitation's `expires_at` and `used_at`) is an
+integer, milliseconds since the epoch, read the same whatever Sequel
+timezone a process sets; sesam's objects give it back as a `Time`,
+and its answers as ISO 8601 (`2026-11-17T13:50:46.640+01:00`).
+Migrating a database whose moments were times reads each as the
+migrating process does: run it with the Sequel timezone they were
+written with, and on SQLite 3.35 or later.
+
+A name is refused when a user's differs from it by case alone, and a
+`reserved` one (strings or symbols) whatever its case. A name is ASCII
+letters, digits and `_ . -`, which is what makes its case one rule in
+every language, and it is found whatever its case: `named` gives the
+spelling kept, a sign-in is under it, a passkey and an app are kept
+under it (`Passkeys#add`, `Totps#enrol`), and failures under one name
+in any case are counted as one. A call reading or changing what a
+user holds (`Passkeys#of`, `#find`, `#clear`, `#remove`, `Totps#of`,
+`#remove`, `Users#password?`, `#addresses_of`, their keys) acts on
+the user the name finds whatever its case (`clear("Bob")` clears
+bob's passkeys), and raises `Users::Error` (`user_unknown`) for a
+name no user has, rather than answering as for one holding nothing;
+the reads a sign-in or a session's check makes (`identity`,
+`password_identity`, `gens`) answer nil for one, a user who may be
+gone. A name `Users::NAME` refuses (holding anything but ASCII, or a
+space) is malformed and finds no user, even one whose case folds to
+an ASCII letter (U+212A KELVIN SIGN is no `k`), or that a store
+comparing with padding would take for one (`alice `): it is counted
+with every such name, and no sign-in by it clears that count. What
+`Users` refuses is a `Users::Error`, whose
+`said` is the Message ([What sesam says](refusals.md#what-sesam-says)).
+
+An invitation lasts a week unless told, and the newest withdraws
+those still open: one per user, a key of the store, so of two issued
+at once the one that meets the other is issued again, once, over it
+(not inside a transaction of the caller's: a `Sesam::Conflict`
+there). `invite` gives its block the token in the
+transaction that issues it, and answers nil where the block rolls it
+back (`store.rollback!`: a mail that could not be sent); a
+`Sesam::Conflict` the block raises is the caller's, raised at once,
+never met by issuing again. A recovery link (`recovery: true`) is not
+issued over an open invitation, an administrator's or another
+recovery link: nil, the block not run, checked in the transaction
+that would withdraw it, so that of two asks at once the second
+issues nothing rather than withdraw the link the first mailed.
+`accept_invitation` runs its block in the same transaction:
+what the block refuses leaves the invitation open. An invitation
+spent or withdrawn is deleted, its row with it: two spending one at
+once, the one that deletes no row spends nothing. A wrong password
+and an unknown name take the same time, the name checked against a
+decoy hash at `Password::COST`; a hash kept at another cost checks
+in another time: a weaker one until its user's next right sign-in
+rewrites it, a stronger one for good.
+

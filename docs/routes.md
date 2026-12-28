@@ -1,0 +1,213 @@
+# The routes
+
+Back to the [README](../README.md).
+
+- `GET /session`: who is calling: name, via, how and by (as
+  `sesam.caller` says), the profile, password set, what confirming
+  them takes (`confirm`), the passkeys' origin, the ways in
+- `POST /session/password` (open): signs in by name and password, or
+  answers 202 where a second proof follows
+- `POST /session/second/challenge`, `POST /session/second` (open): the
+  second proof, with the first's `pending` token
+- `PUT /session/password`: changes one's password, confirmed as
+  `sesam.confirm!` says (the `current` password, a passkey's
+  `credential`, an app's `totp`, ...); other sessions end,
+  and a browser's is given again, as it came.
+  This, `DELETE /sessions`, the `/passkeys` writes and the `/totp`
+  writes refuse a marked session (403, `proof_required`), which may
+  list the passkeys, and a key (403, `session_required`): a way in is
+  changed by a session, so that a key left in a script never moves
+  the account's way back in. A LAN caller with no session is 403
+  `user_required` there
+- `DELETE /session` (open): signs out this browser only: a copy of
+  its cookie stays valid until it lapses or the user's sessions are
+  ended (`DELETE /sessions`, or `Users#end_sessions!`)
+- `DELETE /sessions`: signs the user out everywhere, this browser
+  included: every session of theirs ends (`Users#end_sessions!`) and
+  this browser's cookie is dropped; 200 `{ name }`. A change,
+  confirmed by its body as `sesam.confirm!` says (kind
+  `:sessions_ended`, the same 403 codes as the other changes when
+  the proof is missing or wrong), refused to a key (403,
+  `session_required`), 401 without a session. As every change does,
+  it also withdraws the user's recovery links and renews their ways
+  generation, so a link mailed before, a second step, a ceremony or a
+  mailed code pending closes. A browser on a trusted network keeps
+  being admitted by its address once its cookie is dropped. The
+  user's API keys stay: `Users#unkey` ends them. A session given by a
+  one-shot link cannot do it (a marked session). Its confirmation is
+  counted by the session, as every confirmation is: one who holds a
+  copy of the cookie can make it answer 429 for a while, which the
+  owner passes by signing in again and calling from the new session
+- `POST /session/challenge`, `POST /session` (open): signs in by
+  passkey, two calls; the authenticator must verify its user (asked
+  `required`), or the answer is 403 `passkey_refused`. An answer
+  altered in any field is that refusal too, never an error, whatever
+  the webauthn gem raises on it (counted, its ceremony spent), as it
+  is 422 `passkey_not_registered` wherever a passkey is registered;
+  what sesam's own code raises meanwhile (the store's failure, a bug)
+  is raised as it was
+- `GET /passkeys`, `POST /passkeys/challenge`, `POST /passkeys`,
+  `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
+  the challenge, removing one on the DELETE, each by its body as
+  `sesam.confirm!` says (the `current` password, a passkey's
+  `credential`, ...); the answer to `POST /passkeys`
+  counts only for a challenge this caller asked to register. A passkey
+  not there is 404 `passkey_unknown` before the DELETE's confirmation,
+  which then spends no proof. `discoverable: false` in the
+  challenge's body registers a security key (not stored by the
+  authenticator, offered by its id: a second
+  factor, not a way in alone; 404 `security_key_off` where `second`
+  names no passkey, before the confirmation is checked, since it
+  would serve for nothing); `GET /passkeys` lists `discoverable`
+- `POST /session/second/code` (open), `POST /session/confirm/code`: a
+  code made and handed to `send_code`, 202 `{ sent }`, the token
+  to give back with it: ten minutes, once, for its own purpose (a
+  confirmation's signs no one in), closed for good after five wrong
+  guesses (the last spends its token in the store, so neither the
+  throttle's window passing nor a restart opens it again), three sent
+  a name a window, a sign-in's and a confirmation's apart;
+  it carries a keyed digest, never the
+  code, and a sign-in's the keyed digest of its `pending` too: it
+  completes that pending sign-in alone. 422 `code_not_sent` where the
+  application could not send it
+- `GET /totp`: whether one's app is set up; `POST /totp/secret`
+  (confirmed): a new secret, `{ secret, uri, pending }`, shown once,
+  nothing kept; `POST /totp` `{ pending, totp }`: kept once its first
+  code is right (a wrong one leaves `pending` open; 409 `totp_enrolled`
+  for a second app); `DELETE /totp` (confirmed by a code of the app
+  itself, not the password, once an app is found: 404 `totp_none`
+  first, no proof spent). A code serves once:
+  its step is spent, at a sign-in and a confirmation alike
+- `POST /session/invite/check` (open): whose invitation a token is,
+  without spending it, and `second`, what its spend asks besides
+  (`["passkey", "totp"]`, `["passkey"]`, `["totp"]`, or `[]`)
+- `POST /session/invite` (open): spends it on a password, with an
+  app's code (`totp`) and a passkey's assertion (`key`) where
+  `second` says so; the user's other sessions end where the issuer's
+  `sessions` says `:end`. The token is found open
+  first, a lookup counted as the check's, and the password checked
+  and hashed only then
+- `POST /session/invite/key/challenge` (open, `{ token }`): the
+  challenge `key` answers, the user's credential ids offered; 403
+  `passkey_none` where the link asks no passkey
+- `POST /session/invite/challenge`, `POST /session/invite/passkey`
+  (open): spends it on a passkey; 403 `recovery_passkey_held` for a
+  recovery link whose user holds a passkey `second` asks
+- `POST /session/recover` (open): a link asked for by `who`, a login or
+  what the application knows a user by; 202 whatever it names; 404 where
+  `recovery` is off
+- `POST /session/link` (open): spends a one-shot link (`token`) for a
+  marked session; 404, `token_closed`, for one used, lapsed or withdrawn
+
+An invitation's life:
+
+```text
+         ┌──────────────────────────────────────────┐
+         │ an invitation made                       │
+         │ (Users#invite, or POST /session/recover) │
+         └─────────────────────┬────────────────────┘
+                               │
+                               ▼
+              ┌────────────────┴────────────────┐
+              │ the link, its token after the # │
+              └────────────────┬────────────────┘
+                               │
+                               ▼
+                ┌──────────────┴─────────────┐
+                │ POST /session/invite/check │
+                │ (read, not spent)          │
+                └──────────────┬─────────────┘
+                               │
+            ┌──────────────────┴─────────────┐
+            ▼                                ▼
+┌───────────┴──────────┐    ┌────────────────┴────────────────┐
+│ POST /session/invite │    │ /session/invite/challenge, then │
+│                      │    │ /session/invite/passkey         │
+│ spent on a password  │    │ spent on a passkey              │
+└───────────┬──────────┘    └────────────────┬────────────────┘
+            │                                │
+            └──────────────────┬─────────────┴──► refused: stays open
+                               │
+                               ▼
+         ┌─────────────────────┴────────────────────┐
+         │ their other sessions end, their passkeys │
+         │ app and API keys go, as the policy of    │
+         │ the invitation's issuer says             │
+         └─────────────────────┬────────────────────┘
+                               │
+                               ▼
+           ┌───────────────────┴──────────────────┐
+           │ the user signs in with what they set │
+           └──────────────────────────────────────┘
+```
+
+A ceremony's challenge is a token of its kind (`ceremony.sign_in`,
+`ceremony.register`, ...), bound to its user's sessions and ways,
+and spent once in the store, so an answer sent again with its cookie
+is refused, and a ceremony begun ends with its user's sessions or a
+change of a way in kept meanwhile (a pending second step, a TOTP
+enrolment and a mailed code too). A registration's
+(`POST /passkeys`) is spent whatever the answer: one refused by
+verification spends it too, and its cookie tries no more.
+A credential id is registered once: a registration offering one
+registered already, whoever holds it, is refused (422
+`passkey_registered`; `Passkeys#add` raises `Passkeys::Taken`), its
+record kept, never replaced by another public key and a counter from
+zero. The counter an assertion moves is written only where the
+record still holds the public key it was verified against. Whatever
+refuses an invitation's password or passkey leaves the invitation
+open.
+
+A link asked for (`POST /session/recover`) is answered the same
+whether or not it names anyone, and at once, by the same work: the
+ask is delivered to the outbox, whose workers look the name up and
+hand the link over after the answer, since a mail sent only for
+someone who exists would otherwise show in the time it takes. It is
+made only for a user the application can reach (`reachable?`),
+so that an open invitation of someone else's is never withdrawn in
+vain, and never while they hold one an administrator gave them,
+which the link would withdraw, nor while a recovery link mailed them
+is still open, which their mailbox holds (the answer the same,
+nothing mailed); kept first, then handed over
+(`send_invitation`, `true` once handed): a mail failing or
+cut, or any other result, withdraws it, so that no link nobody
+holds stands in the next one's way. An address
+asks 20 times a window (429 after); a name is mailed 3 times a window
+and 10 times a day (silently after), counted only when a link is
+mailed: asks over an open link, and links withdrawn, count nothing,
+so that however many ask, or however often the mail fails, a link
+comes again once the one mailed lapses.
+[examples/recovery](../examples/recovery) runs it, its hooks printing
+the mail. A deployment mails it, never prints it: the server's output
+is a log, and a link printed there is a credential in it, a way into
+the account for whoever reads the log.
+
+Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
+`label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).
+Failed sign-ins are counted by name and address (5) and by address
+(20), refused passkey sign-ins by address (20, before the answer is
+checked, so one past the limit spends nothing), sign-in challenges
+issued by address (60), failed invitation lookups by address (20), an
+IPv6 address counted by its /64, over the Throttle's window. Each
+limit here is a setting, these numbers unless given: `limits:` takes a
+Hash over `Sesam::Settings::LIMITS`' keys (`sign_in_by_try`,
+`sign_in_by_peer`, `passkey_by_peer`, `challenges_by_peer`,
+`second_by_try`, `second_by_name`, `confirm_by_credential`,
+`lookups_by_peer`, `code_guesses`, `codes_sent`, `recover_by_peer`,
+`recover_by_name`, `recover_by_day`), each a whole number more than 0;
+another key or value is refused when the Settings is made. Past
+them, 429, saying in `Retry-After` and in `values.seconds` how long
+until one more try is let through: the window at most, shrinking as
+the failures lapse.
+
+A proof of who the caller is forgets their name's failures: their
+password matched (at sign-in, or as the current one in a change) or a
+passkey of theirs, from that address; an invitation spent, from
+every address, since it is often opened on another device (a one-shot
+link spent forgets nothing). An
+address's own count (20) is never forgotten: a reset does not lift
+it. A kind no list names answers 404 on its routes; every passkey
+route, the listing and the deletion among them, answers 404
+`passkey_off` where no `passkey` is given, before anything else: a
+registration's confirmation is then neither checked nor counted.
+

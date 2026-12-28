@@ -61,7 +61,10 @@ class ChangeKindsTest < Minitest::Test
         listed.to_s.scan(/`:([a-z_]+)`/).flatten.sort
     end
 
-    def readme = File.read(File.expand_path("../README.md", __dir__))
+    def readme
+        Dir[File.expand_path("../docs/*.md", __dir__)]
+            .map { File.read(it) }.join("\n")
+    end
 
     # The kinds README lists after "One of sesam's own", up to the
     # pointer to KINDS that closes the list.

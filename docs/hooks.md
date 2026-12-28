@@ -1,0 +1,242 @@
+# Replies and hooks
+
+Back to the [README](../README.md).
+
+How sesam's answers and refusals render is declared, never taken
+from a method's name: a front's `replies:`, an instance of a subclass of
+`Sesam::Web::Replies` defining either or both of these, each given
+the request's Context first (`ctx`, as a hook is: below) and
+returning the media type and the body, two Strings; what it leaves
+out is sesam's. sesam sets the status (the refusal's own on a
+refusal) and every other header: a renderer writes neither. One that
+is no Replies, a public method of another name, or one that cannot
+take its two arguments is refused at boot by the Endpoint
+(`Sesam::Web::BindError`), read off its parameters, never called; a
+renderer returning anything but two Strings fails the request
+(`Sesam::Error`):
+
+- `answer(ctx, data)`: every answer; by default `application/json`,
+  `{"data": …}`.
+- `refusal(ctx, failed)`: what a `Refused` answers; by default
+  `application/json`, `{"error", "field", "code", "values"}`, the
+  English beside the code and values (`{}` for none); the one place
+  to translate. Every refusal sesam makes raises its own
+  `Sesam::Web::Refused` (`status`, `said`, a `Sesam::Message`, and
+  `field`), whatever the application defines: rendering it is all an
+  application changes, so no method of its own can let a refused
+  caller through. A `Refused` carries a Message and nothing else
+  (`TypeError`).
+
+Every answer of a sesam route says `Cache-Control: no-store`, its
+refusals (401, 403, 404, 409, 413, 415, 422, 429) included: what a
+sign-in, a session or a secret answers is kept by no cache on the
+way, nor the browser's. The Endpoint sets it last on its own answer,
+which no filter of the application's changes, so a renderer of the
+application's cannot drop it. A refusal of the application's own
+route, by the gate (401, 403 `cross_origin`) or raised in it (403
+`user_required`), is sesam's answer whole in every front, no-store
+included; what the application's own routes answer keeps its own
+cache policy.
+
+The body is sesam's to read (`sesam.body`): the JSON object, parsed
+once and kept in `request.env["sesam.body"]`, so that every later
+call, the application's then sesam's, returns the same object; 415
+for a body said to be anything but `application/json`, an empty one
+too, and for one said to be nothing unless it is empty; 422 for one
+that is no object. It is read at most 64 KiB (`Web::Body::MAX`): 413
+`body_too_large` past it, a `Content-Length` saying more refused
+before any read, and the read stopping there whatever it says. Every
+string in it, key or value at any depth, is valid UTF-8 free of NUL,
+else 422 `body_not_text`: what a route hands a regex or the store is
+text.
+
+The hooks are an object of the application's, given its front as
+`hooks:`: an instance of a subclass of `Sesam::Web::Hooks`, built
+with the application's own data (`MailHooks.new(emails:)`), shared by
+every request and frozen by the Endpoint, so that it holds no
+request's state. Each hook is a public method of it, given the
+request's Context first (`ctx`: `ctx.request`, its Rack request;
+`ctx.settings`, the Endpoint's Settings; `ctx.api`, the request's
+Api); a helper of its own is private. A hook runs as the hooks
+object, never as the application: no `settings`, helper nor `status`
+of the application's there. What the subclass leaves out answers as
+`Sesam::Web::Hooks` does:
+
+```ruby
+class MailHooks < Sesam::Web::Hooks
+    def initialize(emails:)
+        super()
+        @emails = emails
+    end
+
+    def reachable?(_ctx, name) = @emails.key?(name)
+end
+```
+
+
+- `changed(ctx, change, store)`: in the store's transaction where a
+  user's way in changed or their sessions ended (or the block of
+  `sesam.confirm!` ran, or that of `sesam.spend!` given `kind:`),
+  handed the change (`Sesam::Web::Change`): its `name`, its `kind`
+  (`:password_set`, `:passkey_added`, `:passkey_removed`,
+  `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
+  application's own, the `kind:` `sesam.confirm!` or `sesam.spend!`
+  was given, nil for none), the
+  `proofs` that confirmed it (`kind`, `at`: for a passkey or an app
+  added, the confirmation given at the first call, which its ceremony
+  or pending token carries; for an invitation, the second proof it
+  took, none where it asked none), their `how`, and the
+  `client` (the caller, nil on a route open to all: an invitation),
+  what an audit row records; on a SequelStore, `store.db` writes in
+  it; by default nothing. A `store.rollback!` there
+  refuses the change (409 `change_refused`): nothing kept, no session
+  given, no `notify`, and an invitation it was spent on still
+  open.
+- `notify(ctx, name, kind, **data)`: after it, or after a one-shot
+  link spent (`:link_spent`), one of sesam's own kinds (the list is
+  `Sesam::Web::Change::KINDS`, as `sesam.confirm!` above gives it),
+  and the application's own kind given to `sesam.confirm!`'s block
+  or `sesam.spend!` as `kind:` (none where it gives none); by
+  default nothing. `data` is what that block told by
+  `sesam.tell(**data)`: called in the block of `sesam.confirm!` or
+  `sesam.spend!`, either given `kind:`, it adds to what the change's
+  notice carries, as the change left it (several
+  calls merge, a later key winning), Symbol keys and plain values
+  only (String, Integer, Symbol, nil, true, false; `TypeError` else),
+  kept as a frozen copy; called anywhere else it raises
+  `Sesam::Error`. sesam's own kinds tell no data; one of the
+  application's own takes `**data` (the Endpoint refuses a notify
+  taking no `**`), so that what a route tells never fails it on a
+  worker. Told
+  once the change is kept, off the request's thread, by the outbox
+  (`settings.outbox`, a
+  `Sesam::Outbox`). Recovery asks wait
+  in a queue of their own, the notices and the rest in another, each
+  with two workers and at most 100 events waiting, one more dropped
+  and said by its kind (`sesam: outbox full, recover dropped`): a
+  burst of recovery asks drops recovery asks, never a notice, which
+  only a flood of kept changes could drop. An event running past
+  `outbox_timeout` seconds (30 unless given) is ended, said as a
+  failure of `Timeout::Error`, its worker free for the next. It is
+  interrupted wherever it is (Ruby's `Timeout`), so a hook may be cut
+  mid-way, a mail half-sent included: a hook that must not be bounds
+  its own work under the timeout (its mailer's own timeouts). A
+  failure there is said on the server's output by its class and an
+  id (`sesam: notify failed: IOError (id 9f2c41d07a6b3e85)`), and the
+  change, kept, is answered as made. `outbox.drain` waits for what
+  was delivered (`drain(within: 5)` no longer than that): a test
+  reads what it was told after it. At exit the process waits for
+  what is queued, 5 seconds at most: what is still waiting then is
+  lost, said by nothing.
+- `second_by(ctx, name, first, usable)`: what a sign-in by `first`
+  (`password`, `passkey`) asks besides, among `usable` (the kinds in
+  `second` the user can give, `first` left out); it returns an Array,
+  `[]` for none,
+  which signs in at once (anything else raises `Sesam::Error`, as
+  does a kind `second` does not name, beside others or not; one the
+  user cannot give is dropped). By
+  default, after a password, `usable` but a mailed code; after a
+  passkey, nothing.
+- `confirm_by(ctx, name, usable, kind)`: what confirms a change
+  where `sesam.confirm!` is not told, among `usable`; `kind` the
+  change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
+  `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
+  application's own, the `kind:` `sesam.confirm!` was given, `nil`
+  for none). A kind no list names, and no `fresh`, raises
+  `Sesam::Error`, beside others or not; one the user cannot give is
+  dropped.
+  By default, for `:totp_removed`, `totp` alone where it is usable
+  (the password, which a guesser may hold, does not take the second
+  proof off; a lost device is an administrator's invitation);
+  otherwise all but a mailed code, and but `totp` where `password` is
+  among them; `code` where it is all they can give (a code not sent,
+  422 `code_not_sent`, never falls back to `fresh`); and `fresh` only
+  where nothing else.
+- `send_code(ctx, name, code, why)`: hands a code over (mailed, to
+  the address the application keeps), `why` `:second` or `:confirm`;
+  `true` once it is, and anything else is a code not sent (422
+  `code_not_sent`). By default nil: no code is sent.
+- `profile(ctx, name)`: merged into `GET /session` and the invitation
+  check; by default `{}`. A key of sesam's own there (`name`, `via`,
+  `how`, `password`…) raises `Sesam::Error` rather than replace it.
+- `named(ctx, text)`: a link asked for: the user `text` names besides a
+  login (an email address); by default `nil`.
+- `reachable?(ctx, name)`: a link asked for: whether `name` can be
+  handed one at all (an address known); false keeps no invitation;
+  by default `false`.
+- `recovery_asked(ctx, name, store)`: a link about to be handed to
+  `name`, in the invitation's transaction in `store`; by default
+  nothing. One it rolls back (`store.rollback!`) keeps no invitation,
+  and nothing is handed over; one whose transaction fails after its
+  commit (an `after_commit` of its raising) is withdrawn, never
+  handed over.
+- `send_invitation(ctx, name, token)`: hand the invitation over (mail
+  it), once it is kept, and return `true`; by default nothing (`nil`).
+  One returning anything but `true` (said on the server's output by
+  the hook and the result's class), or not returning, raising or cut
+  by the outbox (`outbox_timeout`), withdraws the invitation: a mail cut may have gone out, its link then no longer
+  works and its user asks again, rather than wait out the open one.
+
+These four run after the answer, on the outbox's workers: a
+thread-local the application set for the request (who acts, for an
+audit) is not there, so they take what they need from the request
+itself: where it came from and how, never its body nor a credential
+it bore. Each is given the Context of a request of its own, not the
+route's: no caller admitted, no `params`, `rack.input` empty, a
+`ctx.api` (`Web::OutboxApi`) that keeps `settings` and `open?` and
+raises `Sesam::Error` for every operation reading the caller or
+writing an answer (`admit!`, `who`, `sign_in`, `token`, `body`,
+`answer`...), which would act on a copy of the env, and a Rack
+request whose env holds only these keys of the request's
+(`Web::Detached::KEPT`):
+`REQUEST_METHOD`, `SCRIPT_NAME`, `PATH_INFO`, `QUERY_STRING`,
+`SERVER_NAME`, `SERVER_PORT`, `HTTP_HOST`, `rack.url_scheme`,
+`HTTPS`, `REMOTE_ADDR`, `HTTP_FORWARDED`, `HTTP_X_FORWARDED_FOR`,
+`HTTP_X_FORWARDED_HOST`, `HTTP_X_FORWARDED_PROTO`,
+`HTTP_X_FORWARDED_SSL`, `HTTP_X_FORWARDED_SCHEME`,
+`HTTP_X_FORWARDED_PORT` (so that `ctx.request.url` builds the request's own
+link behind a proxy), `HTTP_ACCEPT_LANGUAGE`, `HTTP_USER_AGENT`,
+`rack.errors` and `rack.logger`. That URL is only as trusted as the
+request's `Host`, which the asker writes: a link mailed to a user is
+built from the application's configured base URL, never from the
+request (examples/recovery's `APP_URL`). No `Authorization`
+header, no cookie, no session: no password, key or cookie outlives
+the answer in a queued event. What a hook needs of the body is
+handed to it (recovery's `who`). `notify` is given such a
+Context too. A failure of
+`send_invitation` is said on the server's output by the
+exception's class and a random id
+(`sesam: no link for alice: IOError (id 9f2c41d07a6b3e85)`), never by
+its message, which may hold an address or the link itself: the
+application logs more in its own hooks. A test waits for them with
+`settings.outbox.drain`.
+
+The Endpoint checks the hooks against the settings, at boot, raising
+`Sesam::Web::BindError` naming what it found; no hook is called
+there. A hook is the application's own wherever its object finds it
+below `Sesam::Web::Hooks` (its class, a module it includes, a class
+between them, the object's singleton), as told by the method's
+owner: sesam's defaults alone are not. Each hook is public, and each
+of the application's own takes what sesam calls it with, the
+Context then the positional arguments listed above, and no required
+keyword (compared by the method's parameters, the hook never
+called); its `notify` takes `**`. Any other public method of the
+hooks object's is refused: a hook misspelt (`send_invite`) would
+leave the default answering. So is a hooks object, or a Replies,
+answering any public method of `Object`'s below `Object` (`freeze`,
+`dup`, `clone`, `==`, `respond_to?`, `method`..., and one a gem gives
+every object, as `to_json`): the checks call them and trust what
+they say, and the Endpoint keeps the very object it was given,
+frozen. Where the settings need one, the
+application defines it: `recovery` needs `reachable?` and
+`send_invitation` (`named` and `recovery_asked`
+stay optional), `code` in any list needs `send_code`, and
+`code` in `second` needs `second_by` too, whose default never
+asks a code, as does any `second` where `sign_in` names no password:
+the default asks nothing after a passkey, so that `second` would be
+asked of nobody. `confirm_by` is never needed: a page asks a code
+by `sesam.confirm!(body, by: %w[code])`. A hook its settings would
+never call is refused as well: the four recovery hooks without
+`recovery`, `send_code` with no `code` in any list, and
+`second_by` with `second` empty.
+

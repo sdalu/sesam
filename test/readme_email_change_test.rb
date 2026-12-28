@@ -23,7 +23,7 @@ module EmailsTable
 end
 
 # README's change of a mail address, run as written: its two routes
-# taken from README.md, on an application of their own and a Sequel
+# taken from docs/fronts.md, on an application of their own and a Sequel
 # store (the example reads the application's table through store.db)
 # whichever store the suite runs on. The address asked is kept with
 # its revision in the confirmation's transaction, the link mailed and
@@ -44,7 +44,7 @@ class ReadmeEmailChangeTest < Minitest::Test
     ASKED = "a change of address was asked from your account"
 
     # README's example: the ruby block that asks for a new address.
-    EXAMPLE = File.read(File.expand_path("../README.md", __dir__))
+    EXAMPLE = File.read(File.expand_path("../docs/fronts.md", __dir__))
                   .split("```ruby\n")
                   .find { it.start_with?(%(put("/me/email") do)) }
                   .split("```").first.freeze
@@ -63,7 +63,7 @@ class ReadmeEmailChangeTest < Minitest::Test
     def app
         @app ||= TestApp.plain(settings, @told, @profiles).tap do |built|
             built.const_set(:EmailChangeMail, mailing(@mails))
-            built.class_eval(EXAMPLE, "README.md")
+            built.class_eval(EXAMPLE, "docs/fronts.md")
             built.include(built::EmailChangeMail)
             built.set :test_hooks, notified(built::EmailChangeHooks, @told)
         end

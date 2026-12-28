@@ -950,7 +950,9 @@ end
 # code in one is a line of that example, its comment aside, so that
 # what README shows is what the example runs.
 class ReadmeExamplesTest < Minitest::Test
-    README = File.read(File.expand_path("../README.md", __dir__))
+    # README and the guides under docs/, one text.
+    README = Dir[File.expand_path("../{README.md,docs/*.md}", __dir__)]
+             .map { File.read(it) }.join("\n").freeze
 
     # A link to an example closing the paragraph before a ruby sample.
     LINKED = %r{\[examples/([\w-]+)\]\([^)]*\):\n\n```ruby\n(.*?)^```}m

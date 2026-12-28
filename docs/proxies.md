@@ -1,0 +1,365 @@
+# Proxies and who is calling
+
+Back to the [README](../README.md).
+
+## The caller behind proxies
+
+```ruby
+Sesam::Forwarded.fors('for=192.0.2.60, for="[2001:db8::17]:4711"')
+# => ["192.0.2.60", "2001:db8::17"]
+```
+
+A comma or a semicolon inside a quoted value splits nothing, and a hop
+whose element is malformed (an unterminated quote, a parameter twice),
+or whose address is followed by anything but a port (digits, or an
+obfuscated `_name`), names no address (`""`), as one without a `for`
+does.
+
+Through two trusted proxies, the header grows left to right as each
+one forwards; the application walks it from the right:
+
+```text
+client  203.0.113.10
+  │
+  ▼
+outer proxy  198.51.100.10
+  │
+  ▼  Forwarded: for=203.0.113.10
+local proxy  192.0.2.10
+  │
+  ▼  Forwarded: for=203.0.113.10, for=198.51.100.10
+application
+
+Forwarded: for=203.0.113.10, for=198.51.100.10
+                             └───────────────┘
+                                     a proxy: skip
+           └──────────────┘
+                   not a proxy: the caller
+
+the walk starts at the right and stops here: what the client
+itself might have written lands further left, never reached.
+```
+
+A hop with no `for` is `""`; one naming no address (`unknown`, an
+obfuscated `_name`) is kept as written, which admits no one on the LAN.
+Which hop to believe is the caller's: the rightmost not a proxy it
+trusts. Failures are counted by that hop as it is written, so every
+client a proxy writes as `unknown` shares one count, while an
+obfuscated name, kept by the proxy for one client, has its own.
+
+Every proxy listed in `proxies` must write Forwarded itself: the one
+the client reaches replaces any the client sent, and one behind it
+appends to what that one wrote. In nginx, at the proxy the client
+reaches:
+
+```nginx
+proxy_set_header Forwarded "for=$remote_addr;proto=$scheme";
+```
+
+A proxy that passes the client's header through makes that header
+trusted: its rightmost `for`, the caller, is then the client's to
+write (a LAN address, to be admitted as the LAN), and so are its
+`proto` and `host`, which say the scheme and the host the request
+came by.
+
+X-Forwarded-For alone never admits: it is read only to check
+Forwarded, both read once for the LAN verdict and for the client
+whose failures are counted.
+
+- From a trusted proxy, X-Forwarded-For with no Forwarded is a
+  conflict.
+- From a trusted proxy with both, X-Forwarded-For is walked as
+  Forwarded is, from the right past each proxy. Where its caller is
+  another, or either walk finds no address, that is a conflict; the
+  same caller in both is none.
+- From a trusted proxy, a Forwarded whose rightmost hop is malformed
+  (an unterminated quote swallowing the proxy's own hop) is a
+  conflict: it names no client, and would be counted as one apart.
+- Under a conflict, no one is admitted on the LAN, and whatever counts
+  failures by address (signing in by password or passkey, a sign-in
+  challenge, a second proof or a confirmation, an invitation looked up,
+  a link asked for) answers 400 `forwarded_conflict` before it counts
+  or checks anything: the client is not known, and one counted under
+  what the client may have written could try without end. A key or a
+  session admits as anywhere, and a route counting no address serves
+  it.
+- From a LAN peer that is no proxy, either header admits no one on
+  the LAN: the peer is an undeclared proxy, or a client writing them.
+
+## Who is calling
+
+```ruby
+SESAM = Sesam::Settings.new(
+    store: Sesam::SequelStore.new(db),  # or a callable yielding a store
+    lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
+    api_keys: true, sign_in: %w[password passkey], cookie_path: "/app",
+    session:, fresh_for: 600, passkey:, reserved: %w[root], app: "app",
+    invitation: { sessions: :end, keys: :drop, passkeys: :drop,
+                  password_on_passkey: :drop }
+)
+found = SESAM.access.caller_for(env)
+found.verdict  # :credential, :lan or :refused
+found.name     # "alice", "lan:192.0.2.9", "app:warm"
+```
+
+[examples/lan-and-keys](../examples/lan-and-keys) runs a LAN and API
+keys behind a proxy. It names the hosts it answers under, as every
+deployment does: `set :host_authorization, permitted_hosts:
+["app.example.org"]`, the deployment's own hosts in place of that
+one. Outside development Sinatra permits every host unless told,
+and `sesam.same_origin!` takes the request's `Host` for the
+application's own ([Known shortfalls](../README.md#known-shortfalls)); a host
+not listed, in `Host`, `X-Forwarded-Host` or `Forwarded`, is
+refused (403) before any route or filter runs, from the LAN too.
+The proxy the client reaches answers those hosts alone and replaces
+the forwarded headers the client sent rather than pass them on
+([The caller behind proxies](#the-caller-behind-proxies)).
+
+The order `Access#caller_for` decides in:
+
+```text
+┌──────────────────────────────────┐
+│ a Bearer key (api_keys true) or  │
+│ a session cookie naming a user   │──► admitted as that user
+└─────────────────┬────────────────┘
+                  │ else
+                  ▼
+┌──────────────────────────────────┐
+│ a LAN address that is no proxy   │──► admitted as lan:ADDR, or as
+└─────────────────┬────────────────┘   the user known at that address
+                  │ else
+                  ▼
+┌──────────────────────────────────┐
+│ the env key APP.internal         │──► admitted as APP:NAME
+└─────────────────┬────────────────┘
+                  │ else
+                  ▼
+┌───────────────┐
+│ refused (401) │
+└───────────────┘
+```
+
+What a spent invitation does to the account it resets is said by
+who issued it, each in a policy of its own: `invitation`, an
+administrator's (`Users#invite`), wanted wherever `sign_in` names a
+way in and refused where it names none, where one kept from before
+then opens nothing; and `recovery`, a link asked for from the sign-in
+screen (`POST /session/recover`), off where not given: a link mailed
+while it was on then opens nothing, refused at each request and not
+revoked: it opens again if recovery returns within its lasts (at most
+a day), and while open it blocks a new ask. To revoke them, once
+every process serves with recovery off and their outboxes have
+drained, run `settings.with_users(&:revoke_recovery_links!)` (every
+recovery link of the store, an administrator's invitation kept). Such
+an invitation
+or link is refused at its check, its challenge and, where the route
+is on, its spend, as a token that opens nothing is (404
+`invitation_closed`, a failed lookup), before any proof guarding it
+is asked. Each is a Hash of Symbols
+naming every field the rest of the settings can answer, and no
+other: there are no defaults, so that what an account loses is
+always written where it is decided.
+
+```ruby
+invitation: { sessions: :end, keys: :drop, passkeys: :drop,
+              totp: :drop, password_on_passkey: :drop },
+recovery: { lasts: 3600, sessions: :end, keys: :drop,
+            password_on_passkey: :keep }
+```
+
+- `sessions`, `:end` or `:keep`: whether the user's other sessions
+  end; always said.
+- `keys`, `:drop` or `:keep`: their API keys, said where `api_keys`
+  is true. A key that leaked stops working with the account
+  recovered.
+- `passkeys`, `:drop` or `:keep`: their passkeys, said where a
+  `passkey:` is given, and never by `recovery` where `second` names
+  `passkey`: a passkey asked second is a second factor, which the
+  mailbox must not take off. An administrator's invitation that
+  keeps them keeps a thief's too, which would undo the reset: the
+  suggestion above drops them, every device registering again.
+- `totp`, `:drop` or `:keep`: their authenticator app, said by
+  `invitation` alone, where a list names `totp`. `recovery` has no
+  such field: a recovery link never drops a second factor. Dropped,
+  a lost phone works no more and the account signs in with its
+  password alone until its user sets up their app again; kept, a
+  user who lost their phone needs an administrator to remove it
+  (`Sesam::Totps#remove`).
+- `password_on_passkey`, `:drop` or `:keep`: the password an
+  invitation spent on a passkey leaves, said where `sign_in` names
+  both `password` and `passkey`. One spent on a password ends with
+  that new password whatever it says, the resets running first.
+  Dropped by an administrator's invitation, a password that leaked
+  goes with the reset; kept by a recovery link, a user who only lost
+  a device need not set one again, at the cost of a password that
+  leaked still signing in after the link.
+- `lasts`, `recovery` alone: the seconds a link lasts, a whole
+  number from 1 to 86400, a day, the longest any token lasts: a
+  link left open blocks every new ask for its life.
+
+`recovery` wants a session, `sign_in` naming a way in, and
+`invitation`: where a link cannot reach, an administrator's
+invitation is the way back. A Hash missing a field the settings
+answer, holding one they do not (or a field of neither), or a value
+outside its own, is refused, the error naming the issuer and the
+field (`invitation: keys: missing`).
+
+An invitation whose policy keeps the user's app (a recovery link's
+always, an administrator's where `totp` is `:keep`) is spent
+only with a code of that app in the same body (`totp`), at
+`POST /session/invite` and `POST /session/invite/passkey` alike,
+checked and spent as a second step's: none given, 403
+`confirmation_required` (`by: "totp"`); a wrong one, 403
+`second_refused`, the invitation still open. Wrong ones are counted
+by the invitation (`second_by_try`) and by address, not by the
+user's name: the fifth withdraws the invitation (404
+`invitation_closed` after), and the owner's own sign-in is not
+locked by them. The mailbox alone then sets no way in that signs in
+past the app. A mailed code is not asked (the mailbox again).
+
+Where `second` names `passkey`, a recovery link asks a user holding a
+passkey (a security key included) an assertion of it too: spent on a
+password, it takes every kind held in one body, the assertion in
+`key`, over the challenge `POST /session/invite/key/challenge`
+(`{ token }`) answers, the user's credential ids offered and
+possession enough, as at a second step (403 `passkey_none` where the
+link asks none). Its challenge and its field are its own, apart from
+a passkey the spend registers (`credential`). None given, 403
+`confirmation_required` (`by: "passkey totp"` where both are held,
+`field: "key"`); a wrong one, 403 `second_refused`, counted as a
+wrong code is, its challenge spent. Nor does a recovery link add a
+passkey beside one held: `POST /session/invite/challenge` and
+`POST /session/invite/passkey` answer 403 `recovery_passkey_held`,
+the link still open for a password, since a passkey signs in alone,
+past the password and the key. A recovery link there never replaces a
+lost passkey: an administrator's invitation does. A user holding none
+is asked none, and may still spend the link on a passkey.
+
+What a user holds of a kind the settings no longer declare (an app
+where no list names `totp`, passkeys with no `passkey:` given, API
+keys with `api_keys` false) an administrator's invitation drops, so
+that it does not come back once the kind is declared again. A recovery
+link is refused while its user holds an app it cannot ask (403
+`recovery_unavailable`, `by: "totp"`, at the check and at the spend,
+the link still open): the mailbox alone never takes it off, and an
+administrator's invitation is the way.
+
+`fresh_for` (seconds, no default: given wherever a session is, and
+refused without one) is how recent a user's own proof
+must be where there is nothing else to give: setting
+a first password, a passkey added and any other sensitive change
+(`sesam.confirm!`) by a user who can give no kind a list names (one
+the application signed in itself, `sesam.sign_in`, or one whose
+password `Users#unpassword!` took while their sessions stayed; a
+security key is neither), and what the application asks
+`sesam.fresh!` for. A recent sign-in confirms only such a user: where
+`confirm_only` names `code`, which anyone can be sent, it confirms no
+one, and `GET /session` says `["code"]` in `confirm`. It
+may equal the session's `lifetime`, which counts every live session
+of the user's own as fresh.
+
+Four settings say what a caller may present or be asked, each as
+given and none worked out from the objects given. `api_keys` (false
+by default): whether a Bearer key is a way in. `sign_in` (none by
+default): the kinds a browser signs in with, among `password` and
+`passkey`, in the order a sign-in screen offers them. `second`
+(none): the kinds that may be asked after a first proof, among
+`passkey`, `totp` and `code`, in the order given, where the
+application says (`second_by`, below). `confirm_only` (none):
+kinds among `passkey`, `totp` and `code` that confirm a change and
+neither sign in nor are asked second. Whatever any of the three
+lists names confirms a change, and nothing takes a kind out of that
+set. A passkey that `sign_in` does not name registers but signs no
+one in (`POST /session/challenge` is 404) and spends no invitation;
+`passkey` wants `passkey:`; `totp`, an authenticator app, wants
+`totp:` (a `Sesam::Totp.new(secret, issuer:)`, its secret 32 bytes
+or more kept as a session's is, and its own: the apps' secrets are
+sealed under it, and rotating a session's secret leaves them be);
+`code`, a code the application sends (`send_code`), is asked
+only where the application names it. A list naming anything wants
+a session, and `passkey` in `second` wants `password` in `sign_in`:
+a passkey asked second is asked only after a password. What a spent
+invitation does to an app is its policy's `totp` (above).
+[examples/totp](../examples/totp) runs an
+app set up, confirmed, and asked at sign-in.
+
+A sign-in can ask a second proof after the first, where the
+application says (`second_by`, below): by default, after a
+password, any kind in `second` that the user can give (a passkey
+they registered). The first then answers 202, `{ name, second,
+pending }`,
+and no session: `second` the kinds any one of which completes it,
+`pending` a token lasting ten minutes (`Tokens::PURPOSES`, `second`),
+ended with the user's sessions. `POST /session/second/challenge`
+`{ pending }` answers a passkey's options, offering the user's own
+credentials;
+`POST /session/second` `{ pending, credential }` (or `totp`, the
+app's code, or `code` with `sent`, a mailed one's token from `POST
+/session/second/code` `{ pending }`) gives the session,
+its `how` the pair (`password+passkey`), and spends the token, the
+token and the second proof spent in one transaction: of two
+completions at once, the one finding the token spent is 404
+`pending_closed` and spends nothing of its proof. A body
+giving none of `second` is 403 `confirmation_required` (`by`: the
+kinds), not counted; a wrong one 403 `second_refused`, counted by name
+and address (5) and by name (5), which a password does not lift. Where
+the application asks what the user cannot give, 403
+`second_unavailable`: an invitation is the way back.
+
+A setting not in `Settings::DEFAULTS` is refused, as are networks that
+do not parse, a non-empty `lan` without `proxies` given (`[]` says
+none: a proxy on the LAN left out would pass every caller it forwards
+as itself, a LAN caller), a passkey without a session, a `store`
+that is neither a store nor a callable yielding one (a database given
+bare among them; a callable is entered once at a time by a
+confirmation, which reads everything it checks in the one store it
+yields), an `app` that is
+not ASCII letters, digits and `-` from a letter (it names a header, a
+realm and an env key), `api_keys` neither true nor false, a role
+list that is not an Array of Strings (a bare String among them),
+that names a kind twice or one that cannot play its role (`totp` in
+`sign_in`, `password` in `second` or `confirm_only`, `fresh` or `key`
+anywhere), a kind in `confirm_only` that another list names, a list
+naming anything with no session, `second` or `confirm_only` naming
+anything with `sign_in` empty, `second` naming `passkey` alone where
+`sign_in` does too (a second proof is never the first again),
+`api_keys` false with `sign_in` and `lan` empty (nobody is ever
+admitted), a list naming `passkey` with no `passkey` given (nothing
+the sign-in header advertises answers 404), `reserved` that is not
+an Array of Strings, a `cookie_path` not a path from `/` of a URI
+path's characters but `;` and `,` (Rack writes it into Set-Cookie as
+given), or holding a `.` or `..` segment (which no browser asks for:
+`Session`'s cookies refuse the same path, an ArgumentError), a
+passkey given that no list names or that is not a
+`Sesam::Passkey`, a `session` not a `Sesam::Session`, a
+`throttle` or `recovery_daily` not answering `attempt!`, `release!`,
+`retry_in`, `clear!` and `clear_prefix!`, a `throttle` without a
+`window` of ten minutes at the least where a list names `code` (a
+mailed code's life, so its guesses are counted while it lives), a
+`totp` given where no list names `totp`, or none (no
+`Sesam::Totp`) where one does, `fresh_for` missing where a session
+is given, given where none is, not a whole number of
+seconds more than 0 or past the session's `lifetime` (no proof
+is older than its session), `invitation` or `recovery` not as said
+above, and `passkey` in `second` with no `password` in `sign_in`. The
+caller is, in order:
+the user a Bearer key or a session names (a key only where `api_keys`
+is true, a query string never); a LAN caller, named for the user
+known at that address if any (a name, not a proof); a request carrying
+`app.internal` in its env, which no HTTP request can set; else
+refused. Behind `proxies` the caller is the rightmost Forwarded hop
+that is no proxy, each proxy listed writing Forwarded itself, never
+passing the client's on ([The caller behind
+proxies](#the-caller-behind-proxies)); X-Forwarded-For alone never
+admits, and is read only to check Forwarded: from a trusted proxy,
+naming another caller or none it is a conflict, which withholds the
+LAN and refuses what counts an address (400 `forwarded_conflict`),
+and from a LAN peer no proxy either header withholds the LAN. An IPv4 address a
+dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address,
+for the networks, the throttle and a user's LAN addresses alike
+(`Users#address!` keeps it as the IPv4), and so is an entry of
+`lan` or `proxies` written so (`::ffff:192.0.2.0/120` is
+`192.0.2.0/24`). An IPv6 network holding every such address
+(`::/0`) is refused: it would match no IPv4 peer. The Bearer scheme
+is read whatever its case.
+
