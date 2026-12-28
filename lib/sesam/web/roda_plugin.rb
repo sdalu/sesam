@@ -109,16 +109,44 @@ module Sesam
             # block) run, what its Api wrote added to its answer, a halt
             # of the tree's included; a Refused answered as sesam's
             # refusal (#refused). The answer is thrown as a halt is,
-            # which Roda answers as it is.
+            # which Roda answers as it is, sesam's own kept whole
+            # (#kept!) past the after hooks.
             def self.gated(app, routed, &)
                 request = request(app)
                 answered = endpoint(app.class).call(app.env, request:)
-                throw :halt, bodied(answered) if answered
+                throw :halt, kept!(app, bodied(answered)) if answered
                 answer = treed(app, routed, request, &)
                 throw :halt, applied(answer, request.output)
             rescue Refused => e
-                throw :halt, refused(app, e)
+                throw :halt, kept!(app, refused(app, e))
             end
+
+            # The env key holding sesam's answers to a request (#kept!),
+            # each for the application instance it answered, compared by
+            # identity, as its Request is (#request): no instance
+            # variable of the application's.
+            WHOLE = "sesam.roda.whole"
+
+            # `answer`, one of sesam's to `app`'s request, kept as it is
+            # (its headers copied) for #whole: the after hooks Roda runs
+            # on the answer thrown (error_handler's) change that one in
+            # place, a cache policy over no-store among them.
+            def self.kept!(app, answer)
+                status, headers, body = answer
+                kept = app.env[WHOLE] ||= {}.compare_by_identity
+                kept[app] = [status, headers.dup, body]
+                answer
+            end
+
+            # What `app` answers once every after hook ran (`answer`):
+            # sesam's own answer whole (#kept!) where it made one.
+            def self.whole(app, answer)
+                app.env[WHOLE]&.[](app) || answer
+            end
+
+            # No answer of sesam's kept for `app`'s request: the one an
+            # exception replaced (error_handler's) is not answered.
+            def self.dropped!(app) = app.env[WHOLE]&.delete(app)
 
             # sesam's refusal of `app`'s request for `failed` (a
             # Refused), its answer whole (Output#answer, #bodied).
@@ -218,8 +246,15 @@ module Sesam
             # sesam's refusal (RodaPlugin.refused) in place of
             # error_handler's own handling: no error_handler block of
             # the application's runs over it, as over one the tree
-            # raised.
+            # raised. Around error_handler's _roda_handle_main_route,
+            # which runs the after hooks, sesam's answer reaches the
+            # client as sesam made it (RodaPlugin.whole); an exception
+            # raised after it is answered in its place.
             module Gated
+                def _roda_handle_main_route
+                    RodaPlugin.whole(self, super)
+                end
+
                 def _roda_run_main_route(routed)
                     RodaPlugin.gated(self, routed) { super }
                 end
@@ -227,6 +262,7 @@ module Sesam
                 private
 
                 def _handle_error(error)
+                    RodaPlugin.dropped!(self)
                     return super unless error.is_a?(Refused)
                     RodaPlugin.refused(self, error)
                 end

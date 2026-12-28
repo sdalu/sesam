@@ -1081,7 +1081,9 @@ after filter of the application's ran, so that none of them sets a
 cache policy over its no-store, and a write one of them makes
 reaches the answer. On Roda it is answered before `error_handler`
 sees it, raised in the tree, in an after hook or in a
-`class_level_routing` route alike. Any other exception raised
+`class_level_routing` route alike, and the after hooks, which still
+run on it as on the answer of a sesam route, change nothing of
+either: sesam's answer reaches the client as sesam made it. Any other exception raised
 in one of sesam's routes is not sesam's to answer. On Sinatra and
 bare Rack it leaves sesam's middleware, past every error block of
 the application's, to what stands outside it: the server's 500, or
@@ -1701,7 +1703,7 @@ Every answer of a sesam route says `Cache-Control: no-store`, its
 refusals (401, 403, 404, 409, 413, 415, 422, 429) included: what a
 sign-in, a session or a secret answers is kept by no cache on the
 way, nor the browser's. The Endpoint sets it last on its own answer,
-which no filter of the application's sees, so a renderer of the
+which no filter of the application's changes, so a renderer of the
 application's cannot drop it. A refusal of the application's own
 route, by the gate (401, 403 `cross_origin`) or raised in it (403
 `user_required`), is sesam's answer whole in every front, no-store

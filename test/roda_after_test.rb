@@ -55,7 +55,45 @@ class RodaAfterTest < Minitest::Test
                      said(call(routed, "GET", "/nowhere", peer: LAN))
     end
 
+    # An after hook writing its cache policy, a header of its own and
+    # another status over every answer changes none of sesam's: its
+    # route's, the gate's refusal and one the tree raised reach the
+    # client as sesam made them; the application's own answer takes
+    # them.
+    def test_an_after_hook_leaves_sesam_s_answers_whole
+        klass = rewriting
+        assert_whole(klass, 200, "/session", peer: LAN)
+        assert_whole(klass, 401, "/secret")
+        assert_whole(klass, 403, "/secret", peer: LAN)
+        got = call(klass, "GET", "/api", "HTTP_COOKIE" => signed_in(klass))
+        assert_equal [299, "public", "1"],
+                     [got.status, got.headers["cache-control"],
+                      got.headers["x-after"]]
+    end
+
     private
+
+    # The application, an after hook rewriting every answer's status,
+    # cache policy and a header of its own.
+    def rewriting
+        klass = app
+        klass.plugin :hooks
+        klass.after do |answer|
+            answer[0] = 299
+            answer[1]["cache-control"] = "public"
+            answer[1]["x-after"] = "1"
+        end
+        klass
+    end
+
+    # `path` answered by `klass` at `status`, no-store, no header of the
+    # after hook's.
+    def assert_whole(klass, status, path, **given)
+        got = call(klass, "GET", path, **given)
+        assert_equal [status, "no-store", nil],
+                     [got.status, got.headers["cache-control"],
+                      got.headers["x-after"]]
+    end
 
     # HEAD `path` answered as its GET, with no body.
     def assert_head_as_get(klass, path, **given)

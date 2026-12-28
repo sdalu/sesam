@@ -137,14 +137,6 @@ class RodaContractTest < Minitest::Test
         routed.post("broken") { FrontCalls.broken!(routed.sesam) }
     end
 
-    # Roda's after hook (the hooks plugin) runs on the answer the
-    # plugin threw, a refusal's included, and sets its Cache-Control
-    # over no-store: RodaPlugin's to finish, not this contract's.
-    def test_a_refusal_keeps_no_store_under_the_application_s_policy
-        skip "RodaPlugin: an after hook sets its cache policy over a " \
-             "refusal's no-store"
-    end
-
     def self.user!(routed) = routed.sesam.user!
 
     # The caller's user, answered (GET /secret, GET /cached).
