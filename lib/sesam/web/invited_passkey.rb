@@ -11,6 +11,7 @@ module Sesam
             # invitation stays open.
             def invited_options
                 invite = invited!
+                part(InviteSecond).available!(invite)
                 store { passkey_unheld!(invite, it) }
                 name = invite.user
                 passkeys = part(PasskeyRoutes)

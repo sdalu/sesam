@@ -8,8 +8,9 @@ require "web_support"
 # administrator's invitation drops it, so that it does not come back
 # once the kind is declared again; a recovery link is refused while its
 # user holds an app it cannot ask (403 recovery_unavailable, at the
-# check and at the spend), so that the mailbox alone never takes it
-# off: an administrator's invitation is the way.
+# check, at the passkey's challenge and at the spend), so that the
+# mailbox alone never takes it off: an administrator's invitation is
+# the way.
 class KindsUndeclaredTest < Minitest::Test
     include WebSupport
 
@@ -64,6 +65,13 @@ class KindsUndeclaredTest < Minitest::Test
         refute_nil users.invitation(token), "the link was spent"
         refute_nil Sesam::Totps.new(@store).of("alice"), "the app was dropped"
         refute users.password?("alice"), "the link set a password"
+    end
+
+    def test_a_recovery_link_over_an_app_undeclared_is_refused_at_challenge
+        enrolled
+        @given = { recovery: {} }
+        token = users.invite("alice", recovery: true)
+        assert_unavailable call(:post, "/session/invite/challenge", { token: })
     end
 
     def test_a_recovery_link_without_an_app_is_spent

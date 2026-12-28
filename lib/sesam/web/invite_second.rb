@@ -22,6 +22,14 @@ module Sesam
             # The kinds `invite` asks, in their order; [] for none.
             def kinds(invite) = store { asked(invite, it) }.map(&:kind)
 
+            # `invite` refused where a kind guarding it cannot be asked
+            # (#unverifiable!): at the passkey's challenge, as at the
+            # check and the spend, so that no ceremony begins for it.
+            def available!(invite)
+                store { asked(invite, it) }
+                nil
+            end
+
             # `invite` held by each proof it asks, in `store` (the
             # spend's transaction, which spends the proofs with the
             # invitation): any not given, 403 confirmation_required
