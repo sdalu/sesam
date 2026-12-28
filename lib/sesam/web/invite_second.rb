@@ -42,23 +42,32 @@ module Sesam
                 body = sesam_request.body
                 missing = proofs.select { body[it.invitation_field].nil? }
                 missing!(missing) if missing.any?
+                @given = [proofs, invite.user]
                 proofs.map { proved!(invite, it) }
             end
 
-            # What a wrong proof (#held!) leaves, kept outside the
-            # transaction its refusal rolled back: what it spends alone
-            # (Proof#refused_invitation: a passkey's challenge), so that
-            # it is not tried again; and the invitation `token`
-            # withdrawn where its wrong proofs ran out, so that no
-            # window passing opens it to more.
-            def refusal_kept!(token)
-                proof, user = @refused
-                proof&.refused_invitation(user, ProofContext.new(sesam_request))
+            # What a spend not `kept` leaves (a wrong proof refused, a
+            # refusal after #held!, a rollback in sesam_changed), kept
+            # outside the transaction that rolled back: what each proof
+            # the body gave spends alone (Proof#refused_invitation: a
+            # passkey's challenge, a right one's too), so that none is
+            # tried again; and the invitation `token` withdrawn where
+            # its wrong proofs ran out, so that no window passing opens
+            # it to more.
+            def refusal_kept!(token, kept:)
+                given_spent_alone! unless kept
                 return unless @guessed_out
                 with_users { it.withdraw_invitation(token) }
             end
 
             private
+
+            # Each proof #held! was given, spent alone.
+            def given_spent_alone!
+                proofs, user = @given
+                context = ProofContext.new(sesam_request)
+                proofs&.each { it.refused_invitation(user, context) }
+            end
 
             # Each kind guarding `invite` that its user holds, in the
             # registry's order; refused where one cannot be asked.
@@ -111,11 +120,9 @@ module Sesam
 
             def guesses = sesam.limits.second_by_try
 
-            # A wrong proof refused, kept to spend what it spends alone
-            # (#refusal_kept!), the invitation marked for its
-            # withdrawal where that was its last.
+            # A wrong proof refused, the invitation marked for its
+            # withdrawal where that was its last (#refusal_kept!).
             def refused!(invite, proof)
-                @refused = [proof, invite.user]
                 key = limits.invite_second_key(invite)
                 @guessed_out = !sesam.throttle.retry_in(key, guesses).nil?
                 sesam_request.refuse(403, proof.bound(:second).refusal)

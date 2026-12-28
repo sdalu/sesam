@@ -70,6 +70,21 @@ class RecoveryKeyAskedTest < Minitest::Test
                       reply["code"]]
     end
 
+    # A right assertion beside a wrong code spends its challenge too:
+    # the spend rolled back, its cookie, saved, does not try again.
+    def test_a_right_key_beside_a_wrong_code_spends_its_challenge
+        key_of_alice
+        token = users.invite("alice", recovery: true)
+        challenge = key_challenge(token)
+        held = ceremony_cookie
+        assertion = @key.get(challenge:)
+        assert_equal [403, "second_refused"],
+                     refused(token, totp: wrong, key: assertion)
+        replayed(held)
+        assert_equal [422, "ceremony_closed"],
+                     refused(token, totp: code, key: assertion)
+    end
+
     def test_a_user_holding_no_key_spends_with_the_password_alone
         token = users.invite("alice", recovery: true)
         assert_equal 200, spent(token, totp: code)
@@ -111,6 +126,9 @@ class RecoveryKeyAskedTest < Minitest::Test
         call(:post, "/session/invite", { token:, password: "z" * 12,
                                          **given })
     end
+
+    # The spend's status and the code it says.
+    def refused(token, **given) = [spent(token, **given), reply["code"]]
 
     # The link's key challenge asked: its challenge.
     def key_challenge(token)

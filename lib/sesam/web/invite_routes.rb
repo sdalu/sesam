@@ -89,6 +89,7 @@ module Sesam
             # throttle as it was.
             def accepted(kind, &)
                 name = lookup_counted { spent(kind, &) } || closed!
+                kept = true
                 limits.tries_forgotten_everywhere!(name)
                 limits.second_forgotten_everywhere!(name)
                 name
@@ -98,7 +99,7 @@ module Sesam
                 raise if e.said.code == :user_unknown
                 part(SessionRoutes).password_refused!(e.said)
             ensure
-                part(InviteSecond).refusal_kept!(token)
+                part(InviteSecond).refusal_kept!(token, kept:)
             end
 
             # The invitation spent, in the Change of its user, which
