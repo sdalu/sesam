@@ -199,6 +199,21 @@ class RackExampleTest < Minitest::Test
         assert_empty rack_mock_session.cookie_jar.to_hash,
                      "a session given to a request naming another host"
     end
+
+    # A HEAD of the application's route, served and not found, is
+    # answered with no body: Rack::Lint passes it.
+    def test_a_head_is_answered_with_no_body
+        signed_in_as_alice
+        session = rack_mock_session.cookie_jar["sesam_session"]
+        linted = Rack::MockRequest.new(Rack::Lint.new(app))
+        answers = %w[/secret /nowhere].map do |path|
+            got = linted.request("HEAD", "https://#{HOST}#{path}",
+                                 "HTTP_HOST" => HOST,
+                                 "HTTP_COOKIE" => "sesam_session=#{session}")
+            [got.status, got.body]
+        end
+        assert_equal [[200, ""], [404, ""]], answers
+    end
 end
 
 # examples/roda: examples/minimal on Roda, its routing tree gated by
