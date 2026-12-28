@@ -741,10 +741,13 @@ renderer runs, and every body sesam discards is closed through one
 method (`Output#closed!`), once; the seal is asked where a write is
 scheduled too (`Output#writable!`: a sign-in's cookie waits for a
 commit, past it). That cookie waits for the commit
-(`Output#committed`) so that a transaction rolled back gives no
-session, but one still open as the answer is made can only be an
-application's transaction around the request, which commits once the
-answer is made: the cookie goes to that answer, never left pending.
+(`Output#committed`) so that a transaction, or a savepoint, rolled
+back before the answer is made gives no session (`Store#after_rollback`
+takes it back), but one still open as the answer is made can only be
+an application's transaction around the request, which commits once
+the answer is made: the cookie goes to that answer, never left
+pending, and a rollback of it past the answer cannot take it back
+(docs/fronts.md lists it among the limits).
 Where a refusal sesam made meets an
 exception past it (an after filter or hook raising), the refusal
 stands where the front can keep it at no cost (Sinatra ignores the

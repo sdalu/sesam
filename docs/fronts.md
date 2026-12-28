@@ -231,10 +231,12 @@ Sinatra's instance dispatch (its `call!`, past every filter and error
 block), Roda's outermost dispatch (past every after hook), and on
 bare Rack the call of what stands behind `RackMiddleware`. A write a
 middleware makes past that end is its own. A sign-in's cookie waits
-for the commit of the store's transaction it is made in: one the
-application rolls back gives no session, and one still open as the
-answer is made (an application's transaction around the request,
-which commits once the answer is made) gives it to that answer.
+for the commit of the store's transaction it is made in: one
+rolled back before the answer is made gives no session (the
+transaction, or a savepoint of the application's on SequelStore,
+that made it), and one still open as the answer is made (an
+application's transaction around the request, which commits once the
+answer is made) gives it to that answer.
 
 A request is dispatched once, through one front. The outermost front
 records the dispatch in the env before any middleware of its own
@@ -365,6 +367,11 @@ case, and these are its limits:
   joined to the dispatch record: a renderer that dispatches it again
   and rescues the `AnswerError` answers as if it had not, its
   sign-in's cookie with it. Roda raises the error again.
+- A transaction around the request rolled back after the answer was
+  made cannot take back the cookie that answer carried: the sign-in's
+  session is set though its transaction kept nothing (for a user it
+  created, the cookie is refused after; for one already there, it is a
+  working session).
 - On Roda, an after hook's exception leaving the dispatch, then the
   close of a body sesam discards refusing (an `AnswerError`), leaves
   the Api not ended: one kept past it still writes.
