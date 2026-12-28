@@ -25,8 +25,7 @@ module Sesam
             # dispatched, which a middleware between may have passed as
             # a copy (its rack.input another), so that the application
             # reads the request it is dispatched, as without middleware,
-            # its body read from it (a middleware dispatching twice, each
-            # time with a body of its own).
+            # its body read from it (a copy with a body of its own).
             def reach!(env)
                 return if env.equal?(http.env)
                 @http = http.class.new(env)

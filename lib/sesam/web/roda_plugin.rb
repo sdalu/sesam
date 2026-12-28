@@ -232,9 +232,9 @@ module Sesam
                 # (#unwritten!), so that no answer made in its place (a
                 # 500 of a middleware rescuing it) sets the cookie of a
                 # sign-in made before it, nor does Admitted write them.
-                # It starts with no refusal kept for Admitted: one an
-                # earlier dispatch made (a middleware dispatching twice) is
-                # not its answer.
+                # It takes the mark of a front's refusal made before it
+                # away (Refused.unfronted!), and raises the AnswerError of
+                # a dispatch within that was one again (Once.raised!).
                 def self.outermost(app, &)
                     Refused.unfronted!(app.env)
                     answer = whole(app, Once.raised!(app, answered(app, &)))

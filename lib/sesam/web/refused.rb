@@ -38,11 +38,12 @@ module Sesam
         class Refused < StandardError
             # Where the answers that are refusals (Request#refused) are
             # marked in a request's env, by their body, compared by
-            # identity: a front around another (an application mounting
-            # another behind a sesam of its own) answers one as it is,
-            # none of its own writes on it. Made by each front as it takes
-            # the request in (#answers!), so that a copy of the env a
-            # middleware passes on shares it.
+            # identity: a dispatch of the same Request around a nested
+            # one (Sinatra's call(env) from a route) answers one its
+            # route returns as it is, none of its own writes on it; a
+            # front around another tells the other's by FRONTED. Made by
+            # each front as it takes the request in (#answers!), so that
+            # a copy of the env a middleware passes on shares it.
             ANSWERS = "sesam.refused"
 
             # The marks of `env` (ANSWERS), made where none are.

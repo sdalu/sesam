@@ -199,7 +199,8 @@ answers it as sesam's refusal.
 That answer is sesam's whole: the refusal's status, the media type
 and body the Endpoint's renderer gives it, `Cache-Control: no-store`,
 and only the headers the refusal owns (the gate's `WWW-Authenticate`,
-the limits' `Retry-After`, a ceremony's cookie dropped). Those travel
+the limits' `Retry-After`, a ceremony's cookie dropped, one a
+refusal spends alone as it is made included). Those travel
 with the refusal itself: one raised in a before filter keeps its
 `Retry-After`, and one the application rescued gives none to the
 refusal that follows. No write of the application's reaches it, made
@@ -207,8 +208,13 @@ before the refusal or after it: a `sesam.sign_in` before a
 `sesam.user!` that refuses sets no session cookie on the 403, nor
 does one an after filter or hook makes. A front around another (an
 application handing its request to one mounted behind a sesam of its
-own) answers a refusal the inner one made as it is, none of the outer
-application's writes on it.
+own) answers a refusal the inner one made as the inner one made it,
+none of the outer application's writes on it: the refusal is marked
+in the env, not by its body, so that a wrapper between the two
+(`Rack::CommonLogger`, `Rack::Lint`, a HEAD's `Rack::Head`), an after
+filter or hook of the outer application, or a middleware it uses
+changes nothing of it. It is the request's answer, whatever the outer
+route makes of it.
 
 - On Sinatra it is answered before Sinatra handles it as an exception
   (a 500, its exception page in development), and no error block of
@@ -237,10 +243,13 @@ dispatch nested in it (a Sinatra route triggering another with
 `call(env)`, a class registering sesam over a parent that did) gives
 its caller its answer as it is, a refusal included, and its writes
 are the outer one's to apply: the outer route's `sesam.sign_in`
-reaches the outer answer, and past the inner call the outer route
-reads its own request again. A middleware that dispatches twice gets
-each dispatch's own answer: a refusal the first made is not the
-second's.
+reaches the outer answer, the inner route reads the body of the env
+it is given (a body is kept with the `rack.input` it was read from),
+and past the inner call the outer route reads its own request again.
+A request is dispatched once: dispatching it again once its
+outermost dispatch ran (a middleware retrying it, or keeping one of
+two answers; a Roda class called from its own route) is an
+`AnswerError` (below).
 
 When that dispatch ends normally (a return, a halt, a redirect, a
 `pass`, Sinatra's own 404 for a request no route answers), every
@@ -250,8 +259,10 @@ leaves it, none does, whatever a middleware or the server makes of
 the exception: a route that called `sesam.sign_in` before it raised
 answers its 500 with no session cookie, the 500 of a middleware
 rescuing it included. A `Sinatra::NotFound` the application raises is
-such an exception; the one Sinatra raises itself for a path no route
-matches, or a `pass` to no later route, is not. On bare Rack the
+such an exception, as is one an application's own `route_missing`
+raises; the one Sinatra raises itself for a path no route matches,
+or a `pass` to no later route, is not, a class registering sesam over
+a parent that did included. On bare Rack the
 body of an answer with no body (a 204) is closed before the writes
 are applied, so that what its close writes reaches the answer.
 
@@ -284,7 +295,19 @@ case, and these are its limits:
 
 - A renderer (`Replies#answer`, `#refusal`) renders and writes
   nothing: a write through its Context's `api` (a `sign_in`, a
-  cookie) raises `AnswerError` naming it.
+  cookie) raises `AnswerError` naming it, as it is asked, a sign-in
+  whose cookie would wait for the commit of a transaction the
+  application holds open around the renderer included.
+- A request is dispatched once. Dispatching it again once its
+  outermost dispatch ran (a middleware calling the application again
+  past an answer, a refusal or an exception, a Roda class called from
+  its own route, on one of sesam's paths too) raises `AnswerError`
+  naming the application dispatched again, before it runs: the
+  writes still pending are taken back, and no refusal kept is
+  answered in place of what leaves. An answer the first dispatch made
+  and a middleware keeps carries what that dispatch wrote. An Api used
+  once its request's dispatch ended (one a middleware kept past it)
+  raises `AnswerError` naming the call, not a refusal.
 - A refusal the refusal's renderer raises, or the close of a body
   sesam discards (one a refusal replaces), is `AnswerError`, not
   answered as a refusal. It leaves the front as any exception does,
@@ -293,7 +316,11 @@ case, and these are its limits:
   to `error_handler` where it is raised inside the main route (a
   refusal rendered there), and to what stands outside past it (a
   close).
-- sesam closes a body it discards once, as it decides the answer. A
+- sesam closes a body it discards once, as it decides the answer, out
+  of Sinatra's reach, which would ignore what an after filter's close
+  raises once an error is set. The body of a 204 or a 304 Sinatra
+  closes itself as it finishes the answer: a refusal its close raises
+  is `AnswerError` too, the body closed once. A
   body the server closes once the answer left (a stream) is not
   sesam's: a refusal its close raises reaches the server as an
   exception, the status already sent. A refusal is decided before
@@ -302,7 +329,10 @@ case, and these are its limits:
   on Roda, any answer of sesam's) leaves it standing: Sinatra ignores
   an after filter's exception once an error is set, and on Roda the
   answer stands, the exception written to `rack.errors`, no
-  `error_handler` block run over it. On bare Rack a middleware behind
+  `error_handler` block run over it, whatever classes `error_handler`
+  rescues (none loaded included). An error block's refusal on Sinatra
+  is kept before the after filters run: a halt or a redirect of
+  theirs does not replace it. On bare Rack a middleware behind
   `RackMiddleware` that raises as the refusal passes through it
   replaces it: the exception leaves the front, the server's 500 in
   place of the refusal.

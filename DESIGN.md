@@ -618,10 +618,16 @@ taking its own writes back. A sign-in an application made before a
 `user!` that refuses would else set its session cookie on a 403, a
 refusal answers what it says, not what the application had begun to
 say, and one the application rescued lends no header to the next.
-The answer is marked in the env by its body (`Refused.answered`), so
-that a front around another, an application handing its request to
-one behind a sesam of its own, answers the inner refusal as it is,
-none of its own writes on it. One contract suite builds the same small
+The answer is marked in the env with the Request that answered it,
+a copy as made (`Refused.fronted!`), so that a front around another,
+an application handing its request to one behind a sesam of its own,
+answers the inner refusal as the inner one made it, none of its own
+writes on it; not by its body, which any wrapper between the two
+fronts replaces (Rack::CommonLogger, Rack::Lint, a HEAD's), nor as
+the outer answer stands, which the outer application's after filters
+and hooks still change. A refusal's own cleanup, made once it was
+raised (a ceremony spent alone, its cookie dropped), is its own too
+(`Request#cleaned`). One contract suite builds the same small
 application on each front and asks the same answers of all three
 (test/front_contract.rb). An exception that is no Refused is not
 sesam's to answer, and goes where the front stands: out of the
@@ -710,9 +716,15 @@ it is the outermost dispatch of the request alone
 its caller its answer as it is, takes back only its own writes
 (`Output#replaced!`), and leaves the outer one reading its own env
 again (`Request#reached`), since applying there would put the outer
-route's writes on an answer it discards. Each outermost dispatch
-starts with no refusal kept, so that a middleware dispatching twice
-is answered by the dispatch it returns. The NotFound Sinatra raises
+route's writes on an answer it discards; a body read is kept with
+the `rack.input` it was read from, so that the inner reads its own.
+A request is dispatched once (`Output#again!`, Roda's
+`RodaPlugin::Once`): another outermost dispatch of it (a middleware
+retrying, or keeping one of two answers; a Roda class called from its
+own route), or its Api used past it (`Request#live!`), is
+AnswerError, since an answer made again of a request already answered
+puts its writes on the wrong answer, and each such case answered its
+own way was another path to get wrong. The NotFound Sinatra raises
 itself for a request no route answers is its normal end, as Roda's
 unmatched 404 is, not an exception of the application's; on bare
 Rack an exception leaving the application drops the writes
@@ -721,17 +733,21 @@ applied.
 
 What the application's code makes sesam unable to answer (a
 renderer writing through its Context, a refusal raised while one is
-rendered, or by the close of a body sesam discards) is
+rendered, or by the close of a body sesam discards, a request
+dispatched again) is
 `Web::AnswerError`, a programming error leaving the front as any
 exception does, rather than a case each front handles its own way:
 each such case handled was another path to get wrong, and an answer
 sesam half made is worse than none. The Output is sealed while a
 renderer runs, and every body sesam discards is closed through one
-method (`Output#closed!`), once. Where a refusal sesam made meets an
+method (`Output#closed!`), once; the seal is asked where a write is
+scheduled too (`Output#writable!`: a sign-in's cookie waits for a
+commit, past it). Where a refusal sesam made meets an
 exception past it (an after filter or hook raising), the refusal
 stands where the front can keep it at no cost (Sinatra ignores the
 filter's exception, Roda's plugin answers its kept answer and logs
-the exception); docs/fronts.md lists the limits.
+the exception, whatever error_handler rescues); docs/fronts.md lists
+the limits.
 The route sets and the request's
 collaborators are plain objects (`Web::Part`), so that what they
 name is never a method of the application's.
