@@ -212,6 +212,8 @@ end
 #   GET /proxied/refused   refused, then an after step swapping in a
 #                          body whose close signs in
 #   GET /proxied/refusing  the same, the close refusing
+#   GET /proxied/closed    a body whose close is noted in `reached`,
+#                          then an after step refusing
 #
 # Every route of them raises an IOError first, but the last two,
 # which refuse, and /rescued/missing and /rescued/halted.
@@ -282,6 +284,13 @@ module FrontErrorRules
 
     def test_a_refusal_a_discarded_body_s_close_raises_is_sesam_s
         assert_refused_alone call("GET", "/proxied/refusing", peer: LAN)
+    end
+
+    # A body the refusal replaced is closed, as Rack asks of whoever
+    # drops one, even one no after step swapped.
+    def test_a_body_a_refusal_replaced_is_closed
+        assert_refused_alone call("GET", "/proxied/closed", peer: LAN)
+        assert_equal [:closed], @reached
     end
 
     private

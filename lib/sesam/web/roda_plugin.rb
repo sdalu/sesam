@@ -207,7 +207,7 @@ module Sesam
                 DISPATCHING = "sesam.roda.dispatching"
 
                 # The env key holding the answer thrown to each
-                # application instance (#thrown!), with the body it had.
+                # application instance (#thrown!).
                 THROWN = "sesam.roda.thrown"
 
                 # `app`'s answer once its dispatch (the block: Roda's,
@@ -260,11 +260,10 @@ module Sesam
                     thrown!(app, answer)
                 end
 
-                # `answer`, thrown to `app`'s after hooks, marked with the
-                # body it holds, for #released!.
+                # `answer`, thrown to `app`'s after hooks, marked for
+                # #released!.
                 def self.thrown!(app, answer)
-                    slot(app, THROWN)[app] = [answer, answer[2]]
-                    answer
+                    slot(app, THROWN)[app] = answer
                 end
 
                 # The Hash `app`'s env holds at `key`, one entry for each
@@ -308,14 +307,13 @@ module Sesam
                 end
 
                 # The answer thrown to `app`'s after hooks (#thrown!) not
-                # answered: the body an after hook swapped in its place
-                # (a Rack::BodyProxy) closed, which Rack would close were
-                # it answered; nil, or sesam's refusal for a Refused its
-                # close raises.
+                # answered: its body closed, which Rack would close were it
+                # answered, the tree's own (a Rack::BodyProxy) or one an
+                # after hook swapped in its place; nil, or sesam's refusal
+                # for a Refused its close raises.
                 def self.released!(app)
-                    answer, was = app.env[THROWN]&.delete(app)
-                    body = answer&.[](2)
-                    return if body.equal?(was) || !body.respond_to?(:close)
+                    body = app.env[THROWN]&.delete(app)&.[](2)
+                    return unless body.respond_to?(:close)
                     body.close
                     nil
                 rescue Refused => e
@@ -325,8 +323,8 @@ module Sesam
                 # No answer thrown to `app`'s after hooks answered: the one
                 # `error` replaced (error_handler's, or a middleware's for
                 # one raised past the dispatch: `error` nil) is not, nor a
-                # refusal kept for Admitted (Output#refusal), a body an
-                # after hook swapped in closed (#released!); and, `error` no
+                # refusal kept for Admitted (Output#refusal), its body
+                # closed (#released!); and, `error` no
                 # Refused, none of the request's writes either, taken
                 # unwritten (Output#dropped!), so that a session signed in
                 # before it sets no cookie on its 500. A Refused's are its

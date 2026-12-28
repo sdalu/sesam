@@ -15,17 +15,25 @@ class SinatraRulesTest < Minitest::Test
     STEPS = [FrontSteps::Rescuing, FrontSteps::Raising, FrontSteps::Copying,
              FrontSteps::Publishing].freeze
 
-    def self.application
+    # The application, a body's close noted in `reached`
+    # (GET /proxied/closed).
+    def self.application(reached)
         Class.new(Sinatra::Base) do
+            set :reached, reached
             register Sesam::Web::SinatraExtension
-            set :protection, except: :json_csrf
-            set :host_authorization, { permitted_hosts: [] }
-            set :show_exceptions, false
-            set :raise_errors, false
+            SinatraRulesTest.production(self)
             SinatraRulesTest.steps(self)
             SinatraRulesTest.routes(self)
             SinatraRulesTest.errors(self)
         end
+    end
+
+    # Production's settings, sesam refusing cross-site writes itself.
+    def self.production(app)
+        app.set :protection, except: :json_csrf
+        app.set :host_authorization, { permitted_hosts: [] }
+        app.set :show_exceptions, false
+        app.set :raise_errors, false
     end
 
     def self.steps(app)
@@ -64,6 +72,9 @@ class SinatraRulesTest < Minitest::Test
     end
 
     def self.failing(app)
+        app.get("/proxied/closed") do
+            Rack::BodyProxy.new(["closing"]) { settings.reached << :closed }
+        end
         app.get("/handled/*") { raise IOError }
         app.get("/rescued/raised") { raise IOError }
         app.get("/rescued/missing") { halt 404 }
@@ -99,6 +110,7 @@ class SinatraRulesTest < Minitest::Test
     # signs in, or refuses.
     def self.proxied(app)
         api = app.sesam
+        return api.user! if app.request.path_info == "/proxied/closed"
         refusing = app.request.path_info == "/proxied/refusing"
         app.body(Rack::BodyProxy.new([]) do
             refusing ? api.user! : FrontRules.signed!(api)
@@ -107,9 +119,10 @@ class SinatraRulesTest < Minitest::Test
 
     private
 
-    def built(given, _)
-        Sesam::Web::SinatraExtension.bind(SinatraRulesTest.application,
-                                          settings: given)
+    def built(given, reached)
+        Sesam::Web::SinatraExtension.bind(
+            SinatraRulesTest.application(reached), settings: given
+        )
     end
 end
 
@@ -182,9 +195,14 @@ class RodaRulesTest < Minitest::Test
         r.post("before/refused") { api.user! }
         r.post(%r{copied/(?:body|twice)}) { api.answer(api.body) }
         r.post("rescued/late") { late(api) }
-        r.get("rescued/halted") { halted(r) }
-        r.get(%r{(?:handled/.*|rescued/raised)}) { raise IOError }
+        failing(r)
         r.get(REFUSED) { api.user! }
+    end
+
+    def self.failing(r)
+        r.get("rescued/halted") { halted(r) }
+        r.get("proxied/closed") { r.halt([200, {}, closing(r)]) }
+        r.get(%r{(?:handled/.*|rescued/raised)}) { raise IOError }
     end
 
     # The paths whose route refuses.
@@ -193,6 +211,11 @@ class RodaRulesTest < Minitest::Test
     def self.late(api)
         FrontRules.signed!(api)
         api.answer({})
+    end
+
+    # A body noting its close in the class's `reached`.
+    def self.closing(r)
+        Rack::BodyProxy.new(["closing"]) { r.scope.opts[:reached] << :closed }
     end
 
     # A 500 with no body, its status handler's to answer.
@@ -236,6 +259,7 @@ class RodaRulesTest < Minitest::Test
         return FrontRules.signed!(api) if path == signing
         return unless answer
         FrontErrorRules.after(api, path) if path.start_with?("/handled/")
+        return api.user! if path == "/proxied/closed"
         return unless path.start_with?("/proxied/")
         answer[2] = proxy(api, path)
     end
@@ -266,8 +290,9 @@ class RodaRulesTest < Minitest::Test
 
     private
 
-    def built(given, _)
+    def built(given, reached)
         klass = Class.new(Roda)
+        klass.opts[:reached] = reached
         RodaRulesTest.handlers(klass)
         klass.plugin Sesam::Web::RodaPlugin, settings: given
         klass.route { |r| RodaRulesTest.routed(r) }

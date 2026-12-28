@@ -237,11 +237,15 @@ module Sesam
                 # instance reached past its middleware), and marked as
                 # Sinatra marks an error (sinatra.error: no error block of
                 # the application's runs over it): Sinatra answers an empty
-                # body for it.
+                # body for it, the body it held closed, as Rack asks of
+                # whoever drops one (a route's, which an after filter
+                # refused).
                 def self.failed!(app, boom)
                     SinatraExtension.request(app)
                     (app.env[FAILED] ||= {}.compare_by_identity)[app] = boom
                     app.env["sinatra.error"] = boom
+                    body = app.response.body
+                    body.close if body.respond_to?(:close)
                     []
                 end
 
