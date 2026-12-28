@@ -85,12 +85,14 @@ module Sesam
 
             # The Request of `app`'s current request (`app` an instance
             # of the application's), made at its first call by its
-            # class's Endpoint and kept in the env (Request::KEY) for
-            # `app` alone, the instance compared by identity.
+            # class's Endpoint, or the one its class's middleware was
+            # admitted by (Admitted), and kept in the env (Request::KEY)
+            # for `app` alone, the instance compared by identity.
             def self.request(app)
                 endpoint = endpoint(app.class)
                 kept = app.env[Request::KEY] ||= {}.compare_by_identity
-                kept[app] ||= endpoint.request(app.request)
+                kept[app] ||= Admitted.held(app.env, app.class) ||
+                              endpoint.request(app.request)
             end
 
             # `r.sesam` sesam's own (RequestMethods), never shadowed by
@@ -271,13 +273,67 @@ module Sesam
                 BARE = ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
             end
 
+            # The rack app of a class mounting middleware (`use`), which
+            # Roda builds around the instance dispatch Gated wraps, so
+            # that no middleware runs ungated: a request for one of
+            # sesam's routes goes straight to the dispatch (`base`),
+            # answered there as without middleware; any other is
+            # admitted first (same_origin!, then admit!), a Refused
+            # answered as sesam's refusal, then the middleware (`built`)
+            # run, the Request kept for the class's instance (#held)
+            # and what it wrote written over an answer the middleware
+            # made itself.
+            class Admitted
+                # The env key holding the Requests admitted, each for
+                # the class whose middleware it admitted.
+                KEY = "sesam.roda.admitted"
+
+                # The Request `klass`'s middleware was admitted by in
+                # `env`, nil where none was.
+                def self.held(env, klass) = env[KEY]&.[](klass)
+
+                def initialize(klass, base, built)
+                    @klass = klass
+                    @base = base
+                    @built = built
+                end
+
+                def call(env)
+                    return @base.call(env) if sesams?(env)
+                    request = RodaPlugin.endpoint(@klass)
+                                        .request(::Rack::Request.new(env))
+                    refused = refused(request, head: request.http.head?)
+                    return refused if refused
+                    (env[KEY] ||= {}.compare_by_identity)[@klass] = request
+                    Answers.applied(@built.call(env), request.output)
+                end
+
+                private
+
+                # Whether `env` asks one of sesam's routes (Web.route).
+                def sesams?(env)
+                    Web.route(env["REQUEST_METHOD"], env["PATH_INFO"].to_s)
+                end
+
+                # `request` admitted, nil; its refusal answered else.
+                def refused(request, head:)
+                    request.same_origin!
+                    request.admit!
+                    nil
+                rescue Refused => e
+                    request.refusal(e)
+                    request.output.answer(head:)
+                end
+            end
+
             # The class's checks (RodaPlugin.checked!) when it is frozen,
             # and whenever its rack app is built, which every request to
             # a class not frozen asks first: a class not configured, a
             # subclass among them (its parent's Endpoint is not its own),
             # answers no request, before any code of its own (a before
             # hook of a plugin it loads, which precedes the Gated of its
-            # parent's) can run.
+            # parent's) can run. A class mounting middleware is served
+            # through Admitted.
             module ClassMethods
                 def freeze
                     RodaPlugin.checked!(self)
@@ -288,7 +344,10 @@ module Sesam
 
                 def build_rack_app
                     RodaPlugin.checked!(self)
-                    super
+                    built = super
+                    return built if @middleware.empty?
+                    base = base_rack_app_callable(use_new_dispatch_api?)
+                    @app = Admitted.new(self, base, built)
                 end
             end
 
