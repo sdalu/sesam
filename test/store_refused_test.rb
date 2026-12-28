@@ -21,6 +21,14 @@ class StoreRefusedTest < Minitest::Test
         refute_match(/Sequel/, error.message)
     end
 
+    def test_settings_name_what_an_older_store_lacks
+        error = assert_raises(Sesam::Settings::Error) do
+            Sesam::Settings.new(store: OLDER.new)
+        end
+        assert_match(/\Astore: not a store: it lacks after_rollback\b/,
+                     error.message)
+    end
+
     def test_an_object_lacking_several_names_each
         error = assert_raises(Sesam::Error) { Sesam.store!(Object.new) }
         missing = Sesam::STORE.reject { error.message.include?(it.to_s) }

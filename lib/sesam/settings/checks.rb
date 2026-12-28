@@ -116,9 +116,19 @@ module Sesam
                 if store.respond_to?(:call) && !store.respond_to?(:transaction)
                     return store
                 end
+                raise Error, "store: #{Sesam.lacking(store)}" if halfway?(store)
                 raise Error, "store: a store, or a callable yielding one; " \
                              "a Sequel database is given as " \
                              "SequelStore.new(db), from sesam/sequel"
+            end
+
+            # Whether `store` is written as a store but lacks some of its
+            # calls (one for an older sesam), not a Sequel database given
+            # bare: it is told what it lacks.
+            def halfway?(store)
+                return false unless store.respond_to?(:transaction)
+                !(defined?(::Sequel::Database) &&
+                  store.is_a?(::Sequel::Database))
             end
         end
     end

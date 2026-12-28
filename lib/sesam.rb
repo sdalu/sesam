@@ -54,9 +54,14 @@ module Sesam
             raise Error, "not a store: a Sequel database is given as " \
                          "Sesam::SequelStore.new(db), from sesam/sequel"
         end
+        raise Error, lacking(given)
+    end
+
+    # What `given` lacks of a store, said: "not a store: it lacks ..."
+    # naming the calls of STORE it does not answer.
+    def self.lacking(given)
         lacks = STORE.reject { given.respond_to?(it) }
-        raise Error, "not a store: it lacks #{lacks.join(", ")} " \
-                     "(Sesam::STORE)"
+        "not a store: it lacks #{lacks.join(", ")} (Sesam::STORE)"
     end
 end
 
