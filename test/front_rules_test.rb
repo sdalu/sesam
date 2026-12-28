@@ -12,8 +12,8 @@ require "sesam/web/sinatra_extension"
 # blocks.
 module SinatraRules
     # FrontSteps, as the Sinatra and the Roda applications use them.
-    STEPS = [FrontSteps::Rescuing, FrontSteps::Keeping, FrontSteps::Retrying,
-             FrontSteps::Raising, FrontSteps::Copying,
+    STEPS = [FrontSteps::Reading, FrontSteps::Rescuing, FrontSteps::Keeping,
+             FrontSteps::Retrying, FrontSteps::Raising, FrontSteps::Copying,
              FrontSteps::Publishing].freeze
 
     # The application, a body's close noted in `reached`
@@ -192,6 +192,7 @@ class SinatraRulesTest < Minitest::Test
     include FrontLate
     include FrontCopies
     include FrontPublished
+    include FrontReading
     include FrontNested
 
     # A 204's body Sinatra closes as it finishes the answer, its close
@@ -473,6 +474,7 @@ class RodaRulesTest < Minitest::Test
     include FrontWithin
     include FrontCopies
     include FrontPublished
+    include FrontReading
     include FrontNested
     include FrontOnce
     include FrontTransacted

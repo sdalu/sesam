@@ -464,12 +464,17 @@ module Sesam
 
                 # `env` passed to the middleware once `request` is
                 # admitted, kept for the class's instance (#held); its
-                # refusal answered else.
+                # refusal answered else. A Refused a middleware raises (a
+                # body read as sesam reads it, Body.kept, refused) is
+                # sesam's refusal too, as the instance's is.
                 def passed(env, request)
                     refused = refused(request)
                     return refused if refused
                     (env[KEY] ||= {}.compare_by_identity)[@klass] = request
                     request.output.restored(@built.call(env))
+                rescue Refused => e
+                    request.output.dropped!
+                    request.refused(e)
                 end
 
                 # `request` admitted, nil; its refusal answered else.

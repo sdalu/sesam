@@ -149,6 +149,18 @@ module FrontSteps
                   "CONTENT_LENGTH" => text.bytesize.to_s)
     end
 
+    # POST /read/body: the request's body read as sesam reads it
+    # (Body.kept), before the application, which a refused body never
+    # reaches.
+    class Reading < Step
+        def call(env)
+            if env["PATH_INFO"] == "/read/body"
+                Sesam::Web::Body.kept(Rack::Request.new(env))
+            end
+            @app.call(env)
+        end
+    end
+
     # GET /published...: Cache-Control: public set on whatever answers
     # it, noted (:published, FrontRules#call).
     class Publishing < Step
@@ -571,6 +583,20 @@ module FrontPublished
     def test_a_refusal_keeps_no_store_under_a_middleware_s_policy
         assert_refused_alone call("GET", "/published", peer: LAN)
         assert_equal [:published], @reached
+    end
+end
+
+# A middleware the class uses reading the request's body as sesam reads
+# it (FrontSteps::Reading, POST /read/body), on a front that dispatches
+# an instance of it behind its middleware (Sinatra, Roda): a body
+# refused there is sesam's refusal, as the application's own read is.
+module FrontReading
+    include FrontCalls
+
+    def test_a_middleware_reading_a_refused_body_answers_its_refusal
+        got = call("POST", "/read/body", [1], peer: LAN)
+        assert_equal [422, "body_not_object"], said(got)
+        assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
     end
 end
 
