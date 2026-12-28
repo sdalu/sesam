@@ -6,9 +6,9 @@ module Sesam
         # (Endpoint#request) from its Rack request and kept by the front
         # in its env (KEY), never in the application's instance
         # variables, which are its own: the caller the gate admitted,
-        # the body read once, the Settings and the store. Another
-        # application seeing the same env (Rack::Cascade, a middleware)
-        # has its own, with its own Endpoint and gate. sesam's routes
+        # the body read once, the Settings and the store. A request is
+        # dispatched once, through one front (Dispatched): no other
+        # front's application takes its admission. sesam's routes
         # call it directly; the application calls its Api. It holds no
         # framework's object: it reaches the application through its
         # Endpoint's hooks and renderer alone, and what it writes of the
