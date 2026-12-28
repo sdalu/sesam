@@ -5,7 +5,7 @@ require "strscan"
 module Sesam
     # The Forwarded request header (RFC 7239): each proxy's hop, left
     # to right, its `for` the caller it saw; and X-Forwarded-For's hops,
-    # read only to check it (Access).
+    # read only to check it (Access), each as a node is.
     module Forwarded
         # A parameter's name; a value written bare (lenient: a bare
         # IPv6 is read whole), or as a quoted-string, its backslash
@@ -44,9 +44,10 @@ module Sesam
             hops.map { it ? node(it) : "" }
         end
 
-        # The hops of an X-Forwarded-For, left to right, as written: an
-        # empty one kept, naming no address.
-        def x_fors(header) = header.to_s.split(",", -1).map(&:strip)
+        # The hops of an X-Forwarded-For, left to right, each read as a
+        # Forwarded `for` is, its brackets and port taken off: an empty
+        # one kept, naming no address.
+        def x_fors(header) = header.to_s.split(",", -1).map { node(it) }
 
         # The next element's parameters (names downcased), its comma
         # taken; nil for one malformed, skipped whole.

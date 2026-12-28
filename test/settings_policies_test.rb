@@ -45,6 +45,14 @@ class SettingsPoliciesTest < Minitest::Test
                 **ALL, invitation: INVITATION.merge(lasts: 60))
     end
 
+    # A key no Symbol is no field, said by the error, not a NoMethodError.
+    def test_a_key_that_is_no_symbol_is_refused
+        [false, nil].each do |key|
+            refused("invitation: #{key.inspect}: not a field",
+                    **ALL, invitation: INVITATION.merge(key => :keep))
+        end
+    end
+
     # A recovery link never drops a second factor: it has no totp.
     def test_recovery_has_no_totp
         refused("recovery: totp: not a field",

@@ -42,14 +42,22 @@ class SessionLifetimeTest < Minitest::Test
     # A lifetime, and a marked_for given, are seconds, a whole number
     # more than 0: none, less, or a fraction would last no session.
     def test_a_duration_is_whole_seconds_more_than_zero
-        [0, -5, 1.5, "60"].each do |bad|
-            assert_raises(ArgumentError, "lifetime #{bad.inspect}") do
+        [0, -5, 1.5, 7200.5, "60"].each do |bad|
+            refused(/\Alifetime: seconds, a whole number/, bad) do
                 session(bad)
             end
-            assert_raises(ArgumentError, "marked_for #{bad.inspect}") do
+            refused(/\Amarked_for: seconds, a whole number/, bad) do
                 session(7200, marked_for: bad)
             end
         end
+    end
+
+    # The error is the duration's own: a lifetime too small for the
+    # default marked_for, or marked_for above the lifetime, would refuse
+    # some of these on another count.
+    def refused(said, bad, &)
+        failed = assert_raises(ArgumentError, &)
+        assert_match said, failed.message, "#{bad.inspect}: another refusal"
     end
 
     def test_a_duration_of_whole_seconds_is_taken

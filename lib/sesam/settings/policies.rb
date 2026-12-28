@@ -102,7 +102,7 @@ module Sesam
             # Every field answering given, none other.
             def fields!(issuer, given)
                 unknown = given.keys - FIELDS[issuer]
-                field!(issuer, unknown, "not a field") if unknown.any?
+                field!(issuer, unknown, "not a field") unless unknown.empty?
                 FIELDS[issuer].each do |field|
                     stray = unanswered(issuer, field)
                     if stray && given.key?(field)
@@ -114,7 +114,8 @@ module Sesam
             end
 
             def field!(issuer, fields, said)
-                raise Error, "#{issuer}: #{fields.join(", ")}: #{said}"
+                named = fields.map { it.is_a?(Symbol) ? it.to_s : it.inspect }
+                raise Error, "#{issuer}: #{named.join(", ")}: #{said}"
             end
 
             # Why `field` answers nothing here; nil where it does.
