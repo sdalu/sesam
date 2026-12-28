@@ -82,6 +82,7 @@ class NoticeDataTest < Minitest::Test
     # (define_method's block: a keyword more would raise there).
     def test_a_sesam_kind_reaches_a_two_parameter_hook
         told = @told
+        app.send(:remove_method, :sesam_notify)
         app.define_method(:sesam_notify) do |name, kind|
             told << [:two, name, kind]
         end
