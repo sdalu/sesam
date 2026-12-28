@@ -67,11 +67,13 @@ module Sesam
             end
 
             # The open invitation the token is in `users`, nil for none:
-            # a recovery link opens nothing where recovery is off, a
-            # link mailed before as well as any other.
+            # one whose issuer has no policy now opens nothing
+            # (Settings#policy?), before any proof guarding it is asked:
+            # a recovery link where recovery is off, an administrator's
+            # invitation kept from before where sign_in is empty.
             def open_in(users)
                 invite = users.invitation(token)
-                invite unless invite&.recovery && !sesam.recovery
+                invite if invite && sesam.policy?(invite)
             end
 
             # Spends the invitation, the block (given the store and

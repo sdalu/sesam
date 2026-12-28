@@ -32,14 +32,19 @@ module Sesam
                                     password_on_passkey] }.freeze
 
             # The policy of whoever issued `invite` (an Invite), a frozen
-            # Hash; a recovery link where recovery is off has none.
+            # Hash; Error where it has none (#policy?).
             def policy(invite)
                 issuer = invite.recovery ? :recovery : :invitation
-                found = public_send(issuer)
-                return found if found
-                raise Error, "#{issuer}: none, and an invitation of " \
-                             "#{invite.user} is under it"
+                public_send(issuer) or
+                    raise Error, "#{issuer}: none, and an invitation of " \
+                                 "#{invite.user} is under it"
             end
+
+            # Whether whoever issued `link` (an Invite) has a policy now:
+            # a recovery link has none where recovery is off, nor an
+            # administrator's invitation where sign_in is empty. An
+            # invitation without one opens nothing (Web::InviteRoutes).
+            def policy?(link) = !(link.recovery ? recovery : invitation).nil?
 
             # Whether spending `invite` drops what `field` is about: as
             # its issuer's policy says, and, for an administrator's,

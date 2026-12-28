@@ -659,13 +659,16 @@ The order `Access#caller_for` decides in:
 What a spent invitation does to the account it resets is said by
 who issued it, each in a policy of its own: `invitation`, an
 administrator's (`Users#invite`), wanted wherever `sign_in` names a
-way in and refused where it names none; and `recovery`, a link asked
-for from the sign-in screen (`POST /session/recover`), off where not
-given: a link mailed while it was on then opens nothing, withdrawn
-when the application is bound (`Users#recovery_closed!`, every
-recovery link at once), so that recovery turned on again opens none
-of them: its check, challenge and spend are refused as a token that
-opens nothing is (404 `invitation_closed`, a failed lookup). Each is a Hash of Symbols
+way in and refused where it names none, where one kept from before
+then opens nothing; and `recovery`, a link asked for from the sign-in
+screen (`POST /session/recover`), off where not given: a link mailed
+while it was on then opens nothing, withdrawn when the application
+is bound (`Users#recovery_closed!`, every recovery link at once), so
+that recovery turned on again opens none of them. Such an invitation
+or link is refused at its check, its challenge and, where the route
+is on, its spend, as a token that opens nothing is (404
+`invitation_closed`, a failed lookup), before any proof guarding it
+is asked. Each is a Hash of Symbols
 naming every field the rest of the settings can answer, and no
 other: there are no defaults, so that what an account loses is
 always written where it is decided.
