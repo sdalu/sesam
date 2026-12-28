@@ -4,6 +4,7 @@ require "json"
 require "minitest/mock"
 require "openssl"
 require "rack"
+require "rack/protection"
 require "rack/test"
 require "stringio"
 
@@ -65,8 +66,17 @@ module ExampleRun
 
     def drain = endpoint.settings.outbox.drain
 
-    # The Endpoint config.ru bound the example's application with.
-    def endpoint = Sesam::Web::SinatraExtension.endpoint(app.settings)
+    # The Endpoint config.ru bound the example's application with: a
+    # Sinatra class's, or the Roda class's its host check fronts
+    # (examples/roda).
+    def endpoint
+        return Sesam::Web::SinatraExtension.endpoint(app.settings) unless
+            app.is_a?(Rack::Protection::HostAuthorization)
+        Sesam::Web::RodaPlugin.endpoint(roda)
+    end
+
+    # The Roda class examples/roda runs, behind its host check.
+    def roda = app.instance_variable_get(:@app)
 
     def reply = JSON.parse(last_response.body)
 
@@ -187,6 +197,55 @@ class RackExampleTest < Minitest::Test
                      "a sign-in naming another host served"
         assert_empty rack_mock_session.cookie_jar.to_hash,
                      "a session given to a request naming another host"
+    end
+end
+
+# examples/roda: examples/minimal on Roda, its routing tree gated by
+# sesam's plugin and its host checked outside it, the class served
+# frozen.
+class RodaExampleTest < Minitest::Test
+    include ExampleRun
+
+    OTHER = "elsewhere.example.net"
+
+    def setup
+        super
+        boot("roda")
+    end
+
+    def test_alice_signs_in_and_reaches_the_route
+        assert_equal 200, signed_in_as_alice, "alice's sign-in refused"
+        assert_equal 200, call(:get, "/secret")
+        assert_equal "alice", reply.dig("data", "user"),
+                     "the route does not answer alice"
+    end
+
+    def test_the_route_refuses_a_caller_with_no_session
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "the route answered a caller with no session"
+    end
+
+    def test_signing_out_ends_the_session
+        signed_in_as_alice
+        call(:delete, "/session")
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "the route answered after signing out"
+    end
+
+    def test_another_host_is_refused_before_sesam
+        assert_equal 403, call(:get, "/session", host: OTHER),
+                     "a host not named served"
+        assert_equal "Host not permitted", last_response.body
+        assert_equal 403, call(:get, "/session",
+                               "HTTP_X_FORWARDED_HOST" => OTHER),
+                     "a forwarded host not named served"
+    end
+
+    def test_the_class_served_is_frozen
+        assert_predicate roda, :frozen?
+        assert_operator roda, :<, RodaExampleApp
     end
 end
 
@@ -661,7 +720,8 @@ end
 class ExampleFallbacksOptInTest < Minitest::Test
     include ExampleRun
 
-    NAMES = %w[minimal passkeys totp recovery lan-and-keys email-change].freeze
+    NAMES = %w[minimal passkeys totp recovery lan-and-keys email-change
+               roda].freeze
     SETTINGS = %w[ALICE_PASSWORD SESSION_SECRET TOTP_SECRET APP_URL
                   PASSKEY_ORIGIN SESAM_DATABASE_URL SESAM_STORE_PATH].freeze
     MODES = [{}, { "RACK_ENV" => "staging" }, { "RACK_ENV" => "Production" },
@@ -713,7 +773,7 @@ end
 class ExampleKeptStoreTest < Minitest::Test
     include ExampleRun
 
-    NAMES = %w[minimal passkeys totp recovery lan-and-keys].freeze
+    NAMES = %w[minimal passkeys totp recovery lan-and-keys roda].freeze
     OWN = "alice's own password"
 
     def setup
