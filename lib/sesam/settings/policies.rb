@@ -18,6 +18,12 @@ module Sesam
                        passkeys: %i[keep drop], totp: %i[keep drop],
                        password_on_passkey: %i[keep drop] }.freeze
 
+            # The fields that are each a kind a user may hold, kept
+            # apart from the rest of the settings: a kind not declared
+            # (unanswered) is dropped by an administrator's invitation,
+            # so that what was held does not come back with the kind.
+            HELD = %i[keys passkeys totp].freeze
+
             # Each issuer's fields. A recovery link has no `totp`: the
             # mailbox alone never takes off a second factor.
             FIELDS = { invitation: %i[sessions keys passkeys totp
@@ -35,9 +41,15 @@ module Sesam
                              "#{invite.user} is under it"
             end
 
-            # Whether spending `invite` drops what `field` is about:
-            # nothing a policy does not say.
-            def drops?(field, invite) = policy(invite)[field] == :drop
+            # Whether spending `invite` drops what `field` is about: as
+            # its issuer's policy says, and, for an administrator's,
+            # whatever is held of a kind not declared (HELD).
+            def drops?(field, invite)
+                policy = policy(invite)
+                return policy[field] == :drop if policy.key?(field)
+                !invite.recovery && HELD.include?(field) &&
+                    !unanswered(:invitation, field).nil?
+            end
 
             # Whether spending `invite` ends its user's other sessions.
             def ends_sessions?(invite) = policy(invite)[:sessions] == :end

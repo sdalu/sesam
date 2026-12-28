@@ -27,6 +27,8 @@ module Sesam
         second_refused: "this second proof is refused",
         second_unavailable: "this sign-in needs a second proof none of " \
                             "yours can give: ask for an invitation",
+        recovery_unavailable: "this link needs your %{by}, which is not " \
+                              "offered here: ask for an invitation",
         pending_closed: "this sign-in is not open any more: sign in again",
         too_many_tries: "too many tries: wait, at most %{seconds} " \
                         "seconds, and try again",

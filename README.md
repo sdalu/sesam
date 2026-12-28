@@ -699,6 +699,15 @@ past the app. A passkey the user holds
 is not asked (a link is how a lost one is replaced), nor a mailed
 code (the mailbox again).
 
+What a user holds of a kind the settings no longer declare (an app
+where no list names `totp`, passkeys with no `passkey:` given, API
+keys with `api_keys` false) an administrator's invitation drops, so
+that it does not come back once the kind is declared again. A recovery
+link is refused while its user holds an app it cannot ask (403
+`recovery_unavailable`, `by: "totp"`, at the check and at the spend,
+the link still open): the mailbox alone never takes it off, and an
+administrator's invitation is the way.
+
 `fresh_for` (ten minutes by default) is how recent a user's own proof
 must be where there is neither password nor passkey to give: setting
 a first password, a passkey added and any other sensitive change

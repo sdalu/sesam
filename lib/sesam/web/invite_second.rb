@@ -46,10 +46,31 @@ module Sesam
             private
 
             def asked(invite, store)
+                unverifiable!(invite, store)
                 sesam.confirms.map { Proofs[it] }.select do |proof|
-                    proof.guards_invitation?(invite, sesam) &&
-                        proof.usable?(invite.user, store, :second)
+                    guarding?(proof, invite, store)
                 end
+            end
+
+            # Whether `proof` guards `invite`, its user holding it.
+            def guarding?(proof, invite, store)
+                proof.guards_invitation?(invite, sesam) &&
+                    proof.usable?(invite.user, store, :second)
+            end
+
+            # A kind guarding `invite`, held by its user, that no list
+            # names (its verifier gone with it) refuses the link, 403
+            # recovery_unavailable: the mailbox alone must not take it
+            # off, and an administrator's invitation, which drops it
+            # (Settings#drops?), is the way.
+            def unverifiable!(invite, store)
+                unasked = Proofs::ALL.map(&:new).select do |proof|
+                    !sesam.confirms.include?(proof.kind) &&
+                        guarding?(proof, invite, store)
+                end
+                return if unasked.empty?
+                sesam_request.refuse(403, :recovery_unavailable,
+                                     by: unasked.map(&:kind).join(" "))
             end
 
             def missing!(proofs)

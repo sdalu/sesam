@@ -729,6 +729,18 @@ factor. The open ones are withdrawn on upgrade (migration 14, format
 9), whatever ran before, at the cost of an administrator issuing them
 again once.
 
+What a user holds of a kind the settings no longer declare is no
+field of either policy, the settings having nothing to say of it, and
+is still held: an app enrolled before totp was taken out of the
+lists, passkeys from before `passkey:` was, API keys from before
+`api_keys` was false. Left in place, it would come back the day the
+kind is declared again, perhaps long after the reset meant to end it,
+so an administrator's invitation drops it. A recovery link cannot:
+dropping an app on the mailbox's word is what the link must never do,
+and with no verifier left it cannot ask the app's code either, so it
+is refused while its user holds one, and the administrator's
+invitation is the way.
+
 What a reset does not strip, its spend asks for: an app the reset
 keeps is asked at the spend, its code beside the token, as a second
 step asks it, else the mailbox alone would register a passkey that
