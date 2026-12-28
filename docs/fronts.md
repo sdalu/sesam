@@ -50,7 +50,11 @@ A request for one of sesam's routes is the Endpoint's; every other is
 gated before the application, always (`same_origin!`, then
 `admit!`), by the middleware registering mounts, before any filter,
 route or `public/` file of the application's: a refusal there is
-sesam's answer whole, and nothing of the class runs. The application
+sesam's answer whole, and nothing of the class runs. That middleware
+is the class's first, whatever the order of `use` and `register`: one
+the class used before registering, or inherits from a parent class,
+runs behind the gate, never in front of it (Sinatra's own, such as
+Rack::Protection, stays outside it). The application
 writes no gate of its own, and nothing in it is open to all: a page
 that must answer a caller not signed in (a recovery link's landing
 page) is another application, mounted beside it in config.ru with
@@ -113,17 +117,20 @@ subclass serves nothing until configured anew. The plugin wraps the
 main route: a request for one of sesam's routes is answered before
 the routing tree or any before hook runs, and every other is
 admitted first, so that the whole tree is gated and no route of it
-can forget the gate. The tree reaches the request's Api as
-`r.sesam`, which a method of the application's of that name may not
-shadow (`Sesam::Web::BindError`). An instance `call` of the class's
-or of a plugin's, which Roda dispatches by its old API around the
-gate, is refused alike, when the class is configured, frozen or its
+can forget the gate. Middleware the class mounts with `use` is gated
+too: every request but sesam's own routes is admitted before it runs
+(`Sesam::Web::RodaPlugin::Admitted`). `plugin :middleware`, which
+serves a class through a subclass sesam never configured, is refused
+at boot (`Sesam::Web::BindError`). The tree reaches the request's
+Api as `r.sesam`, which a method of the application's of that name
+may not shadow (`Sesam::Web::BindError`). An instance `call` of the
+class's or of a plugin's, which Roda dispatches by its old API around
+the gate, is refused alike, when the class is configured, frozen or its
 rack app built; and a class not configured (a subclass, or one whose
-configuration was refused) answers no request, before any plugin of
-its own runs. A route that must answer a caller
-not signed in (a recovery link's landing page) is another
-application, mounted beside it in config.ru with `map`, which sesam
-does not gate:
+configuration was refused) answers no request, before any plugin of its
+own runs. A route that must answer a caller not signed in (a recovery
+link's landing page) is another application, mounted beside it in
+config.ru with `map`, which sesam does not gate:
 
 ```ruby
 map("/welcome") { run WelcomePage }
@@ -182,9 +189,15 @@ Sinatra's exception page in development. On Roda, whose plugin wraps
 `_roda_run_main_route` inside `error_handler`'s
 `_roda_handle_main_route`, the application's `error_handler` sees
 it. An exception the application's own route raises, other than a
-refusal, takes every write of the request with it in every front: a
-route that called `sesam.sign_in` before it raised answers its 500
-with no session cookie, Sinatra's own 500 included.
+refusal, takes the writes the request made before it with it in
+every front: a route that called `sesam.sign_in` before it raised
+answers its 500 with no session cookie, Sinatra's own 500 included.
+What a Sinatra error block writes through `sesam` itself (a
+`sesam.sign_in`, a `sesam.answer`) is its own, and reaches its
+answer. No front leaves an entity header of sesam's (the
+Content-Type of a `sesam.answer`) on an answer at a status Rack
+allows none on (1xx, 204, 304): a 304 the application's route halts
+to an `If-None-Match` carries none.
 
 ## sesam's own routes
 
@@ -198,9 +211,13 @@ route is open to all (signing in, an invitation, a link, recovery,
 signing out; `sesam.open?` says which). Their paths match exactly, a
 trailing slash being another path whatever `strict_paths` says, and a
 HEAD is answered as its GET with no body. An application's own route
-on one of sesam's verbs and paths is never reached; `sesam.open?`
-tells a request by its verb and path alone, so that on the
-application's own paths, all gated, it is false.
+on one of sesam's verbs and paths is never reached by that exact
+path. On Sinatra, which decodes a path before it matches its routes,
+a percent-encoded spelling of it (`GET /%73ession`) is not sesam's:
+it reaches the application's route, admitted first as any other
+request of the application is. `sesam.open?` tells a request by its
+verb and path alone, so that on the application's own paths, all
+gated, it is false.
 
 ### Same origin, admission and the caller
 
@@ -290,7 +307,7 @@ token, `Users::Error` for no such user), never a route of sesam's and
 never recovery, and carries it after the `#` of a link to its page,
 which posts it to `POST /session/link`. Spent, it gives a session
 marked `link`, by whom, and tells the application
-(`notify(name, :link_spent)`). It lasts 15 minutes
+(`notify(ctx, name, :link_spent)`). It lasts 15 minutes
 (`Tokens::PURPOSES`, `link`), is spent once, and is withdrawn when the
 user's sessions are ended, or what was given on their behalf. What is
 spent is kept in the store until it lapses and a skew past it, so
@@ -399,7 +416,7 @@ and sends no mail; it gives the pieces:
   proof checked and spent, then the block, then `changed`; the
   name is answered. Given a `kind`, the block is a change of it as
   sesam's are: `changed` sees it, the user's recovery links are
-  withdrawn with it, and `notify(name, kind, **data)` is told
+  withdrawn with it, and `notify(ctx, name, kind, **data)` is told
   once it is kept, `data` what the block told (`sesam.tell`); without
   one, none of these. A block may remove the user
   (`Users#remove`, which takes their links with them): the change is
@@ -453,7 +470,7 @@ and sends no mail; it gives the pieces:
   token's `purpose` is the String it was made for) runs the spend and
   its block as a change of that kind for the token's user, as
   `sesam.confirm!`'s block is: `changed` sees it, the user's
-  recovery links are withdrawn with it, and `notify(name,
+  recovery links are withdrawn with it, and `notify(ctx, name,
   kind, **data)` is told once it is kept, `data` what the block
   told (`sesam.tell`). The change's `client` is whoever spends and
   its `proofs` are empty, the token being the authority: an audit
@@ -494,7 +511,8 @@ change kept, and each notice carries the address its own change
 replaced, however late the outbox runs it. The example prints its mails,
 as a deployment never does: the server's output is a log, and a link
 printed there is a credential in it. The two routes and the hook, run
-whole in [examples/email-change](../examples/email-change):
+whole in
+[examples/email-change](https://github.com/sdalu/sesam/tree/v0.9.0/examples/email-change):
 
 ```ruby
 put("/me/email") do
@@ -558,15 +576,14 @@ header of the mail it is sent in), is 422 `change_refused` (`field`:
 `email`). sesam counts wrong passwords given to `sesam.confirm!`;
 asking for a change is the application's to throttle, since each ask
 mails a link to an address the asker names: here three a window by
-caller (`sesam.throttle`), 429 `too_many_tries` past them. Of the
-`Users` calls an application makes behind its own routes, those that
-give a way in want `sesam.confirm!` before them when a user asks for
-themselves: a key minted for oneself (`Users#key`), as a new mail
-address does. Ending one's sessions (`Users#end_sessions!`) wants it
-too, as `DELETE /sessions` does: a stolen cookie alone must not sign
-its owner out of every browser. An application's own route confirmed
-by `sesam.confirm!` with a `kind:` of its own is told and closes
-the recovery links as sesam's are; it still takes a key, which
-`DELETE /sessions` refuses (refuse it with
+caller (`sesam.settings.throttle`), 429 `too_many_tries` past them.
+Of the `Users` calls an application makes behind its own routes,
+those that give a way in want `sesam.confirm!` before them when a
+user asks for themselves: a key minted for oneself (`Users#key`),
+as a new mail address does. Ending one's sessions
+(`Users#end_sessions!`) wants it too, as `DELETE /sessions` does: a
+stolen cookie alone must not sign its owner out of every browser. An
+application's own route confirmed by `sesam.confirm!` with a `kind:` of
+its own is told and closes the recovery links as sesam's are; it still
+takes a key, which `DELETE /sessions` refuses (refuse it with
 `sesam.caller.how == "key"`).
-

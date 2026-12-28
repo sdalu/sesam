@@ -108,18 +108,18 @@ found.verdict  # :credential, :lan or :refused
 found.name     # "alice", "lan:192.0.2.9", "app:warm"
 ```
 
-[examples/lan-and-keys](../examples/lan-and-keys) runs a LAN and API
-keys behind a proxy. It names the hosts it answers under, as every
-deployment does: `set :host_authorization, permitted_hosts:
-["app.example.org"]`, the deployment's own hosts in place of that
-one. Outside development Sinatra permits every host unless told,
-and `sesam.same_origin!` takes the request's `Host` for the
-application's own ([Known shortfalls](../README.md#known-shortfalls)); a host
-not listed, in `Host`, `X-Forwarded-Host` or `Forwarded`, is
-refused (403) before any route or filter runs, from the LAN too.
-The proxy the client reaches answers those hosts alone and replaces
-the forwarded headers the client sent rather than pass them on
-([The caller behind proxies](#the-caller-behind-proxies)).
+[examples/lan-and-keys](https://github.com/sdalu/sesam/tree/v0.9.0/examples/lan-and-keys)
+runs a LAN and API keys behind a proxy. It names the hosts it answers
+under, as every deployment does: `set :host_authorization,
+permitted_hosts: ["app.example.org"]`, the deployment's own hosts in
+place of that one. Outside development Sinatra permits every host unless
+told, and `sesam.same_origin!` takes the request's `Host` for the
+application's own ([Known shortfalls](../README.md#known-shortfalls)); a
+host not listed, in `Host`, `X-Forwarded-Host` or `Forwarded`, is
+refused (403) before any route or filter runs, from the LAN too. The
+proxy the client reaches answers those hosts alone and replaces the
+forwarded headers the client sent rather than pass them on ([The caller
+behind proxies](#the-caller-behind-proxies)).
 
 ### The order of decision
 
@@ -295,8 +295,8 @@ only where the application names it. A list naming anything wants
 a session, and `passkey` in `second` wants `password` in `sign_in`:
 a passkey asked second is asked only after a password. What a spent
 invitation does to an app is its policy's `totp` (above).
-[examples/totp](../examples/totp) runs an
-app set up, confirmed, and asked at sign-in.
+[examples/totp](https://github.com/sdalu/sesam/tree/v0.9.0/examples/totp)
+runs an app set up, confirmed, and asked at sign-in.
 
 ### A second proof
 
@@ -361,8 +361,9 @@ mailed code's life, so its guesses are counted while it lives), a
 is given, given where none is, not a whole number of
 seconds more than 0 or past the session's `lifetime` (no proof
 is older than its session), `invitation` or `recovery` not as said
-above, and `passkey` in `second` with no `password` in `sign_in`. The
-caller is, in order:
+above, and `passkey` in `second` with no `password` in `sign_in`.
+
+The caller is, in order:
 the user a Bearer key or a session names (a key only where `api_keys`
 is true, a query string never); a LAN caller, named for the user
 known at that address if any (a name, not a proof); a request carrying

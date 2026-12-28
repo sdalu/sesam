@@ -60,7 +60,8 @@ module Sesam
         # let in (NAME minding no case took U+212A for k) is found by
         # no key, and must be renamed before a migration goes on. A
         # Sesam::Error naming each as `inspect` shows it, and saying how
-        # to rename, which sesam does not (README, the upgrade note).
+        # to rename, which sesam does not (docs/users.md, Sequel and its
+        # migrations).
         def self.misnamed!(names)
             bad = names.map(&:to_s)
                        .reject { it.ascii_only? && NAME.match?(it) }

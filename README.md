@@ -81,7 +81,8 @@ gem "sesam", github: "sdalu/sesam"
 How each front mounts sesam: [The fronts](docs/fronts.md).
 
 On Sinatra, a password sign-in and a route for a user alone, run
-whole in [examples/minimal](examples/minimal):
+whole in
+[examples/minimal](https://github.com/sdalu/sesam/tree/v0.9.0/examples/minimal):
 
 ```ruby
 require "sesam/web/sinatra_extension"

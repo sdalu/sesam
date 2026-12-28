@@ -96,6 +96,11 @@ caller not signed in reaches it) and what it does:
   factor, not a way in alone; 404 `security_key_off` where `second`
   names no passkey, before the confirmation is checked, since it
   would serve for nothing); `GET /passkeys` lists `discoverable`
+- `POST /session/confirm/challenge`: the options of a passkey that
+  confirms a change (its assertion goes in `credential`, as
+  `sesam.confirm!` says), offering the caller's passkeys able to
+  confirm and never a security key; 404 `passkey_off` where no
+  `passkey` is given, 403 `passkey_none` to a user with none able
 - `POST /session/second/code` (open), `POST /session/confirm/code`: a
   code made and handed to `send_code`, 202 `{ sent }`, the token
   to give back with it: ten minutes, once, for its own purpose (a
@@ -220,15 +225,16 @@ and 10 times a day (silently after), counted only when a link is
 mailed: asks over an open link, and links withdrawn, count nothing,
 so that however many ask, or however often the mail fails, a link
 comes again once the one mailed lapses.
-[examples/recovery](../examples/recovery) runs it, its hooks printing
-the mail. A deployment mails it, never prints it: the server's output
-is a log, and a link printed there is a credential in it, a way into
-the account for whoever reads the log.
+[examples/recovery](https://github.com/sdalu/sesam/tree/v0.9.0/examples/recovery)
+runs it, its hooks printing the mail. A deployment mails it, never
+prints it: the server's output is a log, and a link printed there is a
+credential in it, a way into the account for whoever reads the log.
 
 ## Bodies and limits
 
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
-`label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).
+`label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`,
+`key`).
 Failed sign-ins are counted by name and address (5) and by address
 (20), refused passkey sign-ins by address (20, before the answer is
 checked, so one past the limit spends nothing), sign-in challenges
@@ -255,6 +261,9 @@ link spent forgets nothing). An
 address's own count (20) is never forgotten: a reset does not lift
 it. A kind no list names answers 404 on its routes; every passkey
 route, the listing and the deletion among them, answers 404
-`passkey_off` where no `passkey` is given, before anything else: a
-registration's confirmation is then neither checked nor counted.
-
+`passkey_off` where no `passkey` is given, before anything else (a
+registration's confirmation is then neither checked nor counted), except
+the invitation's key challenge (`POST /session/invite/key/challenge`):
+it finds the invitation first (404 `invitation_closed` for none open),
+then answers 403 `passkey_none` where no passkey is given, as where its
+link asks none.

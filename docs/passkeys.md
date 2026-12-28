@@ -20,9 +20,9 @@ passkey.authenticate!(credential, options.challenge, keys,
                       stored: true)                  # => "alice"
 ```
 
-[examples/passkeys](../examples/passkeys) runs sesam's routes for both:
-a passkey signing in without a name, and a security key asked after
-a password.
+[examples/passkeys](https://github.com/sdalu/sesam/tree/v0.9.0/examples/passkeys)
+runs sesam's routes for both: a passkey signing in without a name, and a
+security key asked after a password.
 
 The ceremony, in two calls:
 
