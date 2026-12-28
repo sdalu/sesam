@@ -13,7 +13,7 @@ module Sesam
         # where it would answer.
         module Policies
             # The values a field takes; `lasts`, the seconds a link
-            # lasts, a whole number more than 0.
+            # lasts: see Checks#lasts?.
             VALUES = { sessions: %i[end keep], keys: %i[keep drop],
                        passkeys: %i[keep drop], totp: %i[keep drop],
                        password_on_passkey: %i[keep drop] }.freeze
@@ -147,9 +147,8 @@ module Sesam
 
             def value!(issuer, field, value)
                 if field == :lasts
-                    return value if value.is_a?(Integer) && value.positive?
-                    field!(issuer, [field], "seconds, a whole number more " \
-                                            "than 0, not #{value.inspect}")
+                    return value if lasts?(value)
+                    field!(issuer, [field], lasts_said(value))
                 end
                 return value if VALUES[field].include?(value)
                 field!(issuer, [field], "one of #{VALUES[field].join(", ")}, " \

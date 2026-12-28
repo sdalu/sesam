@@ -53,6 +53,18 @@ module Sesam
                 raise Error, "#{key}: seconds, a whole number more than 0"
             end
 
+            # Whether `value` is the seconds a link may last: a whole
+            # number from 1 to what a token lasts at the longest, since
+            # an open link blocks every new ask for its life.
+            def lasts?(value)
+                value.is_a?(Integer) && value.between?(1, Tokens::LONGEST)
+            end
+
+            def lasts_said(value)
+                "seconds, a whole number from 1 to #{Tokens::LONGEST}, " \
+                    "not #{value.inspect}"
+            end
+
             # set[key], one of `allowed` (compared as text where they
             # are, then a frozen copy: the caller's String changed after
             # changes nothing here).

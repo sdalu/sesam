@@ -705,7 +705,8 @@ recovery: { lasts: 3600, sessions: :end, keys: :drop,
   a device need not set one again, at the cost of a password that
   leaked still signing in after the link.
 - `lasts`, `recovery` alone: the seconds a link lasts, a whole
-  number more than 0.
+  number from 1 to 86400, a day, the longest any token lasts: a
+  link left open blocks every new ask for its life.
 
 `recovery` wants a session, `sign_in` naming a way in, and
 `invitation`: where a link cannot reach, an administrator's

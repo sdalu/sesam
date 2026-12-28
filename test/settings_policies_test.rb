@@ -84,8 +84,22 @@ class SettingsPoliciesTest < Minitest::Test
 
     def test_lasts_is_whole_seconds_more_than_zero
         [0, -1, 1.5, "3600", nil].each do |bad|
-            refused("recovery: lasts: seconds, a whole number more than " \
-                    "0, not #{bad.inspect}",
+            refused("recovery: lasts: seconds, a whole number from 1 to " \
+                    "#{Sesam::Tokens::LONGEST}, not #{bad.inspect}",
+                    **ALL, invitation: INVITATION,
+                           recovery: RECOVERY.merge(lasts: bad))
+        end
+    end
+
+    # An open link blocks every new ask for its life: no longer than a
+    # token lasts.
+    def test_lasts_is_bounded_by_the_longest_a_token_lasts
+        longest = Sesam::Tokens::LONGEST
+        settings(**ALL, invitation: INVITATION,
+                        recovery: RECOVERY.merge(lasts: longest))
+        [longest + 1, 10**12].each do |bad|
+            refused("recovery: lasts: seconds, a whole number from 1 to " \
+                    "#{longest}, not #{bad}",
                     **ALL, invitation: INVITATION,
                            recovery: RECOVERY.merge(lasts: bad))
         end
