@@ -57,7 +57,12 @@ every passkey ceremony overwrite the session.
 To rotate the secret, give `[current, *previous]` in its place:
 cookies and tokens are signed under the current one and read under
 any, so no one is signed out; drop the previous one once the longest
-session it signed has lapsed (`lifetime`). A mailed code's digest is
+thing it signed has lapsed. The two lifetimes are apart: a session
+lasts `lifetime`, and a token of the application's
+(`sesam.token(..., seconds:)`) up to a day (`Tokens::LONGEST`), so a
+`lifetime` of half an hour does not make half an hour enough: a
+token of a day made before the rotation is refused once its secret
+is dropped. A mailed code's digest is
 under the current secret alone (`Tokens#digest`): a code sent just
 before the rotation is refused, and the user asks for another; it
 lasts minutes, so nothing more is lost. `Sesam::Totp.new` takes the
@@ -145,8 +150,10 @@ address recovery mails to.
 A cookie is Secure, HttpOnly, SameSite=Lax, its path `cookie_path`
 (`/` unless given; it scopes the cookies and routes nothing). A
 forged, tampered or expired cookie reads as nil. The cookies' names
-default to `sesam_session` and `sesam_ceremony`; changing one signs
-everybody out.
+default to `sesam_session` and `sesam_ceremony`. Changing the
+session's signs everybody out; changing only the ceremony's leaves
+every session valid and closes the passkey ceremonies begun, whose
+answers are 422 `ceremony_closed` (their users start again).
 
 ### What the server holds
 
