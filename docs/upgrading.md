@@ -23,9 +23,10 @@ it is meant.
 | `proofs: %w[totp]` | `second: %w[totp]` |
 | `proofs: %w[passkey]`, asked after a password | `second: %w[passkey]`, with `sign_in` naming `password` |
 | `proofs: %w[passkey]`, kept to confirm a change and never asked after a sign-in | `confirm_only: %w[passkey]` |
+| `proofs: %w[code]` | `second: %w[code]` (wants `second_by`), or `confirm_only: %w[code]`; both want `send_code` |
 | `reset_sessions: "end"` | `sessions: :end`, in `invitation:` and in `recovery:` |
 | `reset_keys: "drop"` | `keys: :drop`, said where `api_keys` is true |
-| `reset_passkeys: "keep"` | `passkeys: :keep`, said where `passkey:` is given |
+| `reset_passkeys: "keep"` | `passkeys: :keep`, said where `passkey:` is given, not in `recovery:` under `second: %w[passkey]` |
 | `reset_totp: "drop_unless_recovery"` | `totp: :drop` in `invitation:` alone: a recovery link never drops an app |
 | `reset_password: "drop_unless_recovery"` | `password_on_passkey: :drop` in `invitation:`, `:keep` in `recovery:` |
 | `recovery: true`, `recovery_for: 3600` | `recovery: { lasts: 3600, ... }`, from 1 to 86400 seconds, and wants `invitation:` |
@@ -49,6 +50,21 @@ What follows from the table:
               passkeys: :keep, password_on_passkey: :keep }
   ```
 
+- Where `second` names `passkey`, write `recovery:` without
+  `passkeys`: a passkey asked second is a second factor, which a
+  mailbox never takes off, so the field given is refused at boot
+  (`recovery: passkeys: given, and second names passkey`), whatever
+  the 0.8.1 setting said, and `reset_passkeys: "drop"` cannot be said
+  for a link. `invitation:` keeps its `passkeys`. A recovery link then
+  asks what 0.8.1's did not: a user holding a passkey (a security key
+  included) gives an assertion of it in `key`, over the challenge
+  `POST /session/invite/key/challenge` answers (`{ token }`), beside
+  the password, a wrong one being 403 `second_refused`; and the link
+  adds no passkey beside a held one (403 `recovery_passkey_held`, the
+  link still open for a password), replacing one being an
+  administrator's invitation. A user holding none is asked none
+  ([What a spent invitation does](proxies.md#what-a-spent-invitation-does)).
+
 - `invitation:` and `recovery:` are Hashes of Symbols with no
   default: each names every field the other settings can answer, and
   no other (`keys` where `api_keys` is true, `passkeys` where
@@ -67,6 +83,25 @@ What follows from the table:
   wants the application's own `second_by`, or the boot is refused
   ([What a caller may present](proxies.md#what-a-caller-may-present)).
 - A `lan` or `proxies` that is no list, `nil` among them, is refused.
+- Values are no longer coerced. 0.8.1 read `accept: "password"` and
+  `proofs: [:totp]` through `Array()` and `to_s`; each list is now an
+  Array of Strings, and `sign_in: :password` is refused (`sign_in: an
+  Array of Strings, not :password`). `api_keys` is `true` or `false`.
+  A policy's values are Symbols (`sessions: :end`), where
+  `reset_sessions: "end"` and `:end` were alike. `recovery: false` is
+  refused (`recovery: a Hash, not false`): leave `recovery` out for
+  none.
+- `throttle` and `recovery_daily` are two counters: one object given
+  as both is refused (`recovery_daily: the day's count needs its own
+  counter, not the throttle`), its two limits being one otherwise.
+- The cookies' names and path are checked where 0.8.1 took any
+  String: `Session.new`'s `cookie:` and `ceremony:` are each an
+  RFC 6265 cookie name (a token: no space, no control, none of
+  `( ) < > @ , ; : \ " / [ ] ? = { }`) and two different names;
+  `lifetime:` and `marked_for:` are whole seconds above 0 (a Float is
+  an `ArgumentError`); and `cookie_path` is a path from `/` of a URI
+  path's characters but `;` and `,`, holding no `.` or `..` segment
+  (`%2e` too), refused as `cookie_path: a path from /`.
 - Readers: `Settings#mount` is `Settings#cookie_path`; `Sesam::Accept`,
   `Settings#accept` and `Settings#proofs` are gone for
   `Settings#sign_in`, `#second`, `#confirm_only`, `#api_keys?`,
@@ -132,6 +167,54 @@ what reads the caller or writes an answer (`admit!`, `user!`,
 `confirm!`, `sign_in`, `token`, `body`...) with a `Sesam::Error`
 ([Replies and hooks](hooks.md#replies-and-hooks)).
 
+Two hooks that hand something over answer `true` once they have, and
+nothing else counts. 0.8.1 took what they returned as it came, so a
+hook ending on its mailer's call, whatever that returns, now fails
+with no error raised:
+
+- `send_invitation(ctx, name, token)`: 0.8.1 ignored its result.
+  Anything but `true` now withdraws the invitation just kept, as
+  raising or the outbox's timeout does: the link mailed stops
+  working (404 `invitation_closed`), its user asking again, and the
+  server's output says `sesam: no link for alice:
+  send_invitation returned NilClass`, the class and never the
+  value. End the hook on `true`.
+- `send_code(ctx, name, code, why)`: 0.8.1 sent a code unless the
+  hook returned `nil` or `false`. Anything but `true` is now 422
+  `code_not_sent`, a String (a message id) included: no `sent`
+  token is given for a code nobody is known to have received.
+
+Recovery and codes also need their hooks written, or boot is
+refused (`Sesam::Web::BindError`): `reachable?` and
+`send_invitation` where `recovery:` is given (`named` and
+`recovery_asked` stay optional), and `send_code` where any list
+names `code`, with `second_by` too where `second` does. 0.8.1 left
+the defaults standing, which mailed no link and sent no code.
+
+What the hooks are given and answer is checked where 0.8.1 coerced it,
+so renaming a hook is not enough:
+
+- `usable`, handed to `second_by` and to `confirm_by`, is a frozen
+  copy: appending to it or deleting from it raises `FrozenError`;
+  answer a new Array.
+- `second_by` answers an Array of kinds `second` names, `[]` for none.
+  0.8.1 took `nil` for none and a lone String through `Array()`;
+  anything else now raises `Sesam::Error` (`second_by returned a
+  NilClass, not an Array`), the request failing as any hook raising
+  does, and so does a kind `second` does not name (`second_by: code,
+  not in Settings#second`). A kind its user cannot give is still
+  dropped.
+- `confirm_by`, and the `by:` of `sesam.confirm!`, name kinds a list
+  names, or `fresh`: any other raises `Sesam::Error`. `fresh`, a
+  recent sign-in, is among `usable` only for a user who can give
+  nothing a body carries, where 0.8.1 offered it beside every other
+  kind: named beside a password it is dropped, and named alone for a
+  user who has one it is 403 `confirmation_unavailable`.
+- `within:` of `sesam.fresh!` and `sesam.confirm!` is a whole number
+  of seconds from 1 to the session's `lifetime`, `ArgumentError`
+  otherwise, where 0.8.1 took any; `fresh_for` stands in where it is
+  not given.
+
 ### Replies
 
 `set :sesam_replies, Mod` becomes `replies:`, an instance of a
@@ -139,6 +222,12 @@ what reads the caller or writes an answer (`admit!`, `user!`,
 `refusal(ctx, failed)` no longer set `content_type` and `status` as
 the application did: each returns `[media type, body]`, two Strings,
 and sesam sets the status (a refusal's own) and every other header.
+
+The `failed` a refusal is given is a `Sesam::Web::Refused`, and its
+status is `failed.status`. 0.8.1's was a `Sinatra::Error`, which
+also answered `http_status`; 0.9.0's is a plain `StandardError`, so
+a renderer reading `failed.http_status` raises `NoMethodError` on
+every refusal.
 
 ### What boot refuses
 
@@ -159,6 +248,7 @@ config.ru in 0.8.1:
 require_relative "app"
 
 store = Sesam::JsonStore.new("users.json")
+hosts = ["app.example.org"] # the hosts it answers
 MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 
 MinimalApp.set :sesam, Sesam::Settings.new(
@@ -176,6 +266,7 @@ and in 0.9.0:
 require_relative "app"
 
 store = Sesam::JsonStore.new("users.json")
+hosts = ["app.example.org"] # the hosts it answers
 MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 
 settings = Sesam::Settings.new(
@@ -265,7 +356,54 @@ Rack and Roda forms are in the README and
   with recovery off and the outboxes have drained,
   `settings.with_users(&:revoke_recovery_links!)` revokes them
   ([Proxies](proxies.md#what-a-spent-invitation-does)).
+- Check what the store holds before deploying: an administrator's
+  invitation now deletes what its user holds of a kind the settings do
+  not declare, each time one is spent, whatever 0.8.1's `reset_*` said.
+  Their passkeys go where no `passkey:` is given (0.8.1's default,
+  `reset_passkeys: "keep"`, kept them), their API keys where
+  `api_keys` is false, their authenticator app where no list names
+  `totp`, and their password where `sign_in` names no `password`. A
+  kind survives only if declared, and a declared one follows its
+  policy ([What a spent
+  invitation does](proxies.md#what-a-spent-invitation-does)).
+- A recovery link drops nothing undeclared, and is refused instead
+  (403 `recovery_unavailable`, `by: "totp"`, at its check and at its
+  spend, the link still open) while its user holds an app no list
+  names: 0.8.1 spent it on the mailbox alone. An administrator's
+  invitation is the way back, and drops the app.
+- Three 0.8.1 policies have no 0.9.0 form. `reset_totp: "drop"` took
+  the app off at a recovery link too, which now never drops one: it
+  asks the app's code (`totp`) where a list names it, and a user who
+  lost the phone needs an administrator's invitation. `reset_passkeys: "drop"` cannot
+  be said for `recovery:` where `second` names `passkey` (above).
+  And a `"keep"` of `reset_passkeys`, `reset_keys`, `reset_totp` or
+  `reset_password` for an administrator's invitation holds only for a
+  kind declared, as said above. Every other value of every `reset_*`
+  is a field of `invitation:` or `recovery:`.
 - `fresh_for` and the `Session`'s `marked_for` are told, as the table
   above says: a Settings with a session and no `fresh_for` is refused,
   and a `Session` of a lifetime under an hour with no `marked_for` is
   an `ArgumentError`, where each had a default of its own.
+- X-Forwarded-For, which 0.8.1 never read, now checks Forwarded, and a
+  deployment whose proxies write the two apart loses what it relied
+  on. From a declared proxy, an X-Forwarded-For with no Forwarded, or
+  naming another client than Forwarded does, is a conflict: no one is
+  admitted on the LAN, and every route counting failures by address
+  (a sign-in, a second proof, an invitation looked up, a link asked
+  for...) answers 400 `forwarded_conflict` before it checks anything.
+  A proxy that writes X-Forwarded-For writes Forwarded too, naming
+  the same client, or stops writing it. From a LAN peer that is no
+  declared proxy, a request carrying either header is no longer
+  admitted on the LAN, where 0.8.1 admitted it as the peer: list that
+  proxy in `proxies`
+  ([X-Forwarded-For](proxies.md#x-forwarded-for)).
+- An IPv4 peer a dual-stack socket reports as `::ffff:192.0.2.9` is
+  `192.0.2.9` for `lan` and `proxies`, and an entry written so
+  (`::ffff:192.0.2.0/120`) is `192.0.2.0/24`, neither of which 0.8.1
+  matched. An IPv6 network holding every such address (`::/0`) is
+  refused when the Settings is made, since no IPv4 peer matches it:
+  give the IPv4 networks beside the IPv6 ones.
+- `Access#client(env)` is gone: what it answered, the caller counted
+  and admitted on the LAN, is `settings.access.reading(env).client`,
+  which also says whether the headers conflict
+  (`reading(env).conflict?`).
