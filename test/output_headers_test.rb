@@ -33,10 +33,12 @@ class OutputHeadersTest < Minitest::Test
         assert_equal [*UNADMITTED, *SESAM], shown
     end
 
-    # The application's own route keeps its own cache policy.
+    # A refusal is sesam's answer whole on the application's route
+    # too, no-store with it; Sinatra sets its length again last.
     def test_a_refusal_by_the_application_s_gate
         assert_equal 401, call(:get, "/secret")
-        assert_equal [*UNADMITTED, JSON_TYPE, LENGTH, NOSNIFF], shown
+        assert_equal [*UNADMITTED, JSON_TYPE, NO_STORE, LENGTH, NOSNIFF],
+                     shown
     end
 
     def test_a_refused_password_then_too_many

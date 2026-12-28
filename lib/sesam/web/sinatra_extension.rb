@@ -180,7 +180,10 @@ module Sesam
             # (sinatra/base.rb, 4.2) for a Refused alone, which it marks
             # as Sinatra marks an error (sinatra.error: no error block of
             # the application's runs over it), and leaves every other
-            # exception to Sinatra.
+            # exception to Sinatra. The refusal is the answer whole, as
+            # every front answers one (Output#answer: no-store with
+            # it), in place of what the route had written to its
+            # response.
             module Refusing
                 private
 
@@ -189,8 +192,10 @@ module Sesam
                     @env["sinatra.error"] = boom
                     request = SinatraExtension.request(self)
                     request.refusal(boom)
-                    SinatraExtension.applied!(self, request.output)
-                    request.output.body
+                    status, headers, body = request.output.answer
+                    response.status = status
+                    response.headers.replace(headers)
+                    body
                 end
             end
         end
