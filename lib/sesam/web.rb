@@ -89,19 +89,27 @@ module Sesam
         end
 
         # sesam's routes on `app`, its refusals rendered, what a request
-        # wrote of its answer written to the response after every route,
-        # the application's own too (#applied!), and every answer of
-        # sesam's kept by no cache (NoStore).
+        # wrote of its answer written to the response (#written), and
+        # every answer of sesam's kept by no cache (NoStore).
         def self.routes(app)
             app.error(Refused) do
-                Request.of(self).refusal(env["sinatra.error"])
+                request = Request.of(self)
+                request.refusal(env["sinatra.error"])
+                request.output.body
             end
+            written(app)
+            SETS.each { draw(app, it) }
+            app.use NoStore, app
+        end
+
+        # What a request wrote of its answer and was not written yet,
+        # written to `app`'s response after every route, the
+        # application's own too (#applied!).
+        def self.written(app)
             app.after do
                 kept = Request.kept(self)
                 Web.applied!(self, kept.output) if kept
             end
-            SETS.each { draw(app, it) }
-            app.use NoStore, app
         end
 
         # `app`, its helpers all defined, checked and marked as served
@@ -134,11 +142,14 @@ module Sesam
         end
 
         # The routes of `set` (a Part's ROUTES) on `app`, each answered
-        # by the request's `set` (Request#run).
+        # by the request's `set` (Request#run), with the body its Output
+        # holds then.
         def self.draw(app, set)
             set::ROUTES.each do |route|
                 app.public_send(route.verb, route.path) do
-                    Request.of(self).run(set, route.action, open: route.open)
+                    request = Request.of(self)
+                    request.run(set, route.action, open: route.open)
+                    request.output.body
                 end
             end
         end

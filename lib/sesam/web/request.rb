@@ -159,11 +159,12 @@ module Sesam
 
             # A route of sesam's answered: the gate run (#same_origin!,
             # then #admit! unless the route is `open`), then `action` of
-            # the request's `set` (a Part's ROUTES, Web.draw).
+            # the request's `set` (a Part's ROUTES, Web.draw), what it
+            # answers the Output's body.
             def run(set, action, open: false)
                 same_origin!
                 admit! unless open
-                part(set).public_send(action)
+                @output.body = part(set).public_send(action)
             rescue Users::Error => e
                 raise unless e.said.code == :user_unknown
                 gone!(e)
@@ -184,7 +185,8 @@ module Sesam
             # Output.
             def answer(data) = render(:answer, data)
 
-            def refusal(failed) = render(:refusal, failed)
+            # The refusal `failed` rendered, the Output's body.
+            def refusal(failed) = @output.body = render(:refusal, failed)
 
             def status(code) = @output.status(code)
 
