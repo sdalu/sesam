@@ -17,6 +17,7 @@ require "sesam/web/signing"
 require "sesam/web/request"
 require "sesam/web/detached"
 require "sesam/web/api"
+require "sesam/web/bind"
 require "sesam/web/part"
 require "sesam/web/change"
 require "sesam/web/gate"
@@ -48,7 +49,9 @@ module Sesam
     # Settings, and, for its own routes, `sesam_same_origin!` then
     # `sesam_admit! unless sesam_open?` in a before filter: sesam's
     # routes run both themselves (Request#run), each once a request.
-    # Every helper it adds is named sesam_*.
+    # Every helper it adds is named sesam_*. config.ru runs the
+    # application through Web.bind, which checks it once its helpers
+    # are all defined: sesam serves no application it did not check.
     #
     # How answers and refusals render is declared, never guessed from
     # a name: `set :sesam_replies,` a module defining `answer` and
@@ -91,6 +94,14 @@ module Sesam
             SETS.each { draw(app, it) }
             app.use NoStore, app
         end
+
+        # `app`, its helpers all defined, checked and marked as served
+        # (Bind): what config.ru runs, `run Sesam::Web.bind(App)`. It
+        # returns `app` itself, adding nothing to it; bound again, with
+        # the same Settings or new ones, it checks it anew. A request of
+        # an application not bound with the Settings it holds now fails
+        # (Request.of).
+        def self.bind(app) = Bind.new(app).bind!
 
         # Whether `verb` and `path` are one of sesam's routes open to all
         # (Route#open): signing in is what a browser with no session
@@ -144,7 +155,7 @@ module Sesam
             methods = defaults.instance_methods(false).reject do |name|
                 app.method_defined?(name) || app.private_method_defined?(name)
             end
-            Module.new do
+            Defaults.new do
                 methods.each { define_method(it, defaults.instance_method(it)) }
             end
         end

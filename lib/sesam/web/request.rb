@@ -24,7 +24,11 @@ module Sesam
 
             # The Request of `app`'s current request, made at its first
             # call: `app`'s own, the instance compared by identity.
+            # BindError where `app`'s class is not bound with the
+            # Settings it holds (Web.bind): an application run without
+            # its checks serves no route nor helper of sesam's.
             def self.of(app)
+                Bind.bound!(app.settings)
                 kept = app.request.env[KEY] ||= {}.compare_by_identity
                 kept[app] ||= new(app)
             end

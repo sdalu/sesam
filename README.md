@@ -792,11 +792,19 @@ end
 
 MinimalApp.set :sesam, sesam  # a Sesam::Settings, as SESAM above
 MinimalApp.set :host_authorization, { permitted_hosts: hosts }
+
+run Sesam::Web.bind(MinimalApp)  # in config.ru
 ```
 
-`set :sesam` takes the `Sesam::Settings`; an application that leaves
-it unset, or sets anything else, raises `Sesam::Error` saying so at
-its first request. `hosts` are the hosts it answers under
+`set :sesam` takes the `Sesam::Settings`. config.ru runs the
+application through `Sesam::Web.bind`, once its settings are set and
+its helpers defined (a classic application binds
+`Sinatra::Application`); it returns the application itself, and
+checks it at boot (its hooks as said below): an application that leaves `:sesam` unset, or sets anything else, raises
+`Sesam::Web::BindError` there, a `Sesam::Error`, saying so. One not
+bound, or whose `:sesam` was set again after, serves none of sesam's
+routes nor helpers: each raises `Sesam::Web::BindError` (a 500) until
+it is bound again. `hosts` are the hosts it answers under
 (examples/minimal takes APP_URL's), named as every deployment names
 them: outside development Sinatra permits every host unless told
 ([Who is calling](#who-is-calling)).
@@ -810,10 +818,10 @@ What the application calls of sesam is `Sesam::Web::Api`, every name
 answer rendered as sesam's are), with one private name,
 `sesam_request`. These names are sesam's: registering over an
 application that already defines one, public or private, raises
-`Sesam::Error`, and sesam's own routes never call the application's
-methods by them, so one defined later changes the application's
-routes alone. Registering adds no other method to the application
-than these and the defaults of the hooks it may define (below) that
+`Sesam::Error`, as binding one that defined it later does, and sesam's
+own routes never call the application's methods by them.
+Registering adds no other method to the application than these and
+the defaults of the hooks it may define (below) that
 it lacks: sesam's routes and their helpers are objects of sesam's
 own, and a method of the application's named `answer` or `refusal`
 is its own.
@@ -1535,6 +1543,27 @@ exception's class and a random id
 its message, which may hold an address or the link itself: the
 application logs more in its own hooks. A test waits for them with
 `settings.sesam.outbox.drain`.
+
+`Sesam::Web.bind` checks the hooks against the settings, at boot,
+raising `Sesam::Web::BindError` naming what it found. A hook is the
+application's own wherever it defines it (a `helpers` block or
+module, a superclass, a subclass, a classic application's top-level
+`def`, public or private), as told by the method's owner: sesam's
+defaults alone are not. Each of its own takes what sesam calls it
+with, the positional arguments listed above and no required keyword
+(compared by the method's parameters, the hook never called). Any
+other method named `sesam_` that is neither a hook nor sesam's
+(`Sesam::Web::Api`) is refused: a hook misspelt (`sesam_send_invite`)
+would leave the default answering. Where the settings need one, the
+application defines it: `recovery: true` needs `sesam_reachable?` and
+`sesam_send_invitation` (`sesam_named` and `sesam_recovery_asked`
+stay optional), `code` in any list needs `sesam_send_code`, and
+`code` in `second` needs `sesam_second_by` too, whose default never
+asks a code. `sesam_confirm_by` is never needed: a page asks a code
+by `sesam_confirm!(body, by: %w[code])`. A hook its settings would
+never call is refused as well: the four recovery hooks without
+`recovery`, `sesam_send_code` with no `code` in any list, and
+`sesam_second_by` with `second` empty.
 
 ## What sesam says
 

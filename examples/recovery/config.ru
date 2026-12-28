@@ -66,4 +66,4 @@ RecoveryApp.set :sesam, Sesam::Settings.new(
     reset_sessions: "end"
 )
 
-run RecoveryApp
+run Sesam::Web.bind(RecoveryApp)

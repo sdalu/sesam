@@ -82,14 +82,20 @@ module WebSupport
                                    ways: "w" * 16)
     end
 
-    # Built once a test, with the settings it gave (@given).
+    # Built once a test, with the settings it gave (@given), and bound
+    # (Sesam::Web.bind).
     def app
-        @app ||= TestApp.build(settings(**@given.to_h), @told, @profiles)
+        @app ||= Sesam::Web.bind(
+            TestApp.build(settings(**@given.to_h), @told, @profiles)
+        )
     end
 
     # A call as a browser makes it, over https, from off the LAN unless
-    # said; the status, once what it delivered to the outbox ran.
+    # said, the application bound again first (a test changes it: a
+    # hook defined, a route added); the status, once what it delivered
+    # to the outbox ran.
     def call(verb, path, body = nil, peer: WAN, **headers)
+        Sesam::Web.bind(app)
         send(verb, "https://#{HOST}#{path}", body && JSON.generate(body),
              from(peer, "CONTENT_TYPE" => "application/json", **headers))
         app.settings.sesam&.outbox&.drain
@@ -124,7 +130,7 @@ module WebSupport
                 TestApp.routes(self)
                 TestApp.token_routes(self)
                 TestApp.proof_routes(self)
-                TestApp.hooks(self, told, profiles)
+                TestApp.hooks(self, sesam, told, profiles)
             end
         end
 
@@ -186,9 +192,18 @@ module WebSupport
 
         # The hooks are a module the app includes, not methods of its own:
         # a test then defines its own on the app over them, with no
-        # "method redefined" warning in the gate's output.
-        def self.hooks(app, told, profiles)
+        # "method redefined" warning in the gate's output. Those `sesam`
+        # leaves idle are not defined (Sesam::Web.bind refuses them).
+        def self.hooks(app, sesam, told, profiles)
             defaults = Module.new
+            noting(defaults, told, profiles)
+            recovery(defaults, told, profiles) if sesam.recovery
+            coding(defaults, sesam)
+            app.include(defaults)
+        end
+
+        # What a change and a notice told, and the profiles.
+        def self.noting(defaults, told, profiles)
             defaults.define_method(:sesam_changed) do |change, store|
                 told << [:changed, change.name, store.in_transaction?]
             end
@@ -196,8 +211,21 @@ module WebSupport
                 told << [:notify, name, kind]
             end
             defaults.define_method(:sesam_profile) { profiles.fetch(it, {}) }
-            recovery(defaults, told, profiles)
-            app.include(defaults)
+        end
+
+        # Where a list names code, the hooks it needs (Sesam::Web.bind)
+        # as the application's own, answering as sesam's defaults do: a
+        # test sending codes defines its own over them.
+        def self.coding(defaults, sesam)
+            names = []
+            names << :sesam_send_code if sesam.confirms.include?("code")
+            names << :sesam_second_by if sesam.second.include?("code")
+            names.each do |name|
+                default = Sesam::Web::Hooks.instance_method(name)
+                defaults.define_method(name) do |*given|
+                    default.bind_call(self, *given)
+                end
+            end
         end
 
         # A user by their email (a profile's :email), and a link asked

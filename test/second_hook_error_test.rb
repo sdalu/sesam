@@ -10,6 +10,13 @@ require "web_support"
 class SecondHookErrorTest < Minitest::Test
     include WebSupport
 
+    # A second proof the settings name, so that sesam_second_by is
+    # the application's to define (Sesam::Web.bind).
+    def setup
+        super
+        @given = { second: %w[passkey] }
+    end
+
     def test_the_hook_s_user_unknown_is_raised
         users.password!("alice", PASSWORD)
         app.define_method(:sesam_second_by) do |*|

@@ -55,13 +55,14 @@ class WebApiTest < Minitest::Test
                        "the request is kept in env"
     end
 
-    # An application's `sesam_who` of its own, defined after registering:
-    # sesam's GET /session still names the caller as the gate admitted.
-    def test_an_application_s_who_changes_no_route_of_sesam_s
-        @app = build { define_method(:sesam_who) { "someone else" } }
-        assert_equal 200, call(:get, "/session", peer: LAN)
-        assert_equal "lan:#{LAN}", reply.dig("data", "name"),
-                     "sesam's route calls the request, not the app's sesam_who"
+    # An application's `sesam_who` of its own, defined after registering,
+    # where register could not see it: refused when it is bound.
+    def test_an_application_s_who_defined_later_is_refused_at_bind
+        later = build { define_method(:sesam_who) { "someone else" } }
+        failed = assert_raises(Sesam::Web::BindError) do
+            Sesam::Web.bind(later)
+        end
+        assert_match(/sesam_who/, failed.message, "bind names the clash")
     end
 
     # One defined before registering: refused at once, naming it.

@@ -539,6 +539,27 @@ them, whichever is registered first. The route
 paths are fixed: a front and a schema describe them, and a prefix is
 where the application mounts its API.
 
+An application is checked whole once, at boot (`Sesam::Web.bind`,
+which config.ru runs): registering sees the class before its helpers
+are defined, and a check made by each request would find a hook
+misspelt or missing only on the route calling it, perhaps a recovery
+link asked for months later, off the request, on the outbox. Bound,
+the class holds the Settings it was checked with, in an instance
+variable of its own rather than a Sinatra setting, which a subclass
+would inherit unchecked; a request of a class holding none, or other
+Settings than it serves, fails, so that an application sesam never
+checked is never served. A hook is the application's own by the
+method's owner, not by its name: once registered every hook is
+defined (sesam's defaults fill the rest, in a module of their own
+class, `Web::Defaults`), so whether one is defined says nothing,
+while the owner tells a default apart from a helpers block, a
+module, a superclass or a top-level def alike, without calling the
+hook. What the settings need of the hooks is checked both ways: a
+hook a setting needs left at its default does nothing (no link
+handed, no code sent), and one no setting asks never runs; either
+is a configuration silently other than it reads, refused as an
+unknown setting is.
+
 What sesam keeps of a request (the caller the gate admitted, the
 body read once) is a `Web::Request` in its env, never an instance
 variable of the application's, whose instance variables are its own.
@@ -550,8 +571,9 @@ The application calls sesam through `Web::Api`, each method handed to
 that Request; sesam's routes call the Request directly, so that a
 method of the application's named as one of Api's changes no route
 of sesam's. One defined before registering, public or private, is
-refused at once (`Sesam::Error`): the name would mean two things in
-its own routes.
+refused at once (`Sesam::Error`), and one defined after when the
+application is bound: the name would mean two things in its own
+routes.
 
 sesam's routes run the gate themselves (`Request#run`): the check of
 the page's origin, then the caller admitted unless the route is open

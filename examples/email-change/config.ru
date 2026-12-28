@@ -55,4 +55,4 @@ EmailChangeApp.set :sesam, Sesam::Settings.new(
                                 lifetime: 7 * 86_400)
 )
 
-run EmailChangeApp
+run Sesam::Web.bind(EmailChangeApp)

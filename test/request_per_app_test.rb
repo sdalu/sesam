@@ -30,13 +30,14 @@ class RequestPerAppTest < Minitest::Test
     private
 
     def gated(sesam, secret: false)
-        Class.new(Sinatra::Base) do
+        built = Class.new(Sinatra::Base) do
             register Sesam::Web
             set :sesam, sesam
             WebSupport::TestApp.settings(self)
             WebSupport::TestApp.gate(self)
             get("/secret") { sesam_answer({ who: sesam_who }) } if secret
         end
+        Sesam::Web.bind(built)
     end
 
     # The status once the outbox drained; a cascade has no settings.

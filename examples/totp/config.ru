@@ -47,4 +47,4 @@ TotpApp.set :sesam, Sesam::Settings.new(
                           issuer: "Example")
 )
 
-run TotpApp
+run Sesam::Web.bind(TotpApp)

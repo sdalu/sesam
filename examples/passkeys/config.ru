@@ -51,4 +51,4 @@ PasskeysApp.set :sesam, Sesam::Settings.new(
     )
 )
 
-run PasskeysApp
+run Sesam::Web.bind(PasskeysApp)

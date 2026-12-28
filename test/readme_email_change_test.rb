@@ -62,10 +62,10 @@ class ReadmeEmailChangeTest < Minitest::Test
     def app
         @app ||= Class.new(Sinatra::Base).tap do |built|
             built.register Sesam::Web
-            built.set :sesam, settings
+            built.set :sesam, sesam = settings
             TestApp.settings(built)
             TestApp.gate(built)
-            TestApp.hooks(built, @told, @profiles)
+            TestApp.hooks(built, sesam, @told, @profiles)
             mailing(built, @mails)
             built.class_eval(EXAMPLE, "README.md")
             notified(built, @told)

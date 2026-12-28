@@ -48,4 +48,4 @@ LanAndKeysApp.set :sesam, Sesam::Settings.new(
                                 lifetime: 7 * 86_400)
 )
 
-run LanAndKeysApp
+run Sesam::Web.bind(LanAndKeysApp)

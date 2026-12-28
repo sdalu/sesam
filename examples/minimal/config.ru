@@ -44,4 +44,4 @@ sesam = Sesam::Settings.new(
 )
 MinimalApp.set :sesam, sesam
 
-run MinimalApp
+run Sesam::Web.bind(MinimalApp)

@@ -4,8 +4,8 @@ require "web_support"
 
 # Signing out reads nothing it does not use: the cookie is dropped
 # without its caller looked up, so no store is opened. And an
-# application that never set :sesam is told so, by name, at its first
-# request, not by a NoMethodError.
+# application that never set :sesam is told so, by name, when it is
+# bound (Sesam::Web.bind), not by a NoMethodError.
 class SignOutAndUnsetTest < Minitest::Test
     include WebSupport
 
@@ -35,8 +35,8 @@ class SignOutAndUnsetTest < Minitest::Test
             register Sesam::Web
             WebSupport::TestApp.settings(self)
         end
-        failed = assert_raises(Sesam::Error) do
-            call(:get, "/session", peer: LAN)
+        failed = assert_raises(Sesam::Web::BindError) do
+            Sesam::Web.bind(@app)
         end
         assert_match(/set :sesam/, failed.message, "the setting is named")
     end

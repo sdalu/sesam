@@ -11,6 +11,13 @@ require "web_support"
 class IdentityTest < Minitest::Test
     include WebSupport
 
+    # A second proof the settings name, so that sesam_second_by is
+    # the application's to define (Sesam::Web.bind).
+    def setup
+        super
+        @given = { second: %w[passkey] }
+    end
+
     def app
         @app ||= super.tap do |built|
             # Alice's sessions ended between her password's check and
