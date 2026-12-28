@@ -59,6 +59,18 @@ class RodaConfiguredTest < Minitest::Test
         end
     end
 
+    # Roda serves a class loading plugin :middleware through a
+    # subclass of its own, never configured: refused at boot, whether
+    # loaded before sesam's plugin (at configure) or after (at freeze).
+    def test_plugin_middleware_is_refused_at_boot
+        before = Class.new(Roda) { plugin :middleware }
+        error = assert_raises(Sesam::Web::BindError) { configured(before) }
+        assert_match(/plugin :middleware/, error.message)
+        after = app { plugin :middleware }
+        error = assert_raises(Sesam::Web::BindError) { after.freeze }
+        assert_match(/plugin :middleware/, error.message)
+    end
+
     def test_a_sesam_of_the_application_s_own_is_refused
         own = Class.new(Roda)
         own::RodaRequest.define_method(:sesam) { :own }

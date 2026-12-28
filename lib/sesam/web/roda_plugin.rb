@@ -65,11 +65,25 @@ module Sesam
             end
 
             # `klass`'s requests reaching the gate: `r.sesam` sesam's own
-            # (#own!), and no instance call of its own nor of a plugin's
-            # (#dispatched!).
+            # (#own!), no instance call of its own nor of a plugin's
+            # (#dispatched!), and no plugin :middleware (#unmiddled!).
             def self.served!(klass)
                 own!(klass)
                 dispatched!(klass)
+                unmiddled!(klass)
+            end
+
+            # No plugin :middleware on `klass`: Roda serves such a class
+            # through a subclass of its own (middleware_subclass), never
+            # configured, which would refuse every request at request
+            # time (BindError) rather than at boot.
+            def self.unmiddled!(klass)
+                plugins = ::Roda::RodaPlugins
+                return unless plugins.const_defined?(:Middleware, false)
+                return unless klass < plugins::Middleware::InstanceMethods
+                raise BindError, "sesam: #{klass} loads plugin :middleware, " \
+                                 "which serves it through a subclass sesam " \
+                                 "never configured"
             end
 
             # The Endpoint `klass` (a request's application class) is
