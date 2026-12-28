@@ -60,15 +60,16 @@ module Sesam
             end
 
             # The application checked and marked; BindError naming the
-            # first failure else.
+            # first failure else. The mark is taken away first: an
+            # application failing its checks again is bound no longer,
+            # not left serving under the mark it held before.
             def bind!
                 registered!
+                @app.instance_variable_set(MARK, nil)
                 settings = settings!
                 rewrapped { Replies.declared(@app.sesam_replies) }
                 rewrapped { Web.clashes!(@app) }
-                stray!
-                reachable!
-                calls!
+                hooks!
                 Uses.new(@app, settings).check!
                 @app.instance_variable_set(MARK, settings)
                 @app
@@ -103,6 +104,15 @@ module Sesam
                 raise
             rescue Sesam::Error => e
                 raise BindError, e.message
+            end
+
+            # The application's hooks: none misspelt (#stray!), each
+            # reached (#reachable!) and able to take what it is given
+            # (#calls!).
+            def hooks!
+                stray!
+                reachable!
+                calls!
             end
 
             # A sesam_* method that is neither a hook nor sesam's own is
