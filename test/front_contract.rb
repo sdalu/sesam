@@ -1,0 +1,219 @@
+# frozen_string_literal: true
+
+require "json"
+require "rack/lint"
+require "rack/mock_request"
+
+require "test_helper"
+require "suite_policies"
+require "sesam/passkey"
+
+# How FrontContract calls a front's application (its #built), and
+# what it reads of the answers.
+module FrontCalls
+    HOST     = "app.example.org"
+    ORIGIN   = "https://#{HOST}".freeze
+    LAN      = "192.0.2.10"
+    WAN      = "203.0.113.7"
+    PASSWORD = "a long enough password"
+
+    # The headers sesam writes, which every front answers alike; those
+    # a framework adds of its own (a protection's, a length) are its
+    # framework's.
+    SESAM_S = %w[cache-control content-type retry-after set-cookie
+                 www-authenticate x-app-sign-in].freeze
+
+    JSON_TYPE = { "content-type" => "application/json" }.freeze
+    NO_STORE  = { "cache-control" => "no-store" }.freeze
+    UNADMITTED = { "www-authenticate" => 'Bearer realm="app"',
+                   "x-app-sign-in" => "password passkey" }.freeze
+    SESSION = "sesam_session=<v>; path=<v>; max-age=<v>; secure; " \
+              "httponly; samesite=<v>"
+
+    # The Settings every front's application is given: passwords and
+    # passkeys signing in, the LAN (192.0.2.0/24) trusted.
+    def settings
+        given = { app: "app", lan: ["127.0.0.0/8", "192.0.2.0/24"],
+                  proxies: [], fresh_for: 600,
+                  sign_in: %w[password passkey],
+                  passkey: Sesam::Passkey.new(ORIGIN),
+                  session: Sesam::Session.new("s" * 40, lifetime: 3600) }
+        Sesam::Settings.new(store: ->(&block) { block.call(@store) },
+                            **SuitePolicies.laid(given))
+    end
+
+    def app = @app ||= built(settings, @reached)
+
+    # Its answer to `verb` `path` from `peer`, through Rack::Lint.
+    def call(verb, path, body = nil, peer: WAN, **headers)
+        Rack::MockRequest.new(Rack::Lint.new(app)).request(
+            verb, "https://#{HOST}#{path}",
+            input: body && JSON.generate(body),
+            "CONTENT_TYPE" => "application/json", "REMOTE_ADDR" => peer,
+            **headers
+        )
+    end
+
+    # alice's sign-in by her password: its Set-Cookie.
+    def signed_in
+        got = call("POST", "/session/password",
+                   { name: "alice", password: PASSWORD })
+        assert_equal 200, got.status, "alice's sign-in refused"
+        got.headers["set-cookie"]
+    end
+
+    def wrong
+        call("POST", "/session/password", { name: "alice", password: "no" })
+    end
+
+    # A HEAD of `path` answered as its GET, with no body.
+    def assert_head(path)
+        get = call("GET", path, peer: LAN)
+        head = call("HEAD", path, peer: LAN)
+        assert_equal [200, ""], [head.status, head.body]
+        assert_equal get.headers.to_h, head.headers.to_h
+    end
+
+    # `got`'s headers that are sesam's (SESAM_S), a cookie's values and
+    # a wait masked.
+    def shown(got)
+        got.headers.to_h.slice(*SESAM_S).to_h do |name, value|
+            next [name, masked(value)] if name == "set-cookie"
+            [name, name == "retry-after" ? "<v>" : value]
+        end
+    end
+
+    # A Set-Cookie value (a line, or an Array of them) with the values
+    # of sesam's cookies masked.
+    def masked(value)
+        return value.map { masked(it) } if value.is_a?(Array)
+        return value unless value.start_with?("sesam_")
+        value.gsub(/=[^;]*/) { "=<v>" }
+    end
+
+    # A refusal's status and code.
+    def said(got) = [got.status, JSON.parse(got.body)["code"]]
+end
+
+# What every front of sesam's (SinatraExtension, RackMiddleware,
+# RodaPlugin) answers alike: a test class per front includes it and
+# builds (#built) the same minimal application on its framework,
+# behind sesam with the Settings given, each of its routes writing
+# down its path in `reached` once it runs:
+#
+#   GET /secret   its caller's user (api.user!), gated
+#   GET /plain    "plain" as text/plain, no Api asked, gated
+#   POST /as      a cookie of its own (pref=1), then its caller signing
+#                 in as alice (api.sign_in), answered by api.answer
+#
+# answering HEAD as its framework does, any other path a 404. Every
+# call goes through Rack::Lint, over https, as a browser sends it.
+module FrontContract
+    include FrontCalls
+
+    def setup
+        @store = TestStore.fresh
+        users = Sesam::Users.new(@store)
+        users.add("alice")
+        users.password!("alice", PASSWORD)
+        @reached = []
+    end
+
+    # A sign-in by sesam's route sets its session's cookie; one by the
+    # application's route keeps the application's own cookie before
+    # it, each its own Set-Cookie line.
+    def test_a_sign_in_s_cookies
+        assert_equal SESSION, masked(signed_in)
+        got = call("POST", "/as", {}, peer: LAN)
+        assert_equal 200, got.status
+        assert_equal ["pref=1", SESSION], masked(got.headers["set-cookie"])
+    end
+
+    def test_a_refusal_at_the_gate
+        got = call("GET", "/secret")
+        assert_equal [401, "sign_in_required"], said(got)
+        assert_equal({ **UNADMITTED, **JSON_TYPE, **NO_STORE }, shown(got))
+    end
+
+    def test_a_refusal_counted_to_too_many_tries
+        5.times { wrong }
+        got = wrong
+        assert_equal [429, "too_many_tries"], said(got)
+        assert_match(/\A\d+\z/, got.headers["retry-after"])
+        assert_equal({ "retry-after" => "<v>", **JSON_TYPE, **NO_STORE },
+                     shown(got))
+    end
+
+    def test_a_ceremony_s_cookie_dropped_on_its_refusal
+        got = call("POST", "/session", { credential: {} },
+                   "HTTP_COOKIE" => ceremony)
+        assert_equal 403, got.status
+        assert_match(/\Asesam_ceremony=;.*max-age=0/,
+                     got.headers["set-cookie"])
+        assert_equal({ "set-cookie" => masked(got.headers["set-cookie"]),
+                       **JSON_TYPE, **NO_STORE }, shown(got))
+    end
+
+    def test_a_head_of_sesam_s_route_is_its_get_with_no_body
+        assert_head("/session")
+    end
+
+    def test_a_head_of_the_application_s_route_is_its_get_with_no_body
+        assert_head("/plain")
+    end
+
+    # sesam's paths match exactly: a trailing slash is no route of
+    # sesam's, and none of the application's.
+    def test_a_trailing_slash_is_no_route
+        got = call("GET", "/session/", peer: LAN)
+        assert_equal 404, got.status
+        assert_nil got.headers["cache-control"], "answered as sesam's"
+    end
+
+    def test_sesam_s_answers_are_not_stored_the_application_s_are
+        assert_equal "no-store",
+                     call("GET", "/session", peer: LAN).headers["cache-control"]
+        got = call("GET", "/plain", peer: LAN)
+        assert_equal [200, "plain"], [got.status, got.body]
+        assert_nil got.headers["cache-control"], "the application's stored"
+    end
+
+    def test_the_application_s_route_is_refused_unsigned
+        assert_equal [401, "sign_in_required"], said(call("GET", "/plain"))
+        assert_empty @reached, "an unadmitted caller reached the application"
+    end
+
+    def test_the_application_s_route_is_served_signed_in
+        got = call("GET", "/secret", "HTTP_COOKIE" => signed_in[/\A[^;]*/])
+        assert_equal [200, "alice"],
+                     [got.status, JSON.parse(got.body).dig("data", "user")]
+        assert_equal JSON_TYPE, shown(got)
+        assert_equal ["/secret"], @reached
+    end
+
+    # The LAN is admitted but is no user: api.user! raises a Refused in
+    # the application's route, answered as sesam's refusal.
+    def test_a_refused_in_the_application_s_route_is_sesam_s_refusal
+        got = call("GET", "/secret", peer: LAN)
+        assert_equal [403, "user_required"], said(got)
+        assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
+        assert_equal ["/secret"], @reached
+    end
+
+    def test_a_cross_site_write_is_refused_before_the_application
+        got = call("POST", "/as", {},
+                   peer: LAN, "HTTP_SEC_FETCH_SITE" => "cross-site")
+        assert_equal [403, "cross_origin"], said(got)
+        assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
+        assert_empty @reached, "a cross-site write reached the application"
+    end
+
+    private
+
+    # A ceremony's cookie, as its challenge sets it.
+    def ceremony
+        got = call("POST", "/session/challenge", {})
+        assert_equal 200, got.status, "the ceremony's challenge refused"
+        got.headers["set-cookie"][/\Asesam_ceremony=[^;]*/]
+    end
+end
