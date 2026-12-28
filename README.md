@@ -778,10 +778,13 @@ the application asks what the user cannot give, 403
 `second_unavailable`: an invitation is the way back.
 
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
-do not parse, a passkey without a session, a `store` that is neither a
-store nor a callable yielding one (a database given bare among them;
-a callable is entered once at a time by a confirmation, which reads
-everything it checks in the one store it yields), an `app` that is
+do not parse, a non-empty `lan` without `proxies` given (`[]` says
+none: a proxy on the LAN left out would pass every caller it forwards
+as itself, a LAN caller), a passkey without a session, a `store`
+that is neither a store nor a callable yielding one (a database given
+bare among them; a callable is entered once at a time by a
+confirmation, which reads everything it checks in the one store it
+yields), an `app` that is
 not ASCII letters, digits and `-` from a letter (it names a header, a
 realm and an env key), `api_keys` neither true nor false, a role
 list that is not an Array of Strings (a bare String among them),

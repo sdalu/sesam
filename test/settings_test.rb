@@ -41,10 +41,22 @@ class SettingsTest < Minitest::Test
         assert_raises(Sesam::Networks::Error) { settings(lan: ["x"]) }
     end
 
+    # A LAN without its proxies said is refused, [] saying none; the
+    # proxies need no LAN.
+    def test_a_lan_wants_its_proxies_given
+        error = assert_raises(Sesam::Settings::Error) do
+            settings(lan: ["192.0.2.0/24"])
+        end
+        assert_match(/\Aproxies: /, error.message)
+        refute settings(lan: ["192.0.2.0/24"], proxies: []).proxy?("192.0.2.9")
+        assert settings(proxies: ["127.0.0.1"]).proxy?("127.0.0.1")
+        refute settings(lan: []).lan?("192.0.2.9")
+    end
+
     # An IPAddr given keeps its mask (its to_s would not).
     def test_networks_given_as_addresses_keep_their_mask
         lan = Sesam::Networks.new([IPAddr.new("192.0.2.0/24")])
-        assert settings(lan:).lan?("192.0.2.9")
+        assert settings(lan:, proxies: []).lan?("192.0.2.9")
         assert Sesam::Networks.new([IPAddr.new("192.0.2.0/24")])
                               .include?("192.0.2.200")
         refute lan.include?("192.0.3.1")
