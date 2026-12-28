@@ -100,13 +100,23 @@ module Sesam
             # The Request of `app`'s current request (`app` an instance
             # of the application's), made at its first call by its
             # class's Endpoint, or the one its class's middleware was
-            # admitted by (Admitted), and kept in the env (Request::KEY)
+            # admitted by (#admitted), and kept in the env (Request::KEY)
             # for `app` alone, the instance compared by identity.
             def self.request(app)
                 endpoint = endpoint(app.class)
                 kept = app.env[Request::KEY] ||= {}.compare_by_identity
-                kept[app] ||= Admitted.held(app.env, app.class) ||
-                              endpoint.request(app.request)
+                kept[app] ||= admitted(app) || endpoint.request(app.request)
+            end
+
+            # The Request `app`'s class's middleware was admitted by
+            # (Admitted), nil where none was, reading `app`'s env from
+            # here on (Reaching#reach!), as a middleware may have passed
+            # on another (a copy, its rack.input another): the tree reads
+            # the request it is dispatched, as without middleware.
+            def self.admitted(app)
+                request = Admitted.held(app.env, app.class)
+                request&.http&.reach!(app.env)
+                request
             end
 
             # `r.sesam` sesam's own (RequestMethods), never shadowed by
@@ -321,7 +331,7 @@ module Sesam
                 def call(env)
                     return @base.call(env) if sesams?(env)
                     request = RodaPlugin.endpoint(@klass)
-                                        .request(::Rack::Request.new(env))
+                                        .request(Reaching.new(env))
                     refused = refused(request, head: request.http.head?)
                     return refused if refused
                     (env[KEY] ||= {}.compare_by_identity)[@klass] = request
@@ -343,6 +353,18 @@ module Sesam
                 rescue Refused => e
                     request.refusal(e)
                     request.output.answer(head:)
+                end
+            end
+
+            # The Rack request of a Request Admitted admits, which the
+            # dispatch behind the middleware reads its own env through
+            # (RodaPlugin.admitted).
+            class Reaching < ::Rack::Request
+                # This request read from `env` from here on, as one made of
+                # it, where it is another env than its own.
+                def reach!(env)
+                    initialize(env) unless env.equal?(self.env)
+                    self
                 end
             end
 

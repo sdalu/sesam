@@ -52,6 +52,28 @@ class RodaMiddlewareTest < Minitest::Test
         assert_equal "Sesam::Web::Api alice true", got.body
     end
 
+    # A middleware passing on a copy of the env with another body.
+    class Swap
+        def initialize(app) = @app = app
+
+        def call(env)
+            input = StringIO.new(JSON.generate({ swapped: true }))
+            @app.call(env.merge("rack.input" => input))
+        end
+    end
+
+    # r.sesam reads the request the tree is dispatched, the env a
+    # middleware passed on, its caller the one admitted before it.
+    def test_r_sesam_reads_the_env_the_middleware_passed_on
+        klass = app { use Swap }
+        klass.route do |r|
+            r.post("echo") { [r.sesam.who, r.sesam.body].to_json }
+        end
+        got = call(klass, "POST", "/echo", { swapped: false }, peer: LAN)
+        assert_equal [200, ["lan:#{LAN}", { "swapped" => true }]],
+                     [got.status, JSON.parse(got.body)]
+    end
+
     # The class's rack app is published gated or not at all: no
     # caller asking it while it is first built (a class not frozen)
     # is handed the middleware alone.
