@@ -155,9 +155,14 @@ module Sesam
 
             # What `output` (Request#output) holds, written to `answer`
             # (the tree's Rack triplet, Output#applied!): a status over
-            # the tree's.
+            # the tree's. A Set-Cookie Array of the tree's is copied
+            # first, since a cookie is appended to it in place: one
+            # frozen, or shared with another answer, is never changed.
             def self.applied(answer, output)
                 status, headers, body = answer
+                key = ::Rack::SET_COOKIE
+                cookies = headers[key]
+                headers[key] = cookies.dup if cookies.is_a?(Array)
                 [output.applied!(headers) || status, headers, body]
             end
 
