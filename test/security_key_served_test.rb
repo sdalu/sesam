@@ -24,6 +24,10 @@ class SecurityKeyServedTest < Minitest::Test
         assert_equal 200, asked
         assert_equal "discouraged",
                      reply.dig("data", "authenticatorSelection", "residentKey")
+        made = WebAuthn::FakeClient.new(ORIGIN).create(challenge:)
+        assert_equal 201, call(:post, "/passkeys", { credential: made })
+        assert_equal [false],
+                     Sesam::Passkeys.new(@store).of("alice").map(&:discoverable)
     end
 
     def test_a_security_key_answered_after_second_lost_it_is_refused
