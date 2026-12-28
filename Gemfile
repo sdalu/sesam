@@ -18,6 +18,8 @@ group :development, :test do
     # sesam/web's routes, driven as a browser would.
     gem "rack-test", "~> 2.3"
     gem "sinatra", "~> 4.2"
+    # sesam/web's Roda front (Sesam::Web::RodaPlugin) and its example.
+    gem "roda", "~> 3.111"
 end
 
 group :development do
