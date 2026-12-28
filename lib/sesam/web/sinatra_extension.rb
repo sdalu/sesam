@@ -217,33 +217,27 @@ module Sesam
                 end
 
                 # sesam's refusal for `boom`, a Refused Sinatra left to
-                # the dispatch, the body it held closed; the AnswerError of
-                # a close's, or of a dispatch again from within it, raised.
+                # the dispatch (a step's, or the application's own call!
+                # past Sinatra's), the body it held closed; the
+                # AnswerError of a dispatch again from within it raised.
+                # A Refused a body's close raises as Sinatra finishes a
+                # 204's or a 304's answer is none: that close is sesam's
+                # (#closing!), its AnswerError raised there.
                 def self.failed(app, request, record, boom)
-                    raise request.output.close_refused(boom) unless
-                        invoked?(app, boom)
                     record.raised!
                     request.output.closed!(app.response.body)
                     refused(request, boom)
                 end
 
-                # Where the Refused that left one of `app`'s steps
-                # (Refusing#invoke: its dispatch!, its status error
-                # block) is noted, for the instance: one that left none
-                # was raised past them, by the close of the body Sinatra
-                # discards as it finishes a 204's answer.
-                INVOKED = "sesam.sinatra.invoked"
-
-                # `boom`, a Refused leaving a step of `app`'s, noted
-                # (INVOKED).
-                def self.invoked!(app, boom)
-                    (app.env[INVOKED] ||= {}.compare_by_identity)[app] = boom
-                end
-
-                # Whether `boom` left a step of `app`'s (#invoked!): a
-                # refusal sesam answers, not a close's, an AnswerError.
-                def self.invoked?(app, boom)
-                    app.env[INVOKED]&.delete(app).equal?(boom)
+                # `app`'s response closing its body through sesam's
+                # (Output#closed!), as Sinatra closes it finishing a 204's
+                # or a 304's answer: once, whoever closes it first, a
+                # Refused that close raises an AnswerError there.
+                def self.closing!(app)
+                    output = SinatraExtension.kept(app)&.output or return
+                    app.response.define_singleton_method(:close) do
+                        output.closed!(body)
+                    end
                 end
 
                 # The Request `app`'s class's Mounted made for `env`, nil
@@ -481,11 +475,11 @@ module Sesam
             # It overrides filter! as well: a filter raising takes back
             # what it wrote, and a Refused an after filter raises once an
             # error block answered, which Sinatra ignores, is kept for
-            # the dispatch (Dispatch.filtered); and invoke, which notes a
-            # Refused leaving a step of the dispatch, so that one the
-            # close of a body Sinatra discards raises as it finishes the
-            # answer is an AnswerError, the body closed once
-            # (Dispatch.invoked?).
+            # the dispatch (Dispatch.filtered); and dispatch!, which
+            # has the response close its body through sesam's, so that
+            # the close of a body Sinatra discards as it finishes the
+            # answer is closed once, a Refused it raises an AnswerError
+            # (Dispatch.closing!).
             module Refusing
                 def call!(env)
                     Dispatch.dispatched(self, env) { super }
@@ -512,11 +506,9 @@ module Sesam
                     Dispatch.filtered(self) { super }
                 end
 
-                def invoke(...)
+                def dispatch!
+                    Dispatch.closing!(self)
                     super
-                rescue Refused => e
-                    Dispatch.invoked!(self, e)
-                    raise
                 end
             end
         end

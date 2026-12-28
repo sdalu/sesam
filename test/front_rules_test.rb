@@ -23,9 +23,34 @@ module SinatraRules
             set :reached, reached
             register Sesam::Web::SinatraExtension
             SinatraRules.production(self)
+            SinatraRules.calling(self)
             SinatraRules.steps(self)
             SinatraRules.routes(self)
             SinatraErrors.errors(self)
+        end
+    end
+
+    # The class's own call!, refusing past its dispatch (super) for
+    # GET /called/refused.
+    module Calling
+        def call!(env)
+            answer = super
+            sesam.user! if env["PATH_INFO"] == "/called/refused"
+            answer
+        end
+    end
+
+    # Calling, and the routes past whose dispatch something refuses:
+    # GET /called/refused (signed in, then answered; Calling refusing),
+    # GET /bodiless/handled (an IOError, whose error block answers a
+    # 204, SinatraErrors.bodiless; an after filter refusing).
+    def self.calling(app)
+        app.include Calling
+        app.after("/bodiless/handled") { sesam.user! }
+        app.get("/bodiless/handled") { raise IOError }
+        app.get("/called/refused") do
+            FrontRules.signed!(sesam)
+            sesam.answer({})
         end
     end
 
@@ -157,7 +182,7 @@ module SinatraErrors
     def self.handled(app)
         api = app.sesam
         path = app.request.path_info
-        return FrontErrorRules.refusing(api, app.env) if path == CLOSING
+        return closing(app, api, path) if [CLOSING, BODILESS].include?(path)
         case path
         when "/handled/signed" then FrontRules.signed!(api)
         when REFUSING then FrontRules.refusing!(api)
@@ -169,6 +194,28 @@ module SinatraErrors
 
     # The path whose error block answers a body refusing as it closes.
     CLOSING = "/handled/closing"
+
+    # The path whose error block answers a 204 (#bodiless).
+    BODILESS = "/bodiless/handled"
+
+    # The error block's answer of CLOSING or BODILESS.
+    def self.closing(app, api, path)
+        return bodiless(app) if path == BODILESS
+        FrontErrorRules.refusing(api, app.env)
+    end
+
+    # A 204 whose body's every close is noted (:closed): no BodyProxy,
+    # which closes once whoever asks.
+    def self.bodiless(app)
+        app.status 204
+        Closing.new(app.settings.reached)
+    end
+
+    # A body noting each close in `reached`.
+    Closing = Struct.new(:reached) do
+        def each; end
+        def close = reached << :closed
+    end
 
     def self.halted(app, api)
         FrontRules.signed!(api)
@@ -201,6 +248,23 @@ class SinatraRulesTest < Minitest::Test
         got = call("GET", "/bodiless", peer: LAN)
         assert_equal [500, "Sesam::Web::AnswerError", [:closed]],
                      [got.status, got.headers["x-rescued"], @reached]
+    end
+
+    # The class's own call! refusing past its dispatch, which Sinatra's
+    # (super) answered: sesam's refusal, no sign-in of the route's on
+    # it, not the AnswerError of a body's close.
+    def test_a_call_s_refusal_past_its_dispatch_is_sesam_s
+        got = call("GET", "/called/refused", peer: LAN)
+        assert_refused_alone got, FrontRules::PROOF
+        assert_tried
+    end
+
+    # An error block's 204, its body closeable, then an after filter's
+    # refusal: sesam's refusal, the body closed once, though Sinatra
+    # closed it as it finished the 204.
+    def test_an_error_block_s_bodiless_answer_refused_is_closed_once
+        assert_refused_alone call("GET", "/bodiless/handled", peer: LAN)
+        assert_equal [:closed], @reached
     end
 
     # An error block's refusal is kept before the after filters run: one
