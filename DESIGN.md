@@ -426,6 +426,13 @@ today's value unless given, checked as the others are: a limit
 written as a constant in a route could not be tuned or tested without
 editing sesam.
 
+sesam has no deployment presets. What differs between deployments
+is what a preset cannot hold: the trusted networks and proxies, the
+secrets, the hooks that deliver mail. What a preset could hold is
+already a default, and a preset would be a second, derived default
+beside it. The recipes are the example applications under
+examples/, run by the gate (below).
+
 sesam reaches users through a store, or a callable yielding one: the
 application decides how it opens and locks it, and sesam builds Users
 and Passkeys on what it is given, with the reserved names. A
