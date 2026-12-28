@@ -1009,7 +1009,12 @@ the routing tree or any before hook runs, and every other is
 admitted first, so that the whole tree is gated and no route of it
 can forget the gate. The tree reaches the request's Api as
 `r.sesam`, which a method of the application's of that name may not
-shadow (`Sesam::Web::BindError`). A route that must answer a caller
+shadow (`Sesam::Web::BindError`). An instance `call` of the class's
+or of a plugin's, which Roda dispatches by its old API around the
+gate, is refused alike, when the class is configured, frozen or its
+rack app built; and a class not configured (a subclass, or one whose
+configuration was refused) answers no request, before any plugin of
+its own runs. A route that must answer a caller
 not signed in (a recovery link's landing page) is another
 application, mounted beside it in config.ru with `map`, which sesam
 does not gate:

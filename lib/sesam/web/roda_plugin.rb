@@ -41,17 +41,34 @@ module Sesam
 
             # `app` served by the Endpoint made of `settings`, `hooks` and
             # `replies` (Endpoint.new: BindError naming the first
-            # failure), `r.sesam` its own. Configured again, it is checked
-            # anew, its Endpoint taken away first, so that a class failing
-            # its checks again is served no longer, not left serving under
-            # the Endpoint it held before.
+            # failure), `r.sesam` its own, dispatched by Roda through the
+            # gate (#served!). Gated is prepended and any Endpoint taken
+            # away before the checks, so that a class failing them, the
+            # first time or again, fails closed on every request rather
+            # than serving its tree ungated or under the Endpoint it held
+            # before.
             def self.configure(app, settings: nil, hooks: Hooks.new,
                                replies: Replies.new)
                 app.instance_variable_set(MARK, nil)
-                endpoint = Endpoint.new(settings:, hooks:, replies:)
-                own!(app)
                 app.prepend(Gated)
+                endpoint = Endpoint.new(settings:, hooks:, replies:)
+                served!(app)
                 app.instance_variable_set(MARK, endpoint)
+            end
+
+            # `klass` served as configured: its Endpoint (#endpoint), and
+            # what #served! asks.
+            def self.checked!(klass)
+                endpoint(klass)
+                served!(klass)
+            end
+
+            # `klass`'s requests reaching the gate: `r.sesam` sesam's own
+            # (#own!), and no instance call of its own nor of a plugin's
+            # (#dispatched!).
+            def self.served!(klass)
+                own!(klass)
+                dispatched!(klass)
             end
 
             # The Endpoint `klass` (a request's application class) is
@@ -121,13 +138,35 @@ module Sesam
                 [output.applied!(headers) || status, headers, body]
             end
 
-            # The class's checks when it is frozen: configured (a
-            # subclass is not by its parent), and `r.sesam` still
-            # sesam's.
+            # Roda's dispatch through the gate: an instance call of the
+            # class's or of a plugin's makes Roda 3.111 answer by its old
+            # API (Roda#call), which never runs _roda_run_main_route, so
+            # never Gated.
+            def self.dispatched!(klass)
+                return if klass.send(:use_new_dispatch_api?)
+                raise BindError, "sesam: #{klass} defines an instance " \
+                                 "call, which Roda dispatches around " \
+                                 "sesam's gate: override " \
+                                 "_roda_run_main_route instead"
+            end
+
+            # The class's checks (RodaPlugin.checked!) when it is frozen,
+            # and whenever its rack app is built, which every request to
+            # a class not frozen asks first: a class not configured, a
+            # subclass among them (its parent's Endpoint is not its own),
+            # answers no request, before any code of its own (a before
+            # hook of a plugin it loads, which precedes the Gated of its
+            # parent's) can run.
             module ClassMethods
                 def freeze
-                    RodaPlugin.endpoint(self)
-                    RodaPlugin.own!(self)
+                    RodaPlugin.checked!(self)
+                    super
+                end
+
+                private
+
+                def build_rack_app
+                    RodaPlugin.checked!(self)
                     super
                 end
             end
