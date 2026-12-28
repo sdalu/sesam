@@ -162,9 +162,13 @@ naming kinds (test/proof_registry_test.rb holds them to it). API
 keys are the one reset of no kind: a key is a credential a caller
 holds, not a proof a body gives. A new kind is its file and its
 entry in Proofs::ALL, and, where a body carries it, its prover (a
-route set in Web::SETS), the setting its reset reads where it has
-one (Settings `reset_*`, and its check), and the message codes it
-says (Sesam::MESSAGES). A confirmation takes #holds? in two
+route set in Web::SETS), the field its reset reads where it has one
+(in Settings::Policies: its values in VALUES, the issuers whose
+policy holds it in FIELDS, why it answers nothing in #unanswered; a
+reset asks it by Settings#drops?, and a recovery link's policy has
+no `totp`: the mailbox alone never takes off an app), and the
+message codes it says (Sesam::MESSAGES). A confirmation takes
+#holds? in two
 halves: #checked before the change's transaction, writing nothing,
 then #spent! inside it. A costly kind splits there (a password's
 scrypt, and a new password's, are run before; a passkey's assertion

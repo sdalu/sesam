@@ -29,12 +29,12 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
 - Sequel is optional: `require "sesam"` must not load it (test/
   sequel_test.rb); SequelStore and `Sesam.migrate` come with
   `require "sesam/sequel"`.
-- An invitation whose reset keeps the user's app (a recovery link
-  always, an administrator's where `invitation:` says `totp: :keep`)
-  is spent only with a code of it
-  (InviteSecond), and removing the app asks its code, not the
-  password: a test where the user holds an app gives `totp:`
-  (test/totp_held.rb has the secret and a code).
+- An invitation whose reset keeps the user's app (Settings#drops?:
+  a recovery link always, `recovery:` having no `totp` field; an
+  administrator's where `invitation:` says `totp: :keep`) is spent
+  only with a code of it (InviteSecond), and removing the app asks
+  its code, not the password: a test where the user holds an app
+  gives `totp:` (test/totp_held.rb has the secret and a code).
 - test/examples_test.rb parses an example's config.ru again for each
   test and loads its app.rb once: a config.ru defines no constant or
   method (a second parse would warn), sets its Settings on the class
