@@ -55,6 +55,14 @@ module Sesam
                 prover_in(context).refused_spent!(user, role.to_s)
             end
 
+            # Refused at a confirmation, a way in's own refusal
+            # (passkey_refused), as a password's there is; at a second
+            # step, a second proof's. Counted as any proof's (Proof#bound).
+            def bound(role)
+                return super unless role == :confirm
+                super.with(refusal: :passkey_refused)
+            end
+
             # The passkeys a user had, dropped by a reset where
             # Settings#reset_passkeys says for the invitation's kind.
             def reset(invite, store, settings)

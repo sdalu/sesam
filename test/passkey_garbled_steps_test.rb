@@ -5,8 +5,8 @@ require "web_support"
 # An authenticator's answer altered in any field is a refusal, never an
 # error, at the steps test/passkey_garbled_test.rb leaves out: 422
 # passkey_not_registered for an invitation's passkey, 403
-# second_refused at a sign-in's second step and at a passkey
-# confirmation, whatever the webauthn gem raised reading it.
+# second_refused at a sign-in's second step, 403 passkey_refused at a
+# passkey confirmation, whatever the webauthn gem raised reading it.
 class PasskeyGarbledStepsTest < Minitest::Test
     include WebSupport
 
@@ -67,7 +67,7 @@ class PasskeyGarbledStepsTest < Minitest::Test
             got = @client.get(challenge: reply.dig("data", "challenge"),
                               user_verified: true)
             alter.call(got)
-            refused(403, "second_refused") do
+            refused(403, "passkey_refused") do
                 call(:post, "/confirm", { credential: got })
             end
         end

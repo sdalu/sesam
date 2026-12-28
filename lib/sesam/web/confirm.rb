@@ -31,8 +31,9 @@ module Sesam
             # read from `given` (the request's body, a Hash) under sesam's
             # names (Proof#field). The first of those it holds is
             # checked: a wrong password is current_password_refused,
-            # counted as a sign-in's; another wrong proof second_refused,
-            # counted as a second's; either counted by the caller's
+            # counted as a sign-in's; a wrong passkey passkey_refused,
+            # another wrong proof second_refused, each counted as a
+            # second's; any counted by the caller's
             # credential too (Limits#confirm_limit). None held: a
             # proof of the last `within` seconds where a fresh sign-in is
             # among them (Request#fresh!, `within` bounding nothing

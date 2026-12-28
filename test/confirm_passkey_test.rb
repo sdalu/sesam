@@ -29,7 +29,7 @@ class ConfirmPasskeyTest < Minitest::Test
     # The device alone is what a browser left open already is.
     def test_a_passkey_not_verifying_its_user_is_refused
         assert_equal 403, confirm_by_passkey(verified: false)
-        assert_equal "second_refused", reply["code"]
+        assert_equal "passkey_refused", reply["code"]
     end
 
     def test_none_given_says_both

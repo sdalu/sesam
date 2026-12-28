@@ -54,7 +54,7 @@ class PasskeyAcceptedConfirmsTest < Minitest::Test
     def test_its_user_must_be_verified
         signed_in_with_a_passkey
         assert_equal 403, confirm_by_passkey(verified: false)
-        assert_equal "second_refused", reply["code"]
+        assert_equal "passkey_refused", reply["code"]
     end
 
     # A passkey alone asked names its field, as a password alone does.

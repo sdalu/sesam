@@ -939,7 +939,7 @@ and sends no mail; it gives the pieces:
   keys: five wrong ones lock that name's password sign-in from that
   address, even to the right one, until the window passes, and a right
   one before that clears the count (never a second step's); a wrong
-  assertion 403 `second_refused`, its ceremony spent, the change
+  assertion 403 `passkey_refused`, its ceremony spent, the change
   rolled back or not, so that its cookie cannot try again, counted by
   name and address (not by name alone: any session or key reaches a
   confirmation). Either is counted by the
