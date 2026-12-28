@@ -270,9 +270,10 @@ trusts. Failures are counted by that hop as it is written, so every
 client a proxy writes as `unknown` shares one count, while an
 obfuscated name, kept by the proxy for one client, has its own.
 
-A trusted proxy writes Forwarded itself: the one the client reaches
-replaces any the client sent, and one behind it appends to what that
-one wrote. In nginx, at the proxy the client reaches:
+Every proxy listed in `proxies` must write Forwarded itself: the one
+the client reaches replaces any the client sent, and one behind it
+appends to what that one wrote. In nginx, at the proxy the client
+reaches:
 
 ```nginx
 proxy_set_header Forwarded "for=$remote_addr;proto=$scheme";
@@ -285,15 +286,23 @@ write (a LAN address, to be admitted as the LAN), and so are its
 came by.
 
 X-Forwarded-For alone never admits: it is read only to check
-Forwarded, and only the LAN verdict hangs on it, a key or a session
-admitting as anywhere and failures counted by Forwarded's caller.
+Forwarded, both read once for the LAN verdict and for the client
+whose failures are counted.
 
-- From a trusted proxy, X-Forwarded-For with no Forwarded admits no
-  one on the LAN.
+- From a trusted proxy, X-Forwarded-For with no Forwarded is a
+  conflict.
 - From a trusted proxy with both, X-Forwarded-For is walked as
   Forwarded is, from the right past each proxy. Where its caller is
-  another, or either walk finds no address, no one is admitted on the
-  LAN; the same caller in both keeps the verdict.
+  another, or either walk finds no address, that is a conflict; the
+  same caller in both is none.
+- Under a conflict, no one is admitted on the LAN, and whatever counts
+  failures by address (signing in by password or passkey, a sign-in
+  challenge, a second proof or a confirmation, an invitation looked up,
+  a link asked for) answers 400 `forwarded_conflict` before it counts
+  or checks anything: the client is not known, and one counted under
+  what the client may have written could try without end. A key or a
+  session admits as anywhere, and a route counting no address serves
+  it.
 - From a LAN peer that is no proxy, either header admits no one on
   the LAN: the peer is an undeclared proxy, or a client writing them.
 
@@ -794,10 +803,13 @@ the application asks what the user cannot give, 403
 `second_unavailable`: an invitation is the way back.
 
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
-do not parse, a passkey without a session, a `store` that is neither a
-store nor a callable yielding one (a database given bare among them;
-a callable is entered once at a time by a confirmation, which reads
-everything it checks in the one store it yields), an `app` that is
+do not parse, a non-empty `lan` without `proxies` given (`[]` says
+none: a proxy on the LAN left out would pass every caller it forwards
+as itself, a LAN caller), a passkey without a session, a `store`
+that is neither a store nor a callable yielding one (a database given
+bare among them; a callable is entered once at a time by a
+confirmation, which reads everything it checks in the one store it
+yields), an `app` that is
 not ASCII letters, digits and `-` from a letter (it names a header, a
 realm and an env key), `api_keys` neither true nor false, a role
 list that is not an Array of Strings (a bare String among them),
@@ -833,8 +845,9 @@ that is no proxy, each proxy listed writing Forwarded itself, never
 passing the client's on ([The caller behind
 proxies](#the-caller-behind-proxies)); X-Forwarded-For alone never
 admits, and is read only to check Forwarded: from a trusted proxy,
-naming another caller or none it withholds the LAN, and from a LAN
-peer no proxy either header does. An IPv4 address a
+naming another caller or none it is a conflict, which withholds the
+LAN and refuses what counts an address (400 `forwarded_conflict`),
+and from a LAN peer no proxy either header withholds the LAN. An IPv4 address a
 dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address,
 for the networks, the throttle and a user's LAN addresses alike
 (`Users#address!` keeps it as the IPv4), and so is an entry of

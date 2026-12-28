@@ -797,12 +797,17 @@ RFC 7239's header names each hop; a client can write only to the left
 of what trusted proxies append, so the caller is the rightmost hop not
 a trusted proxy. X-Forwarded-For never names the caller: an
 application behind a proxy writing only that one must have the proxy
-write Forwarded. It is read only to withhold the LAN: a proxy writing
+write Forwarded. It is read only to check Forwarded: a proxy writing
 it may pass the client's own Forwarded through, so where the two name
-different callers, Forwarded may be the client's; and a peer no proxy
-sending either is an undeclared proxy or a client writing them. The
-credentials and the client failures are counted by stay as they are:
-the check refuses a free way in, and changes nothing else.
+different callers, or it comes alone, Forwarded may be the client's;
+and a peer no proxy sending either is an undeclared proxy or a client
+writing them. Such a conflict withholds the LAN, and it leaves the
+client failures are counted by unknown: counted under a caller the
+client may have written, a guesser would take a fresh count each try.
+So what counts an address answers 400 before it counts or checks
+anything, and a credential, which counts none, still admits. One
+reading of the headers gives the client and the conflict both, so
+that the LAN verdict and the count cannot read them apart.
 The header is read as the RFC writes it, quoted-strings whole: a
 client's comma inside quotes must not make it a hop of its own, and
 an element that does not parse names no address, which stops a walk

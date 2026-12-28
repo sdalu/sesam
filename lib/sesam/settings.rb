@@ -69,7 +69,7 @@ module Sesam
             @store = store_of(store)
             set = settings!(given)
             services!(set)
-            network!(set)
+            network!(set, given.key?(:proxies))
             ways!(set)
             policies!(set)
             fresh!(set, given.key?(:fresh_for))
@@ -136,11 +136,16 @@ module Sesam
         end
 
         # Who is where: the LAN, the proxies, the application's name.
-        def network!(set)
+        # A LAN wants its proxies said, [] for none: a proxy on it
+        # left out would pass every caller it forwards as itself, a
+        # LAN caller.
+        def network!(set, proxies_given)
             @lan     = Networks.of(set[:lan], "lan")
             @proxies = Networks.of(set[:proxies], "proxies")
             @app     = app_of(set[:app])
             @reserved = reserved_of(set[:reserved])
+            return if @lan.to_a.empty? || proxies_given
+            raise Error, "proxies: given with a lan, [] for none"
         end
 
         # The ways in, and what keeps a browser's.

@@ -49,10 +49,10 @@ class AccessForwardedTest < Minitest::Test
     # The client counted when every hop is a proxy: the leftmost.
     def test_an_exhausted_chain_gives_the_leftmost_hop
         env = from(LOCAL, "HTTP_FORWARDED" => "for=#{OUTER}, for=#{LOCAL}")
-        assert_equal OUTER, access.client(env)
+        assert_equal OUTER, client(env)
         assert_equal REMOTE,
-                     access.client(from(LOCAL, "HTTP_FORWARDED" =>
-                                               "for=#{REMOTE}, for=#{OUTER}"))
+                     client(from(LOCAL, "HTTP_FORWARDED" =>
+                                        "for=#{REMOTE}, for=#{OUTER}"))
     end
 
     def test_x_forwarded_for_alone_never_admits
@@ -97,7 +97,8 @@ class AccessForwardedTest < Minitest::Test
     end
 
     # Only the LAN verdict is withheld: a key admits as anywhere, and
-    # the client counted stays Forwarded's.
+    # the client read stays Forwarded's, the conflict said beside it
+    # (what counts an address refuses it: ForwardedConflictTest).
     def test_a_withheld_lan_leaves_credentials_and_the_client
         env = from(PHONE, "HTTP_X_FORWARDED_FOR" => PHONE,
                           "HTTP_AUTHORIZATION" => "Bearer #{ALICE}")
@@ -105,9 +106,10 @@ class AccessForwardedTest < Minitest::Test
         assert_equal [:credential, "alice"], [found.verdict, found.name]
         env = from(LOCAL, "HTTP_FORWARDED" => "for=#{PHONE}",
                           "HTTP_X_FORWARDED_FOR" => REMOTE)
-        assert_equal PHONE, access.client(env)
-        assert_equal PHONE, access.client(from(PHONE, "HTTP_FORWARDED" =>
-                                                      "for=#{REMOTE}"))
+        assert_equal PHONE, client(env)
+        assert_predicate access.reading(env), :conflict?
+        assert_equal PHONE, client(from(PHONE, "HTTP_FORWARDED" =>
+                                               "for=#{REMOTE}"))
     end
 
     def test_an_untrusted_peer_s_header_is_not_read
@@ -119,12 +121,15 @@ class AccessForwardedTest < Minitest::Test
     # same address, trusted and counted as such.
     def test_a_mapped_address_is_its_ipv4_one
         env = from("::ffff:#{LOCAL}", "HTTP_FORWARDED" => "for=#{PHONE}")
-        assert_equal PHONE, access.client(env)
+        assert_equal PHONE, client(env)
         assert_equal "lan:#{PHONE}", access.caller_for(env).name
-        assert_equal "192.0.2.9", access.client(from("::ffff:192.0.2.9"))
+        assert_equal "192.0.2.9", client(from("::ffff:192.0.2.9"))
     end
 
     private
+
+    # The client the headers say (Access#reading).
+    def client(env) = access.reading(env).client
 
     # A request from the local proxy bearing the hops given.
     def through(*hops)

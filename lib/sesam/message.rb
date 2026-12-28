@@ -35,6 +35,8 @@ module Sesam
         pending_closed: "this sign-in is not open any more: sign in again",
         too_many_tries: "too many tries: wait, at most %{seconds} " \
                         "seconds, and try again",
+        forwarded_conflict: "the proxy's Forwarded and X-Forwarded-For " \
+                            "do not name the same client",
 
         # What is not offered here.
         sign_in_off: "signing in is not configured here",

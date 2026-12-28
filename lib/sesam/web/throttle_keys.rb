@@ -67,10 +67,15 @@ module Sesam
             def guesses_key(sent) = "code:#{sent}"
 
             # The client counted: behind a trusted proxy, the one it
-            # forwarded (Access#client); over IPv6, its /64
-            # (Networks.counted).
+            # forwarded (Access#reading); over IPv6, its /64
+            # (Networks.counted). Where the forwarding headers conflict,
+            # the client is not known: 400 before any key is made, so
+            # that nothing is counted or checked under a client the
+            # caller may have written.
             def sign_in_peer
-                Networks.counted(sesam.access.client(sesam_request.env))
+                read = sesam.access.reading(sesam_request.env)
+                sesam_request.refuse(400, :forwarded_conflict) if read.conflict?
+                Networks.counted(read.client)
             end
         end
     end

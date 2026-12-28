@@ -46,7 +46,7 @@ class RoleListsHeldTest < Minitest::Test
         error = refused(:sign_in, sign_in: [])
         assert_match(/nobody/, error.message)
         assert settings(sign_in: [], api_keys: true)
-        assert settings(sign_in: [], lan: ["192.0.2.0/24"])
+        assert settings(sign_in: [], lan: ["192.0.2.0/24"], proxies: [])
     end
 
     def test_a_passkey_is_named_where_given_and_given_where_named

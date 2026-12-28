@@ -6,7 +6,7 @@ module Sesam
         # together and by address, never by name alone: a name alone
         # would let anyone knowing it keep its owner out from elsewhere.
         # Behind trusted proxies the address is the client they
-        # forwarded (Access#client); an IPv6 address is counted by its
+        # forwarded (Access#reading); an IPv6 address is counted by its
         # /64, which one subscriber holds whole. A try is counted before
         # it is checked (#counted), so that tries at once are let
         # through the limit at most, and taken back once it held.
