@@ -38,8 +38,12 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
   gives `totp:` (test/totp_held.rb has the secret and a code).
 - test/examples_test.rb parses an example's config.ru again for each
   test and loads its app.rb once: a config.ru defines no constant or
-  method (a second parse would warn; hooks are a class in app.rb),
-  binds the class each time (`SinatraExtension.bind`), and a test that
-  changes the class (`set :environment`) puts it back.
+  method (a second parse would warn; hooks are a class in app.rb), and
+  gives its front its Settings each time, on Sinatra
+  `run Sesam::Web::SinatraExtension.bind(App, settings:)` (the class
+  checked anew), on Rack `use(Sesam::Web::RackMiddleware, settings:)`,
+  on Roda `app.plugin(Sesam::Web::RodaPlugin, settings:)` on a
+  `Class.new` of its own. A test that changes the Sinatra class
+  (`set :environment`) puts it back.
 - base64 is no longer a default gem in Ruby 3.4: it is a dependency
   in the gemspec, or `require "base64"` fails under bundler.
