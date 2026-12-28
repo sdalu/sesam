@@ -16,14 +16,23 @@ class CodeSentTrueTest < Minitest::Test
     end
 
     def test_a_code_sent_answers_true_alone
-        app.define_method(:sesam_send_code) { |*| "sent" }
+        sender { "sent" }
         assert_equal 422, code_asked
         assert_equal "code_not_sent", reply["code"]
-        app.define_method(:sesam_send_code) { |*| true }
+        sender { true }
         assert_equal 202, code_asked
     end
 
     private
+
+    # The application's sender answering what the block gives, the
+    # earlier one removed first so that a second definition on the same
+    # class warns of no redefinition.
+    def sender(&answer)
+        app.send(:remove_method, :sesam_send_code) if
+            app.method_defined?(:sesam_send_code, false)
+        app.define_method(:sesam_send_code) { |*| answer.call }
+    end
 
     # A code asked for a pending sign-in by password.
     def code_asked
