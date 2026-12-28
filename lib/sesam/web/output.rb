@@ -106,6 +106,29 @@ module Sesam
             # later ones back to.
             def pending = @writes.size
 
+            # The block run as one of the application's dispatches (a
+            # front's: Sinatra's instance call!, Roda's outermost),
+            # given whether it is the outermost one of the request: one
+            # nested in another (Sinatra's call(env) from a route, a
+            # class registered on a parent and its child) applies none
+            # of the writes, and takes back only its own (#replaced!).
+            # The outermost starts with no refusal kept (#refusal!): one
+            # an earlier dispatch made (a middleware dispatching twice)
+            # is not its answer.
+            def dispatched
+                marks = @marks ||= []
+                @refusal = nil if marks.empty?
+                marks << pending
+                yield marks.size == 1
+            ensure
+                marks.pop
+            end
+
+            # The writes the current dispatch made (#dispatched) taken
+            # back unwritten (#undone!): those of an answer an exception
+            # or a refusal replaced. Outside a dispatch, every one.
+            def replaced! = undone!(@marks&.last || 0)
+
             # The writes made since `mark` (#pending) taken back
             # unwritten: those of a step of the application's that
             # raised, which reach no answer.

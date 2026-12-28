@@ -171,24 +171,37 @@ module Sesam
                 # writes reach an answer: on a normal end (a return, a halt,
                 # a redirect, a pass), every one of them on the answer that
                 # leaves it (#answered), or sesam's refusal in its place;
-                # on any exception leaving it, none (Output#dropped!),
+                # on any exception leaving it, none (Output#replaced!),
                 # whatever a middleware or the server makes of it. A Refused
                 # Sinatra leaves to it (a status error block's, an error
                 # block's: Sinatra's call! runs them past handle_exception!)
                 # is answered as sesam's refusal. The Request reads the env
-                # dispatched (Request#reach!). An instance reached past its
-                # class's Mounted has no Request (Helpers refuses it).
-                def self.dispatched(app, env)
+                # dispatched while it runs (Request#reached). One nested in
+                # another of the same Request (Output#dispatched: a route's
+                # call(env), a class registered on a parent and its child)
+                # applies nothing: its writes are the outer one's to apply,
+                # its refusal its caller's answer, none of the outer
+                # dispatch's writes taken back. An instance reached past
+                # its class's Mounted has no Request (Helpers refuses it).
+                def self.dispatched(app, env, &)
                     request = kept(env, app) or return yield
-                    request.reach!(env)
-                    left = true
-                    answered(app, env, request, yield).tap { left = false }
+                    request.reached(env) do
+                        request.output.dispatched do |outermost|
+                            ended(app, request, outermost, &)
+                        end
+                    end
+                end
+
+                # The dispatch (the block) run, its answer (#answered), or
+                # sesam's refusal for a Refused Sinatra leaves to it; the
+                # writes it made taken back unless one is made.
+                def self.ended(app, request, outermost)
+                    answer = nil
+                    answer = answered(app, request, yield, outermost)
                 rescue Refused => e
-                    raise unless request
-                    left = false
-                    refused(request, e)
+                    answer = refused(request, e, outermost)
                 ensure
-                    request.output.dropped! if left
+                    request.output.replaced! unless answer
                 end
 
                 # The Request `app`'s class's Mounted made for `env`, nil
@@ -199,19 +212,26 @@ module Sesam
                 # dispatch raised (Refusing: FAILED) answered as sesam's
                 # refusal in its place, its body closed, as Rack asks of
                 # whoever drops one (a close raising a Refused answered
-                # alike: #dispatched); else what the request's Output holds
-                # written over it (#applied).
-                def self.answered(app, env, request, answer)
-                    failed = env[FAILED]&.delete(app)
-                    return applied(answer, request.output) unless failed
-                    answer[2].close if answer[2].respond_to?(:close)
-                    refused(request, failed)
+                # alike: #dispatched); else, at the `outermost` dispatch,
+                # what the request's Output holds written over it
+                # (#applied), and as it is at a nested one.
+                def self.answered(app, request, answer, outermost)
+                    failed = app.env[FAILED]&.delete(app)
+                    if failed
+                        answer[2].close if answer[2].respond_to?(:close)
+                        return refused(request, failed, outermost)
+                    end
+                    outermost ? applied(answer, request.output) : answer
                 end
 
                 # `failed` answered as sesam's refusal (Request#refused),
-                # kept for Mounted to answer as made (Output#refusal!).
-                def self.refused(request, failed)
-                    request.output.refusal!(request.refused(failed))
+                # the dispatch's writes taken back (Output#replaced!); at
+                # the `outermost` dispatch, kept for Mounted to answer as
+                # made (Output#refusal!).
+                def self.refused(request, failed, outermost)
+                    request.output.replaced!
+                    refused = request.refused(failed)
+                    outermost ? request.output.refusal!(refused) : refused
                 end
 
                 # What `output` holds written to `answer` (Output#applied!),
@@ -246,13 +266,13 @@ module Sesam
                     []
                 end
 
-                # What `app`'s request wrote before the exception Sinatra
-                # handles now taken unwritten (Output#dropped!): the answer
-                # it was written for is replaced, by the one its error block,
-                # or Sinatra, makes of the exception, which is what that
-                # block writes.
+                # What `app`'s request wrote in its dispatch before the
+                # exception Sinatra handles now taken unwritten
+                # (Output#replaced!): the answer it was written for is
+                # replaced, by the one its error block, or Sinatra, makes
+                # of the exception, which is what that block writes.
                 def self.dropped!(app)
-                    SinatraExtension.kept(app)&.output&.dropped!
+                    SinatraExtension.kept(app)&.output&.replaced!
                 end
 
                 # The block's value (a filter's, Refusing#filter!), what

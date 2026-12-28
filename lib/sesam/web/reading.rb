@@ -31,6 +31,18 @@ module Sesam
                 @http = http.class.new(env)
                 @context = @body = nil
             end
+
+            # The block run with this request read from `env` (#reach!),
+            # the env read before put back once it ends: a dispatch
+            # nested in another (Sinatra's call(env) from a route) reads
+            # its own, and the outer one its own again past it.
+            def reached(env)
+                held = [@http, @context, @body]
+                reach!(env)
+                yield
+            ensure
+                @http, @context, @body = held
+            end
         end
     end
 end

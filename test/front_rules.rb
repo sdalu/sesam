@@ -38,13 +38,15 @@ module FrontSteps
     # /copied/...: the env passed on as a copy, as a middleware
     # changing it for the application alone does; POST /copied/body's
     # with a body of its own in place of the one sent, and POST
-    # /copied/twice's twice, each with a body of its own, the second
-    # answer the one answered.
+    # /copied/twice's and /copied/again's twice, each with a body of
+    # its own, the second answer the one answered.
     class Copying < Step
+        TWICE = %w[/copied/twice /copied/again].freeze
+
         def call(env)
             path = env["PATH_INFO"]
             return @app.call(env) unless path.start_with?("/copied/")
-            return twice(env) if path == "/copied/twice"
+            return twice(env) if TWICE.include?(path)
             return @app.call(env.dup) unless path == "/copied/body"
             @app.call(FrontSteps.input(env, { copied: true }))
         end
@@ -227,8 +229,16 @@ end
 #
 #   POST /copied/body      the request's body (api.body)
 #   POST /copied/twice     the same
+#   POST /copied/again     refused (api.user!) for the first body
+#                          (FrontCopies.again), the same else
 module FrontCopies
     include FrontCalls
+
+    # POST /copied/again's answer by `api`.
+    def self.again(api)
+        api.user! if api.body["call"] == 1
+        api.answer(api.body)
+    end
 
     def test_the_body_read_is_the_one_a_middleware_passed_on
         got = call("POST", "/copied/body", { copied: false }, peer: LAN)
@@ -242,6 +252,101 @@ module FrontCopies
         got = call("POST", "/copied/twice", {}, peer: LAN)
         assert_equal [200, { "call" => 2 }],
                      [got.status, JSON.parse(got.body)["data"]]
+    end
+
+    # A refusal belongs to the dispatch that made it: the first
+    # refused, the second's answer is the one answered.
+    def test_a_first_dispatch_s_refusal_is_not_the_second_s_answer
+        got = call("POST", "/copied/again", {}, peer: LAN)
+        assert_equal [200, { "call" => 2 }],
+                     [got.status, JSON.parse(got.body)["data"]]
+    end
+end
+
+# The routes the rules add, every front's application answering them
+# alike, from its route: [verb, path] => the block, given the request's
+# Api, its env, and `again`, a callable dispatching the application
+# anew on an env given (nil on bare Rack, which has no dispatch of
+# its own: FrontNested).
+module FrontRoutes
+    def self.nested(path)
+        ->(api, env, again) { FrontNested.outer(api, env, path, again) }
+    end
+
+    TABLE = {
+        %w[POST /limited] => ->(api, *) { FrontRules.limited!(api) },
+        %w[POST /limited/rescued] => ->(api, *) { FrontRules.rescued!(api) },
+        %w[POST /before/limited] => ->(*) { "never" },
+        %w[POST /copied/again] => ->(api, *) { FrontCopies.again(api) },
+        %w[POST /nested/inner] => ->(api, *) { api.answer(api.body) },
+        %w[POST /nested/inner/refused] => ->(api, *) { api.user! },
+        %w[POST /nested/outer] => nested("/nested/inner"),
+        %w[POST /nested/refused] => nested("/nested/inner/refused")
+    }.freeze
+
+    # The block of `env`'s route, nil for none.
+    def self.act(env) = TABLE[[env["REQUEST_METHOD"], env["PATH_INFO"]]]
+end
+
+# One dispatch of a request applies its writes, the outermost: a
+# route calling its application again (Sinatra's call(env), Roda's
+# class call) gets the inner answer as it is, and the outer route's
+# writes reach the outer answer, the env it reads its own again. Their
+# applications answer:
+#
+#   POST /nested/outer     signed in (FrontRules.signed!), then the
+#                          application called on /nested/inner with a
+#                          body of its own (FrontNested.inner), then
+#                          answering (FrontNested.outer) the inner
+#                          answer's status and body, and its own body
+#   POST /nested/refused   the same, the inner call on
+#                          /nested/inner/refused, which refuses
+#   POST /nested/inner     its body (api.answer)
+#   POST /nested/inner/refused  refused (api.user!)
+module FrontNested
+    include FrontCalls
+
+    # The outer route's answer by `api`: signed in, then the inner call
+    # of `env` to `path` made by `again`, the application called on the
+    # env given (its body its own), then answered.
+    def self.outer(api, env, path, again)
+        FrontRules.signed!(api)
+        given = FrontSteps.input(env, { call: "inner" })
+        answered(api, again.call(given.merge("PATH_INFO" => path)))
+    end
+
+    # `api`'s answer, given the inner `answer`.
+    def self.answered(api, answer)
+        status, _, body = answer
+        text = +""
+        body.each { text << it }
+        body.close if body.respond_to?(:close)
+        api.answer({ inner: [status, text], body: api.body })
+    end
+
+    def test_an_outer_route_s_sign_in_reaches_the_outer_answer
+        got = call("POST", "/nested/outer", { call: "outer" }, peer: LAN)
+        inner = [200, JSON.generate({ data: { call: "inner" } })]
+        assert_nested got, inner
+    end
+
+    # The inner refusal is the outer route's to answer: it answers its
+    # own, its sign-in with it.
+    def test_an_inner_refusal_is_the_outer_route_s_to_answer
+        got = call("POST", "/nested/refused", { call: "outer" }, peer: LAN)
+        assert_equal 403, nested(got)["inner"].first
+        assert_nested got, nested(got)["inner"]
+    end
+
+    private
+
+    def nested(got) = JSON.parse(got.body)["data"]
+
+    def assert_nested(got, inner)
+        assert_equal [200, SESSION],
+                     [got.status, masked(got.headers["set-cookie"].to_s)]
+        assert_equal({ "inner" => inner, "body" => { "call" => "outer" } },
+                     nested(got))
     end
 end
 

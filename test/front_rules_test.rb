@@ -11,6 +11,7 @@ require "sesam/web/sinatra_extension"
 class SinatraRulesTest < Minitest::Test
     include FrontErrorRules
     include FrontCopies
+    include FrontNested
 
     STEPS = [FrontSteps::Rescuing, FrontSteps::Raising, FrontSteps::Copying,
              FrontSteps::Publishing].freeze
@@ -60,15 +61,18 @@ class SinatraRulesTest < Minitest::Test
         %w[/after/refused /copied/secret /published /proxied/refused
            /proxied/refusing].each { |path| app.get(path) { sesam.user! } }
         app.post("/before/refused") { sesam.user! }
-        limited(app)
+        tabled(app)
         answering(app)
         failing(app)
     end
 
-    def self.limited(app)
-        app.post("/limited") { FrontRules.limited!(sesam) }
-        app.post("/limited/rescued") { FrontRules.rescued!(sesam) }
-        app.post("/before/limited") { "never" }
+    # FrontRoutes' routes, `again` the instance's call.
+    def self.tabled(app)
+        FrontRoutes::TABLE.each do |(verb, path), act|
+            app.public_send(verb.downcase, path) do
+                act.call(sesam, env, ->(given) { call(given) })
+            end
+        end
     end
 
     def self.answering(app)
@@ -144,10 +148,10 @@ class RackRulesTest < Minitest::Test
 
     def self.routed(env)
         api = env.fetch(API)
+        act = FrontRoutes.act(env)
+        return [200, {}, [act.call(api, env, nil)]] if act
         case env["PATH_INFO"]
         when "/refused" then FrontRules.refusing!(api)
-        when "/limited" then FrontRules.limited!(api)
-        when "/limited/rescued" then FrontRules.rescued!(api)
         when "/rescued/late"
             FrontRules.signed!(api)
             [200, {}, [api.answer({})]]
@@ -204,21 +208,23 @@ end
 class RodaRulesTest < Minitest::Test
     include FrontErrorRules
     include FrontCopies
+    include FrontNested
+
+    # FrontRoutes' route of `r`, nil for none, `again` the class's
+    # call.
+    def self.tabled(r)
+        act = FrontRoutes.act(r.env) or return
+        act.call(r.sesam, r.env, ->(given) { r.scope.class.call(given) })
+    end
 
     def self.routed(r)
         api = r.sesam
         r.post("refused") { FrontRules.refusing!(api) }
         r.post("before/refused") { api.user! }
-        limited(r, api)
         r.post(%r{copied/(?:body|twice)}) { api.answer(api.body) }
         r.post("rescued/late") { late(api) }
         failing(r)
         r.get(REFUSED) { api.user! }
-    end
-
-    def self.limited(r, api)
-        r.post("limited/rescued") { FrontRules.rescued!(api) }
-        r.post("limited") { FrontRules.limited!(api) }
     end
 
     def self.failing(r)
@@ -319,7 +325,7 @@ class RodaRulesTest < Minitest::Test
         klass.opts[:reached] = reached
         RodaRulesTest.handlers(klass)
         klass.plugin Sesam::Web::RodaPlugin, settings: given
-        klass.route { |r| RodaRulesTest.routed(r) }
+        klass.route { |r| RodaRulesTest.tabled(r) || RodaRulesTest.routed(r) }
         klass.freeze
     end
 end
