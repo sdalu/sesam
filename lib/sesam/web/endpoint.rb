@@ -78,9 +78,11 @@ module Sesam
                                  "not a #{given.class}"
             end
 
-            # `given`, a Hooks, checked and frozen.
+            # `given`, a Hooks, checked and frozen. Its class is asked
+            # (`in`, Module#===), never `given`, whose is_a? may be
+            # undefined: Plain refuses that by name.
             def hooks!(given)
-                unless given.is_a?(Hooks)
+                unless given in Hooks
                     raise BindError, "sesam: hooks: is a Sesam::Web::Hooks, " \
                                      "not a #{given.class}"
                 end
@@ -90,9 +92,10 @@ module Sesam
                 frozen(given)
             end
 
-            # `given`, a Replies, checked and frozen.
+            # `given`, a Replies, checked and frozen; its class is asked,
+            # as hooks!'s.
             def replies!(given)
-                unless given.is_a?(Replies)
+                unless given in Replies
                     raise BindError, "sesam: replies: is a " \
                                      "Sesam::Web::Replies, not a #{given.class}"
                 end
