@@ -135,6 +135,15 @@ module FrontWrites
                       JSON.parse(got.body)["data"]]
     end
 
+    # A 304 the application answers past a write of the Api's (its
+    # Content-Type) carries no Content-Type, which Rack forbids on it
+    # (Rack::Lint).
+    def test_a_not_modified_answer_carries_no_entity_header
+        assert_equal 200, call("GET", "/tagged", peer: LAN).status
+        got = call("GET", "/tagged", peer: LAN, "HTTP_IF_NONE_MATCH" => '"v1"')
+        assert_equal [304, nil], [got.status, got.headers["content-type"]]
+    end
+
     # A route raising past a sign-in answers no session: none of what
     # it wrote reaches the 500, its framework's or the server's.
     def test_an_exception_after_sign_in_sets_no_session
@@ -172,6 +181,8 @@ end
 #   POST /late    {} by api.answer, under a filter of the application's
 #                 (run after the route) setting Content-Type: text/plain,
 #                 then signing its caller in as alice
+#   GET /tagged   {} by api.answer, its ETag "v1": a 304 of the
+#                 application's to an If-None-Match of it
 #
 # answering HEAD as its framework does, any other path a 404 its
 # not-found handler answers by api.answer ({ found: false }), an

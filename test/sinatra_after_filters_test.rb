@@ -24,4 +24,19 @@ class SinatraAfterFiltersTest < Minitest::Test
         assert_equal 200, call(:post, "/late", {}, peer: LAN)
         assert_match(/\Asesam_session=/, last_response.headers["set-cookie"])
     end
+
+    # A 304 an after filter halts (last_modified) carries no
+    # Content-Type, the route's write of one included: read off the
+    # application's own answer, since Rack::Test's response drops it.
+    def test_a_304_an_after_filter_halts_carries_no_content_type
+        stamp = Time.utc(2026, 1, 1)
+        app.get("/dated") { sesam.answer({}) }
+        app.after("/dated") { last_modified stamp }
+        env = Rack::MockRequest.env_for(
+            "https://#{HOST}/dated",
+            **from(LAN, "HTTP_IF_MODIFIED_SINCE" => stamp.httpdate)
+        )
+        status, headers, = WebSupport.bind(app).call(env)
+        assert_equal [304, nil], [status, headers["content-type"]]
+    end
 end

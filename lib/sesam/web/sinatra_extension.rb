@@ -165,6 +165,9 @@ module Sesam
             # Endpoint's; every other is admitted before the
             # application (#passed), as RackMiddleware::Gated admits.
             class Mounted < Middleware
+                # The headers Rack forbids on an answer that has no body.
+                ENTITY = [::Rack::CONTENT_TYPE, ::Rack::CONTENT_LENGTH].freeze
+
                 # `klass`: the class it fronts (Mounting).
                 def initialize(app, klass)
                     super(app, nil)
@@ -220,10 +223,18 @@ module Sesam
                 end
 
                 # What `output` holds written to `answer` (Output#applied!),
-                # a status over the answer's.
+                # a status over the answer's; at a status that has no
+                # body (1xx, 204, 304: a 304 an etag of the application's
+                # halted), none of the entity headers Rack forbids there,
+                # which a write of the request's (its Content-Type) put
+                # back over what Sinatra had taken off.
                 def applied(answer, output)
                     code, headers, body = answer
-                    [output.applied!(headers) || code, headers, body]
+                    code = output.applied!(headers) || code
+                    if ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY.key?(code.to_i)
+                        ENTITY.each { headers.delete(it) }
+                    end
+                    [code, headers, body]
                 end
 
                 # The Request kept for the class in `env`, made by its
