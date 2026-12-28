@@ -225,8 +225,18 @@ module Sesam
                 # (#closing!), its AnswerError raised there.
                 def self.failed(app, request, record, boom)
                     record.raised!
+                    released!(app, request)
                     request.output.closed!(app.response.body)
                     refused(request, boom)
+                end
+
+                # The Refused kept for `app` (FAILED: the last raised in
+                # its dispatch), nil for none, taken, every body a
+                # refusal displaced closed (Output#closed!: once each).
+                def self.released!(app, request)
+                    failed, held = app.env[FAILED]&.delete(app)
+                    held&.each { request.output.closed!(it) }
+                    failed
                 end
 
                 # `app`'s response closing its body through sesam's
@@ -252,8 +262,7 @@ module Sesam
                 # AnswerError of a dispatch again from within it is raised
                 # first (Dispatched#raised!), `answer`'s body closed.
                 def self.answered(app, request, answer, record)
-                    failed, held = app.env[FAILED]&.delete(app)
-                    request.output.closed!(held) if failed
+                    failed = released!(app, request)
                     raised!(record, request, answer)
                     return applied(answer, request.output) unless failed
                     request.output.closed!(answer[2])
@@ -298,15 +307,17 @@ module Sesam
                 # instance reached past its middleware), and marked as
                 # Sinatra marks an error (sinatra.error: no error block of
                 # the application's runs over it): Sinatra answers an empty
-                # body for it. The body it held is kept with it, closed by
-                # the dispatch (#answered), as Rack asks of whoever drops
-                # one (a route's, which an after filter refused): out of
+                # body for it. The body it held is kept with it, after
+                # those an earlier refusal displaced (a route's refusal,
+                # then an after filter's), each closed by the dispatch
+                # (#released!), as Rack asks of whoever drops one: out of
                 # Sinatra's dispatch!, which would swallow the AnswerError
                 # of a close refusing there.
                 def self.failed!(app, boom)
                     SinatraExtension.request(app)
                     failed = app.env[FAILED] ||= {}.compare_by_identity
-                    failed[app] = [boom, app.response.body]
+                    held = failed[app]&.last || []
+                    failed[app] = [boom, [*held, app.response.body]]
                     app.env["sinatra.error"] = boom
                     []
                 end
