@@ -7,8 +7,8 @@ module Sesam
     # trusted to say whom it forwards (Settings#proxy?), the caller the
     # proxies' Forwarded header names, read from the right past each of
     # them. A client writes only to the left of what they add, so no
-    # header of theirs claims a LAN address; X-Forwarded-For is never
-    # read.
+    # header of theirs claims a LAN address. X-Forwarded-For alone never
+    # admits: it is read only to check Forwarded (#vouched?).
     #
     # Four answers. A credential, when the request bears a key or a
     # session (Credential): admitted under its name, LAN or not, so that
@@ -61,7 +61,7 @@ module Sesam
             found = @credential.found_for(env)
             return credential(found) if found
             caller = client(env)
-            return lan(caller) if lan?(caller)
+            return lan(caller) if lan?(caller) && vouched?(env, caller)
             internal(env[@settings.internal]) ||
                 Caller.new(verdict: :refused, name: nil)
         end
@@ -78,12 +78,31 @@ module Sesam
         def client(env)
             peer = Networks.canonical(env[PEER])
             return peer unless @settings.proxy?(peer)
-            hops = Forwarded.fors(env["HTTP_FORWARDED"])
-                            .map { Networks.canonical(it) }
-            hops.reverse.find { !@settings.proxy?(it) } || hops.first || peer
+            hops = canonical(Forwarded.fors(env["HTTP_FORWARDED"]))
+            nearest(hops) || hops.first || peer
         end
 
         private
+
+        # Whether the headers bear the LAN client out. From a peer no
+        # proxy, none is sent: one that is an undeclared proxy, or a
+        # client writing them. From a trusted proxy, an X-Forwarded-For
+        # names the same client as Forwarded, walked the same way: a
+        # proxy writing it may have passed the client's Forwarded
+        # through.
+        def vouched?(env, caller)
+            forwarded_for = env["HTTP_X_FORWARDED_FOR"]
+            unless @settings.proxy?(Networks.canonical(env[PEER]))
+                return forwarded_for.nil? && env["HTTP_FORWARDED"].nil?
+            end
+            forwarded_for.nil? ||
+                nearest(canonical(Forwarded.x_fors(forwarded_for))) == caller
+        end
+
+        # The hop nearest the right that is no proxy; nil for none.
+        def nearest(hops) = hops.reverse.find { !@settings.proxy?(it) }
+
+        def canonical(hops) = hops.map { Networks.canonical(it) }
 
         # The application asking itself, under its name; nil for a
         # request that is not.

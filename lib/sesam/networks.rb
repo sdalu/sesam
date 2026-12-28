@@ -15,14 +15,33 @@ module Sesam
             given.is_a?(Networks) ? given : new(given, name)
         end
 
+        # The IPv4 addresses as a dual-stack socket reports them.
+        MAPPED = IPAddr.new("::ffff:0:0/96")
+
         # name: what the list is called, in a refusal.
         def initialize(given, name = "networks")
             @list = Array(given).map do |net|
-                net.is_a?(IPAddr) ? net : IPAddr.new(net.to_s)
+                Networks.entry(net.is_a?(IPAddr) ? net : IPAddr.new(net.to_s),
+                               name)
             end.freeze
             freeze
         rescue IPAddr::Error
             raise Error, "#{name}: networks, as 192.0.2.0/24 or ::1/128"
+        end
+
+        # `net` as addresses are compared: a mapped IPv4 network as its
+        # IPv4 one, since a peer is compared as its IPv4 and a mapped
+        # entry kept as written would match no one (a trusted proxy
+        # unknown, whose own address then speaks for all it forwards).
+        # An IPv6 network wider than the mapped range and holding it is
+        # refused: it reads as every IPv4 address, and matches none.
+        def self.entry(net, name)
+            return net unless net.ipv6?
+            return net.native if net.prefix >= 96 && MAPPED.include?(net)
+            return net unless net.include?(MAPPED)
+            raise Error, "#{name}: #{net}/#{net.prefix} holds every IPv4 " \
+                         "address, which IPv4 peers never match; give the " \
+                         "IPv4 networks"
         end
 
         def include?(address)
