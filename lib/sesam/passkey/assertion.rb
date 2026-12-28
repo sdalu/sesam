@@ -55,7 +55,7 @@ module Sesam
                 verified = answered(credential, challenge,
                                     user_verification) do |offered|
                     found = registered!(offered.id, offered.raw_user_handle,
-                                        keys, stored)
+                                        keys, stored, user_verification)
                 end
                 verified && [found, verified]
             end
@@ -79,14 +79,17 @@ module Sesam
             # `handle`), and the record whose public key checks the
             # signature: the signature proves an authenticator
             # answered, not that this deployment ever agreed to trust it.
+            # A proof of the person (`person`: a sign-in, a confirmation)
+            # takes a passkey: a security key proves possession alone,
+            # whatever a client answering an unoffered challenge says.
             # What sesam raises meanwhile is Carried.
-            def registered!(id, handle, keys, stored)
+            def registered!(id, handle, keys, stored, person)
                 carried do
                     name = keys.owner_of(id)
                     found = name && record_of(keys, name, id)
                     raise WebAuthn::Error, "unregistered" unless found
-                    if stored && !found.discoverable
-                        raise WebAuthn::Error, "a security key signs no one in"
+                    if (stored || person) && !found.discoverable
+                        raise WebAuthn::Error, "a security key proves no person"
                     end
                     owned!(name, handle, stored)
                     found
