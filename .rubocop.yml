@@ -105,14 +105,15 @@ Naming/PredicateMethod:
   # A store's claim (lib/sesam/store.rb) is an insert answering whether
   # it took the row, and Passkeys#seen! an update answering whether the
   # counter verified against was still the record's: each named for the
-  # write it does, not as a question. sesam_send_invitation is a hook
-  # named for the hand-over it does, answering true once it is done
-  # (lib/sesam/web/replies.rb).
+  # write it does, not as a question. sesam_send_invitation and
+  # sesam_send_code are hooks named for the hand-over they do,
+  # answering true once it is done (lib/sesam/web/replies.rb).
   AllowedMethods:
     - call
     - claim
     - seen!
     - sesam_send_invitation
+    - sesam_send_code
 
 # --- nil checks: prefer &. safe navigation over `if x && x.method` -----------
 Style/SafeNavigation:

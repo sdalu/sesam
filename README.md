@@ -1461,7 +1461,8 @@ what is missing:
   among them, and `fresh` only where nothing else.
 - `sesam_send_code(name, code, why)`: hands a code over (mailed, to
   the address the application keeps), `why` `:second` or `:confirm`;
-  true once it is. By default nil: no code is sent.
+  `true` once it is, and anything else is a code not sent (422
+  `code_not_sent`). By default nil: no code is sent.
 - `sesam_profile(name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
   `how`, `password`…) raises `Sesam::Error` rather than replace it.

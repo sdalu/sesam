@@ -97,13 +97,15 @@ module Sesam
             # A new code for `name`, `why` (:second, :confirm),
             # handed to the application; 202 with its `sent` token.
             # 429 past codes_sent a window; 422 code_not_sent where the
-            # application could not.
+            # application could not: anything but true from
+            # sesam_send_code, so a forgotten return sends no `sent`
+            # token for a code nobody received.
             def code_sent!(name, why)
                 code_sends!(name, why)
                 code = SecureRandom.random_number(10**DIGITS)
                                    .to_s.rjust(DIGITS, "0")
                 sent = code_token(name, why, code)
-                unless sesam_send_code(name, code, why)
+                unless true.equal?(sesam_send_code(name, code, why))
                     sesam_request.refuse(422, :code_not_sent)
                 end
                 status(202)

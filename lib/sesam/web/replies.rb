@@ -130,8 +130,9 @@ module Sesam
 
             # A code for `name` (`why`: :second, :confirm) handed over
             # (mailed, as the application keeps their address): true
-            # once it is. By default none is (nil): a code is offered
-            # only where the application sends it.
+            # once it is, and only true; any other result is a code not
+            # sent (422 code_not_sent). By default none is (nil): a code
+            # is offered only where the application sends it.
             def sesam_send_code(_name, _code, _why) = nil
 
             # What GET /session and an invitation's check say of `name`
