@@ -48,9 +48,14 @@ module Sesam
             # than serving its tree ungated or under the Endpoint it held
             # before. The arguments are taken by Endpoint.new, after that
             # (`given`: settings:, hooks:, replies:), so that one it does
-            # not take (ArgumentError) leaves no Endpoint either.
+            # not take (ArgumentError) leaves no Endpoint either. The rack
+            # app Roda may have built before (Roda's @app, which `plugin`
+            # forgets only once configure returned) is forgotten first,
+            # so that a stack built ungated serves no request past a
+            # configuration refused.
             def self.configure(app, *, **given)
                 app.instance_variable_set(MARK, nil)
+                app.instance_variable_set(:@app, nil)
                 app.prepend(Gated)
                 endpoint = Endpoint.new(*, settings: nil, **given)
                 served!(app)
