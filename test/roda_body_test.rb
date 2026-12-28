@@ -38,6 +38,19 @@ class RodaBodyTest < Minitest::Test
         assert_equal [true], closed
     end
 
+    # A subclass configured again, its after hook its own, holds Gated
+    # twice: the hook is given the answer sesam threw, never the one
+    # kept whole, which reaches the client as without the hook.
+    def test_a_subclass_configured_again_keeps_sesam_s_answer_whole
+        expected = call(app, "GET", "/session", peer: LAN).body
+        closed = []
+        child = reconfigured(&rewriting(closed))
+        got = call(child, "GET", "/session", peer: LAN)
+        assert_equal [200, "no-store", expected, [true]],
+                     [got.status, got.headers["cache-control"], got.body,
+                      closed]
+    end
+
     private
 
     # GET /session answered alike with an after hook given its body
@@ -46,6 +59,27 @@ class RodaBodyTest < Minitest::Test
         expected = call(app, "GET", "/session", peer: LAN).body
         got = call(hooked { change.call(it[2]) }, "GET", "/session", peer: LAN)
         assert_equal [200, expected], [got.status, got.body]
+    end
+
+    # An after hook writing a cache policy over an answer, changing
+    # each String of its body, then swapping it for another, whose
+    # closing it writes down in `closed`.
+    def rewriting(closed)
+        proc do |answer|
+            answer[1]["cache-control"] = "public"
+            answer[2].map! { "changed" } if answer[2].is_a?(Array)
+            answer[2] = Rack::BodyProxy.new(["other"]) { closed << true }
+        end
+    end
+
+    # A subclass of the application configured again, the block its
+    # own after hook.
+    def reconfigured(&)
+        child = Class.new(app)
+        child.plugin :hooks
+        configured(child)
+        child.after(&)
+        child
     end
 
     # The application, the block its after hook.

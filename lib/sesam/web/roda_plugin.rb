@@ -152,6 +152,31 @@ module Sesam
             # where none was made.
             def self.held(app) = app.env[Request::KEY]&.[](app)
 
+            # The env key holding the application instances whose
+            # dispatch (#dispatch) runs, compared by identity.
+            DISPATCHING = "sesam.roda.dispatching"
+
+            # `app`'s answer once its dispatch (the block: Roda's, which
+            # runs the after hooks) ran, made at the outermost Gated
+            # alone: a subclass configured again holds Gated twice, and
+            # an after hook of its own, run between them, is given the
+            # answer thrown, never the one Answers.whole makes of it.
+            def self.dispatch(app, &)
+                outer = Answers.slot(app, DISPATCHING)
+                return yield if outer[app]
+                outer[app] = true
+                Answers.whole(app, answered(app, &))
+            end
+
+            # What `app`'s dispatch (the block) answers, a Refused raised
+            # past the tree answered as sesam's refusal (#refused).
+            def self.answered(app)
+                yield
+            rescue Refused => e
+                Answers.dropped!(app, e)
+                refused(app, e)
+            end
+
             # sesam's refusal of `app`'s request for `failed` (a
             # Refused), its answer whole (Output#answer, Answers.bodied).
             def self.refused(app, failed)
@@ -203,10 +228,17 @@ module Sesam
                 # its content-length no longer measures.
                 def self.kept!(app, answer)
                     status, headers, body = answer
-                    kept = app.env[WHOLE] ||= {}.compare_by_identity
+                    kept = slot(app, WHOLE)
                     copy = headers.dup.transform_values! { copied(it) }
                     kept[app] = [status, copy, copied(body)]
                     answer
+                end
+
+                # The Hash `app`'s env holds at `key`, one entry for each
+                # application instance, compared by identity: no instance
+                # variable of the application's.
+                def self.slot(app, key)
+                    app.env[key] ||= {}.compare_by_identity
                 end
 
                 # `value` (a header's value, or a Rack body of sesam's)
@@ -427,7 +459,8 @@ module Sesam
             # before hook is one), which are included. A subclass
             # configured again holds it twice, and is answered alike: its
             # request admitted once (Request#admit!), the inner answer
-            # the outer one's. A Refused raised after the tree, by an
+            # the outer one's, made whole by the outer alone
+            # (RodaPlugin.dispatch). A Refused raised after the tree, by an
             # after hook or a class_level_routing route (both run by
             # error_handler, which the after hooks load), is answered as
             # sesam's refusal (RodaPlugin.refused) in place of
@@ -443,13 +476,7 @@ module Sesam
             # there, never raised past the front.
             module Gated
                 def _roda_handle_main_route
-                    answer = begin
-                        super
-                    rescue Refused => e
-                        RodaPlugin::Answers.dropped!(self, e)
-                        RodaPlugin.refused(self, e)
-                    end
-                    RodaPlugin::Answers.whole(self, answer)
+                    RodaPlugin.dispatch(self) { super }
                 end
 
                 def _roda_run_main_route(routed)
