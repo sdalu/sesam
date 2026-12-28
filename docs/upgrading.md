@@ -171,6 +171,30 @@ refused (`Sesam::Web::BindError`): `reachable?` and
 names `code`, with `second_by` too where `second` does. 0.8.1 left
 the defaults standing, which mailed no link and sent no code.
 
+What the hooks are given and answer is checked where 0.8.1 coerced it,
+so renaming a hook is not enough:
+
+- `usable`, handed to `second_by` and to `confirm_by`, is a frozen
+  copy: appending to it or deleting from it raises `FrozenError`;
+  answer a new Array.
+- `second_by` answers an Array of kinds `second` names, `[]` for none.
+  0.8.1 took `nil` for none and a lone String through `Array()`;
+  anything else now raises `Sesam::Error` (`second_by returned a
+  NilClass, not an Array`), the request failing as any hook raising
+  does, and so does a kind `second` does not name (`second_by: code,
+  not in Settings#second`). A kind its user cannot give is still
+  dropped.
+- `confirm_by`, and the `by:` of `sesam.confirm!`, name kinds a list
+  names, or `fresh`: any other raises `Sesam::Error`. `fresh`, a
+  recent sign-in, is among `usable` only for a user who can give
+  nothing a body carries, where 0.8.1 offered it beside every other
+  kind: named beside a password it is dropped, and named alone for a
+  user who has one it is 403 `confirmation_unavailable`.
+- `within:` of `sesam.fresh!` and `sesam.confirm!` is a whole number
+  of seconds from 1 to the session's `lifetime`, `ArgumentError`
+  otherwise, where 0.8.1 took any; `fresh_for` stands in where it is
+  not given.
+
 ### Replies
 
 `set :sesam_replies, Mod` becomes `replies:`, an instance of a
