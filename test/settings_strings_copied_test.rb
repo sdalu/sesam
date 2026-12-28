@@ -8,7 +8,7 @@ require "test_helper"
 class SettingsStringsCopiedTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
     SECRET = "s" * 40
-    SESSION = Sesam::Session.new(SECRET, lifetime: 60)
+    SESSION = Sesam::Session.new(SECRET, lifetime: 60, marked_for: 60)
 
     def settings(**)
         Sesam::Settings.new(store: STORE, session: SESSION, fresh_for: 60,
@@ -29,7 +29,8 @@ class SettingsStringsCopiedTest < Minitest::Test
     def test_a_cookie_s_name_given_changes_nothing_after
         cookie = +"shop_session"
         ceremony = +"shop_ceremony"
-        session = Sesam::Session.new(SECRET, lifetime: 60, cookie:, ceremony:)
+        session = Sesam::Session.new(SECRET, lifetime: 60, marked_for: 60,
+                                             cookie:, ceremony:)
         [cookie, ceremony].each { it << "x" }
         assert_equal %w[shop_session shop_ceremony],
                      [session.cookie, session.ceremony],

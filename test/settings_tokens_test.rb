@@ -8,7 +8,7 @@ class SettingsTokensTest < Minitest::Test
     STORE = Sesam::JsonStore.new(File.join(Dir.mktmpdir, "s.json"))
 
     def test_the_tokens_are_the_session_s
-        session = Sesam::Session.new("s" * 40, lifetime: 60)
+        session = Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 60)
         settings = Sesam::Settings.new(store: STORE, api_keys: true, session:,
                                        fresh_for: 60)
         assert_same session.tokens, settings.tokens

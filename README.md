@@ -181,8 +181,9 @@ those playing `second` are `passkey`, `totp` and `code`; every one is
 in `Proofs.hows`; `Held#proofs` and `Caller#proofs` split it), or
 on their behalf by the application, `link` or `as`, with `by` naming
 who gave it. Those two are marked (`Held#marked?`): they last
-`marked_for` (an hour, or `lifetime` where shorter, unless
-`Session.new` is told; one told longer than `lifetime` raises), and
+`marked_for` (an hour unless `Session.new` is told; one longer than
+`lifetime` raises, told or not, so a `lifetime` under the hour needs
+a `marked_for` given), and
 sesam's routes that change a way in refuse them. A session lasts what
 the settings say when it is read: one whose expiry lies past its
 issue plus the current `lifetime` (`marked_for`, for a marked one)
