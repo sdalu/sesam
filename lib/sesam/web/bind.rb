@@ -35,12 +35,12 @@ module Sesam
                    Api.instance_methods(false) +
                    Api.private_instance_methods(false)).freeze
 
-            # Sesam::Error naming the application unless `klass`, the
-            # class of a request's application, is bound with the
-            # Settings it serves now.
+            # The Settings `klass`, the class of a request's
+            # application, is bound with, where it serves them now;
+            # Sesam::Error naming the application else.
             def self.bound!(klass)
                 mark = klass.instance_variable_get(MARK)
-                return if mark.is_a?(Settings) && mark.equal?(klass.sesam)
+                return mark if mark.is_a?(Settings) && mark.equal?(klass.sesam)
                 raise BindError, "sesam: #{klass} is not bound with its " \
                                  "Settings: config.ru runs " \
                                  "Sesam::Web.bind(#{klass}) after set :sesam"

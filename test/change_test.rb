@@ -58,7 +58,7 @@ class ChangeTest < Minitest::Test
     # A notice outside a Change (a one-shot link spent) is of a kind
     # of sesam's too, so that one missing from KINDS fails at once.
     def test_a_notice_of_an_unlisted_kind_is_refused
-        request = Sesam::Web::Request.new(Bare.new(settings))
+        request = bare_request
         refused = assert_raises(ArgumentError) do
             request.notify("alice", :email_asked)
         end
@@ -120,8 +120,15 @@ class ChangeTest < Minitest::Test
                      "a change read before another kept is not a conflict"
     end
 
+    # A Web::Request of a Bare application, served with its Settings
+    # as Request.of serves a bound one's.
+    def bare_request
+        bare = Bare.new(settings)
+        Sesam::Web::Request.new(bare, bare.settings.sesam)
+    end
+
     def change_of(name, kind = nil)
-        request = Sesam::Web::Request.new(Bare.new(settings))
+        request = bare_request
         Sesam::Web::Change.new(request, name, kind)
     end
 
