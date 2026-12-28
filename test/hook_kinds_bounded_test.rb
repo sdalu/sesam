@@ -8,7 +8,8 @@ require "web_support"
 # names (and is no fresh sign-in), is a programming error
 # (Sesam::Error naming the hook and the kind), even beside kinds that
 # are named. A kind named that the user cannot give is dropped, and
-# all of them dropped is answered as nothing they can give.
+# all of them dropped is answered as a confirmation unavailable (a
+# fresh sign-in too, where a password can be given).
 class HookKindsBoundedTest < Minitest::Test
     include WebSupport
 
@@ -72,8 +73,9 @@ class HookKindsBoundedTest < Minitest::Test
         assert_equal 200, call(:post, "/confirm", { current: PASSWORD })
         assert_equal 403, call(:post, "/own/by", { current: PASSWORD,
                                                    by: %w[totp] })
-        assert_equal "proof_required", reply["code"]
-        assert_equal 200, call(:post, "/own/by", { by: %w[fresh] })
+        assert_equal "confirmation_unavailable", reply["code"]
+        assert_equal 403, call(:post, "/own/by", { by: %w[fresh] })
+        assert_equal "confirmation_unavailable", reply["code"]
     end
 
     private

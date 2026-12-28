@@ -1006,7 +1006,10 @@ and sends no mail; it gives the pieces:
   asked), `totp` (their app's code), `code` (a
   code sent, from `POST /session/confirm/code`, given with its `sent`
   token), `fresh`
-  (their own sign-in within `within` seconds; a key gives no moment).
+  (their own sign-in within `within` seconds; a key gives no moment),
+  this one only for a user who can give none of the others: where a
+  password, a passkey, an app or a code can be, `fresh` is nothing
+  they can give, whatever `by` or `sesam_confirm_by` names.
   A kind in `by` that no list names, and no `fresh`, raises
   `Sesam::Error`.
   `body` is the request's (a Hash: a `TypeError` else), read under
@@ -1033,7 +1036,9 @@ and sends no mail; it gives the pieces:
   space-joined; field `current` where the password is the one asked,
   `credential` where the passkey is), never
   counted. The LAN is refused (403 `user_required`), as is a marked
-  session (403 `proof_required`), and a caller nothing can confirm.
+  session (403 `proof_required`), and a caller nothing can confirm;
+  asked for nothing the caller can give (a `fresh` withheld among
+  them), 403 `confirmation_unavailable`, with no `by`.
   `GET /session` tells the page what it takes, in `confirm`, in order:
   `["password"]` (send `current`), `["passkey"]` (send `credential`),
   `["password", "passkey"]` (either), `["fresh"]` (signed in within
@@ -1546,7 +1551,9 @@ what is missing:
   (the password, which a guesser may hold, does not take the second
   proof off; a lost device is an administrator's invitation);
   otherwise all but a mailed code, and but `totp` where `password` is
-  among them, and `fresh` only where nothing else.
+  among them; `code` where it is all they can give (a code not sent,
+  422 `code_not_sent`, never falls back to `fresh`); and `fresh` only
+  where nothing else.
 - `sesam_send_code(name, code, why)`: hands a code over (mailed, to
   the address the application keeps), `why` `:second` or `:confirm`;
   `true` once it is, and anything else is a code not sent (422

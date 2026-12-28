@@ -122,15 +122,26 @@ module Sesam
             # fresh sign-in), but an app where their password can be
             # asked instead (Proof#gives_way?, Proof#preferred?: a
             # passkey sets no app aside); a fresh sign-in only
-            # where nothing else remains.
+            # where nothing else remains (Confirm#confirm_usable); and
+            # where none of those can be given, a mailed code, the one
+            # kind a body carries that is not asked by default: a code
+            # not sent never makes it a fresh sign-in.
             def sesam_confirm_by(_name, usable, kind)
                 proofs = usable.map { Proofs[it] }
                 own = proofs.find { it.confirms_alone?(kind) }
                 return [own.kind] if own
-                asked = proofs.select { it.default?(:confirm) }
+                asked = Hooks.asked_by_default(proofs)
                 proved = asked.select { it.field(:confirm) }
                 proved.reject!(&:gives_way?) if proved.any?(&:preferred?)
                 (proved.empty? ? asked : proved).map(&:kind)
+            end
+
+            # Of `proofs`, those a confirmation asks by default
+            # (Proof#default?); all of them where none is, which leaves
+            # a mailed code, the one kind not asked by default.
+            def self.asked_by_default(proofs)
+                asked = proofs.select { it.default?(:confirm) }
+                asked.empty? ? proofs : asked
             end
 
             # A code for `name` (`why`: :second, :confirm) handed over
