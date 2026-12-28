@@ -27,9 +27,12 @@ class AccessTest < Minitest::Test
         assert_predicate access.caller_for(env), :refused?
     end
 
-    def test_forwarded_for_cannot_revoke_a_lan_address
+    # A LAN peer that is no declared proxy and sends a forwarding
+    # header is an undeclared proxy or a client writing it: it is not
+    # admitted as the LAN (a client can only drop its own admission).
+    def test_a_lan_peer_sending_x_forwarded_for_is_not_the_lan
         env = from(LAN, "HTTP_X_FORWARDED_FOR" => WAN)
-        assert_equal :lan, access.caller_for(env).verdict
+        assert_predicate access.caller_for(env), :refused?
     end
 
     def test_a_missing_or_malformed_peer_is_refused
