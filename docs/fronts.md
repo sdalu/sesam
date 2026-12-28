@@ -383,6 +383,10 @@ case, and these are its limits:
   session is set though its transaction kept nothing (for a user it
   created, the cookie is refused after; for one already there, it is a
   working session).
+- A sign-in in a savepoint rolled back is taken back by a rollback
+  hook of the store's: where another hook registered before it, on
+  that savepoint, raises and the application rescues the error, the
+  store runs no further hook, and the sign-in keeps its session.
 - On Roda, an after hook's exception leaving the dispatch, then the
   close of a body sesam discards refusing (an `AnswerError`), leaves
   the Api not ended: one kept past it still writes.
