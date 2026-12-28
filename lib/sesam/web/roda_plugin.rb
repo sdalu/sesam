@@ -312,7 +312,10 @@ module Sesam
                 # (in the tree or in an after hook) written over it
                 # (#applied), so that no after hook undoes a write, and
                 # one made in a late hook reaches the answer, as on
-                # Sinatra past its filters.
+                # Sinatra past its filters. A refusal made past the tree
+                # (an after hook's, error_handler's: RodaPlugin.refused)
+                # is answered as made (#refused), none of the writes on
+                # it.
                 def self.whole(app, answer)
                     kept = app.env[WHOLE]&.[](app)
                     if kept
@@ -321,7 +324,19 @@ module Sesam
                         return kept
                     end
                     request = RodaPlugin.held(app) or return answer
-                    applied(answer, request.output)
+                    refused(app, request, answer) ||
+                        applied(answer, request.output)
+                end
+
+                # The refusal `app`'s request answered past the tree, as
+                # made (Output#refused: whatever an after hook made of
+                # `answer`, whose body is closed), the writes left taken
+                # unwritten; nil for none.
+                def self.refused(app, request, answer)
+                    refused = request.output.refused or return
+                    unwritten!(app)
+                    request.output.closed!(answer[2])
+                    bodied(refused)
                 end
 
                 # The answer thrown to `app`'s after hooks (#thrown!) not

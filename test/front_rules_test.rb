@@ -46,8 +46,8 @@ module SinatraRules
     def self.afters(app)
         app.after("/after/*") { SinatraRules.published(self) }
         app.after("/rescued/raised") { FrontRules.signed!(sesam) }
-        %w[/handled/* /stood].each do |path|
-            app.after(path) { FrontErrorRules.after(sesam, request.path_info) }
+        %w[/handled/* /stood /late/*].each do |path|
+            app.after(path) { FrontLate.sinatra(sesam, request.path_info) }
         end
         app.after("/proxied/*") { SinatraErrors.proxied(self) }
         app.after("/handled/redirected") { redirect "/" }
@@ -189,6 +189,7 @@ class SinatraRulesTest < Minitest::Test
     include FrontWithin
     include FrontOnce
     include FrontTransacted
+    include FrontLate
     include FrontCopies
     include FrontPublished
     include FrontNested
@@ -235,6 +236,7 @@ class RackRulesTest < Minitest::Test
     include FrontWithin
     include FrontOnce
     include FrontTransacted
+    include FrontLate
 
     API = Sesam::Web::RackMiddleware::API
 
@@ -381,12 +383,18 @@ class RackRulesTest < Minitest::Test
 
     # The before step of /before/... and the after step of /after/...:
     # a sign-in, before the application, short-circuiting it for a
-    # halt or a redirect, or once it ran, whatever it raised.
+    # halt or a redirect, or once it ran, whatever it raised; and
+    # FrontLate's after step of /late/....
     class Stepping < FrontSteps::Step
         def call(env)
             path = env["PATH_INFO"]
             return after(env) if path.start_with?("/after/")
+            return late(env) if path.start_with?("/late/")
             return @app.call(env) unless path.start_with?("/before/")
+            before(env, path)
+        end
+
+        def before(env, path)
             return limited(env) if path == "/before/limited"
             FrontRules.signed!(env.fetch(API))
             case path
@@ -394,6 +402,12 @@ class RackRulesTest < Minitest::Test
             when "/before/redirected" then [302, { "location" => "/" }, []]
             else @app.call(env)
             end
+        end
+
+        def late(env)
+            answer = @app.call(env)
+            FrontLate.after(env.fetch(API), env["PATH_INFO"])
+            answer
         end
 
         def limited(env)
@@ -462,6 +476,7 @@ class RodaRulesTest < Minitest::Test
     include FrontNested
     include FrontOnce
     include FrontTransacted
+    include FrontLate
 
     # The error an after hook raised past sesam's answer, which stands,
     # is written to rack.errors, for the server's log.
@@ -536,6 +551,7 @@ class RodaRulesTest < Minitest::Test
         path = app.request.path
         return FrontRules.signed!(api) if !answer && path == "/rescued/raised"
         return unless answer
+        return FrontLate.after(api, path) if path.start_with?("/late/")
         return published(api, answer) if path.start_with?("/after/")
         answered(api, app.env, answer)
     end
@@ -580,6 +596,37 @@ class RodaRulesTest < Minitest::Test
         klass = Class.new(Roda)
         klass.opts[:reached] = reached
         RodaRulesTest.handlers(klass)
+        klass.plugin Sesam::Web::RodaPlugin, settings: given
+        klass.route { |r| RodaRulesTest.tabled(r) || RodaRulesTest.routed(r) }
+        klass.freeze
+    end
+end
+
+# FrontLate on Roda with no middleware (no `use`), its after hooks and
+# error_handler RodaRulesTest's; and an error_handler's refusal past a
+# sign-in it made (GET /handled/refusing, FrontErrorRules').
+class RodaBareRulesTest < Minitest::Test
+    include FrontLate
+
+    def call(verb, path, body = nil, **)
+        FrontRules.signing.clear
+        super
+    end
+
+    def test_an_error_handler_s_refusal_past_a_sign_in_is_sesam_s_alone
+        assert_refused_alone call("GET", "/handled/refusing", peer: LAN),
+                             FrontRules::PROOF
+        assert_tried
+    end
+
+    private
+
+    def built(given, reached)
+        klass = Class.new(Roda)
+        klass.opts[:reached] = reached
+        klass.plugin :hooks
+        klass.plugin(:error_handler) { RodaErrors.handled(self, it) }
+        klass.after { |answer| RodaRulesTest.after(self, answer) }
         klass.plugin Sesam::Web::RodaPlugin, settings: given
         klass.route { |r| RodaRulesTest.tabled(r) || RodaRulesTest.routed(r) }
         klass.freeze

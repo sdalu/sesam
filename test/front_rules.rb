@@ -480,6 +480,47 @@ module FrontOnce
     end
 end
 
+# A refusal made once the route answered, by an after step, on every
+# front, its framework's middleware used or not (Roda's: RodaRulesTest,
+# RodaBareRulesTest): sesam's refusal alone, none of the route's writes
+# on it, its own header (Retry-After) as Rack has it. Their
+# applications answer, their after step then refusing (FrontLate.after):
+#
+#   POST /late/refused   signed in, then answered; the after step
+#                        refusing (api.user!: proof_required)
+#   POST /late/limited   alice signed in again, then answered; the after
+#                        step confirming her by wrong passwords until
+#                        the limit refuses (FrontRules.limited!)
+module FrontLate
+    include FrontCalls
+    include FrontRuleAsserts
+
+    # The after step of `path` by `api`: refusing for /late/...
+    def self.after(api, path)
+        case path
+        when "/late/refused" then api.user!
+        when "/late/limited" then FrontRules.limited!(api)
+        end
+    end
+
+    # FrontErrorRules' after step of a Sinatra application: its own,
+    # or FrontLate's.
+    def self.sinatra(api, path)
+        return after(api, path) if path.start_with?("/late/")
+        FrontErrorRules.after(api, path)
+    end
+
+    def test_an_after_step_s_refusal_past_a_sign_in_is_sesam_s_alone
+        assert_refused_alone call("POST", "/late/refused", {}, peer: LAN),
+                             FrontRules::PROOF
+        assert_tried
+    end
+
+    def test_an_after_step_s_limit_past_a_sign_in_is_sesam_s_alone
+        assert_limited call("POST", "/late/limited", {}, **alice)
+    end
+end
+
 # An application wrapping each request in a transaction of its store's
 # (the suite's: JsonStore or SequelStore), opened around the whole
 # stack, commits once the answer is made: a sign-in made in it still
@@ -634,6 +675,15 @@ module FrontRoutes
         %w[POST /before/limited] => ->(*) { "never" },
         %w[POST /copied/again] => lambda do |api, env, _|
             FrontCopies.again(api, env)
+        end,
+        %w[POST /late/refused] => lambda do |api, *|
+            FrontRules.signed!(api)
+            api.answer({})
+        end,
+        %w[POST /late/limited] => lambda do |api, *|
+            FrontRules.signing << api
+            api.sign_in("alice", how: "password")
+            api.answer({})
         end,
         %w[POST /signing] => lambda do |api, *|
             FrontRules.signed!(api)

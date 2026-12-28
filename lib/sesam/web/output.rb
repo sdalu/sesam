@@ -39,7 +39,15 @@ module Sesam
             # public over no-store, reaches a refusal.
             def refusal!(refused)
                 @refusal = refused
-                status, headers, body = refused
+                self.refused
+            end
+
+            # A copy of the refusal kept (#refusal!), nil if none, which
+            # stays kept: what a layer answers in place of what a step
+            # past the refusal made of it (Roda's after hooks).
+            def refused
+                return unless @refusal
+                status, headers, body = @refusal
                 copy = headers.to_h { |name, value| [name, copied(value)] }
                 [status, copy, copied(body)]
             end
