@@ -168,28 +168,50 @@ module Sesam
                 # variable of the application's.
                 WHOLE = "sesam.roda.whole"
 
-                # `answer`, one of sesam's to `app`'s request, kept as it is
-                # (its headers copied) for #whole: the after hooks Roda runs
-                # on the answer thrown (error_handler's) change that one in
-                # place, a cache policy over no-store among them.
+                # `answer`, one of sesam's to `app`'s request, kept as it
+                # is (its headers, its body and each String of it copied)
+                # for #whole: the after hooks Roda runs on the answer
+                # thrown (error_handler's) change that one in place, a
+                # cache policy over no-store among them, or a body its
+                # content-length no longer measures.
                 def self.kept!(app, answer)
                     status, headers, body = answer
                     kept = app.env[WHOLE] ||= {}.compare_by_identity
-                    kept[app] = [status, headers.dup, body]
+                    kept[app] = [status, headers.dup, copied(body)]
                     answer
                 end
 
+                # `body` (a Rack body of sesam's), an Array of it copied
+                # with each String: NOTHING, an Enumerator, holds none.
+                def self.copied(body)
+                    return body unless body.is_a?(Array)
+                    body.map { it.frozen? ? it : it.dup }
+                end
+
                 # What `app` answers once every after hook ran (`answer`):
-                # sesam's own answer whole (#kept!) where it made one; else
-                # the application's, what its request's Api wrote (in the
-                # tree or in an after hook) written over it (#applied), so
-                # that no after hook undoes a write, and one made in a late
-                # hook reaches the answer, as on Sinatra past its filters.
+                # sesam's own answer whole (#kept!) where it made one, a
+                # body an after hook put in its place closed (#closed!);
+                # else the application's, what its request's Api wrote
+                # (in the tree or in an after hook) written over it
+                # (#applied), so that no after hook undoes a write, and
+                # one made in a late hook reaches the answer, as on
+                # Sinatra past its filters.
                 def self.whole(app, answer)
                     kept = app.env[WHOLE]&.[](app)
-                    return kept if kept
+                    return closed!(answer, kept) if kept
                     request = RodaPlugin.held(app)
                     request ? applied(answer, request.output) : answer
+                end
+
+                # `kept`, once `answer`'s body is closed where it is no
+                # body of `kept`'s (an after hook's Rack::BodyProxy),
+                # which Rack would close were it answered.
+                def self.closed!(answer, kept)
+                    body = answer[2]
+                    unless body.equal?(kept[2]) || !body.respond_to?(:close)
+                        body.close
+                    end
+                    kept
                 end
 
                 # No answer of sesam's kept for `app`'s request: the one
