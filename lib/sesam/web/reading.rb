@@ -23,11 +23,13 @@ module Sesam
             # another env than its own: the one a front's instance is
             # dispatched, which a middleware between may have passed as
             # a copy (its rack.input another), so that the application
-            # reads the request it is dispatched, as without middleware.
+            # reads the request it is dispatched, as without middleware,
+            # its body read anew from it (a middleware dispatching twice,
+            # each time with a body of its own).
             def reach!(env)
                 return if env.equal?(http.env)
                 @http = http.class.new(env)
-                @context = nil
+                @context = @body = nil
             end
         end
     end

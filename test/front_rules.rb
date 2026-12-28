@@ -37,13 +37,22 @@ module FrontSteps
 
     # /copied/...: the env passed on as a copy, as a middleware
     # changing it for the application alone does; POST /copied/body's
-    # with a body of its own in place of the one sent.
+    # with a body of its own in place of the one sent, and POST
+    # /copied/twice's twice, each with a body of its own, the second
+    # answer the one answered.
     class Copying < Step
         def call(env)
             path = env["PATH_INFO"]
             return @app.call(env) unless path.start_with?("/copied/")
+            return twice(env) if path == "/copied/twice"
             return @app.call(env.dup) unless path == "/copied/body"
             @app.call(FrontSteps.input(env, { copied: true }))
+        end
+
+        def twice(env)
+            first = @app.call(FrontSteps.input(env, { call: 1 }))
+            first[2].close if first[2].respond_to?(:close)
+            @app.call(FrontSteps.input(env, { call: 2 }))
         end
     end
 
@@ -160,12 +169,21 @@ end
 # middleware. Their applications answer, behind Copying:
 #
 #   POST /copied/body      the request's body (api.body)
+#   POST /copied/twice     the same
 module FrontCopies
     include FrontCalls
 
     def test_the_body_read_is_the_one_a_middleware_passed_on
         got = call("POST", "/copied/body", { copied: false }, peer: LAN)
         assert_equal [200, { "copied" => true }],
+                     [got.status, JSON.parse(got.body)["data"]]
+    end
+
+    # Dispatched twice, each time with a body of its own: the second
+    # reads its own, not the first's.
+    def test_a_second_dispatch_reads_its_own_body
+        got = call("POST", "/copied/twice", {}, peer: LAN)
+        assert_equal [200, { "call" => 2 }],
                      [got.status, JSON.parse(got.body)["data"]]
     end
 end

@@ -110,12 +110,12 @@ module Sesam
 
             # The Request `app`'s class's middleware was admitted by
             # (Admitted), nil where none was, reading `app`'s env from
-            # here on (Reaching#reach!), as a middleware may have passed
+            # here on (Request#reach!), as a middleware may have passed
             # on another (a copy, its rack.input another): the tree reads
             # the request it is dispatched, as without middleware.
             def self.admitted(app)
                 request = Admitted.held(app.env, app.class)
-                request&.http&.reach!(app.env)
+                request&.reach!(app.env)
                 request
             end
 
@@ -406,7 +406,7 @@ module Sesam
                 def call(env)
                     return @base.call(env) if sesams?(env)
                     request = RodaPlugin.endpoint(@klass)
-                                        .request(Reaching.new(env))
+                                        .request(::Rack::Request.new(env))
                     refused = refused(request, head: request.http.head?)
                     return refused if refused
                     (env[KEY] ||= {}.compare_by_identity)[@klass] = request
@@ -428,18 +428,6 @@ module Sesam
                 rescue Refused => e
                     request.refusal(e)
                     request.output.answer(head:)
-                end
-            end
-
-            # The Rack request of a Request Admitted admits, which the
-            # dispatch behind the middleware reads its own env through
-            # (RodaPlugin.admitted).
-            class Reaching < ::Rack::Request
-                # This request read from `env` from here on, as one made of
-                # it, where it is another env than its own.
-                def reach!(env)
-                    initialize(env) unless env.equal?(self.env)
-                    self
                 end
             end
 

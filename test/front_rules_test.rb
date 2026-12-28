@@ -56,7 +56,7 @@ class SinatraRulesTest < Minitest::Test
     end
 
     def self.answering(app)
-        app.post("/copied/body") { sesam.answer(sesam.body) }
+        app.post("/copied/:how") { sesam.answer(sesam.body) }
         app.post("/rescued/late") do
             FrontRules.signed!(sesam)
             sesam.answer({})
@@ -180,7 +180,7 @@ class RodaRulesTest < Minitest::Test
         api = r.sesam
         r.post("refused") { FrontRules.refusing!(api) }
         r.post("before/refused") { api.user! }
-        r.post("copied/body") { api.answer(api.body) }
+        r.post(%r{copied/(?:body|twice)}) { api.answer(api.body) }
         r.post("rescued/late") { late(api) }
         r.get("rescued/halted") { halted(r) }
         r.get(%r{(?:handled/.*|rescued/raised)}) { raise IOError }
