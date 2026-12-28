@@ -678,12 +678,18 @@ a user's behalf is marked and changes none). By default only
 the application gives one (sesam has no mail): asking from the
 sign-in screen (`recovery`) is off, since a route that takes a name or
 an address is one more door, and answering it differently for a name
-that exists would tell who does. Turned off, it closes the links it
-mailed while on as well: an application turning recovery off over a
-leak must not leave the mailboxes it fears holding links that still
-work, nor leave them to open again once it is turned back on:
-binding an application without recovery withdraws them all. It
-answers the same in every case,
+that exists would tell who does. Turned off, it refuses the links it
+mailed while on as well, at each request (a check, a challenge, a
+spend), and does not revoke them: binding opens no store, since a
+deletion at boot is one process's one act, which a rolling restart
+leaves undone for links mailed meanwhile and which would delete the
+live links of another application sharing the store. An unexpired
+link therefore opens again if recovery returns within its lasts (at
+most a day), and while it is open it blocks a new ask. To revoke
+them, once every process serves with recovery off and their outboxes
+have drained, run `settings.with_users(&:revoke_recovery_links!)`
+(every recovery link of the store, an administrator's invitation
+kept). It answers the same in every case,
 in the same time too, by the same work: the request checks the shape
 and counts the address, and the outbox's workers do the rest after
 the answer, since looking a name up and mailing it take long and

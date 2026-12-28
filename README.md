@@ -668,9 +668,13 @@ administrator's (`Users#invite`), wanted wherever `sign_in` names a
 way in and refused where it names none, where one kept from before
 then opens nothing; and `recovery`, a link asked for from the sign-in
 screen (`POST /session/recover`), off where not given: a link mailed
-while it was on then opens nothing, withdrawn when the application
-is bound (`Users#recovery_closed!`, every recovery link at once), so
-that recovery turned on again opens none of them. Such an invitation
+while it was on then opens nothing, refused at each request and not
+revoked: it opens again if recovery returns within its lasts (at most
+a day), and while open it blocks a new ask. To revoke them, once
+every process serves with recovery off and their outboxes have
+drained, run `settings.with_users(&:revoke_recovery_links!)` (every
+recovery link of the store, an administrator's invitation kept). Such
+an invitation
 or link is refused at its check, its challenge and, where the route
 is on, its spend, as a token that opens nothing is (404
 `invitation_closed`, a failed lookup), before any proof guarding it
