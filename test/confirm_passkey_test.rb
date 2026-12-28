@@ -33,7 +33,7 @@ class ConfirmPasskeyTest < Minitest::Test
     end
 
     def test_none_given_says_both
-        assert_equal 403, call(:post, "/confirm", {})
+        assert_refusal 403, "confirmation_required", call(:post, "/confirm", {})
         assert_equal [nil, { "by" => "password passkey" }],
                      reply.values_at("field", "values")
     end

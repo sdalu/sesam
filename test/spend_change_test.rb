@@ -58,7 +58,7 @@ class SpendChangeTest < Minitest::Test
 
     def test_a_spend_refused_keeps_and_tells_nothing
         token = email_token("stale")
-        assert_equal 409, spent_token(token)
+        assert_refusal 409, "change_conflict", spent_token(token)
         refute(@told.any? { it.first == :notify }, "a refused spend was told")
         refute_nil users.invitation(@link), "a refused spend withdrew it"
         assert_equal 200, call(:post, "/email/confirm", { token: }, peer: LAN),

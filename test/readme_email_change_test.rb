@@ -97,7 +97,8 @@ class ReadmeEmailChangeTest < Minitest::Test
     def test_an_older_link_sets_nothing
         older = ask("alice@older.example.org")
         ask(NEW)
-        assert_equal 409, call(:post, "/email/confirm", { token: older })
+        assert_refusal 409, "change_conflict",
+                       call(:post, "/email/confirm", { token: older })
         assert_equal OLD, address, "an older link set the address"
     end
 
@@ -145,8 +146,9 @@ class ReadmeEmailChangeTest < Minitest::Test
     def test_a_change_rolled_back_keeps_nothing
         app.define_method(:sesam_changed) { |_, store| store.rollback! }
         signed_in_as_alice
-        assert_equal 409, call(:put, "/me/email",
-                               { current: PASSWORD, email: NEW })
+        assert_refusal 409, "change_refused",
+                       call(:put, "/me/email",
+                            { current: PASSWORD, email: NEW })
         assert_nil @store.db[:emails].where(user: "alice").get(:pending),
                    "the revision kept though the change was rolled back"
         assert_empty @mails, "a link mailed for a change rolled back"

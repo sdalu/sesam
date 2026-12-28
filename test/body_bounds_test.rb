@@ -39,8 +39,9 @@ class BodyBoundsTest < Minitest::Test
         post("https://#{HOST}/keys", text,
              from(LAN, "CONTENT_TYPE" => "application/json",
                        "CONTENT_LENGTH" => "10"))
-        assert_equal 413, last_response.status,
-                     "the read went past Body::MAX"
+        assert_refusal 413, "body_too_large",
+                       last_response.status,
+                       "the read went past Body::MAX"
     end
 
     def test_a_string_not_utf_8_is_refused

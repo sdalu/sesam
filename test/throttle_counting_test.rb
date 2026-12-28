@@ -17,7 +17,7 @@ class ThrottleCountingTest < Minitest::Test
     def test_an_ipv6_guesser_is_counted_by_its_subscriber_prefix
         users.password!("alice", PASSWORD)
         5.times { sign_in("wrong password!!", peer: HOME) }
-        assert_equal 429, sign_in(PASSWORD, peer: SAME)
+        assert_refusal 429, "too_many_tries", sign_in(PASSWORD, peer: SAME)
         assert_equal 200, sign_in(PASSWORD, peer: OTHER)
     end
 
@@ -39,9 +39,10 @@ class ThrottleCountingTest < Minitest::Test
         users.password!("alice", PASSWORD)
         5.times { sign_in("wrong password!!") }
         token = users.invite("alice")
-        assert_equal 422, call(:post, "/session/invite",
-                               { token:, password: "short" })
-        assert_equal 429, sign_in(PASSWORD)
+        assert_refusal 422, "password_too_short",
+                       call(:post, "/session/invite",
+                            { token:, password: "short" })
+        assert_refusal 429, "too_many_tries", sign_in(PASSWORD)
     end
 
     # The current password matched in a change is proof, as at sign-in.
@@ -71,7 +72,7 @@ class ThrottleCountingTest < Minitest::Test
         users.password!("alice", PASSWORD)
         5.times { sign_in("wrong password!!") }
         clock.later = 600
-        assert_equal 429, sign_in(PASSWORD)
+        assert_refusal 429, "too_many_tries", sign_in(PASSWORD)
         seconds = reply.dig("values", "seconds")
         assert_includes 300..301, seconds
         assert_equal seconds.to_s, last_response.headers["Retry-After"]

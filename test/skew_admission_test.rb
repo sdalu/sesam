@@ -33,8 +33,9 @@ class SkewAdmissionTest < Minitest::Test
 
     def test_a_session_issued_past_the_skew_ahead_is_refused
         ahead = cookie_env("alice", now: Time.now + SKEW + 60)
-        assert_equal 401, call(:get, "/secret", **ahead),
-                     "a session issued in the future admitted"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret", **ahead),
+                       "a session issued in the future admitted"
     end
 
     def test_a_session_issued_within_the_skew_ahead_is_admitted

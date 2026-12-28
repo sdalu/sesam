@@ -37,8 +37,8 @@ class TotpRoutesTest < Minitest::Test
     def test_a_pending_enrolment_serves_once
         secret, pending = asked_secret
         call(:post, "/totp", { pending:, totp: code(secret) })
-        assert_equal 404, call(:post, "/totp",
-                               { pending:, totp: code(secret, 1) })
+        assert_refusal 404, "pending_closed",
+                       call(:post, "/totp", { pending:, totp: code(secret, 1) })
         assert_equal 409, call(:post, "/totp/secret", { current: PASSWORD })
         assert_equal "totp_enrolled", reply["code"]
     end
@@ -52,15 +52,16 @@ class TotpRoutesTest < Minitest::Test
         assert_equal 200, second(pending, taken)
         assert_equal "password+totp", how
         clear_cookies
-        assert_equal 403, second(first_proof, taken)
+        assert_refusal 403, "second_refused", second(first_proof, taken)
     end
 
     # By a code of its own: the password, which a guesser may hold,
     # does not take the second proof off.
     def test_an_app_is_removed_confirmed
         secret = enrolled
-        assert_equal 403, call(:delete, "/totp", {})
-        assert_equal 403, call(:delete, "/totp", { current: PASSWORD })
+        assert_refusal 403, "confirmation_required", call(:delete, "/totp", {})
+        assert_refusal 403, "confirmation_required",
+                       call(:delete, "/totp", { current: PASSWORD })
         assert_equal 200, call(:delete, "/totp", { totp: code(secret, 1) })
         assert_equal [:notify, "alice", :totp_removed], @told.last
         assert_equal 404, call(:delete, "/totp", { current: PASSWORD })
@@ -78,7 +79,7 @@ class TotpRoutesTest < Minitest::Test
     def test_an_invitation_keeps_the_app_where_told
         @given[:invitation] = { totp: :keep }
         secret = enrolled
-        assert_equal 403, invited
+        assert_refusal 403, "confirmation_required", invited
         assert_equal 200, invited(code(secret, 1))
         refute_nil totps.of("alice")
     end

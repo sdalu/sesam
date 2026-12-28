@@ -13,22 +13,24 @@ class GivenTest < Minitest::Test
         as = cookie("alice", how: "as", by: "root")
         users.end_given!("alice")
         assert_equal 200, secret(own)
-        assert_equal 401, secret(as)
+        assert_refusal 401, "sign_in_required", secret(as)
     end
 
     def test_what_is_pending_is_withdrawn
         link = issued("link", data: "root")
         token = issued("app.email", seconds: 60)
         users.end_given!("alice")
-        assert_equal 404, call(:post, "/session/link", { token: link })
-        assert_equal 404, call(:post, "/email/confirm", { token: }, peer: LAN)
+        assert_refusal 404, "token_closed",
+                       call(:post, "/session/link", { token: link })
+        assert_refusal 404, "token_closed",
+                       call(:post, "/email/confirm", { token: }, peer: LAN)
     end
 
     # Ending their sessions ends all of it too, as before.
     def test_ending_their_sessions_ends_what_was_given
         as = cookie("alice", how: "as", by: "root")
         users.end_sessions!("alice")
-        assert_equal 401, secret(as)
+        assert_refusal 401, "sign_in_required", secret(as)
     end
 
     def test_a_user_unknown_is_an_error

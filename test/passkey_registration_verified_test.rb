@@ -50,9 +50,10 @@ class PasskeyRegistrationVerifiedTest < Minitest::Test
         token = users.invite("alice")
         call(:post, "/session/invite/challenge", { token: })
         made = @client.create(challenge: reply.dig("data", "challenge"))
-        assert_equal 422, call(:post, "/session/invite/passkey",
-                               { token:, credential: made }),
-                     "an invited passkey kept though not user verified"
+        assert_refusal 422, "passkey_not_registered",
+                       call(:post, "/session/invite/passkey",
+                            { token:, credential: made }),
+                       "an invited passkey kept though not user verified"
     end
 
     private

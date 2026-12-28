@@ -26,7 +26,9 @@ class SettingsLimitsTest < Minitest::Test
         @given = { limits: { sign_in_by_try: 2 } }
         users.password!("alice", PASSWORD)
         2.times { sign_in("wrong password!") }
-        assert_equal 429, sign_in(PASSWORD), "the limit given was not counted"
+        assert_refusal 429, "too_many_tries",
+                       sign_in(PASSWORD),
+                       "the limit given was not counted"
         assert_equal 5, app.settings.sesam.limits.second_by_name
     end
 

@@ -107,7 +107,8 @@ class ChangeTest < Minitest::Test
     def test_a_confirmation_refused_runs_no_block
         signed_in_as_alice
         changing
-        assert_equal 403, call(:post, "/confirm/change", { current: "no" })
+        assert_refusal 403, "current_password_refused",
+                       call(:post, "/confirm/change", { current: "no" })
         refute(@told.any? { it.first == :block }, "the block ran")
     end
 

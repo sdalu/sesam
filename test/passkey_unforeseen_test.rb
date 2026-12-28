@@ -32,8 +32,9 @@ class PasskeyUnforeseenTest < Minitest::Test
         end
         assert_equal [403, "passkey_refused"], [status, reply["code"]],
                      "an answer the gem failed on was not refused"
-        assert_equal 422, call(:post, "/session", { credential: got }),
-                     "the ceremony was not spent"
+        assert_refusal 422, "ceremony_closed",
+                       call(:post, "/session", { credential: got }),
+                       "the ceremony was not spent"
     end
 
     def test_a_refused_sign_in_is_counted

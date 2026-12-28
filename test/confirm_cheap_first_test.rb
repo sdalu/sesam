@@ -34,7 +34,9 @@ class ConfirmCheapFirstTest < Minitest::Test
         assert_equal 200, change(totp: code(1))
         assert_equal 1, @scrypts, "the new password not hashed once"
         assert users.password_match?("alice", NEW), "the change was lost"
-        assert_equal 403, change(totp: code(1)), "the code served twice"
+        assert_refusal 403, "second_refused",
+                       change(totp: code(1)),
+                       "the code served twice"
     end
 
     private

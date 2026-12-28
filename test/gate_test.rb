@@ -70,7 +70,7 @@ class GateTest < Minitest::Test
         assert_equal 403, sign_in(PASSWORD, name: "carol")
         assert_equal "sign_in_refused", reply["code"]
         4.times { sign_in("wrong password!!") }
-        assert_equal 429, sign_in(PASSWORD)
+        assert_refusal 429, "too_many_tries", sign_in(PASSWORD)
     end
 
     # Counted by name and address together: a guesser elsewhere does not

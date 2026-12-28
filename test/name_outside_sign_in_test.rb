@@ -28,10 +28,12 @@ class NameOutsideSignInTest < Minitest::Test
 
     def test_a_name_with_a_trailing_space_signs_no_one_in
         4.times { sign_in("x y", PASSWORD) }
-        assert_equal 403, sign_in("alice ", PASSWORD),
-                     "a name outside NAME signed in"
-        assert_equal 429, sign_in("x y", PASSWORD),
-                     "a sign-in by a name outside NAME cleared its count"
+        assert_refusal 403, "sign_in_refused",
+                       sign_in("alice ", PASSWORD),
+                       "a name outside NAME signed in"
+        assert_refusal 429, "too_many_tries",
+                       sign_in("x y", PASSWORD),
+                       "a sign-in by a name outside NAME cleared its count"
     end
 
     private

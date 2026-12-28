@@ -20,14 +20,15 @@ class InviteHashAfterLookupTest < Minitest::Test
     end
 
     def test_an_unknown_token_costs_no_hash
-        assert_equal 404, accept("not a token")
+        assert_refusal 404, "invitation_closed", accept("not a token")
         assert_equal 0, @hashes, "hashed before the lookup"
     end
 
     def test_an_unknown_token_is_counted
         2.times { accept("not a token") }
-        assert_equal 429, accept(users.invite("alice")),
-                     "an unknown token went uncounted"
+        assert_refusal 429, "too_many_tries",
+                       accept(users.invite("alice")),
+                       "an unknown token went uncounted"
         assert_equal 0, @hashes, "hashed for a caller refused"
     end
 

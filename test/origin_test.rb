@@ -13,7 +13,7 @@ class OriginTest < Minitest::Test
     # route or not; a program sends neither header and passes.
     def test_a_write_from_another_origin_is_refused
         users.password!("alice", PASSWORD)
-        assert_equal 403, sign_in_from("HTTP_SEC_FETCH_SITE" => "cross-site")
+        assert_cross_origin sign_in_from("HTTP_SEC_FETCH_SITE" => "cross-site")
         assert_equal "a write from another origin is refused", reply["error"]
         assert_nil last_response.headers["Set-Cookie"]
         cross = { "HTTP_SEC_FETCH_SITE" => "cross-site" }
@@ -35,13 +35,13 @@ class OriginTest < Minitest::Test
     # the Host, but only as it is, scheme and port with it.
     def test_without_sec_fetch_site_the_origin_is_judged
         users.password!("alice", PASSWORD)
-        assert_equal 403, sign_in_from("HTTP_ORIGIN" => "http://evil.example")
-        assert_equal 403, sign_in_from("HTTP_ORIGIN" => "null")
-        assert_equal 403, sign_in_from("HTTP_ORIGIN" => "http://a b")
+        assert_cross_origin sign_in_from("HTTP_ORIGIN" => "http://evil.example")
+        assert_cross_origin sign_in_from("HTTP_ORIGIN" => "null")
+        assert_cross_origin sign_in_from("HTTP_ORIGIN" => "http://a b")
         inside = { "HTTP_HOST" => "internal:9292" }
         assert_equal 200, sign_in_from(**inside, "HTTP_ORIGIN" => ORIGIN)
         ["#{ORIGIN}:8443", "http://#{HOST}"].each do |near|
-            assert_equal 403, sign_in_from(**inside, "HTTP_ORIGIN" => near)
+            assert_cross_origin sign_in_from(**inside, "HTTP_ORIGIN" => near)
         end
     end
 
@@ -50,13 +50,13 @@ class OriginTest < Minitest::Test
     # written or not, and the Host's case, change nothing.
     def test_the_whole_origin_is_compared
         users.password!("alice", PASSWORD)
-        assert_equal 403, over_http("box:9292", "http://box:8080")
-        assert_equal 403, over_http("box:9292", "https://box:9292")
+        assert_cross_origin over_http("box:9292", "http://box:8080")
+        assert_cross_origin over_http("box:9292", "https://box:9292")
         assert_equal 200, over_http("box:9292", "http://box:9292")
         assert_equal 200, over_http("box", "http://box:80")
         assert_equal 200, over_http("Box.LAN", "http://box.lan")
         assert_equal 200, over_http("[::1]:9292", "http://[::1]:9292")
-        assert_equal 403, over_http("", "http://")
+        assert_cross_origin over_http("", "http://")
     end
 
     # Behind a proxy, the host and scheme it forwarded, from any peer: a
@@ -71,8 +71,8 @@ class OriginTest < Minitest::Test
                   "HTTP_X_FORWARDED_PROTO" => "https" }
         assert_equal 200, over_http("internal:9292", "https://notes.test:8443",
                                     **named)
-        assert_equal 403, over_http("internal:9292", "https://notes.test",
-                                    **named)
+        assert_cross_origin over_http("internal:9292", "https://notes.test",
+                                      **named)
     end
 
     # The browser's own verdict stands where it gives one: a proxy that
@@ -82,8 +82,8 @@ class OriginTest < Minitest::Test
         users.password!("alice", PASSWORD)
         assert_equal 200, sign_in_from("HTTP_SEC_FETCH_SITE" => "same-origin",
                                        "HTTP_ORIGIN" => "https://renamed.test")
-        assert_equal 403, sign_in_from("HTTP_SEC_FETCH_SITE" => "cross-site",
-                                       "HTTP_ORIGIN" => ORIGIN)
+        assert_cross_origin sign_in_from("HTTP_SEC_FETCH_SITE" => "cross-site",
+                                         "HTTP_ORIGIN" => ORIGIN)
     end
 
     # The LAN, which shows no credential, is guarded alike.
@@ -104,6 +104,11 @@ class OriginTest < Minitest::Test
     end
 
     private
+
+    # A refusal for another origin, `got` the status answered.
+    def assert_cross_origin(got, status = 403)
+        assert_refusal(status, "cross_origin", got)
+    end
 
     def recover(headers)
         call(:post, "/session/recover", nil, peer: LAN, **headers)

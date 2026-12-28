@@ -22,7 +22,7 @@ class PasskeyCapabilityTest < Minitest::Test
     end
 
     def test_the_header_advertises_no_passkey
-        assert_equal 401, call(:get, "/secret")
+        assert_refusal 401, "sign_in_required", call(:get, "/secret")
         assert_equal "password", last_response.headers["X-App-Sign-In"],
                      "the header advertised a route answering 404"
     end

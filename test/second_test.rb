@@ -22,7 +22,7 @@ class SecondTest < Minitest::Test
         pending = first_proof
         assert_equal %w[passkey], reply.dig("data", "second")
         assert_nil last_response.headers["Set-Cookie"]
-        assert_equal 401, call(:get, "/secret")
+        assert_refusal 401, "sign_in_required", call(:get, "/secret")
         assert_equal 200, second(pending)
         call(:get, "/session")
         assert_equal "password+passkey", reply.dig("data", "how")
@@ -39,10 +39,12 @@ class SecondTest < Minitest::Test
     def test_a_pending_sign_in_ends_with_the_sessions
         pending = first_proof
         users.end_sessions!("alice")
-        assert_equal 404, call(:post, "/session/second/challenge", { pending: })
+        assert_refusal 404, "pending_closed",
+                       call(:post, "/session/second/challenge", { pending: })
         link = session.tokens.issue("link", "alice", data: "root",
                                                      store: @store)
-        assert_equal 404, call(:post, "/session/second", { pending: link })
+        assert_refusal 404, "pending_closed",
+                       call(:post, "/session/second", { pending: link })
     end
 
     # Nothing given is said, not counted.
@@ -58,9 +60,11 @@ class SecondTest < Minitest::Test
     def test_wrong_second_proofs_are_counted_past_the_password
         stranger = WebAuthn::FakeClient.new(ORIGIN)
         stranger.create(challenge: "eHh4eHh4")
-        5.times { assert_equal 403, second(first_proof, stranger) }
+        5.times do
+            assert_refusal 403, "second_refused", second(first_proof, stranger)
+        end
         assert_equal "second_refused", reply["code"]
-        assert_equal 429, second(first_proof)
+        assert_refusal 429, "too_many_tries", second(first_proof)
     end
 
     # The application decides: asking nothing signs in at once.
@@ -76,7 +80,9 @@ class SecondTest < Minitest::Test
         app.define_method(:sesam_second_by) { |*| nil }
         error = assert_raises(Sesam::Error) { sign_in_by_password }
         assert_match(/sesam_second_by.*NilClass/, error.message)
-        assert_equal 401, call(:get, "/secret"), "nil gave a session"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "nil gave a session"
     end
 
     # Asking what the user cannot give is refused.

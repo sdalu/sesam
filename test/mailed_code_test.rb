@@ -1,19 +1,12 @@
 # frozen_string_literal: true
 
-require "web_support"
+require "mailed_code_support"
 
 # A code the application sends (sesam_send_code), where it offers one
 # and names it: given back with the token that names it, once, for its
 # own purpose, closed past its guesses; its token never carries it.
 class MailedCodeTest < Minitest::Test
-    include WebSupport
-
-    def setup
-        super
-        @given = { second: %w[code] }
-        hooked
-        users.password!("alice", PASSWORD)
-    end
+    include MailedCodeSupport
 
     def test_a_password_then_a_mailed_code_signs_in
         pending = first_proof
@@ -58,43 +51,16 @@ class MailedCodeTest < Minitest::Test
         sent = code_for(first)
         code = @sent.last[1]
         other = first_proof
-        assert_equal 403, second(other, sent, code),
-                     "a code sent for one pending sign-in completed another"
+        assert_refusal 403, "second_refused",
+                       second(other, sent, code),
+                       "a code sent for one pending sign-in completed another"
         assert_equal 200, second(first, sent, code)
-    end
-
-    # A code made to confirm is no sign-in's.
-    def test_a_confirmation_s_code_signs_no_one_in
-        signed_in_without_a_second
-        call(:post, "/session/confirm/code")
-        sent = reply.dig("data", "sent")
-        clear_cookies
-        @asks[0] = true
-        assert_equal 403, second(first_proof, sent, @sent.last[1])
-    end
-
-    def test_a_mailed_code_confirms_where_named
-        app.define_method(:sesam_confirm_by) { |*| %w[code] }
-        signed_in_without_a_second
-        assert_equal 202, call(:post, "/session/confirm/code")
-        body = { sent: reply.dig("data", "sent"), code: @sent.last[1] }
-        assert_equal 200, call(:post, "/confirm", body)
-        assert_equal 403, call(:post, "/confirm", body)
     end
 
     def test_codes_sent_are_counted
         pending = first_proof
         3.times { assert_equal 202, request_code(pending) }
-        assert_equal 429, request_code(pending)
-    end
-
-    # A sign-in's codes and a confirmation's are counted apart: who
-    # holds the password spends none of the owner's confirmations.
-    def test_sign_in_codes_spend_no_confirmation_s
-        pending = first_proof
-        3.times { request_code(pending) }
-        signed_in_without_a_second
-        assert_equal 202, call(:post, "/session/confirm/code")
+        assert_refusal 429, "too_many_tries", request_code(pending)
     end
 
     def test_a_code_not_sent_is_said
@@ -108,42 +74,9 @@ class MailedCodeTest < Minitest::Test
 
     def throttle = app.settings.sesam.throttle
 
-    # The application sends codes (kept in @sent) and asks a second
-    # proof while @asks says so.
-    def hooked
-        @sent = sent = []
-        app.define_method(:sesam_send_code) do |name, code, why|
-            sent << [name, code, why]
-            true
-        end
-        @asks = asks = [true]
-        app.define_method(:sesam_second_by) do |_name, _first, usable|
-            asks.first ? usable : []
-        end
-    end
-
-    def signed_in_without_a_second
-        @asks[0] = false
-        signed_in_as_alice
-    end
-
-    def first_proof
-        assert_equal 202, call(:post, "/session/password",
-                               { name: "alice", password: PASSWORD })
-        reply.dig("data", "pending")
-    end
-
-    def request_code(pending)
-        call(:post, "/session/second/code", { pending: })
-    end
-
     # A code asked for the pending sign-in: its token.
     def code_for(pending)
         assert_equal 202, request_code(pending)
         reply.dig("data", "sent")
-    end
-
-    def second(pending, sent, code)
-        call(:post, "/session/second", { pending:, sent:, code: })
     end
 end

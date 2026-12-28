@@ -35,15 +35,18 @@ class InvitationSecondTest < Minitest::Test
         assert_equal 200, invited_password(token, totp: taken)
         call(:post, "/session/password", { name: "alice", password: "z" * 12 })
         pending = reply.dig("data", "pending")
-        assert_equal 403, call(:post, "/session/second",
-                               { pending:, totp: taken })
+        assert_refusal 403, "second_refused",
+                       call(:post, "/session/second", { pending:, totp: taken })
     end
 
     # Wrong codes are counted by the invitation: the fifth withdraws
     # it, as a mailed code's last guess spends its token.
     def test_five_wrong_codes_withdraw_the_invitation
         token = users.invite("alice", recovery: true)
-        5.times { assert_equal 403, invited_password(token, totp: wrong) }
+        5.times do
+            assert_refusal 403, "second_refused",
+                           invited_password(token, totp: wrong)
+        end
         assert_nil users.invitation(token), "the invitation is still open"
         assert_equal 404, invited_password(token, totp: code)
         assert_equal "invitation_closed", reply["code"]

@@ -69,9 +69,4 @@ class ResetTest < Minitest::Test
         session.held_from({ "HTTP_COOKIE" => "sesam_session=#{signed}" })
                .sessions
     end
-
-    def travel(seconds, &)
-        later = Time.now + seconds
-        Time.stub(:now, later, &)
-    end
 end

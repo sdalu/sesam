@@ -21,14 +21,15 @@ class PasswordChangeHashTest < Minitest::Test
     end
 
     def test_a_wrong_current_costs_one_scrypt
-        assert_equal 403, change("not the password")
+        assert_refusal 403, "current_password_refused",
+                       change("not the password")
         assert_equal 1, @scrypts, "the new password hashed for a wrong current"
     end
 
     def test_a_throttled_caller_costs_none
         change("not the password")
         @scrypts = 0
-        assert_equal 429, change(PASSWORD)
+        assert_refusal 429, "too_many_tries", change(PASSWORD)
         assert_equal 0, @scrypts, "scrypt run for a caller refused"
     end
 

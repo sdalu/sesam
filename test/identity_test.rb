@@ -46,8 +46,9 @@ class IdentityTest < Minitest::Test
     def test_a_reset_after_the_check_gives_no_session_of_the_new_gens
         signed_in_as_alice
         assert_equal 200, last_response.status
-        assert_equal 401, call(:get, "/secret"),
-                     "a session given under generations read after the check"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "a session given under generations read after the check"
     end
 
     def test_a_change_against_a_replaced_account_is_a_conflict

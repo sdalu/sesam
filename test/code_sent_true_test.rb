@@ -27,7 +27,7 @@ class CodeSentTrueTest < Minitest::Test
     def test_a_code_not_sent_is_not_counted
         coded(codes_sent: 1)
         sender { nil }
-        assert_equal 422, code_asked
+        assert_refusal 422, "code_not_sent", code_asked
         sender { true }
         assert_equal 202, code_asked, "a code not sent was counted"
     end

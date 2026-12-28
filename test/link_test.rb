@@ -31,11 +31,11 @@ class LinkTest < Minitest::Test
         old = session.tokens.issue("link", "alice", data: "root",
                                                     store: @store,
                                                     now: Time.now - 901)
-        assert_equal 404, spend(old)
+        assert_refusal 404, "token_closed", spend(old)
         ended = minted("alice")
         users.end_sessions!("alice")
-        assert_equal 404, spend(ended)
-        assert_equal 404, spend("garbage")
+        assert_refusal 404, "token_closed", spend(ended)
+        assert_refusal 404, "token_closed", spend("garbage")
     end
 
     # A link is signed under a key of its own: no session cookie spends
@@ -44,10 +44,11 @@ class LinkTest < Minitest::Test
         gens = gens_of("alice")
         cookie = session.cookie_for("alice", "/", how: "password",
                                                   gens:)[:value]
-        assert_equal 404, spend(cookie)
+        assert_refusal 404, "token_closed", spend(cookie)
         token = minted("alice")
-        assert_equal 401, call(:get, "/secret",
-                               "HTTP_COOKIE" => "sesam_session=#{token}")
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret",
+                            "HTTP_COOKIE" => "sesam_session=#{token}")
     end
 
     def test_a_link_names_a_user

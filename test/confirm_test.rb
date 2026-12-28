@@ -97,9 +97,10 @@ class ConfirmTest < Minitest::Test
     def test_failures_count_as_a_sign_in_s
         signed_in_as_alice
         5.times { confirm("not the password") }
-        assert_equal 429, confirm(PASSWORD)
-        assert_equal 429, call(:post, "/session/password",
-                               { name: "alice", password: PASSWORD })
+        assert_refusal 429, "too_many_tries", confirm(PASSWORD)
+        assert_refusal 429, "too_many_tries",
+                       call(:post, "/session/password",
+                            { name: "alice", password: PASSWORD })
     end
 
     # A right one before the limit is let through (what it forgets:

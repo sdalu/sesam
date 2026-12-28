@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "minitest/mock"
 require "openssl"
 require "rack/test"
 
@@ -19,6 +20,7 @@ require "webauthn/fake_client"
 # were told.
 module WebSupport
     include Rack::Test::Methods
+    include RefusalAssertion
 
     ALICE    = "alice-0123456789abcdef0123456789abcdef"
     BRUNO    = "bruno-fedcba9876543210fedcba9876543210"
@@ -106,6 +108,13 @@ module WebSupport
     end
 
     def reply = JSON.parse(last_response.body)
+
+    # The clock a second on, as a session issued now and one after would
+    # be told apart.
+    def travel(seconds, &)
+        later = Time.now + seconds
+        Time.stub(:now, later, &)
+    end
 
     # `client`'s answer to the registration options just answered, its
     # user verified (a passkey registers only so).

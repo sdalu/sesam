@@ -23,9 +23,10 @@ class ConfirmCredentialTest < Minitest::Test
         enrolled("bruno")
         stolen = held("bruno", ago: 0)
         PEERS.first(5).each { confirm("000000", PEERS.index(it), stolen) }
-        assert_equal 403, last_response.status
-        assert_equal 429, confirm("000000", 5, stolen),
-                     "a sixth guess from a sixth address was let through"
+        assert_refusal 403, "second_refused", last_response.status
+        assert_refusal 429, "too_many_tries",
+                       confirm("000000", 5, stolen),
+                       "a sixth guess from a sixth address was let through"
     end
 
     # The count is the credential's, not the name's: another session
@@ -53,7 +54,8 @@ class ConfirmCredentialTest < Minitest::Test
         signed_in_as_alice
         4.times { confirm_by_password("not the password") }
         assert_equal 200, confirm_by_password(PASSWORD)
-        assert_equal 403, confirm_by_password("not the password")
+        assert_refusal 403, "current_password_refused",
+                       confirm_by_password("not the password")
         assert_equal 200, confirm_by_password(PASSWORD),
                      "the session's count was kept"
         3.times { sign_in("not the password") }

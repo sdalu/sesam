@@ -38,12 +38,13 @@ class NoStoreTest < Minitest::Test
     end
 
     def test_refusals_are_not_stored
-        assert_no_store 401, :get, "/passkeys"
-        assert_no_store 403, :post, "/session/password",
+        assert_no_store [401, "sign_in_required"], :get, "/passkeys"
+        assert_no_store [403, "cross_origin"], :post, "/session/password",
                         { name: "alice", password: PASSWORD },
                         "HTTP_SEC_FETCH_SITE" => "cross-site"
         20.times { call(:post, "/session/recover", { who: "carol" }) }
-        assert_no_store 429, :post, "/session/recover", { who: "carol" }
+        assert_no_store [429, "too_many_tries"], :post, "/session/recover",
+                        { who: "carol" }
     end
 
     def test_a_declared_renderer_cannot_drop_it
@@ -69,7 +70,7 @@ class NoStoreTest < Minitest::Test
     def test_a_trailing_slash_is_sesam_s_where_paths_are_not_strict
         @app = app.tap { it.set :strict_paths, false }
         assert_no_store 200, :get, "/session/", peer: LAN
-        assert_no_store 401, :get, "/passkeys/"
+        assert_no_store [401, "sign_in_required"], :get, "/passkeys/"
     end
 
     def test_a_trailing_slash_is_no_route_of_sesam_s_where_strict
@@ -81,9 +82,16 @@ class NoStoreTest < Minitest::Test
 
     private
 
-    # `status` answered for the request, with no-store.
-    def assert_no_store(status, verb, path, body = nil, **)
-        assert_equal status, call(verb, path, body, **), "#{verb} #{path}"
+    # `answer` (a status, or a refusal's [status, code]) given for the
+    # request, with no-store.
+    def assert_no_store(answer, verb, path, body = nil, **)
+        status, code = answer
+        got = call(verb, path, body, **)
+        if code
+            assert_refusal status, code, got, "#{verb} #{path}"
+        else
+            assert_equal status, got, "#{verb} #{path}"
+        end
         assert_equal "no-store", last_response.headers["Cache-Control"],
                      "#{verb} #{path} may be stored"
     end
