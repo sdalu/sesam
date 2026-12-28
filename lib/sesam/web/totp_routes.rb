@@ -36,10 +36,12 @@ module Sesam
 
             # The secret `pending` carries enrolled (a token of the
             # purpose "totp", lasting ten minutes), its first code
-            # given (`totp`), and that step spent.
+            # given (`totp`), and that step spent; 404 totp_off before
+            # any token is read where TOTP is no proof here.
             def totp_enrol
                 asking = sesam_request
                 name = asking.session_user!
+                totp!
                 proved, sealed = totp_pending!(name)
                 step = totp_step(name, sealed, asking.body["totp"])
                 asking.refuse(403, :second_refused, "totp") unless step

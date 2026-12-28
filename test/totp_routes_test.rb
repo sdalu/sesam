@@ -90,6 +90,13 @@ class TotpRoutesTest < Minitest::Test
         assert_equal "totp_off", reply["code"]
     end
 
+    def test_an_enrolment_where_no_app_is_offered_is_no_route
+        @given = {}
+        signed_in_as_alice
+        assert_equal 404, call(:post, "/totp", { pending: "x", totp: "1" })
+        assert_equal "totp_off", reply["code"]
+    end
+
     private
 
     def totps = Sesam::Totps.new(@store)
