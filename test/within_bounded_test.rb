@@ -2,21 +2,21 @@
 
 require "web_support"
 
-# A route's own freshness (`within:`) is bounded as fresh_for is: past
-# the session's lifetime it would do nothing, and is a programming
-# error (ArgumentError), at sesam_fresh! and sesam_confirm! alike; up
-# to the lifetime it is taken.
+# A route's own freshness (`within:`) is bounded as fresh_for is: a
+# whole number of seconds above 0 up to the session's lifetime, past
+# which it would do nothing; anything else is a programming error
+# (ArgumentError), at sesam_fresh! and sesam_confirm! alike.
 class WithinBoundedTest < Minitest::Test
     include WebSupport
 
     def app
         @app ||= super.tap do |built|
             built.post("/fresh/:within") do
-                within = Integer(params["within"])
+                within = JSON.parse(params["within"])
                 sesam_answer({ name: sesam_fresh!(within:) })
             end
             built.post("/confirmed/:within") do
-                within = Integer(params["within"])
+                within = JSON.parse(params["within"])
                 sesam_answer({ name: sesam_confirm!(sesam_body, within:) })
             end
         end
@@ -28,6 +28,18 @@ class WithinBoundedTest < Minitest::Test
                 call(:post, "#{path}/3601", {}, **held_bruno)
             end
             assert_match(/within: .*lifetime \(3600\)/, error.message)
+        end
+    end
+
+    # None, or less, would leave no session fresh; a fraction is no
+    # setting's (fresh_for is whole seconds).
+    def test_a_within_of_no_whole_seconds_above_0_raises
+        %w[/fresh /confirmed].product(%w[0 -60 1.5]).each do |path, within|
+            error = assert_raises(ArgumentError, "#{path}/#{within}") do
+                call(:post, "#{path}/#{within}", {}, **held_bruno)
+            end
+            assert_match(/within: seconds, a whole number more than 0/,
+                         error.message)
         end
     end
 

@@ -91,14 +91,24 @@ module Sesam
             end
 
             # A route's freshness, `within` seconds, checked as
-            # fresh_for is (Settings#fresh!): past the session's
-            # lifetime it would bound nothing, and is a programming
-            # error (ArgumentError).
+            # fresh_for is (Settings#fresh!): a whole number more than
+            # 0, none or less leaving no session fresh, and past the
+            # session's lifetime bounding nothing; a programming error
+            # (ArgumentError) else. Without a session there is no
+            # moment to bound, and fresh_for is nil.
             def within!(within)
                 lifetime = settings.session&.lifetime
+                return if within.nil? && lifetime.nil?
+                whole_seconds!(within)
                 return unless lifetime && within > lifetime
                 raise ArgumentError, "within: at most the session's " \
                                      "lifetime (#{lifetime})"
+            end
+
+            def whole_seconds!(within)
+                return if within.is_a?(Integer) && within.positive?
+                raise ArgumentError, "within: seconds, a whole number " \
+                                     "more than 0, not #{within.inspect}"
             end
         end
     end

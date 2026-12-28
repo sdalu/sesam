@@ -1142,9 +1142,10 @@ and sends no mail; it gives the pieces:
   `proof_required` for a marked session (someone acting as them).
 - `sesam_fresh!(within: seconds)`: the caller's name, by their own
   recent proof alone (no LAN, no marked session) given at most that
-  long ago (`fresh_for` unless said; a `within` past the session's
-  `lifetime` raises `ArgumentError`, as it does for
-  `sesam_confirm!`); 403 `proof_required` else,
+  long ago (`fresh_for` unless said; a `within` that is not a whole
+  number of seconds more than 0, or past the session's `lifetime`,
+  raises `ArgumentError`, as it does for `sesam_confirm!`); 403
+  `proof_required` else,
   which the page answers by asking them to sign in again. A key gives
   no moment, so it is never fresh. It is for freshness alone: a change
   of a way in asks `sesam_confirm!`, which asks a password of whoever
