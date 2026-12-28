@@ -70,9 +70,14 @@ class RecoveryKeyAskedTest < Minitest::Test
                       reply["code"]]
     end
 
-    def test_a_user_holding_no_key_spends_with_the_password_alone
+    def test_a_user_holding_no_key_spends_with_the_code_alone
         token = users.invite("alice", recovery: true)
         assert_equal 200, spent(token, totp: code)
+    end
+
+    def test_a_user_holding_neither_spends_with_the_password_alone
+        token = users.invite("bruno", recovery: true)
+        assert_equal 200, spent(token)
     end
 
     def test_no_challenge_where_no_key_is_asked

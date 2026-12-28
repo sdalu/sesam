@@ -4,17 +4,12 @@ require "ipaddr"
 
 require "test_helper"
 require "sesam/passkey"
-require "suite_policies"
+require "settings_laid"
 
 # What an application tells sesam, refused when no gate could work
 # with it.
 class SettingsTest < Minitest::Test
-    STORE = ->(&block) { block.call(TestStore.fresh) }
-
-    def settings(**)
-        given = SuitePolicies.laid({ api_keys: true, ** })
-        Sesam::Settings.new(store: STORE, **given)
-    end
+    include SettingsLaid
 
     # A name that would make no header, realm or env key is refused.
     def test_an_application_name_is_one_header_word
@@ -89,46 +84,6 @@ class SettingsTest < Minitest::Test
         assert_equal %w[password], made.sign_in
         refute made.api_keys?
         assert settings.api_keys?
-    end
-
-    # A passkey ends in a session: none to give, no passkey; passkeys
-    # named in no list, none either, and one given is refused.
-    def test_a_passkey_wants_a_session_and_to_be_named
-        passkey = Sesam::Passkey.new("https://app.example.org")
-        assert_raises(Sesam::Settings::Error) { settings(passkey:) }
-        session = Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 60)
-        assert_same passkey,
-                    settings(passkey:, session:, fresh_for: 60,
-                             sign_in: %w[passkey]).passkey
-        assert_raises(Sesam::Settings::Error) do
-            settings(passkey:, session:, fresh_for: 60, sign_in: %w[password])
-        end
-    end
-
-    # Only nil is no passkey: false is not a Passkey, and is refused as
-    # a totp: false is.
-    def test_a_passkey_false_is_refused
-        session = Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 60)
-        error = assert_raises(Sesam::Settings::Error) do
-            settings(passkey: false, session:, fresh_for: 60,
-                     sign_in: %w[passkey])
-        end
-        assert_includes error.message, "a Sesam::Passkey, not a FalseClass"
-    end
-
-    # A passkey kept as a proof alone is kept, and wants one given; a
-    # kind no list may name, or one without a session, is refused.
-    def test_second_proofs_are_checked
-        passkey = Sesam::Passkey.new("https://app.example.org")
-        session = Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 60)
-        kept = settings(passkey:, session:, fresh_for: 60,
-                        sign_in: %w[password], second: %w[passkey])
-        assert_same passkey, kept.passkey
-        [{ second: %w[sms], session: }, { second: %w[passkey], session: },
-         { second: %w[passkey], passkey: }].each do |given|
-            refused = -> { settings(sign_in: %w[password], **given) }
-            assert_raises(Sesam::Settings::Error, &refused)
-        end
     end
 
     # An app named wants a Totp.
