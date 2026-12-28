@@ -226,8 +226,9 @@ module Sesam
                 # (#applied), but for a refusal (#within), and as it is at
                 # a nested one.
                 def self.answered(app, request, answer, outermost)
-                    failed = app.env[FAILED]&.delete(app)
+                    failed, held = app.env[FAILED]&.delete(app)
                     if failed
+                        request.output.closed!(held)
                         request.output.closed!(answer[2])
                         return refused(request, failed, outermost)
                     end
@@ -277,14 +278,16 @@ module Sesam
                 # instance reached past its middleware), and marked as
                 # Sinatra marks an error (sinatra.error: no error block of
                 # the application's runs over it): Sinatra answers an empty
-                # body for it, the body it held closed, as Rack asks of
-                # whoever drops one (a route's, which an after filter
-                # refused).
+                # body for it. The body it held is kept with it, closed by
+                # the dispatch (#answered), as Rack asks of whoever drops
+                # one (a route's, which an after filter refused): out of
+                # Sinatra's dispatch!, which would swallow the AnswerError
+                # of a close refusing there.
                 def self.failed!(app, boom)
                     SinatraExtension.request(app)
-                    (app.env[FAILED] ||= {}.compare_by_identity)[app] = boom
+                    failed = app.env[FAILED] ||= {}.compare_by_identity
+                    failed[app] = [boom, app.response.body]
                     app.env["sinatra.error"] = boom
-                    SinatraExtension.kept(app).output.closed!(app.response.body)
                     []
                 end
 

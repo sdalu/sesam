@@ -516,6 +516,9 @@ end
 #   GET /handled/dropped   signed in, then an IOError, its error block
 #                          answering
 #   GET /stood             refused, then an after step raising IOError
+#   GET /handled/closing   an error block's answer, its body's close
+#                          refusing (FrontErrorRules.refusing), then an
+#                          after step refusing
 #
 # Every route of them raises an IOError first, but /proxied/refused,
 # /proxied/refusing, /proxied/closed and /stood, which refuse, and
@@ -531,6 +534,15 @@ module FrontErrorRules
             env[FrontRules::REACHED] << :proxied
             next api.user! if env["PATH_INFO"] == "/proxied/refusing"
             FrontRules.signed!(api)
+        end
+    end
+
+    # A body whose close is noted (:refusing, FrontRules#call), then
+    # refuses.
+    def self.refusing(api, env)
+        Rack::BodyProxy.new([]) do
+            env[FrontRules::REACHED] << :refusing
+            api.user!
         end
     end
 
@@ -556,6 +568,7 @@ module FrontErrorRules
         case path
         when "/stood" then raise IOError
         when "/handled/refused" then FrontRules.refusing!(api)
+        when "/handled/closing" then api.user!
         when "/handled/raising"
             FrontRules.signed!(api)
             raise ArgumentError
@@ -629,6 +642,16 @@ module FrontErrorRules
     def test_an_error_block_s_answer_carries_none_of_the_route_s_writes
         got = call("GET", "/handled/dropped", peer: LAN)
         assert_equal [500, nil], [got.status, cookie(got)]
+    end
+
+    # The close of the body an after step's refusal replaced refusing
+    # is an AnswerError, which leaves the front, Sinatra's handling of
+    # an after filter's exception past an error block swallowing none.
+    def test_a_refusing_close_past_an_error_block_is_an_answer_error
+        got = call("GET", "/handled/closing", peer: LAN)
+        assert_equal [500, "Sesam::Web::AnswerError", nil, [:refusing]],
+                     [got.status, got.headers["x-rescued"], cookie(got),
+                      @reached]
     end
 
     # An after step raising once a refusal was made leaves it standing.

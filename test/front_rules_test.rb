@@ -121,15 +121,23 @@ module SinatraErrors
     # The error block of an IOError, by path.
     def self.handled(app)
         api = app.sesam
-        case app.request.path_info
+        path = app.request.path_info
+        return FrontErrorRules.refusing(api, app.env) if path == CLOSING
+        case path
         when "/handled/signed" then FrontRules.signed!(api)
         when REFUSING then FrontRules.refusing!(api)
-        when "/handled/halted"
-            FrontRules.signed!(api)
-            app.halt 503, api.answer({})
+        when "/handled/halted" then halted(app, api)
         when "/rescued/raised" then raise FrontCalls::Broken
         end
         api.answer({})
+    end
+
+    # The path whose error block answers a body refusing as it closes.
+    CLOSING = "/handled/closing"
+
+    def self.halted(app, api)
+        FrontRules.signed!(api)
+        app.halt 503, api.answer({})
     end
 
     # The after step of /proxied/...: a body swapped in, whose close
@@ -380,14 +388,18 @@ class RodaRulesTest < Minitest::Test
     def self.handled(app, error)
         api = app.request.sesam
         case app.request.path
-        when "/handled/refused", "/handled/raising", "/handled/dropped"
-            nil
+        when "/handled/refused", "/handled/raising", "/handled/dropped" then nil
         when "/handled/signed" then FrontRules.signed!(api)
         when "/handled/refusing" then FrontRules.refusing!(api)
         when "/handled/halted" then halted_handling(app, api)
+        when SinatraErrors::CLOSING then closing_handling(app, api)
         else raise error
         end
         api.answer({})
+    end
+
+    def self.closing_handling(app, api)
+        app.request.halt([500, {}, FrontErrorRules.refusing(api, app.env)])
     end
 
     def self.halted_handling(app, api)
