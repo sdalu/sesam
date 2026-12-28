@@ -32,8 +32,16 @@ module Sesam
             # proves possession alone, which signs no one in and
             # confirms nothing, so it would serve for nothing.
             def discoverable!
-                return true if sesam_request.body["discoverable"] != false
-                return false if sesam.second.include?(own_proof.kind)
+                discoverable = sesam_request.body["discoverable"] != false
+                key_served! unless discoverable
+                discoverable
+            end
+
+            # 404 security_key_off where Settings#second names no
+            # passkey: a security key would serve for nothing
+            # (#discoverable!), asked for or answered.
+            def key_served!
+                return if sesam.second.include?(own_proof.kind)
                 sesam_request.refuse(404, :security_key_off, "discoverable")
             end
 

@@ -23,30 +23,28 @@ module Sesam
             KEY = "sesam.request"
 
             # The Request of `app`'s current request, made at its first
-            # call: `app`'s own, the instance compared by identity.
-            # BindError where `app`'s class is not bound with the
-            # Settings it holds (Web.bind): an application run without
-            # its checks serves no route nor helper of sesam's.
+            # call: `app`'s own, the instance compared by identity, and
+            # served with the Settings its class is bound with (Bind's
+            # mark). BindError where `app`'s class is not bound with
+            # the Settings it holds (Web.bind): an application run
+            # without its checks serves no route nor helper of sesam's.
             def self.of(app)
-                Bind.bound!(app.settings)
+                bound = Bind.bound!(app.settings)
                 kept = app.request.env[KEY] ||= {}.compare_by_identity
-                kept[app] ||= new(app)
+                kept[app] ||= new(app, bound)
             end
 
             # The caller whole (Access::Caller): nil before the gate.
             attr_reader :caller
 
-            def initialize(app)
-                @app = app
-            end
+            # The application's Settings (`set :sesam`), as Web.bind
+            # checked them: read once, never again from the setting,
+            # which might answer otherwise.
+            attr_reader :settings
 
-            # The application's Settings (`set :sesam`); Sesam::Error
-            # naming the setting where it is none.
-            def settings
-                given = @app.settings.sesam
-                return given if given.is_a?(Settings)
-                raise Sesam::Error, "sesam: set :sesam to a Sesam::Settings " \
-                                    "(it is a #{given.class})"
+            def initialize(app, settings)
+                @app = app
+                @settings = settings
             end
 
             # The request's body (Body.of), read once a request and
@@ -208,11 +206,13 @@ module Sesam
             def reach(name, ...) = @app.method(name).call(...)
 
             # `name` (answer, refusal) rendered by the application's
-            # declared module (Replies.declared), run as the application
-            # (its content_type, status), else by Replies.
+            # declared module (Replies.declared: what it checks is what
+            # is found here, a public method, inherited or not), run as
+            # the application (its content_type, status), else by
+            # Replies.
             def render(name, ...)
                 replies = Replies.declared(@app.settings.sesam_replies)
-                replies = Replies unless replies.method_defined?(name)
+                replies = Replies unless replies.public_method_defined?(name)
                 replies.instance_method(name).bind_call(@app, ...)
             end
         end

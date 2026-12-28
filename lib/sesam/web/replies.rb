@@ -56,11 +56,18 @@ module Sesam
                 replies
             end
 
+            # What a render finds of `replies` (Request#render): its
+            # public methods, those of the modules it includes too, but
+            # Object's, which no render calls.
+            def self.rendered(replies)
+                replies.public_instance_methods -
+                    Object.public_instance_methods
+            end
+
             # A method of `replies` of a name sesam does not render
             # refused: a renderer never called.
             def self.strays!(replies)
-                stray = replies.instance_methods(false) -
-                        instance_methods(false)
+                stray = rendered(replies) - instance_methods(false)
                 return if stray.empty?
                 raise Sesam::Error, "sesam: sesam_replies renders " \
                                     "#{instance_methods(false).join(", ")}" \
@@ -72,7 +79,7 @@ module Sesam
             # never called: one that cannot would raise at the first
             # answer rather than at boot.
             def self.unable!(replies)
-                unable = replies.instance_methods(false).reject do |name|
+                unable = rendered(replies).reject do |name|
                     Web.takes?(replies.instance_method(name), 1)
                 end
                 return if unable.empty?

@@ -153,10 +153,13 @@ module Sesam
             # leaves it as it was; for an answer refused, in a
             # transaction of its own, so that its cookie, saved, cannot
             # try again. The Change records the confirmation the
-            # ceremony carries.
+            # ceremony carries. A security key's ceremony begun before
+            # passkeys left Settings#second (a redeploy) stores nothing
+            # (PasskeyProof#key_served!).
             def registered(name, credential, label)
                 passkey_written(name) do |keys, change|
                     kind, challenge = recalled_proved!(name, change)
+                    key_served! unless REGISTER.key(kind)
                     passkey!.register!(name, credential, challenge, keys,
                                        label:,
                                        discoverable: REGISTER.key(kind))
