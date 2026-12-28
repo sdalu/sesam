@@ -68,7 +68,7 @@ module Sesam
             network!(set)
             ways!(set)
             recovery!(set)
-            fresh!(set)
+            fresh!(set, given.key?(:fresh_for))
             @access = Access.new(self)
             @limits = limits_of(set[:limits])
             freeze
@@ -191,9 +191,15 @@ module Sesam
         # How recent a proof must be where there is no password to
         # give (fresh_for, in seconds): setting a first password, a
         # sensitive change (sesam_confirm!), or what an application
-        # asks sesam_fresh! for.
-        def fresh!(set)
+        # asks sesam_fresh! for. One given past the session's lifetime
+        # is refused: no proof is older than the session holding it,
+        # so it would do nothing.
+        def fresh!(set, given)
             @fresh_for = seconds!(set, :fresh_for)
+            lifetime = @session&.lifetime
+            return unless given && lifetime && @fresh_for > lifetime
+            raise Error, "fresh_for: at most the session's lifetime " \
+                         "(#{lifetime})"
         end
 
         def settings!(given)

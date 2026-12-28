@@ -738,8 +738,10 @@ not a `Sesam::Passkey`, a `session` not a `Sesam::Session`, a
 `window` of ten minutes at the least where `proofs` names `code` (a
 mailed code's life, so its guesses are counted while it lives), a
 `totp` given where `proofs` names no `totp`, `fresh_for` or
-`recovery_for` not a whole number of seconds more than 0, and
-`recovery` true with no session (a link signing in to nothing). The
+`recovery_for` not a whole number of seconds more than 0, a
+`fresh_for` given past the session's `lifetime` (no proof is older
+than its session), and `recovery` true with no session (a link
+signing in to nothing). The
 caller is, in order:
 the user a Bearer key or a session names (a key only where `key` is
 accepted, a query string never); a LAN caller, named for the user

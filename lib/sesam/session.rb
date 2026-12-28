@@ -80,6 +80,9 @@ module Sesam
         # secret (Tokens).
         attr_reader :cookie, :ceremony, :tokens
 
+        # How long a session lasts, in seconds.
+        attr_reader :lifetime
+
         # secret: a String of 32 bytes or more, or [current, *previous]
         # of them (Signed.secrets; ArgumentError else): cookies are
         # signed under the current one and read under any;

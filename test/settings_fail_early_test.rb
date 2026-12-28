@@ -5,8 +5,9 @@ require "test_helper"
 # Settings refused when given, as Settings::Checks says, rather than
 # at the request they would first reach: a throttle that does not
 # count, a session or a passkey of another kind, an app's Totp nothing
-# offers, a freshness that is not whole seconds, a recovery link that
-# signs in to nothing, and a mount that would end the cookie's Path.
+# offers, a freshness that is not whole seconds or outlasts the
+# session, a recovery link that signs in to nothing, and a mount that
+# would end the cookie's Path.
 class SettingsFailEarlyTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
 
@@ -29,6 +30,7 @@ class SettingsFailEarlyTest < Minitest::Test
             settings(key => value, **)
         end
         assert_match(/\A#{key}: /, error.message)
+        error
     end
 
     # A value as a failure says it: an object by its class alone, its
@@ -60,6 +62,16 @@ class SettingsFailEarlyTest < Minitest::Test
     def test_fresh_for_is_whole_seconds_more_than_zero
         [1.9, nil, "abc", "600", 0, -1].each { refused(:fresh_for, it) }
         assert_equal 60, settings(fresh_for: 60).fresh_for
+    end
+
+    # A proof is never older than the session holding it: a fresh_for
+    # past the session's lifetime would do nothing. With no session,
+    # fresh_for has its own check alone.
+    def test_fresh_for_is_at_most_the_session_s_lifetime
+        error = refused(:fresh_for, 3601, session:)
+        assert_match(/lifetime \(3600\)/, error.message)
+        assert_equal 3600, settings(fresh_for: 3600, session:).fresh_for
+        assert_equal 86_400, settings(fresh_for: 86_400).fresh_for
     end
 
     def test_a_recovery_link_wants_a_session
