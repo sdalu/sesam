@@ -4,14 +4,15 @@ require "web_support"
 
 # A code is sent only where sesam_send_code answers true: a String (a
 # message id, a status) or any other result is a code not sent, as
-# nil is, and gives no `sent` token for a code nobody received.
+# nil is, and gives no `sent` token for a code nobody received. Nor is
+# it counted against codes_sent: a sender failing once must not hold
+# back the next code for the window.
 class CodeSentTrueTest < Minitest::Test
     include WebSupport
 
     def setup
         super
-        @given = { second: %w[code] }
-        app.define_method(:sesam_second_by) { |_, _, usable| usable }
+        coded
         users.password!("alice", PASSWORD)
     end
 
@@ -23,7 +24,23 @@ class CodeSentTrueTest < Minitest::Test
         assert_equal 202, code_asked
     end
 
+    def test_a_code_not_sent_is_not_counted
+        coded(codes_sent: 1)
+        sender { nil }
+        assert_equal 422, code_asked
+        sender { true }
+        assert_equal 202, code_asked, "a code not sent was counted"
+    end
+
     private
+
+    # The application built again asking a code at a second step,
+    # with the limits given.
+    def coded(**limits)
+        @given = { second: %w[code], limits: }
+        @app = nil
+        app.define_method(:sesam_second_by) { |_, _, usable| usable }
+    end
 
     # The application's sender answering what the block gives, the
     # earlier one removed first so that a second definition on the same

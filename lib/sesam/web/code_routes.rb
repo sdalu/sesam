@@ -100,25 +100,38 @@ module Sesam
             # 429 past codes_sent a window; 422 code_not_sent where the
             # application could not: anything but true from
             # sesam_send_code, so a forgotten return sends no `sent`
-            # token for a code nobody received.
+            # token for a code nobody received. The send is counted
+            # before the hand-over, so that sends at once are let
+            # through codes_sent at most, and given back where it
+            # failed: a code nobody received holds back none.
             def code_sent!(name, why)
-                code_sends!(name, why)
+                now = code_sends!(name, why)
                 code = SecureRandom.random_number(10**DIGITS)
                                    .to_s.rjust(DIGITS, "0")
                 sent = code_token(name, why, code)
-                unless true.equal?(sesam_send_code(name, code, why))
-                    sesam_request.refuse(422, :code_not_sent)
-                end
+                handed = true.equal?(sesam_send_code(name, code, why))
+                sesam_request.refuse(422, :code_not_sent) unless handed
                 status(202)
                 answer({ sent: })
+            ensure
+                code_unsent!(name, why, now) if now && !handed
             end
 
             # Counted by name and why: who holds the password spends
-            # none of the owner's confirmations' codes.
+            # none of the owner's confirmations' codes. When it was
+            # counted (#code_unsent!).
             def code_sends!(name, why)
                 key = limits.sends_key(name, why)
-                wait = sesam.throttle.attempt!(key, sesam.limits.codes_sent)
+                now = Throttle.now
+                wait = sesam.throttle.attempt!(key, sesam.limits.codes_sent,
+                                               now:)
                 limits.too_many!(wait) if wait
+                now
+            end
+
+            # The send #code_sends! counted at `now` given back.
+            def code_unsent!(name, why, now)
+                sesam.throttle.release!(limits.sends_key(name, why), now)
             end
 
             def guesses = sesam.limits.code_guesses
