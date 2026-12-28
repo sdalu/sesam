@@ -1866,7 +1866,12 @@ Context then the positional arguments listed above, and no required
 keyword (compared by the method's parameters, the hook never
 called); its `notify` takes `**`. Any other public method of the
 hooks object's is refused: a hook misspelt (`send_invite`) would
-leave the default answering. Where the settings need one, the
+leave the default answering. So is a hooks object, or a Replies,
+answering any public method of `Object`'s below `Object` (`freeze`,
+`dup`, `clone`, `==`, `respond_to?`, `method`..., and one a gem gives
+every object, as `to_json`): the checks call them and trust what
+they say, and the Endpoint keeps the very object it was given,
+frozen. Where the settings need one, the
 application defines it: `recovery` needs `reachable?` and
 `send_invitation` (`named` and `recovery_asked`
 stay optional), `code` in any list needs `send_code`, and
