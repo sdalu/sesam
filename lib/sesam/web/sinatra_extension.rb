@@ -292,16 +292,31 @@ module Sesam
                 # exception Sinatra handles now taken unwritten
                 # (Output#replaced!): the answer it was written for is
                 # replaced, by the one its error block, or Sinatra, makes
-                # of the exception, which is what that block writes.
+                # of the exception, which is what that block writes. The
+                # NotFound kept (MISSING) is read, not taken: a class
+                # registering sesam over a parent that did handles it
+                # once for each.
                 def self.dropped!(app, boom)
-                    return if app.env[MISSING]&.delete(app).equal?(boom)
+                    return if app.env[MISSING]&.[](app).equal?(boom)
                     SinatraExtension.kept(app)&.output&.replaced!
                 end
 
-                # `missing`, the NotFound Sinatra raises for `app`'s request
-                # no route answers, kept (MISSING) for #dropped!.
+                # `missing`, the NotFound `app`'s route_missing raised for
+                # its request no route answers, kept (MISSING) for
+                # #dropped! where it is Sinatra's own: one an
+                # application's route_missing raises is the application's.
                 def self.missing!(app, missing)
+                    return unless sinatra_s?(app.method(:route_missing))
                     (app.env[MISSING] ||= {}.compare_by_identity)[app] = missing
+                end
+
+                # Whether `method` (Refusing#route_missing) reaches
+                # Sinatra's own past every Refusing.
+                def self.sinatra_s?(method)
+                    owner = method.owner
+                    return owner.equal?(::Sinatra::Base) unless
+                        owner.equal?(Refusing)
+                    sinatra_s?(method.super_method)
                 end
 
                 # The block's value (a filter's, Refusing#filter!), what

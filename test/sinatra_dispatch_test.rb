@@ -17,6 +17,21 @@ class SinatraDispatchTest < Minitest::Test
                      [got.status, masked(got.headers["set-cookie"])]
     end
 
+    # The NotFound Sinatra raises itself, seen by both dispatches, is
+    # the normal end of each: a filter's sign-in reaches the 404 of a
+    # path no route matches, and of a pass to no later route.
+    def test_a_path_no_route_matches_keeps_a_filter_s_sign_in
+        got = call("GET", "/filtered/nowhere", peer: LAN)
+        assert_equal [404, ["pref=1", SESSION]],
+                     [got.status, masked(got.headers["set-cookie"])]
+    end
+
+    def test_a_pass_to_no_route_keeps_a_filter_s_sign_in
+        got = call("GET", "/filtered/passed", peer: LAN)
+        assert_equal [404, ["pref=1", SESSION]],
+                     [got.status, masked(got.headers["set-cookie"])]
+    end
+
     # The parent, sesam registered, in production's settings.
     def self.parent
         Class.new(Sinatra::Base) do
@@ -41,6 +56,9 @@ class SinatraDispatchTest < Minitest::Test
         Class.new(parent) do
             register Sesam::Web::SinatraExtension
             include Decorating
+
+            before("/filtered/*") { FrontRules.signed!(sesam) }
+            get("/filtered/passed") { pass }
 
             post("/signed") do
                 FrontRules.signed!(sesam)

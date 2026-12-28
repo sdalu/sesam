@@ -26,6 +26,26 @@ class SinatraNotFoundTest < Minitest::Test
         assert_equal [404, nil], [got.status, signed(got)]
     end
 
+    # So is one an application's own route_missing raises: the
+    # application's, not Sinatra's.
+    def test_a_not_found_the_application_s_route_missing_raises_takes_back
+        @app = Sesam::Web::SinatraExtension.bind(SinatraNotFoundTest.missing,
+                                                 settings:)
+        got = call("GET", "/filtered/nowhere", peer: LAN)
+        assert_equal [404, nil], [got.status, signed(got)]
+    end
+
+    # The application, its own route_missing raising NotFound.
+    def self.missing
+        Class.new(Sinatra::Base) do
+            register Sesam::Web::SinatraExtension
+            set :host_authorization, { permitted_hosts: [] }
+            set :show_exceptions, false
+            SinatraNotFoundTest.routes(self)
+            define_method(:route_missing) { raise Sinatra::NotFound }
+        end
+    end
+
     def self.application
         Class.new(Sinatra::Base) do
             register Sesam::Web::SinatraExtension
