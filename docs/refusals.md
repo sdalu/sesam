@@ -72,30 +72,6 @@ sesam itself answers it at 409.
 
 ## In full
 
-Run options: --seed 16330
-
-# Running:
-
-FF.F
-
-Finished in 0.025912s, 154.3676 runs/s, 347.3271 assertions/s.
-
-  1) Failure:
-RefusalsTableTest#test_each_status_is_where_the_code_is_refused [test/refusals_table_test.rb:18]:
-no 'At a glance' part in docs/refusals.md.
-Expected nil to not be nil.
-
-  2) Failure:
-RefusalsTableTest#test_each_english_is_the_codes [test/refusals_table_test.rb:18]:
-no 'At a glance' part in docs/refusals.md.
-Expected nil to not be nil.
-
-  3) Failure:
-RefusalsTableTest#test_every_code_has_a_row_and_no_other_has [test/refusals_table_test.rb:18]:
-no 'At a glance' part in docs/refusals.md.
-Expected nil to not be nil.
-
-4 runs, 9 assertions, 3 failures, 0 errors, 0 skips
 Every refusal a person may read is a code of `Sesam::MESSAGES`, with
 its English there and its values named (`%{shortest}`): a
 `Sesam::Message`, `code` and `values`, its `to_s` the English. The

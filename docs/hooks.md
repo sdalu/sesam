@@ -29,61 +29,6 @@ the application leaves it out.
 | `answer(ctx, data)` | `application/json`, `{ data }` |
 | `refusal(ctx, failed)` | `application/json`, `{ error, field, code, values }` |
 
-Run options: --seed 49348
-
-# Running:
-
-FFFFFFF.F.F
-
-Finished in 0.003829s, 2872.9260 runs/s, 4439.9766 assertions/s.
-
-  1) Failure:
-HooksTableTest#test_each_signature_is_the_methods [test/hooks_table_test.rb:24]:
-no 'At a glance' part in docs/hooks.md.
-Expected nil to not be nil.
-
-  2) Failure:
-HooksTableTest#test_each_renderer_signature_is_the_methods [test/hooks_table_test.rb:24]:
-no 'At a glance' part in docs/hooks.md.
-Expected nil to not be nil.
-
-  3) Failure:
-HooksTableTest#test_every_hook_has_a_row_and_no_other_has [test/hooks_table_test.rb:24]:
-no 'At a glance' part in docs/hooks.md.
-Expected nil to not be nil.
-
-  4) Failure:
-HooksTableTest#test_every_renderer_has_a_row_and_no_other_has [test/hooks_table_test.rb:24]:
-no 'At a glance' part in docs/hooks.md.
-Expected nil to not be nil.
-
-  5) Failure:
-HooksTableTest#test_the_two_proof_hooks_say_per_proof [test/hooks_table_test.rb:24]:
-no 'At a glance' part in docs/hooks.md.
-Expected nil to not be nil.
-
-  6) Failure:
-HooksTableTest#test_each_simple_default_is_what_the_hook_answers [test/hooks_table_test.rb:24]:
-no 'At a glance' part in docs/hooks.md.
-Expected nil to not be nil.
-
-  7) Failure:
-HooksTableTest#test_every_hook_is_called_where_the_table_says [test/hooks_table_test.rb:24]:
-no 'At a glance' part in docs/hooks.md.
-Expected nil to not be nil.
-
-  8) Failure:
-HooksTableTest#test_confirm_by_keeps_a_mailed_code_for_last [test/hooks_table_test.rb:125]:
-Expected: ["code"]
-  Actual: ["fresh"]
-
-  9) Failure:
-HooksTableTest#test_each_renderer_default_is_the_json_it_makes [test/hooks_table_test.rb:24]:
-no 'At a glance' part in docs/hooks.md.
-Expected nil to not be nil.
-
-11 runs, 17 assertions, 9 failures, 0 errors, 0 skips
-
 ## In full
 
 ## Replies
