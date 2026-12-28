@@ -14,7 +14,7 @@ module SinatraRules
     # FrontSteps, as the Sinatra and the Roda applications use them.
     STEPS = [FrontSteps::Reading, FrontSteps::Rescuing, FrontSteps::Keeping,
              FrontSteps::Retrying, FrontSteps::Raising, FrontSteps::Copying,
-             FrontSteps::Publishing].freeze
+             FrontSteps::Publishing, FrontSteps::Swapping].freeze
 
     # The application, a body's close noted in `reached`
     # (GET /proxied/closed).
@@ -96,6 +96,7 @@ module SinatraRules
         app.post("/refused") { FrontRules.refusing!(sesam) }
         app.post("/before/refused") { sesam.user! }
         tabled(app)
+        app.post("/swapped/streamed") { FrontSteps.streamed(sesam) }
         answering(app)
         SinatraErrors.failing(app)
     end
@@ -245,6 +246,7 @@ end
 
 class SinatraRulesTest < Minitest::Test
     include FrontErrorRules
+    include FrontSwapped
     include FrontWithin
     include FrontOnce
     include FrontTransacted
@@ -318,6 +320,7 @@ end
 #   GET  /bodiless         a 204 whose body's close signs in
 class RackRulesTest < Minitest::Test
     include FrontRules
+    include FrontSwapped
     include FrontWithin
     include FrontOnce
     include FrontTransacted
@@ -442,6 +445,7 @@ class RackRulesTest < Minitest::Test
         when "/bodiless"
             [204, {}, Rack::BodyProxy.new([]) { FrontRules.signed!(api) }]
         when "/streamed" then [200, {}, Enumerator.new { streamed(api, it) }]
+        when "/swapped/streamed" then FrontSteps.streamed(api)
         end
     end
 
@@ -508,7 +512,7 @@ class RackRulesTest < Minitest::Test
 
     def built(given, reached)
         steps = [FrontSteps::Raising, FrontSteps::Copying,
-                 FrontSteps::Publishing, Stepping]
+                 FrontSteps::Publishing, FrontSteps::Swapping, Stepping]
         Rack::Builder.new do
             use FrontSteps::Rescuing
             use FrontSteps::Keeping
@@ -553,6 +557,7 @@ end
 # class.
 class RodaRulesTest < Minitest::Test
     include FrontErrorRules
+    include FrontSwapped
     include FrontWithin
     include FrontCopies
     include FrontPublished
@@ -592,6 +597,7 @@ class RodaRulesTest < Minitest::Test
     end
 
     def self.failing(r)
+        r.post("swapped/streamed") { r.halt(FrontSteps.streamed(r.sesam)) }
         r.get("rescued/halted") { halted(r) }
         r.get("proxied/closed") { r.halt([200, {}, closing(r)]) }
         r.get(%r{(?:handled/.*|rescued/raised)}) do

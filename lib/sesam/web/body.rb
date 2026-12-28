@@ -31,7 +31,11 @@ module Sesam
             # a second Request on the env would see {} where the first
             # answered a 422. An env copied with another input (Hash#merge
             # copies KEY too) reads that one.
-            def kept(request)
+            def kept(request) = raised(held(request))
+
+            # What #kept reads of `request`, the object or the Refused,
+            # returned, never raised.
+            def held(request)
                 env = request.env
                 input = env[::Rack::RACK_INPUT]
                 from, read = env[KEY]
@@ -39,6 +43,11 @@ module Sesam
                     read = read_or_refused(request)
                     env[KEY] = [input, read]
                 end
+                read
+            end
+
+            # `read` (#held's), raised where it is a Refused.
+            def raised(read)
                 raise read if read.is_a?(Refused)
                 read
             end

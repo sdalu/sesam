@@ -12,8 +12,15 @@ module Sesam
             # The request's body (Body.kept), read once an input and
             # kept in its env with it, or its refusal: every application
             # seeing the env reads the same bytes by the same rules, and
-            # an env given another input reads its own.
-            def body = Body.kept(http)
+            # an env given another input reads its own. Once the
+            # dispatch ended (Output#ended?: a streamed body's read), the
+            # one its dispatch read, whatever a middleware made of the
+            # env's rack.input since (one it handed the application
+            # alone, restored).
+            def body
+                @read = Body.held(http) unless @read && output.ended?
+                Body.raised(@read)
+            end
 
             # What a hook and a renderer are handed first (Context).
             def context

@@ -147,6 +147,35 @@ module FrontSteps
         end
     end
 
+    # POST /swapped/streamed: the application passed a rack.input of its
+    # own (SWAPPED) in place of the one sent, restored once it answered,
+    # as a middleware handing the application another body for its call
+    # alone does.
+    class Swapping < Step
+        SWAPPED = { "swapped" => true }.freeze
+
+        def call(env)
+            return @app.call(env) unless env["PATH_INFO"] == "/swapped/streamed"
+            sent = env["rack.input"]
+            env["rack.input"] = StringIO.new(JSON.generate(SWAPPED))
+            @app.call(env)
+        ensure
+            env["rack.input"] = sent if sent
+        end
+    end
+
+    # A streamed body: the body `api` reads as it is read, JSON.
+    Streamed = Struct.new(:api) do
+        def each = yield JSON.generate(api.body)
+    end
+
+    # The answer of POST /swapped/streamed by `api`: the body read, then
+    # streamed.
+    def self.streamed(api)
+        api.body
+        [200, {}, Streamed.new(api)]
+    end
+
     # A copy of `env` its body `body` (JSON).
     def self.input(env, body)
         text = JSON.generate(body)
@@ -575,6 +604,20 @@ module FrontTransacted
             pending << FrontSteps.pending(env)
             answer
         end
+    end
+end
+
+# What an Api reads past its dispatch (a streamed body's api.body) is
+# what its dispatch read, whatever a middleware did to the request's
+# rack.input since: POST /swapped/streamed, its body read by the route
+# behind FrontSteps::Swapping, then streamed.
+module FrontSwapped
+    include FrontCalls
+
+    def test_a_stream_reads_the_body_its_dispatch_read
+        got = call("POST", "/swapped/streamed", { sent: true }, peer: LAN)
+        assert_equal [200, FrontSteps::Swapping::SWAPPED],
+                     [got.status, JSON.parse(got.body)]
     end
 end
 
