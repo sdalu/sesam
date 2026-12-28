@@ -112,6 +112,22 @@ class AccessForwardedTest < Minitest::Test
                                                "for=#{REMOTE}"))
     end
 
+    # A malformed rightmost element, an unterminated quote swallowing
+    # the proxy's own hop: the walk reads [""], no client, so it is no
+    # one to count as "".
+    def test_a_malformed_rightmost_element_is_a_conflict
+        ['for="x', "for=#{PHONE}, for=\"x", "for=#{PHONE}, for=1.2.3.4:x"]
+            .each do |header|
+            env = from(LOCAL, "HTTP_FORWARDED" => header)
+            assert_predicate access.reading(env), :conflict?, header
+            assert_predicate access.caller_for(env), :refused?, header
+        end
+        refute_predicate access.reading(from(LOCAL, "HTTP_FORWARDED" =>
+                                                    "for=#{PHONE}")),
+                         :conflict?
+        refute_predicate access.reading(from(LOCAL)), :conflict?
+    end
+
     def test_an_untrusted_peer_s_header_is_not_read
         env = from(REMOTE, "HTTP_FORWARDED" => "for=#{PHONE}")
         assert_predicate access.caller_for(env), :refused?

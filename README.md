@@ -300,6 +300,9 @@ whose failures are counted.
   Forwarded is, from the right past each proxy. Where its caller is
   another, or either walk finds no address, that is a conflict; the
   same caller in both is none.
+- From a trusted proxy, a Forwarded whose rightmost hop is malformed
+  (an unterminated quote swallowing the proxy's own hop) is a
+  conflict: it names no client, and would be counted as one apart.
 - Under a conflict, no one is admitted on the LAN, and whatever counts
   failures by address (signing in by password or passkey, a sign-in
   challenge, a second proof or a confirmation, an invitation looked up,

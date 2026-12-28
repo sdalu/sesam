@@ -84,8 +84,10 @@ module Sesam
         # that is no proxy, each trusted proxy adding its own caller
         # there (RFC 7239) and a client able to write only to their
         # left; when every one is a proxy, the leftmost, which is never
-        # admitted on the LAN. Its conflict, from a trusted proxy only
-        # (#conflict?).
+        # admitted on the LAN. Its conflict, from a trusted proxy only:
+        # a rightmost hop naming no client at all (malformed, an
+        # unterminated quote swallowing the proxy's own hop), which
+        # would be counted as "", or #conflict?.
         def reading(env)
             peer = Networks.canonical(env[PEER])
             unless @settings.proxy?(peer)
@@ -94,7 +96,7 @@ module Sesam
             hops = canonical(Forwarded.fors(env["HTTP_FORWARDED"]))
             nearest = nearest(hops)
             Reading.new(client: nearest || hops.first || peer,
-                        conflict: conflict?(env, nearest))
+                        conflict: hops.last == "" || conflict?(env, nearest))
         end
 
         private

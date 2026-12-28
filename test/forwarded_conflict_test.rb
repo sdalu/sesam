@@ -27,6 +27,12 @@ class ForwardedConflictTest < Minitest::Test
         assert_equal 0, app.settings.sesam.throttle.size
     end
 
+    def test_a_malformed_rightmost_element_is_a_conflict
+        assert_equal 400, sign_in("wrong password!", "for=\"x", nil)
+        assert_equal "forwarded_conflict", reply["code"]
+        assert_equal 0, app.settings.sesam.throttle.size
+    end
+
     def test_x_forwarded_for_alone_is_a_conflict
         assert_equal 400, sign_in(PASSWORD, nil, WAN)
         assert_equal "forwarded_conflict", reply["code"]
