@@ -9,8 +9,8 @@ module Sesam
         # a cookie set twice sent twice), and the body answered. The
         # answer of one of sesam's routes is made of it whole (#answer); for
         # the application's own route, the front writes what is pending to
-        # its own response (SinatraExtension.applied!), taking it once
-        # (#taken!), so that no write reaches it twice.
+        # its own response (#applied!), taking it once, so that no write
+        # reaches it twice.
         class Output
             # What every answer of sesam's routes says of caching.
             NO_STORE = %w[cache-control no-store].freeze
@@ -34,7 +34,7 @@ module Sesam
 
             # The answer of one of sesam's routes whole, as
             # Endpoint#call answers it ([status, headers, body]): the
-            # writes taken (#taken!) in the order made, a cookie set
+            # writes applied (#applied!) in the order made, a cookie set
             # twice its own Set-Cookie line each time, then the body's
             # Content-Length, then `Cache-Control: no-store` over any
             # other, so that no cache on the way, nor the browser's,
@@ -43,7 +43,8 @@ module Sesam
             # body.
             def answer(head: false)
                 response = ::Rack::Response.new
-                taken!.each { written!(response, *it) }
+                written = applied!(response.headers)
+                response.status = written if written
                 response.write(@body.to_s)
                 status, headers, body = response.finish
                 headers.delete(NO_STORE.first)
@@ -51,25 +52,34 @@ module Sesam
                 [status, headers, head ? [] : body]
             end
 
-            # The writes not taken yet, in the order made, each its kind
-            # (:status, :headers, :cookie) then its arguments; none are
-            # left pending.
-            def taken!
+            # The writes not applied yet, applied to `headers` (a Rack
+            # answer's: a Hash, or a ::Rack::Response's headers) in the
+            # order made, none left pending: headers replacing their own
+            # names, a cookie its own Set-Cookie line. It returns the
+            # last status written, nil if none, for the front to set as
+            # its framework sets one: #answer and every front write an
+            # Output by this one method, so that no two write it apart.
+            def applied!(headers)
                 taken = @writes.freeze
                 @writes = []
-                taken
+                taken.reduce(nil) do |status, write|
+                    write!(headers, status, *write)
+                end
             end
 
             private
 
-            # A write (#taken!) made to `response` (::Rack::Response).
-            def written!(response, kind, *args)
+            # One write (#applied!) made to `headers`; the status written,
+            # `status` (the one before) else.
+            def write!(headers, status, kind, *args)
                 case kind
-                when :status then response.status = args.first
-                when :headers then response.headers.merge!(*args)
-                when :cookie then response.set_cookie(*args)
+                when :status then return args.first
+                when :headers then headers.merge!(*args)
+                when :cookie
+                    ::Rack::Utils.set_cookie_header!(headers, *args)
                 else raise ArgumentError, "sesam: #{kind} is no write"
                 end
+                status
             end
 
             def written(kind, *args)

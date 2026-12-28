@@ -69,20 +69,12 @@ module Sesam
                 end
 
                 # The application's answer, `status`, `headers` and
-                # `body`, with what `output` holds written over it in the
-                # order it was written (Output#taken!): a status, headers
-                # replacing their own names, a cookie its own Set-Cookie
-                # line.
+                # `body`, with what `output` holds written over it
+                # (Output#applied!): a status over the application's.
                 def written(status, headers, body, output)
                     response = ::Rack::Response.new(body, status, headers)
-                    output.taken!.each do |kind, *args|
-                        case kind
-                        when :status then response.status = args.first
-                        when :headers then response.headers.merge!(*args)
-                        when :cookie then response.set_cookie(*args)
-                        else raise ArgumentError, "sesam: #{kind} is no write"
-                        end
-                    end
+                    written = output.applied!(response.headers)
+                    response.status = written if written
                     response.finish
                 end
             end

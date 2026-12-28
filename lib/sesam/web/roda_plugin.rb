@@ -114,25 +114,11 @@ module Sesam
             end
 
             # What `output` (Request#output) holds, written to `answer`
-            # (the tree's Rack triplet) in the order it was written, and
-            # taken from it (Output#taken!): a status over the tree's,
-            # headers over its own, each cookie a Set-Cookie line.
+            # (the tree's Rack triplet, Output#applied!): a status over
+            # the tree's.
             def self.applied(answer, output)
                 status, headers, body = answer
-                output.taken!.each do |kind, *args|
-                    next status = args.first if kind == :status
-                    written!(headers, kind, *args)
-                end
-                [status, headers, body]
-            end
-
-            # A write but a status (Output#taken!) made to `headers`.
-            def self.written!(headers, kind, *)
-                case kind
-                when :headers then headers.merge!(*)
-                when :cookie then ::Rack::Utils.set_cookie_header!(headers, *)
-                else raise ArgumentError, "sesam: #{kind} is no write"
-                end
+                [output.applied!(headers) || status, headers, body]
             end
 
             # The class's checks when it is frozen: configured (a

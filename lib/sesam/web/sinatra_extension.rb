@@ -123,24 +123,16 @@ module Sesam
             end
 
             # What `output` (Request#output) holds, written to `app`'s
-            # response (Sinatra's) in the order it was written, and taken
-            # from it (Output#taken!): after the application's own route,
-            # for what a call it made of its Api wrote, or a transaction
-            # committed after the answer. Its
+            # response (Sinatra's, Output#applied!): after the
+            # application's own route, for what a call it made of its
+            # Api wrote, or a transaction committed after the answer. Its
             # status but after an error of the application's
             # (sinatra.error, a Refused but), whose status Sinatra set
             # over it.
             def self.applied!(app, output)
                 errored = app.env["sinatra.error"]
-                failed = errored && !errored.is_a?(Refused)
-                output.taken!.each do |kind, *args|
-                    case kind
-                    when :status then app.status(*args) unless failed
-                    when :headers then app.headers(*args)
-                    when :cookie then app.response.set_cookie(*args)
-                    else raise ArgumentError, "sesam: #{kind} is no write"
-                    end
-                end
+                status = output.applied!(app.response.headers)
+                app.status(status) unless errored && !errored.is_a?(Refused)
             end
 
             # sesam's Middleware as Sinatra mounts it: the Endpoint the
