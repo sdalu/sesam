@@ -29,7 +29,7 @@ module Sesam
                     sesam_request.refuse(404, :sign_in_off)
                 purpose = "ceremony.#{kind}"
                 data = proved ? CarriedProof.wrap(proved, challenge) : challenge
-                response.set_cookie(
+                cookie(
                     session.ceremony,
                     session.ceremony_for(issued(purpose, name, data, gens),
                                          sesam.cookie_path,
@@ -93,8 +93,7 @@ module Sesam
             # The ceremony's token the request carries, its cookie dropped.
             def dropped
                 session = sesam.session
-                response.set_cookie(session.ceremony,
-                                    session.forget(sesam.cookie_path))
+                cookie(session.ceremony, session.forget(sesam.cookie_path))
                 session.ceremony_in(sesam_request.env)
             end
 

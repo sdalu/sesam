@@ -35,7 +35,7 @@ module Sesam
             # keeps what gave them (Store#after_commit): a transaction of
             # the application's that rolls back gives no session.
             def given!(session, cookie, caller)
-                @app.response.set_cookie(session.cookie, cookie)
+                @output.cookie(session.cookie, cookie)
                 @caller = caller
             end
 

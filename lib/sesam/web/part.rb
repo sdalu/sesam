@@ -19,8 +19,9 @@ module Sesam
         # request's Request, never a helper of the application's, so
         # that no name of sesam's is added to it. It reaches the
         # application through that Request alone: the answer, its
-        # status and headers, the response, the params, and the hooks
-        # (Hooks), the application's own where it defines one.
+        # status, headers and cookies (the Request's Output), the
+        # params, and the hooks (Hooks), the application's own where it
+        # defines one.
         class Part
             def initialize(request)
                 @request = request
@@ -68,7 +69,7 @@ module Sesam
 
             def headers(...) = @request.headers(...)
 
-            def response = @request.response
+            def cookie(name, value) = @request.cookie(name, value)
 
             def params = @request.params
 

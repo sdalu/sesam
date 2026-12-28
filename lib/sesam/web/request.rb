@@ -10,8 +10,10 @@ module Sesam
         # middleware) has its own, with its own Settings and gate.
         # sesam's routes call it directly, so that a method of
         # the application's named as one of Api's changes no route of
-        # sesam's. It reaches the application through request, response,
-        # headers, settings, the Replies it declares and its Hooks.
+        # sesam's. It reaches the application through request, settings,
+        # the Replies it declares and its Hooks; what it writes of the
+        # answer goes to its Output, which the application's front writes
+        # to the response (Web.applied!).
         class Request
             include CallerRules
             include Gone
@@ -21,6 +23,10 @@ module Sesam
             # Where a request keeps its Requests, one an application
             # instance.
             KEY = "sesam.request"
+
+            # The Request of `app`'s current request where one was made
+            # (#of), nil else: none is made here.
+            def self.kept(app) = app.request.env[KEY]&.[](app)
 
             # The Request of `app`'s current request, made at its first
             # call: `app`'s own, the instance compared by identity, and
@@ -42,9 +48,13 @@ module Sesam
             # which might answer otherwise.
             attr_reader :settings
 
+            # What the request writes of its answer (Output).
+            attr_reader :output
+
             def initialize(app, settings)
                 @app = app
                 @settings = settings
+                @output = Output.new
             end
 
             # The request's body (Body.of), read once a request and
@@ -149,11 +159,12 @@ module Sesam
 
             # A route of sesam's answered: the gate run (#same_origin!,
             # then #admit! unless the route is `open`), then `action` of
-            # the request's `set` (a Part's ROUTES, Web.draw).
+            # the request's `set` (a Part's ROUTES, Web.draw), what it
+            # answers the Output's body.
             def run(set, action, open: false)
                 same_origin!
                 admit! unless open
-                part(set).public_send(action)
+                @output.body = part(set).public_send(action)
             rescue Users::Error => e
                 raise unless e.said.code == :user_unknown
                 gone!(e)
@@ -168,18 +179,20 @@ module Sesam
             def detached = Detached.of(@app)
 
             # What a Part reaches of the application: its answer and its
-            # refusal as it renders them (#render), the status, headers
-            # and response, the params, and its hooks (Hooks), its own
-            # where it has one.
+            # refusal as it renders them (#render), the params, and its
+            # hooks (Hooks), its own where it has one; and what it writes
+            # of the answer, the status, headers and cookies, to the
+            # Output.
             def answer(data) = render(:answer, data)
 
-            def refusal(failed) = render(:refusal, failed)
+            # The refusal `failed` rendered, the Output's body.
+            def refusal(failed) = @output.body = render(:refusal, failed)
 
-            def status(code) = @app.status(code)
+            def status(code) = @output.status(code)
 
-            def headers(...) = @app.headers(...)
+            def headers(given) = @output.headers(given)
 
-            def response = @app.response
+            def cookie(name, value) = @output.cookie(name, value)
 
             def params = @app.params
 
@@ -209,8 +222,10 @@ module Sesam
             # declared module (Replies.declared: what it checks is what
             # is found here, a public method, inherited or not), run as
             # the application (its content_type, status), else by
-            # Replies.
+            # Replies: what the Output holds is written first, so that
+            # the renderer writes over it.
             def render(name, ...)
+                Web.applied!(@app, @output)
                 replies = Replies.declared(@app.settings.sesam_replies)
                 replies = Replies unless replies.public_method_defined?(name)
                 replies.instance_method(name).bind_call(@app, ...)
