@@ -124,7 +124,7 @@ module Sesam
             # The Passkey, kept where a list names passkey, and refused
             # where none does (a setting that does nothing).
             def passkey_of(passkey)
-                return nil unless passkey
+                return nil if passkey.nil?
                 return passkey!(passkey) if @confirms.include?("passkey")
                 raise Error, "passkey: given, and no list names passkey"
             end

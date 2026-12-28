@@ -105,6 +105,17 @@ class SettingsTest < Minitest::Test
         end
     end
 
+    # Only nil is no passkey: false is not a Passkey, and is refused as
+    # a totp: false is.
+    def test_a_passkey_false_is_refused
+        session = Sesam::Session.new("s" * 40, lifetime: 60, marked_for: 60)
+        error = assert_raises(Sesam::Settings::Error) do
+            settings(passkey: false, session:, fresh_for: 60,
+                     sign_in: %w[passkey])
+        end
+        assert_includes error.message, "a Sesam::Passkey, not a FalseClass"
+    end
+
     # A passkey kept as a proof alone is kept, and wants one given; a
     # kind no list may name, or one without a session, is refused.
     def test_second_proofs_are_checked
