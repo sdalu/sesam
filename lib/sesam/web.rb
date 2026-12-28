@@ -18,6 +18,7 @@ require "sesam/web/detached"
 require "sesam/web/api"
 require "sesam/web/endpoint"
 require "sesam/web/part"
+require "sesam/web/route_table"
 require "sesam/web/change"
 require "sesam/web/gate"
 require "sesam/web/throttle_keys"
@@ -61,18 +62,18 @@ module Sesam
         SETS = [SessionRoutes, PasskeyRoutes, SecondRoutes, TotpRoutes,
                 CodeRoutes, InviteRoutes, RecoveryRoutes, LinkRoutes].freeze
 
+        # The route sets' routes, matched by every front (RouteTable).
+        TABLE = RouteTable.new(SETS)
+
+        # The route of sesam's `verb` and `path` ask (RouteTable#match:
+        # a Match), nil where they ask none.
+        def self.route(verb, path) = TABLE.match(verb, path)
+
         # Whether `verb` and `path` are one of sesam's routes open to all
         # (Route#open): signing in is what a browser with no session
         # does, and one whose session lapsed must still be able to drop
         # it.
-        def self.open?(verb, path)
-            SETS.any? do |set|
-                set::ROUTES.any? do |route|
-                    route.open && route.path == path &&
-                        route.verb.to_s.upcase == verb
-                end
-            end
-        end
+        def self.open?(verb, path) = route(verb, path)&.open == true
 
         # What an answer to a passkey that does not verify is: WebAuthn's
         # error, which exists only where sesam/passkey was loaded.
