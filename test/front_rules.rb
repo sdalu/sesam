@@ -17,14 +17,24 @@ module FrontSteps
     end
 
     # A 500 of its own for an exception that reaches it, its class
-    # named in X-Rescued.
+    # named in X-Rescued, the writes its env's Requests hold pending
+    # then noted in PENDING (FrontSteps.pending).
     class Rescuing < Step
+        PENDING = "test.pending"
+
         def call(env)
             @app.call(env)
         rescue StandardError => e
+            env[PENDING]&.push(FrontSteps.pending(env))
             [500, { "content-type" => "text/plain",
                     "x-rescued" => e.class.name }, ["rescued"]]
         end
+    end
+
+    # How many writes the Requests a front keeps in `env` hold pending,
+    # nil where it keeps none there (bare Rack's).
+    def self.pending(env)
+        env[Sesam::Web::Request::KEY]&.each_value&.sum { it.output.pending }
     end
 
     # /retried/...: the application called again on the same env,
@@ -138,6 +148,47 @@ module FrontSteps
     end
 end
 
+# What the rules (FrontRules) assert of an answer.
+module FrontRuleAsserts
+    include FrontCalls
+
+    private
+
+    # What Rescuing notes pending as it rescues (FrontSteps.pending):
+    # none.
+    def rescued_pending = 0
+
+    # A sign-in tried (FrontRules.signed!) in the last call: a rule
+    # asserting none reaches its answer asserts something.
+    def assert_tried
+        refute_empty FrontRules.signing, "no sign-in was tried"
+    end
+
+    # The Cookie of alice's session.
+    def alice = { "HTTP_COOKIE" => signed_in[/\Asesam_session=[^;]*/] }
+
+    # `got` the limit's 429, its Retry-After with it, no other header
+    # but its media type and no-store.
+    def assert_limited(got)
+        assert_equal [429, "too_many_tries"], said(got)
+        assert_equal({ "retry-after" => "<v>", **JSON_TYPE, **NO_STORE },
+                     shown(got))
+    end
+
+    # `got` sesam's refusal `code` (403), with no header but those it
+    # owns (none here): its media type and no-store.
+    def assert_refused_alone(got, code = "user_required")
+        assert_equal [403, code], said(got)
+        assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
+    end
+
+    # `got`'s Set-Cookie, a session's values masked; nil if none.
+    def cookie(got)
+        value = got.headers["set-cookie"]
+        value && masked(value)
+    end
+end
+
 # What a request writes reaches the answer its front's dispatch ends
 # with, wherever in the application it wrote (a route, a filter, a
 # hook); none reaches an answer an exception replaced, and a refusal
@@ -176,6 +227,7 @@ end
 #   GET  /published/fronted  the same as POST /fronted, behind Publishing
 module FrontRules
     include FrontCalls
+    include FrontRuleAsserts
 
     # What api.user! refuses a caller signed in "as" another.
     PROOF = "proof_required"
@@ -184,23 +236,37 @@ module FrontRules
     REACHED = "test.reached"
 
     # The answer to `verb` `path` (FrontCalls#call), `reached` in its env
-    # for a step to note what it did in.
+    # for a step to note what it did in, and `pending` for Rescuing; no
+    # sign-in tried yet (#tried).
     def call(verb, path, body = nil, **)
-        super(verb, path, body, REACHED => @reached, **)
+        FrontRules.signing.clear
+        @pending ||= []
+        super(verb, path, body, REACHED => @reached,
+                                FrontSteps::Rescuing::PENDING => @pending, **)
     end
 
-    # `api`'s caller signed in as alice.
-    def self.signed!(api) = api.sign_in("alice", how: "as", by: api.who)
+    # The sign-ins tried (#signed!) since the last call, one Api each.
+    def self.signing = Thread.current[:sesam_test_signing] ||= []
+
+    # `api`'s caller signed in as alice, the try noted (#signing).
+    def self.signed!(api)
+        signing << api
+        api.sign_in("alice", how: "as", by: api.who)
+    end
+
+    # How many tries the limit takes at most.
+    TRIES = 20
 
     # `api`'s caller (alice) confirming by a wrong password until the
     # limit refuses her: 429, and its Retry-After, a header the refusal
-    # owns.
+    # owns; a failure where TRIES pass with none.
     def self.limited!(api)
-        loop do
+        TRIES.times do
             api.confirm!({ "current" => "no" })
         rescue Sesam::Web::Refused => e
             raise if e.status == 429
         end
+        raise Minitest::Assertion, "no 429 in #{TRIES} wrong passwords"
     end
 
     # The answer to `env` of an application behind a RackMiddleware of
@@ -233,15 +299,18 @@ module FrontRules
 
     def test_a_refusal_carries_no_sign_in_its_route_made_before_it
         assert_refused_alone call("POST", "/refused", {}, peer: LAN), PROOF
+        assert_tried
     end
 
     def test_a_refusal_carries_no_sign_in_a_before_step_made
         assert_refused_alone call("POST", "/before/refused", {}, peer: LAN),
                              PROOF
+        assert_tried
     end
 
     def test_a_refusal_carries_no_sign_in_an_after_step_made_past_it
         assert_refused_alone call("GET", "/after/refused", peer: LAN)
+        assert_tried
     end
 
     # A halt (Sinatra's throw :halt) is a normal end: what was written
@@ -266,6 +335,8 @@ module FrontRules
     def test_a_middleware_s_rescue_past_the_answer_carries_no_write
         got = call("POST", "/rescued/late", {}, peer: LAN)
         assert_equal [500, "rescued", nil], [got.status, got.body, cookie(got)]
+        assert_equal [rescued_pending], @pending
+        assert_tried
     end
 
     # A refusal a front within made is answered as it is: no write of
@@ -291,32 +362,6 @@ module FrontRules
         got = call("POST", "/limited/rescued", {}, **alice)
         assert_refused_alone got
     end
-
-    private
-
-    # The Cookie of alice's session.
-    def alice = { "HTTP_COOKIE" => signed_in[/\Asesam_session=[^;]*/] }
-
-    # `got` the limit's 429, its Retry-After with it, no other header
-    # but its media type and no-store.
-    def assert_limited(got)
-        assert_equal [429, "too_many_tries"], said(got)
-        assert_equal({ "retry-after" => "<v>", **JSON_TYPE, **NO_STORE },
-                     shown(got))
-    end
-
-    # `got` sesam's refusal `code` (403), with no header but those it
-    # owns (none here): its media type and no-store.
-    def assert_refused_alone(got, code = "user_required")
-        assert_equal [403, code], said(got)
-        assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
-    end
-
-    # `got`'s Set-Cookie, a session's values masked; nil if none.
-    def cookie(got)
-        value = got.headers["set-cookie"]
-        value && masked(value)
-    end
 end
 
 # A refusal a front within made (FrontRules' POST /fronted...) is
@@ -329,6 +374,7 @@ module FrontWithin
     # fronts, or a HEAD's empty body, loses none of it.
     def test_a_refusal_a_front_within_made_is_sesam_s_whatever_wraps_it
         assert_refused_alone call("POST", "/fronted/wrapped", {}, peer: LAN)
+        assert_tried
     end
 
     def test_a_refusal_a_front_within_made_to_a_head_is_sesam_s
@@ -341,6 +387,7 @@ module FrontWithin
     # (a cache policy, a sign-in) changes nothing of it.
     def test_a_refusal_a_front_within_made_stands_past_an_after_step
         assert_refused_alone call("GET", "/after/fronted", peer: LAN)
+        assert_equal 2, FrontRules.signing.size
     end
 
     # So does a middleware the outer front uses.
@@ -563,6 +610,44 @@ module FrontNested
     end
 end
 
+# The rules of FrontErrorRules on the close of a body a refusal
+# replaced (its GET /proxied/... and /handled/closing).
+module FrontErrorCloses
+    include FrontCalls
+
+    def test_a_discarded_body_s_close_writes_nothing_on_a_refusal
+        assert_refused_alone call("GET", "/proxied/refused", peer: LAN)
+        assert_equal [:proxied], @reached
+    end
+
+    # A refusal a discarded body's close raises is no refusal sesam
+    # answers: it decided nothing before the answer was made, and is an
+    # AnswerError, which leaves the front, none of the writes with it.
+    def test_a_discarded_body_s_close_refusing_is_an_answer_error
+        got = call("GET", "/proxied/refusing", peer: LAN)
+        assert_equal [500, "Sesam::Web::AnswerError", nil, [:proxied]],
+                     [got.status, got.headers["x-rescued"], cookie(got),
+                      @reached]
+    end
+
+    # The close of the body an after step's refusal replaced refusing
+    # is an AnswerError, which leaves the front, Sinatra's handling of
+    # an after filter's exception past an error block swallowing none.
+    def test_a_refusing_close_past_an_error_block_is_an_answer_error
+        got = call("GET", "/handled/closing", peer: LAN)
+        assert_equal [500, "Sesam::Web::AnswerError", nil, [:refusing]],
+                     [got.status, got.headers["x-rescued"], cookie(got),
+                      @reached]
+    end
+
+    # A body the refusal replaced is closed, as Rack asks of whoever
+    # drops one, even one no after step swapped.
+    def test_a_body_a_refusal_replaced_is_closed
+        assert_refused_alone call("GET", "/proxied/closed", peer: LAN)
+        assert_equal [:closed], @reached
+    end
+end
+
 # The rules of FrontRules where an error block answers (Sinatra's
 # error and not_found blocks, Roda's error_handler and status
 # handlers), held by the fronts that have them, whose applications
@@ -598,6 +683,7 @@ end
 # /rescued/missing and /rescued/halted.
 module FrontErrorRules
     include FrontRules
+    include FrontErrorCloses
 
     # The body an after step of /proxied/... swaps in: its close noted
     # (:proxied, FrontRules#call), then refusing, for
@@ -650,13 +736,17 @@ module FrontErrorRules
 
     def test_an_after_step_s_refusal_on_an_error_block_s_answer_is_sesam_s
         assert_refused_alone call("GET", "/handled/refused", peer: LAN), PROOF
+        assert_tried
     end
 
-    # The error block's own write (its media type) is its answer's.
+    # The error block's own write (its media type, its body: no status
+    # block's) is its answer's.
     def test_an_after_step_raising_on_an_error_block_s_answer_drops_its_writes
         got = call("GET", "/handled/raising", peer: LAN)
-        assert_equal [500, "application/json", nil],
-                     [got.status, got.headers["content-type"], cookie(got)]
+        assert_equal [500, "application/json", {}, nil],
+                     [got.status, got.headers["content-type"],
+                      JSON.parse(got.body)["data"], cookie(got)]
+        assert_tried
     end
 
     # An error block that ends normally is a normal end.
@@ -667,6 +757,7 @@ module FrontErrorRules
 
     def test_an_error_block_s_refusal_carries_no_sign_in_it_made
         assert_refused_alone call("GET", "/handled/refusing", peer: LAN), PROOF
+        assert_tried
     end
 
     def test_an_error_block_s_halt_keeps_its_writes
@@ -695,36 +786,13 @@ module FrontErrorRules
         assert_rescued call("GET", "/rescued/raised", peer: LAN)
     end
 
-    def test_a_discarded_body_s_close_writes_nothing_on_a_refusal
-        assert_refused_alone call("GET", "/proxied/refused", peer: LAN)
-        assert_equal [:proxied], @reached
-    end
-
-    # A refusal a discarded body's close raises is no refusal sesam
-    # answers: it decided nothing before the answer was made, and is an
-    # AnswerError, which leaves the front, none of the writes with it.
-    def test_a_discarded_body_s_close_refusing_is_an_answer_error
-        got = call("GET", "/proxied/refusing", peer: LAN)
-        assert_equal [500, "Sesam::Web::AnswerError", nil, [:proxied]],
-                     [got.status, got.headers["x-rescued"], cookie(got),
-                      @reached]
-    end
-
     # What a route wrote before an exception its error block answers
     # is not that block's answer's.
     def test_an_error_block_s_answer_carries_none_of_the_route_s_writes
         got = call("GET", "/handled/dropped", peer: LAN)
-        assert_equal [500, nil], [got.status, cookie(got)]
-    end
-
-    # The close of the body an after step's refusal replaced refusing
-    # is an AnswerError, which leaves the front, Sinatra's handling of
-    # an after filter's exception past an error block swallowing none.
-    def test_a_refusing_close_past_an_error_block_is_an_answer_error
-        got = call("GET", "/handled/closing", peer: LAN)
-        assert_equal [500, "Sesam::Web::AnswerError", nil, [:refusing]],
-                     [got.status, got.headers["x-rescued"], cookie(got),
-                      @reached]
+        assert_equal [500, {}, nil],
+                     [got.status, JSON.parse(got.body)["data"], cookie(got)]
+        assert_tried
     end
 
     # An after step raising once a refusal was made leaves it standing.
@@ -732,17 +800,13 @@ module FrontErrorRules
         assert_refused_alone call("GET", "/stood", peer: LAN)
     end
 
-    # A body the refusal replaced is closed, as Rack asks of whoever
-    # drops one, even one no after step swapped.
-    def test_a_body_a_refusal_replaced_is_closed
-        assert_refused_alone call("GET", "/proxied/closed", peer: LAN)
-        assert_equal [:closed], @reached
-    end
-
     private
 
-    # `got` Rescuing's 500, no cookie on it.
+    # `got` Rescuing's 500, no cookie on it, and none pending where it
+    # rescued: a sign-in tried before, taken back.
     def assert_rescued(got)
         assert_equal [500, "rescued", nil], [got.status, got.body, cookie(got)]
+        assert_equal [0], @pending
+        assert_tried
     end
 end

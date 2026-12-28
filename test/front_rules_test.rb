@@ -226,6 +226,11 @@ class RackRulesTest < Minitest::Test
 
     API = Sesam::Web::RackMiddleware::API
 
+    # Rescuing, outside RackMiddleware, finds no Request in the env:
+    # bare Rack keeps none there (the pending writes are asserted by
+    # #test_an_exception_leaving_the_application_takes_its_writes_back).
+    def rescued_pending = nil
+
     # An exception leaving the application takes back what its request
     # wrote, none left pending.
     def test_an_exception_leaving_the_application_takes_its_writes_back
