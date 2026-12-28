@@ -138,6 +138,58 @@ class MinimalExampleTest < Minitest::Test
     end
 end
 
+# examples/rack, examples/minimal with no framework: alice signs in,
+# reaches the application's route behind sesam's RackMiddleware, and
+# signs out; a caller with no session, and a request naming another
+# host, are refused before the application.
+class RackExampleTest < Minitest::Test
+    include ExampleRun
+
+    def setup
+        super
+        boot("rack")
+    end
+
+    # The Endpoint the example's RackMiddleware made, reached through
+    # what stands in front of it (its host check: Rack::Protection's
+    # #app is the application it wraps).
+    def endpoint
+        found = app
+        found = found.app until found.is_a?(Sesam::Web::RackMiddleware)
+        found.endpoint
+    end
+
+    def test_alice_signs_in_and_reaches_the_route
+        assert_equal 200, signed_in_as_alice, "alice's sign-in refused"
+        assert_equal 200, call(:get, "/secret")
+        assert_equal "alice", reply.dig("data", "user"),
+                     "the route does not answer alice"
+    end
+
+    def test_the_route_refuses_a_caller_with_no_session
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "the route answered a caller with no session"
+    end
+
+    def test_signing_out_ends_the_session
+        signed_in_as_alice
+        call(:delete, "/session")
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "the route answered after signing out"
+    end
+
+    def test_another_host_is_refused
+        assert_equal 403, call(:post, "/session/password",
+                               { name: "alice", password: },
+                               host: "evil.example"),
+                     "a sign-in naming another host served"
+        assert_empty rack_mock_session.cookie_jar.to_hash,
+                     "a session given to a request naming another host"
+    end
+end
+
 # examples/passkeys: a passkey signs alice in without her name, and a
 # security key of hers is asked after her password.
 class PasskeysExampleTest < Minitest::Test
