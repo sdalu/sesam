@@ -8,7 +8,8 @@ module Sesam
     # proxies' Forwarded header names, read from the right past each of
     # them. A client writes only to the left of what they add, so no
     # header of theirs claims a LAN address. X-Forwarded-For alone never
-    # admits: it is read only to check Forwarded (#vouched?).
+    # admits: it is read only to check Forwarded, both read once
+    # (#reading) for the LAN verdict and the client counted alike.
     #
     # Four answers. A credential, when the request bears a key or a
     # session (Credential): admitted under its name, LAN or not, so that
@@ -49,6 +50,14 @@ module Sesam
             def proofs = Session.proofs_of(how)
         end
 
+        # What a request's peer and forwarding headers say, read once
+        # (#reading): the client, and whether the headers conflict
+        # through the trusted chain, which leaves the client unknown:
+        # none admitted on the LAN, none counted (Web::ThrottleKeys).
+        Reading = Data.define(:client, :conflict) do
+            def conflict? = conflict
+        end
+
         def initialize(settings)
             @settings = settings
             @credential = Credential.new(settings)
@@ -60,43 +69,58 @@ module Sesam
         def caller_for(env)
             found = @credential.found_for(env)
             return credential(found) if found
-            caller = client(env)
-            return lan(caller) if lan?(caller) && vouched?(env, caller)
+            read = reading(env)
+            caller = read.client
+            return lan(caller) if lan?(caller) && vouched?(env, read)
             internal(env[@settings.internal]) ||
                 Caller.new(verdict: :refused, name: nil)
         end
 
         def allow?(env) = !caller_for(env).refused?
 
-        # The client a request comes from, who is admitted on the LAN and
-        # whose failures are counted: the socket peer; when that peer is
-        # a trusted proxy, the Forwarded `for` nearest the right that is
-        # no proxy, each trusted proxy adding its own caller there (RFC
-        # 7239) and a client able to write only to their left; when every
-        # one is a proxy, the leftmost, which is never admitted on the
-        # LAN.
-        def client(env)
+        # The Reading of a request. Its client, who is admitted on the
+        # LAN and whose failures are counted: the socket peer; when that
+        # peer is a trusted proxy, the Forwarded `for` nearest the right
+        # that is no proxy, each trusted proxy adding its own caller
+        # there (RFC 7239) and a client able to write only to their
+        # left; when every one is a proxy, the leftmost, which is never
+        # admitted on the LAN. Its conflict, from a trusted proxy only
+        # (#conflict?).
+        def reading(env)
             peer = Networks.canonical(env[PEER])
-            return peer unless @settings.proxy?(peer)
+            unless @settings.proxy?(peer)
+                return Reading.new(client: peer, conflict: false)
+            end
             hops = canonical(Forwarded.fors(env["HTTP_FORWARDED"]))
-            nearest(hops) || hops.first || peer
+            nearest = nearest(hops)
+            Reading.new(client: nearest || hops.first || peer,
+                        conflict: conflict?(env, nearest))
         end
 
         private
 
         # Whether the headers bear the LAN client out. From a peer no
         # proxy, none is sent: one that is an undeclared proxy, or a
-        # client writing them. From a trusted proxy, an X-Forwarded-For
-        # names the same client as Forwarded, walked the same way: a
-        # proxy writing it may have passed the client's Forwarded
-        # through.
-        def vouched?(env, caller)
-            forwarded_for = env["HTTP_X_FORWARDED_FOR"]
+        # client writing them. From a trusted proxy, they do not
+        # conflict.
+        def vouched?(env, read)
             unless @settings.proxy?(Networks.canonical(env[PEER]))
-                return forwarded_for.nil? && env["HTTP_FORWARDED"].nil?
+                return env["HTTP_X_FORWARDED_FOR"].nil? &&
+                       env["HTTP_FORWARDED"].nil?
             end
-            forwarded_for.nil? ||
-                nearest(canonical(Forwarded.x_fors(forwarded_for))) == caller
+            !read.conflict?
+        end
+
+        # Whether, from a trusted proxy, an X-Forwarded-For contradicts
+        # Forwarded's `caller` (its nearest hop no proxy): one with no
+        # Forwarded, or walked the same way to another client, or either
+        # walk naming no address. A proxy writing it may have passed the
+        # client's Forwarded through, whose caller is then the client's
+        # to write.
+        def conflict?(env, caller)
+            forwarded_for = env["HTTP_X_FORWARDED_FOR"] or return false
+            return true if env["HTTP_FORWARDED"].nil? || !address?(caller)
+            nearest(canonical(Forwarded.x_fors(forwarded_for))) != caller
         end
 
         # The hop nearest the right that is no proxy; nil for none.

@@ -17,6 +17,6 @@ class AccessMappedProxyTest < Minitest::Test
     def test_a_caller_through_a_mapped_proxy_is_not_the_lan
         env = from(OUTER, "HTTP_FORWARDED" => "for=#{REMOTE}")
         assert_predicate access.caller_for(env), :refused?
-        assert_equal REMOTE, access.client(env)
+        assert_equal REMOTE, access.reading(env).client
     end
 end
