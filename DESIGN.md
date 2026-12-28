@@ -729,6 +729,28 @@ factor. The open ones are withdrawn on upgrade (migration 14, format
 9), whatever ran before, at the cost of an administrator issuing them
 again once.
 
+A recovery link has no `totp` field, and says nothing of a passkey
+asked second, because the only thing it proves is a mailbox. A
+second factor is there for the day the password or the mailbox
+falls into someone else's hands; a link that could drop it would
+hand whoever reads the mail an account without it, the one loss
+the factor exists to stop. So the field is not offered to be set
+wrong: the mailbox keeps the app, its code is asked at the spend,
+and a lost phone goes through an administrator, who can tell its
+owner from a thief.
+
+There are no defaults for the policies, though sesam has defaults
+elsewhere, because no value suits every deployment and each one
+is a loss someone chose. Keeping passkeys keeps a thief's; dropping
+them makes every honest device register again; ending sessions
+signs out a phone the owner still holds. A default would make that
+choice silently, the same for an administrator's reset after a
+theft and a link asked over a forgotten password, and an
+application upgrading would inherit whatever the default became.
+Written out, each field is where the application decides it, and
+a field it cannot answer (keys where there are none) is refused
+rather than left meaning nothing.
+
 What a user holds of a kind the settings no longer declare is no
 field of either policy, the settings having nothing to say of it, and
 is still held: an app enrolled before totp was taken out of the
