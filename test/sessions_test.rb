@@ -43,9 +43,10 @@ class SessionsTest < Minitest::Test
         token = users.invite("alice")
         assert_equal 200, call(:post, "/session/invite",
                                { token:, password: PASSWORD })
-        assert_equal 401, call(:get, "/secret")
-        assert_equal 404, call(:post, "/session/invite",
-                               { token:, password: PASSWORD })
+        assert_refusal 401, "sign_in_required", call(:get, "/secret")
+        assert_refusal 404, "invitation_closed",
+                       call(:post, "/session/invite",
+                            { token:, password: PASSWORD })
         assert_equal "token", reply["field"]
         call(:post, "/session/password", { name: "alice", password: PASSWORD })
         assert_equal 200, call(:get, "/secret")
@@ -65,22 +66,24 @@ class SessionsTest < Minitest::Test
         travel(1) do
             token = users.invite("alice")
             call(:post, "/session/invite", { token:, password: "z" * 12 })
-            assert_equal 401, call(:get, "/secret")
+            assert_refusal 401, "sign_in_required", call(:get, "/secret")
         end
     end
 
     # Looking tokens up is counted by address.
     def test_invitation_lookups_are_counted
         20.times { call(:post, "/session/invite/check", { token: "nope" }) }
-        assert_equal 429, call(:post, "/session/invite/check",
-                               { token: users.invite("alice") })
+        assert_refusal 429, "too_many_tries",
+                       call(:post, "/session/invite/check",
+                            { token: users.invite("alice") })
     end
 
     # A password refused keeps the invitation open, and tells nothing.
     def test_a_refused_password_keeps_the_invitation
         token = users.invite("alice")
-        assert_equal 422, call(:post, "/session/invite",
-                               { token:, password: "short" })
+        assert_refusal 422, "password_too_short",
+                       call(:post, "/session/invite",
+                            { token:, password: "short" })
         assert_equal 200, call(:post, "/session/invite/check", { token: })
         assert_empty @told
     end
@@ -88,6 +91,6 @@ class SessionsTest < Minitest::Test
     def test_signing_out_drops_the_session
         signed_in_as_alice
         assert_equal 200, call(:delete, "/session")
-        assert_equal 401, call(:get, "/secret")
+        assert_refusal 401, "sign_in_required", call(:get, "/secret")
     end
 end

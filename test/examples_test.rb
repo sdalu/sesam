@@ -22,6 +22,7 @@ require "webauthn/fake_client"
 # not on the suite's output.
 module ExampleRun
     include Rack::Test::Methods
+    include RefusalAssertion
 
     ROOT = File.expand_path("../examples", __dir__)
 
@@ -106,15 +107,17 @@ class MinimalExampleTest < Minitest::Test
     end
 
     def test_the_route_refuses_a_caller_with_no_session
-        assert_equal 401, call(:get, "/secret"),
-                     "the route answered a caller with no session"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "the route answered a caller with no session"
     end
 
     def test_signing_out_ends_the_session
         signed_in_as_alice
         call(:delete, "/session")
-        assert_equal 401, call(:get, "/secret"),
-                     "the route answered after signing out"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "the route answered after signing out"
     end
 
     # Its secrets unset, an example does not start in production unless
@@ -161,8 +164,9 @@ class PasskeysExampleTest < Minitest::Test
         clear_cookies
         assert_equal 202, signed_in_as_alice, "no second proof asked"
         pending = reply.dig("data", "pending")
-        assert_equal 401, call(:get, "/secret"),
-                     "the password alone reached the route"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "the password alone reached the route"
         assert_equal 200, second(pending),
                      "the security key did not complete the sign-in"
         assert_equal ["alice", "password+passkey"], who_and_how
@@ -218,8 +222,9 @@ class TotpExampleTest < Minitest::Test
         _, secret = enrolled
         clear_cookies
         pending = asked_a_code
-        assert_equal 401, call(:get, "/secret"),
-                     "the password alone reached the route"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret"),
+                       "the password alone reached the route"
         assert_equal 200, call(:post, "/session/second",
                                { pending:, totp: code(secret, 1) }),
                      "the app's code did not complete the sign-in"
@@ -352,8 +357,9 @@ class LanAndKeysExampleTest < Minitest::Test
     end
 
     def test_a_caller_off_the_lan_is_refused
-        assert_equal 401, by(WAN, :get, "/status"),
-                     "a caller off the LAN with no key admitted"
+        assert_refusal 401, "sign_in_required",
+                       by(WAN, :get, "/status"),
+                       "a caller off the LAN with no key admitted"
     end
 
     private
@@ -405,16 +411,18 @@ class EmailChangeExampleTest < Minitest::Test
     # it is sent in: refused before the password is asked.
     def test_an_address_with_a_line_break_is_refused
         crlf = "#{NEW}\r\nBcc: carol@example.org"
-        assert_equal 422, call(:put, "/me/email", { email: crlf }),
-                     "an address with CRLF taken"
+        assert_refusal 422, "change_refused",
+                       call(:put, "/me/email", { email: crlf }),
+                       "an address with CRLF taken"
         assert_equal "email", reply["field"], "the field refused not named"
         refute_match(/mail to/, @said.string, "a link mailed")
     end
 
     def test_an_address_that_is_none_is_refused
-        assert_equal 422, call(:put, "/me/email",
-                               { current: password, email: "alice" }),
-                     "an address that is none taken"
+        assert_refusal 422, "change_refused",
+                       call(:put, "/me/email",
+                            { current: password, email: "alice" }),
+                       "an address that is none taken"
     end
 
     # Each ask mails a link to an address the asker names: counted by
@@ -773,8 +781,9 @@ class ExampleHostsTest < Minitest::Test
     def test_each_example_refuses_a_host_it_does_not_name
         NAMES.each do |name|
             in_production(name) do
-                assert_equal 401, call(:get, "/session"),
-                             "#{name}: its own host not served"
+                assert_refusal 401, "sign_in_required",
+                               call(:get, "/session"),
+                               "#{name}: its own host not served"
                 assert_equal 403, call(:get, "/session", host: OTHER),
                              "#{name}: a host not named served"
                 assert_equal "Host not permitted", last_response.body

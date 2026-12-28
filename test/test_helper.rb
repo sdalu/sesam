@@ -60,3 +60,14 @@ module TestStore
         Sesam::JsonStore.new(File.join(dir, "store.json"))
     end
 end
+
+# A refusal asserted whole: its status and the code its reply carries,
+# so that two refusals sharing a status are not taken for each other.
+# `got` is the status answered, the last response's unless the call
+# that made it is passed; the includer has `reply`.
+module RefusalAssertion
+    def assert_refusal(status, code, got = last_response.status,
+                       message = nil)
+        assert_equal [status, code], [got, reply["code"]], message
+    end
+end

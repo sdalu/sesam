@@ -27,7 +27,7 @@ class PasskeyRoutesTest < Minitest::Test
         assert_equal [[:changed, "alice", true],
                       [:notify, "alice", :passkey_added]], @told.last(2)
         call(:delete, "/session")
-        assert_equal 401, call(:get, "/secret")
+        assert_refusal 401, "sign_in_required", call(:get, "/secret")
         assert_equal 200, sign_in
         assert_equal "alice", reply.dig("data", "name")
         assert_equal 200, call(:get, "/secret")
@@ -96,9 +96,10 @@ class PasskeyRoutesTest < Minitest::Test
         made = created(@client)
         assert_equal 201, call(:post, "/session/invite/passkey",
                                { token:, credential: made, label: "phone" })
-        assert_equal 401, call(:get, "/secret")
+        assert_refusal 401, "sign_in_required", call(:get, "/secret")
         assert_equal 200, sign_in
-        assert_equal 404, call(:post, "/session/invite/challenge", { token: })
+        assert_refusal 404, "invitation_closed",
+                       call(:post, "/session/invite/challenge", { token: })
     end
 
     def test_a_passkey_set_by_invitation_is_told
@@ -114,8 +115,9 @@ class PasskeyRoutesTest < Minitest::Test
     def test_a_refused_passkey_keeps_the_invitation
         token = users.invite("alice")
         call(:post, "/session/invite/challenge", { token: })
-        assert_equal 422, call(:post, "/session/invite/passkey",
-                               { token:, credential: { "id" => "x" } })
+        assert_refusal 422, "passkey_not_registered",
+                       call(:post, "/session/invite/passkey",
+                            { token:, credential: { "id" => "x" } })
         assert_equal 200, call(:post, "/session/invite/check", { token: })
     end
 

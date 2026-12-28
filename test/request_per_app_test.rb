@@ -17,8 +17,9 @@ class RequestPerAppTest < Minitest::Test
     end
 
     def test_the_second_application_runs_its_own_gate
-        assert_equal 401, call(:get, "/secret", peer: LAN),
-                     "the second application took the first's admission"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret", peer: LAN),
+                       "the second application took the first's admission"
     end
 
     def test_each_application_still_admits_by_its_own_settings

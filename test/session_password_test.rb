@@ -24,9 +24,11 @@ class SessionPasswordTest < Minitest::Test
     def test_a_password_changed_with_the_current_one
         signed_in_as_alice
         wrong = { current: "not the password", password: "x" * 12 }
-        assert_equal 403, call(:put, "/session/password", wrong)
-        assert_equal 422, call(:put, "/session/password",
-                               { current: PASSWORD, password: "short" })
+        assert_refusal 403, "current_password_refused",
+                       call(:put, "/session/password", wrong)
+        assert_refusal 422, "password_too_short",
+                       call(:put, "/session/password",
+                            { current: PASSWORD, password: "short" })
         assert_equal 200, call(:put, "/session/password",
                                { current: PASSWORD, password: "y" * 12 })
         assert users.password_match?("alice", "y" * 12)
@@ -40,16 +42,18 @@ class SessionPasswordTest < Minitest::Test
                        "password" => false, "confirm" => [],
                        "origin" => ORIGIN,
                        "sign_in" => %w[password passkey] }, reply["data"])
-        assert_equal 403, call(:put, "/session/password",
-                               { password: "y" * 12 }, peer: LAN)
+        assert_refusal 403, "user_required",
+                       call(:put, "/session/password", { password: "y" * 12 },
+                            peer: LAN)
     end
 
     # A password is text: anything else is refused, as an invitation does.
     def test_a_password_changed_to_no_text_is_refused
         signed_in_as_alice
-        assert_equal 422, call(:put, "/session/password",
-                               { current: PASSWORD,
-                                 password: { "a" => 1_234_567 } })
+        assert_refusal 422, "password_missing",
+                       call(:put, "/session/password",
+                            { current: PASSWORD,
+                              password: { "a" => 1_234_567 } })
         assert users.password_match?("alice", PASSWORD)
     end
 end

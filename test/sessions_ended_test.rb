@@ -25,10 +25,12 @@ class SessionsEndedTest < Minitest::Test
     def test_every_session_of_the_user_ends
         assert_equal 200, call(:delete, "/sessions", CURRENT)
         assert_equal({ "name" => "alice" }, reply["data"])
-        assert_equal 401, call(:get, "/secret", **@other),
-                     "another session of alice's still answers"
-        assert_equal 401, call(:get, "/secret", **@own),
-                     "the caller's own cookie still answers"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret", **@other),
+                       "another session of alice's still answers"
+        assert_refusal 401, "sign_in_required",
+                       call(:get, "/secret", **@own),
+                       "the caller's own cookie still answers"
     end
 
     def test_another_user_s_session_goes_on
@@ -42,7 +44,7 @@ class SessionsEndedTest < Minitest::Test
         assert_match(/\Asesam_session=;/,
                      last_response.headers["set-cookie"].to_s,
                      "the browser's cookie left set")
-        assert_equal 401, call(:get, "/secret")
+        assert_refusal 401, "sign_in_required", call(:get, "/secret")
     end
 
     def test_without_the_proof_every_session_goes_on
@@ -67,7 +69,8 @@ class SessionsEndedTest < Minitest::Test
 
     def test_without_a_session_it_is_refused
         clear_cookies
-        assert_equal 401, call(:delete, "/sessions", CURRENT)
+        assert_refusal 401, "sign_in_required",
+                       call(:delete, "/sessions", CURRENT)
     end
 
     def test_the_notice_is_told_once_after_commit

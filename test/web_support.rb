@@ -20,6 +20,7 @@ require "webauthn/fake_client"
 # were told.
 module WebSupport
     include Rack::Test::Methods
+    include RefusalAssertion
 
     ALICE    = "alice-0123456789abcdef0123456789abcdef"
     BRUNO    = "bruno-fedcba9876543210fedcba9876543210"
