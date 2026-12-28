@@ -68,19 +68,21 @@ module Sesam
 
                 # The application's answer to `env`, its request's writes
                 # over it (#written); none for an exception that leaves
-                # it, which takes them unwritten (Output#dropped!), so
-                # that no answer made in its place (a 500 of a middleware
-                # rescuing it) carries one.
+                # it, whatever its class (a ScriptError, an AnswerError
+                # rendering a refusal among them), which takes them
+                # unwritten (Output#dropped!), so that no answer made in
+                # its place (a 500 of a middleware rescuing it) carries
+                # one. A refusal's answer carries none either: what it
+                # owns is its own.
                 def answered(env, request)
                     request.same_origin!
                     request.admit!
                     env[API] = request.api
                     written(env, @app.call(env), request.output)
                 rescue Refused => e
-                    request.refused(e).tap { request.output.dropped! }
-                rescue StandardError
+                    request.refused(e)
+                ensure
                     request.output.dropped!
-                    raise
                 end
 
                 # The application's `answer` (a Rack triplet), with what

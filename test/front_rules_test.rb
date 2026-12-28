@@ -173,6 +173,8 @@ end
 #
 #   POST /rescued/broken   the Api noted in `reached`, signed in, then
 #                          Broken raised
+#   POST /rescued/script   the same, a ScriptError raised (no
+#                          StandardError)
 #   GET  /bodiless         a 204 whose body's close signs in
 class RackRulesTest < Minitest::Test
     include FrontRules
@@ -185,6 +187,43 @@ class RackRulesTest < Minitest::Test
         got = call("POST", "/rescued/broken", {}, peer: LAN)
         request = @reached.first.instance_variable_get(:@request)
         assert_equal [500, 0], [got.status, request.output.pending]
+    end
+
+    # So does one that is no StandardError.
+    def test_a_script_error_leaving_the_application_takes_its_writes_back
+        assert_raises(NotImplementedError) do
+            call("POST", "/rescued/script", {}, peer: LAN)
+        end
+        request = @reached.first.instance_variable_get(:@request)
+        assert_equal 0, request.output.pending
+    end
+
+    # So does an AnswerError the refusal's renderer makes, refusing as
+    # it renders the refusal of a route that signed in.
+    def test_an_answer_error_rendering_a_refusal_takes_its_writes_back
+        reached = []
+        @app = Sesam::Web::RackMiddleware.new(
+            RackRulesTest.refusing(reached), settings:, replies: Rerefusing.new
+        )
+        assert_raises(Sesam::Web::AnswerError) do
+            call("POST", "/refused", {}, peer: LAN)
+        end
+        request = reached.first.instance_variable_get(:@request)
+        assert_equal 0, request.output.pending
+    end
+
+    # A renderer refusing as it renders a refusal.
+    class Rerefusing < Sesam::Web::Replies
+        def refusal(ctx, _failed) = ctx.api.refuse(403, :user_required)
+    end
+
+    # An application noting its Api in `reached`, then signing in and
+    # refused.
+    def self.refusing(reached)
+        lambda do |env|
+            reached << env.fetch(API)
+            FrontRules.refusing!(env.fetch(API))
+        end
     end
 
     # A refusal raised behind a middleware passes through it as an
@@ -212,9 +251,10 @@ class RackRulesTest < Minitest::Test
     # bare Rack's own routes, nil for another.
     def self.own(path, api, reached)
         case path
-        when "/rescued/broken"
+        when "/rescued/broken", "/rescued/script"
             reached << api
-            FrontCalls.broken!(api)
+            FrontRules.signed!(api)
+            raise path.end_with?("script") ? NotImplementedError : FrontCalls::Broken
         when "/bodiless"
             [204, {}, Rack::BodyProxy.new([]) { FrontRules.signed!(api) }]
         end
