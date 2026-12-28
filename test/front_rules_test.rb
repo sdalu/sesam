@@ -184,13 +184,17 @@ module SinatraErrors
         path = app.request.path_info
         return closing(app, api, path) if [CLOSING, BODILESS].include?(path)
         case path
-        when "/handled/signed" then FrontRules.signed!(api)
+        when "/handled/signed", PLAIN then FrontRules.signed!(api)
         when REFUSING then FrontRules.refusing!(api)
         when "/handled/halted" then halted(app, api)
         when "/rescued/raised" then raise FrontCalls::Broken
         end
-        api.answer({})
+        path == PLAIN ? "handled" : api.answer({})
     end
+
+    # The path whose error block signs in, then answers a text of its
+    # own: the sign-in its last write.
+    PLAIN = "/handled/plain"
 
     # The path whose error block answers a body refusing as it closes.
     CLOSING = "/handled/closing"
@@ -506,18 +510,21 @@ end
 
 # The error_handler block of RodaRulesTest's application.
 module RodaErrors
+    # The path whose block signs in, then answers a text of its own.
+    PLAIN = SinatraErrors::PLAIN
+
     # error_handler's block, by path; raising again else.
     def self.handled(app, error)
         api = app.request.sesam
         case app.request.path
         when "/handled/refused", "/handled/raising", "/handled/dropped" then nil
-        when "/handled/signed" then FrontRules.signed!(api)
+        when "/handled/signed", PLAIN then FrontRules.signed!(api)
         when "/handled/refusing" then FrontRules.refusing!(api)
         when "/handled/halted" then halted_handling(app, api)
         when SinatraErrors::CLOSING then closing_handling(app, api)
         else raise error
         end
-        api.answer({})
+        app.request.path == PLAIN ? "handled" : api.answer({})
     end
 
     def self.closing_handling(app, api)

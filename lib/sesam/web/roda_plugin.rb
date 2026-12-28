@@ -644,7 +644,7 @@ module Sesam
                 # should one raise; a Refused one raises kept for #answer,
                 # not raised: Roda would log it, and answer that answer.
                 def self.after(app)
-                    mark = RodaPlugin.held(app)&.output&.pending
+                    mark = RodaPlugin.held(app)&.output&.mark
                     yield
                 rescue Refused => e
                     app.env[HANDLING][app] = e

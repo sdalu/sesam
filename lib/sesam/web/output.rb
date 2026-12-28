@@ -103,9 +103,10 @@ module Sesam
             include Dispatching
 
             # One write: its kind (:status, :headers, :cookie), what it
-            # was given, and whether a refusal owns it, none yet
-            # claiming it (#owned!).
-            Write = Data.define(:kind, :args, :kept)
+            # was given, whether a refusal owns it, none yet claiming it
+            # (#owned!), and its place (#mark) among the request's
+            # writes and those waiting for a commit (#committed).
+            Write = Data.define(:kind, :args, :kept, :place)
 
             # What every answer of sesam's routes says of caching.
             NO_STORE = %w[cache-control no-store].freeze
@@ -119,6 +120,7 @@ module Sesam
             # `writes`: those it starts with (a refusal's own: #owned!).
             def initialize(writes = [])
                 @writes = writes.dup
+                @made = (@writes.map(&:place).max || -1) + 1
             end
 
             # The block's value, no write made meanwhile: one raises
@@ -188,24 +190,29 @@ module Sesam
                 @writes.reverse_each.find { it.kind == :status }&.args&.first
             end
 
-            # How many writes are pending: the mark #undone! takes the
-            # later ones back to.
-            def pending = @writes.size
-
-            # The writes made since `mark` (#pending) taken back
-            # unwritten: those of a step of the application's that
-            # raised, which reach no answer, those waiting for a commit
+            # How many writes are pending, those waiting for a commit
             # (#committed) among them.
+            def pending = @writes.size + (@awaited&.size || 0)
+
+            # Where the next write takes its place, a write or one
+            # waiting for a commit (#committed) alike, in one sequence:
+            # the mark #undone! takes the later ones back to.
+            def mark = @made
+
+            # The writes made since `mark` (#mark) taken back unwritten:
+            # those of a step of the application's that raised, which
+            # reach no answer, those waiting for a commit (#committed)
+            # among them; none made before it, either kind.
             def undone!(mark)
-                @writes = @writes.take(mark)
-                @awaited&.reject! { it.mark >= mark }
+                @writes.reject! { it.place >= mark }
+                @awaited&.reject! { it.place >= mark }
                 nil
             end
 
             # A write waiting for the commit of a store's transaction
-            # (#committed): the store, the block making it, and the
-            # mark (#pending) it was asked at.
-            Awaited = Data.define(:store, :write, :mark)
+            # (#committed): the store, the block making it, and its
+            # place (#mark).
+            Awaited = Data.define(:store, :write, :place)
 
             # The block (making writes of this Output's: a sign-in's
             # cookie) run once `store`'s transaction commits
@@ -215,7 +222,7 @@ module Sesam
             # request, which commits once the answer is made), once
             # either way; never where it rolled back.
             def committed(store, &write)
-                awaited = Awaited.new(store:, write:, mark: pending)
+                awaited = Awaited.new(store:, write:, place: placed)
                 (@awaited ||= []) << awaited
                 store.after_commit do
                     write.call if @awaited&.delete(awaited)
@@ -296,8 +303,17 @@ module Sesam
 
             def written(kind, *args, kept: false)
                 writable!(kind)
-                @writes << Write.new(kind:, args: args.freeze, kept:)
+                @writes << Write.new(kind:, args: args.freeze, kept:,
+                                     place: placed)
                 nil
+            end
+
+            # The place (#mark) of the write made now, the next one's
+            # taken.
+            def placed
+                place = @made
+                @made += 1
+                place
             end
         end
     end

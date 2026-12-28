@@ -864,6 +864,8 @@ end
 #   GET /handled/refusing  an error block signing in, then refusing
 #   GET /handled/halted    an error block signing in, then halting 503
 #                          with api.answer
+#   GET /handled/plain     an error block signing in, then answering a
+#                          text of its own, an after step on it raising
 #   GET /before/missing    signed in by a before step, no route then
 #   GET /rescued/missing   a 404 whose block signs in, then raises
 #   GET /rescued/halted    signed in, a 500 whose block signs in, then
@@ -888,6 +890,7 @@ end
 module FrontErrorRules
     include FrontRules
     include FrontErrorCloses
+    include FrontTransacted
 
     # The body an after step of /proxied/... swaps in: its close noted
     # (:proxied, FrontRules#call), then refusing, for
@@ -932,6 +935,7 @@ module FrontErrorRules
         when "/stood" then raise IOError
         when "/handled/refused" then FrontRules.refusing!(api)
         when "/handled/closing" then api.user!
+        when "/handled/plain" then raise ArgumentError
         when "/handled/raising"
             FrontRules.signed!(api)
             raise ArgumentError
@@ -957,6 +961,19 @@ module FrontErrorRules
     def test_an_error_block_s_sign_in_reaches_its_answer
         got = call("GET", "/handled/signed", peer: LAN)
         assert_equal [500, SESSION], [got.status, cookie(got)]
+    end
+
+    # An error block's sign-in, its last write, survives an after step
+    # raising on its answer, which takes back its own writes alone: under
+    # a transaction around the request too, where the sign-in's cookie
+    # waits for the commit.
+    def test_an_error_block_s_last_sign_in_survives_a_raising_after_step
+        assert_equal [500, "handled", SESSION], handled_plain
+    end
+
+    def test_an_error_block_s_last_sign_in_survives_it_in_a_transaction
+        transacted
+        assert_equal [500, "handled", SESSION], handled_plain
     end
 
     def test_an_error_block_s_refusal_carries_no_sign_in_it_made
@@ -1005,6 +1022,12 @@ module FrontErrorRules
     end
 
     private
+
+    # The status, body and cookie of GET /handled/plain.
+    def handled_plain
+        got = call("GET", "/handled/plain", peer: LAN)
+        [got.status, got.body, cookie(got)]
+    end
 
     # `got` Rescuing's 500, no cookie on it, and none pending where it
     # rescued: a sign-in tried before, taken back.

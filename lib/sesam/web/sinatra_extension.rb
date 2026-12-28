@@ -351,7 +351,7 @@ module Sesam
                 # that the dispatch answers it.
                 def self.filtered(app, &)
                     output = SinatraExtension.kept(app)&.output
-                    mark = output&.pending
+                    mark = output&.mark
                     ended = false
                     halting(-> { ended = true }, &)
                 rescue Refused => e
