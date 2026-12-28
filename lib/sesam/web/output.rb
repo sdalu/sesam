@@ -134,6 +134,18 @@ module Sesam
                 @sealed = held
             end
 
+            # Nothing, where a write of `kind` may be made now;
+            # AnswerError naming who sealed it else (#sealed). Asked
+            # where a write is scheduled too (a sign-in's cookie, which
+            # waits for the commit of a transaction open around a
+            # renderer, made once it was unsealed).
+            def writable!(kind)
+                return unless @sealed
+                raise AnswerError, "sesam: #{@sealed} writes to the " \
+                                   "answer (#{kind}): a renderer " \
+                                   "returns its media type and body"
+            end
+
             # The answer's status, `code`.
             def status(code) = written(:status, code)
 
@@ -251,11 +263,7 @@ module Sesam
             end
 
             def written(kind, *args, kept: false)
-                if @sealed
-                    raise AnswerError, "sesam: #{@sealed} writes to the " \
-                                       "answer (#{kind}): a renderer " \
-                                       "returns its media type and body"
-                end
+                writable!(kind)
                 @writes << Write.new(kind:, args: args.freeze, kept:)
                 nil
             end

@@ -19,7 +19,10 @@ module Sesam
             # The browser signed in as `identity` (Identity), under the
             # generations it carries, as its proof read them: never read
             # again, so that a reset since gives a session already ended.
+            # A renderer's is AnswerError (Output#writable!) as it is
+            # asked, not once a commit made it.
             def signed_in(identity, by: nil)
+                @output.writable!(:cookie)
                 session = settings.session or refuse(404, :sign_in_off)
                 cookie = session.cookie_for(identity.name, settings.cookie_path,
                                             gens: identity.gens,

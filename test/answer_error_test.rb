@@ -16,8 +16,16 @@ require "sesam/web/sinatra_extension"
 #
 #   GET /secret     its caller's user (api.user!): the LAN refused
 #   GET /answered   api.answer({})
+#   GET /committed  the same, inside a transaction of the store's
+#                   (AnswerErrors.committed)
 module AnswerErrors
     include FrontCalls
+
+    # `api`'s answer made inside a transaction of its store's: a write
+    # its renderer makes would wait for the commit, past the seal.
+    def self.committed(api)
+        api.settings.store { |store| store.transaction { api.answer({}) } }
+    end
 
     # A renderer signing its caller in as alice, then rendering.
     class Signing < Sesam::Web::Replies
@@ -56,6 +64,13 @@ module AnswerErrors
         assert_answer_error("answer") { call("GET", "/answered", peer: LAN) }
     end
 
+    # A sign-in the renderer makes inside an open transaction is one
+    # all the same, though its cookie waits for the commit.
+    def test_a_renderer_s_write_waiting_for_a_commit_is_an_answer_error
+        @replies = Signing.new
+        assert_answer_error("answer") { call("GET", "/committed", peer: LAN) }
+    end
+
     def test_a_refusal_raised_rendering_a_refusal_is_an_answer_error
         @replies = Refusing.new
         assert_answer_error("refusal") { call("GET", "/secret", peer: LAN) }
@@ -82,6 +97,7 @@ class SinatraAnswerErrorTest < Minitest::Test
             set :raise_errors, true
             get("/secret") { sesam.user! }
             get("/answered") { sesam.answer({}) }
+            get("/committed") { AnswerErrors.committed(sesam) }
         end
     end
 
@@ -113,6 +129,7 @@ class RackAnswerErrorTest < Minitest::Test
         api = env.fetch(Sesam::Web::RackMiddleware::API)
         case env["PATH_INFO"]
         when "/answered" then [200, {}, [api.answer({})]]
+        when "/committed" then [200, {}, [AnswerErrors.committed(api)]]
         when "/bodiless" then [204, {}, Rack::BodyProxy.new([]) { api.user! }]
         else api.user!
         end
@@ -141,6 +158,7 @@ class RodaAnswerErrorTest < Minitest::Test
         klass.route do |r|
             r.get("secret") { r.sesam.user! }
             r.get("answered") { r.sesam.answer({}) }
+            r.get("committed") { AnswerErrors.committed(r.sesam) }
         end
         klass.freeze
     end
