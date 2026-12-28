@@ -1068,7 +1068,10 @@ the application's, to what stands outside it: the server's 500, or
 Sinatra's exception page in development. On Roda, whose plugin wraps
 `_roda_run_main_route` inside `error_handler`'s
 `_roda_handle_main_route`, the application's `error_handler` sees
-it.
+it. An exception the application's own route raises, other than a
+refusal, takes every write of the request with it in every front: a
+route that called `sesam.sign_in` before it raised answers its 500
+with no session cookie, Sinatra's own 500 included.
 
 sesam's own routes are mounted in front of the application, Rack
 middleware registering adds with Sinatra's `use`

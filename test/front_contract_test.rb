@@ -19,8 +19,9 @@ class SinatraContractTest < Minitest::Test
             # sesam refuses a cross-site write itself (same_origin!).
             set :protection, except: :json_csrf
             set :host_authorization, { permitted_hosts: [] }
+            # Production's: an exception answered by Sinatra, a 500.
             set :show_exceptions, false
-            set :raise_errors, true
+            set :raise_errors, false
             SinatraContractTest.noted(self, reached)
             SinatraContractTest.routes(self)
             SinatraContractTest.cached(self)
@@ -32,8 +33,10 @@ class SinatraContractTest < Minitest::Test
         app.before { reached << request.path_info }
     end
 
-    # /cached, its cache policy set by a filter after its route.
+    # /broken; /cached, its cache policy set by a filter after its
+    # route.
     def self.cached(app)
+        app.post("/broken") { FrontCalls.broken!(sesam) }
         app.get("/cached") { sesam.answer({ user: sesam.user! }) }
         app.after("/cached") { cache_control :public }
     end
@@ -65,12 +68,13 @@ end
 class RackContractTest < Minitest::Test
     include FrontContract
 
-    ROUTES = %w[/secret /plain /as /cached].freeze
+    ROUTES = %w[/secret /plain /as /cached /broken].freeze
 
     def self.routed(env, reached)
         api = env.fetch(Sesam::Web::RackMiddleware::API)
         verb, path = env.values_at("REQUEST_METHOD", "PATH_INFO")
         reached << path if ROUTES.include?(path)
+        FrontCalls.broken!(api) if path == "/broken"
         status, headers, body = answered(api, verb, path)
         [status, headers, verb == "HEAD" ? [] : body]
     end
@@ -123,13 +127,14 @@ class RodaContractTest < Minitest::Test
     include FrontContract
 
     def self.routed(routed)
-        routed.get("secret") { routed.sesam.answer({ user: user!(routed) }) }
-        routed.get("cached") { routed.sesam.answer({ user: user!(routed) }) }
+        routed.get("secret") { user(routed) }
+        routed.get("cached") { user(routed) }
         routed.get("plain") do
             routed.scope.response["content-type"] = "text/plain"
             "plain"
         end
         routed.post("as") { as(routed) }
+        routed.post("broken") { FrontCalls.broken!(routed.sesam) }
     end
 
     # Roda's after hook (the hooks plugin) runs on the answer the
@@ -141,6 +146,9 @@ class RodaContractTest < Minitest::Test
     end
 
     def self.user!(routed) = routed.sesam.user!
+
+    # The caller's user, answered (GET /secret, GET /cached).
+    def self.user(routed) = routed.sesam.answer({ user: user!(routed) })
 
     # /cached's cache policy, set by an after hook.
     def self.cached(klass)

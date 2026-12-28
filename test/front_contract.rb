@@ -17,6 +17,16 @@ module FrontCalls
     WAN      = "203.0.113.7"
     PASSWORD = "a long enough password"
 
+    # What the application's POST /broken raises.
+    class Broken < StandardError; end
+
+    # POST /broken, on every front: `api`'s caller signed in as alice,
+    # then Broken raised.
+    def self.broken!(api)
+        api.sign_in("alice", how: "as", by: api.who)
+        raise Broken
+    end
+
     # The headers sesam writes, which every front answers alike; those
     # a framework adds of its own (a protection's, a length) are its
     # framework's.
@@ -91,6 +101,14 @@ module FrontCalls
         value.gsub(/=[^;]*/) { "=<v>" }
     end
 
+    # The answer to POST /broken: the server's 500, with no header,
+    # where Broken leaves the front.
+    def broken
+        call("POST", "/broken", {}, peer: LAN)
+    rescue Broken
+        Rack::MockResponse.new(500, {}, [])
+    end
+
     # A refusal's status and code.
     def said(got) = [got.status, JSON.parse(got.body)["code"]]
 end
@@ -108,9 +126,11 @@ end
 #   GET /cached   as /secret, under a filter of the application's
 #                 (its framework's own, run after the route) setting
 #                 Cache-Control: public
+#   POST /broken  its caller signing in as alice, then Broken raised
 #
-# answering HEAD as its framework does, any other path a 404. Every
-# call goes through Rack::Lint, over https, as a browser sends it.
+# answering HEAD as its framework does, any other path a 404, an
+# exception as its framework does outside development. Every call
+# goes through Rack::Lint, over https, as a browser sends it.
 module FrontContract
     include FrontCalls
 
@@ -213,6 +233,15 @@ module FrontContract
         got = call("GET", "/cached", peer: LAN)
         assert_equal [403, "user_required"], said(got)
         assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
+    end
+
+    # A route raising past a sign-in answers no session: none of what
+    # it wrote reaches the 500, its framework's or the server's.
+    def test_an_exception_after_sign_in_sets_no_session
+        got = broken
+        assert_equal 500, got.status
+        assert_nil got.headers["set-cookie"], "a 500 set a cookie"
+        assert_equal ["/broken"], @reached
     end
 
     def test_a_cross_site_write_is_refused_before_the_application

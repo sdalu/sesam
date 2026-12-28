@@ -185,18 +185,21 @@ module Sesam
                 # undoes it: a Refused its request raised (Refusing)
                 # answered as sesam's refusal, in place of that answer
                 # (its body closed, as Rack asks of whoever drops one);
-                # else what its Output holds written over the answer
-                # (#applied), its status but after another exception,
-                # whose status Sinatra set. The exception is taken, so
-                # that a Mounted around this one (the class mounted twice)
-                # finishes nothing twice.
+                # any other exception answered as Sinatra answered it,
+                # none of the request's writes with it (#dropped), as no
+                # other front applies them past an exception; else what
+                # its Output holds written over the answer (#applied).
+                # The exception is taken, so that a Mounted around this
+                # one (the class mounted twice) finishes nothing twice.
                 def answered(env, request, answer)
                     failed = env[FAILED]&.delete(request)
-                    unless failed.is_a?(Refused)
-                        return applied(answer, request.output, status: !failed)
+                    case failed
+                    when nil then applied(answer, request.output)
+                    when Refused
+                        answer[2].close if answer[2].respond_to?(:close)
+                        refused(env, request, failed)
+                    else dropped(answer, request.output)
                     end
-                    answer[2].close if answer[2].respond_to?(:close)
-                    refused(env, request, failed)
                 end
 
                 # `failed` answered as sesam's refusal (Request#refusal),
@@ -207,11 +210,19 @@ module Sesam
                 end
 
                 # What `output` holds written to `answer` (Output#applied!),
-                # its status over the answer's if `status`.
-                def applied(answer, output, status:)
+                # a status over the answer's.
+                def applied(answer, output)
                     code, headers, body = answer
-                    written = output.applied!(headers)
-                    [(status && written) || code, headers, body]
+                    [output.applied!(headers) || code, headers, body]
+                end
+
+                # `answer` as it is, what `output` holds taken unwritten,
+                # so that a Mounted around this one writes none of it: a
+                # session signed in before the exception sets no cookie on
+                # its 500.
+                def dropped(answer, output)
+                    output.applied!({})
+                    answer
                 end
 
                 # The Request kept for the class in `env`, made by its
