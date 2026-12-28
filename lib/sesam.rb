@@ -43,12 +43,20 @@ module Sesam
     # by, never its message, which may hold an address or a link.
     def self.failure(error) = "#{error.class} (id #{SecureRandom.hex(8)})"
 
-    # `given` as a store; Error for anything else, a database given
-    # bare among them: wrapped, it is a store, never silently.
+    # `given` as a store; Error for anything else, naming the calls of
+    # a store it lacks (STORE), which a store of the application's own
+    # written for an older sesam is to add; a Sequel database given
+    # bare told how it is wrapped instead: wrapped, it is a store, never
+    # silently.
     def self.store!(given)
         return given if store?(given)
-        raise Error, "not a store: a Sequel database is given as " \
-                     "Sesam::SequelStore.new(db), from sesam/sequel"
+        if defined?(::Sequel::Database) && given.is_a?(::Sequel::Database)
+            raise Error, "not a store: a Sequel database is given as " \
+                         "Sesam::SequelStore.new(db), from sesam/sequel"
+        end
+        lacks = STORE.reject { given.respond_to?(it) }
+        raise Error, "not a store: it lacks #{lacks.join(", ")} " \
+                     "(Sesam::STORE)"
     end
 end
 
