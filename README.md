@@ -1083,8 +1083,13 @@ reaches the answer. On Roda it is answered before `error_handler`
 sees it, raised in the tree, in an after hook or in a
 `class_level_routing` route alike, and the after hooks, which still
 run on it as on the answer of a sesam route, change nothing of
-either: sesam's answer reaches the client as sesam made it. Any other exception raised
-in one of sesam's routes is not sesam's to answer. On Sinatra and
+either: sesam's answer reaches the client as sesam made it. What a
+request wrote of the application's own answer (a cookie a
+`r.sesam.sign_in` set, a status, a header) is written over it once
+every after hook ran, so that no hook drops it, and a write an after
+hook makes through `r.sesam` reaches the answer too. Any other
+exception raised in one of sesam's routes is not sesam's to answer.
+On Sinatra and
 bare Rack it leaves sesam's middleware, past every error block of
 the application's, to what stands outside it: the server's 500, or
 Sinatra's exception page in development. On Roda, whose plugin wraps

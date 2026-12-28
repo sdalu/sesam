@@ -616,8 +616,13 @@ Roda's after hooks run outside that main route, over sesam's answers
 too, and change none of them: the plugin keeps each answer it makes
 (a route's, a refusal's) as it made it, and that one, not the one
 the hooks changed in place, is what Roda's dispatch returns, as
-sesam's middleware returns its own past Sinatra's after filters. A
-Refused one raises (a `class_level_routing` route among them)
+sesam's middleware returns its own past Sinatra's after filters.
+What a request wrote of the application's own answer is written over
+it there too, once every after hook ran, as sesam's middleware writes
+it past Sinatra's filters: no hook undoes a write, one a hook makes
+through `r.sesam` reaches the client, and an exception error_handler
+answers takes every write with it. A Refused one raises (a
+`class_level_routing` route among them)
 is answered as sesam's refusal in place of error_handler's handling;
 a HEAD sesam answers has an empty body that is no empty Array, which
 `status_handler` and `class_level_routing` take for an answer not

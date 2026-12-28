@@ -72,6 +72,13 @@ module FrontCalls
         got.headers["set-cookie"]
     end
 
+    # A ceremony's cookie, as its challenge sets it.
+    def ceremony
+        got = call("POST", "/session/challenge", {})
+        assert_equal 200, got.status, "the ceremony's challenge refused"
+        got.headers["set-cookie"][/\Asesam_ceremony=[^;]*/]
+    end
+
     def wrong
         call("POST", "/session/password", { name: "alice", password: "no" })
     end
@@ -127,6 +134,9 @@ end
 #                 (its framework's own, run after the route) setting
 #                 Cache-Control: public
 #   POST /broken  its caller signing in as alice, then Broken raised
+#   POST /late    {} by api.answer, under a filter of the application's
+#                 (run after the route) setting Content-Type: text/plain,
+#                 then signing its caller in as alice
 #
 # answering HEAD as its framework does, any other path a 404, an
 # exception as its framework does outside development. Every call
@@ -244,20 +254,21 @@ module FrontContract
         assert_equal ["/broken"], @reached
     end
 
+    # What a request wrote of its answer is written once every filter
+    # of the application's ran: its Content-Type over the filter's,
+    # and the cookie of a sign-in the filter made.
+    def test_a_request_s_writes_reach_the_answer_past_the_filters
+        got = call("POST", "/late", {}, peer: LAN)
+        assert_equal [200, "application/json", SESSION, ["/late"]],
+                     [got.status, got.headers["content-type"],
+                      masked(got.headers["set-cookie"].to_s), @reached]
+    end
+
     def test_a_cross_site_write_is_refused_before_the_application
         got = call("POST", "/as", {},
                    peer: LAN, "HTTP_SEC_FETCH_SITE" => "cross-site")
         assert_equal [403, "cross_origin"], said(got)
         assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
         assert_empty @reached, "a cross-site write reached the application"
-    end
-
-    private
-
-    # A ceremony's cookie, as its challenge sets it.
-    def ceremony
-        got = call("POST", "/session/challenge", {})
-        assert_equal 200, got.status, "the ceremony's challenge refused"
-        got.headers["set-cookie"][/\Asesam_ceremony=[^;]*/]
     end
 end

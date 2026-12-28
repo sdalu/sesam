@@ -34,11 +34,22 @@ class SinatraContractTest < Minitest::Test
     end
 
     # /broken; /cached, its cache policy set by a filter after its
-    # route.
+    # route; /late (#late).
     def self.cached(app)
+        late(app)
         app.post("/broken") { FrontCalls.broken!(sesam) }
         app.get("/cached") { sesam.answer({ user: sesam.user! }) }
         app.after("/cached") { cache_control :public }
+    end
+
+    # /late, a filter after its route setting its own Content-Type and
+    # signing its caller in.
+    def self.late(app)
+        app.post("/late") { sesam.answer({}) }
+        app.after("/late") do
+            content_type "text/plain"
+            sesam.sign_in("alice", how: "as", by: sesam.who)
+        end
     end
 
     def self.routes(app)
@@ -68,13 +79,14 @@ end
 class RackContractTest < Minitest::Test
     include FrontContract
 
-    ROUTES = %w[/secret /plain /as /cached /broken].freeze
+    ROUTES = %w[/secret /plain /as /cached /broken /late].freeze
 
     def self.routed(env, reached)
         api = env.fetch(Sesam::Web::RackMiddleware::API)
         verb, path = env.values_at("REQUEST_METHOD", "PATH_INFO")
         reached << path if ROUTES.include?(path)
         FrontCalls.broken!(api) if path == "/broken"
+        return [200, {}, [api.answer({})]] if path == "/late"
         status, headers, body = answered(api, verb, path)
         [status, headers, verb == "HEAD" ? [] : body]
     end
@@ -107,6 +119,24 @@ class RackContractTest < Minitest::Test
         end
     end
 
+    # The application's filter for /late: once its route answered, its
+    # own Content-Type, then its caller signed in.
+    class Late
+        def initialize(app)
+            @app = app
+        end
+
+        def call(env)
+            status, headers, body = @app.call(env)
+            if env["PATH_INFO"] == "/late"
+                headers["content-type"] = "text/plain"
+                api = env.fetch(Sesam::Web::RackMiddleware::API)
+                api.sign_in("alice", how: "as", by: api.who)
+            end
+            [status, headers, body]
+        end
+    end
+
     private
 
     def built(given, reached)
@@ -115,6 +145,7 @@ class RackContractTest < Minitest::Test
         Rack::Builder.new do
             use(middleware, settings: given)
             use Cached
+            use Late
             run downstream
         end.to_app
     end
@@ -135,6 +166,7 @@ class RodaContractTest < Minitest::Test
         end
         routed.post("as") { as(routed) }
         routed.post("broken") { FrontCalls.broken!(routed.sesam) }
+        routed.post("late") { routed.sesam.answer({}) }
     end
 
     def self.user!(routed) = routed.sesam.user!
@@ -142,13 +174,21 @@ class RodaContractTest < Minitest::Test
     # The caller's user, answered (GET /secret, GET /cached).
     def self.user(routed) = routed.sesam.answer({ user: user!(routed) })
 
-    # /cached's cache policy, set by an after hook.
+    # /cached's cache policy, set by an after hook; /late's own
+    # Content-Type, then its caller signed in, by another.
     def self.cached(klass)
         klass.plugin :hooks
         klass.after do |answer|
             cached = request.path == "/cached"
             answer[1]["cache-control"] = "public" if cached
         end
+        klass.after { |answer| RodaContractTest.late(request, answer) }
+    end
+
+    def self.late(routed, answer)
+        return unless routed.path == "/late"
+        answer[1]["content-type"] = "text/plain"
+        routed.sesam.sign_in("alice", how: "as", by: routed.sesam.who)
     end
 
     def self.as(routed)

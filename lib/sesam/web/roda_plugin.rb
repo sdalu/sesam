@@ -106,17 +106,16 @@ module Sesam
             # sesam: one of sesam's routes by the Endpoint, by the
             # request's one Request (#request), which an after hook's
             # r.sesam reaches too; any other admitted, then the tree (the
-            # block) run, what its Api wrote added to its answer, a halt
-            # of the tree's included; a Refused answered as sesam's
-            # refusal (#refused). The answer is thrown as a halt is,
-            # which Roda answers as it is, sesam's own kept whole
-            # (#kept!) past the after hooks.
+            # block) run, a halt of the tree's included, what its Api
+            # wrote left for #whole to write once every after hook ran;
+            # a Refused answered as sesam's refusal (#refused). The
+            # answer is thrown as a halt is, which Roda answers as it
+            # is, sesam's own kept whole (#kept!) past the after hooks.
             def self.gated(app, routed, &)
                 request = request(app)
                 answered = endpoint(app.class).call(app.env, request:)
                 throw :halt, kept!(app, bodied(answered)) if answered
-                answer = treed(app, routed, request, &)
-                throw :halt, applied(answer, request.output)
+                throw :halt, treed(app, routed, request, &)
             rescue Refused => e
                 throw :halt, kept!(app, refused(app, e))
             end
@@ -139,14 +138,33 @@ module Sesam
             end
 
             # What `app` answers once every after hook ran (`answer`):
-            # sesam's own answer whole (#kept!) where it made one.
+            # sesam's own answer whole (#kept!) where it made one; else
+            # the application's, what its request's Api wrote (in the
+            # tree or in an after hook) written over it (#applied), so
+            # that no after hook undoes a write, and one made in a late
+            # hook reaches the answer, as on Sinatra past its filters.
             def self.whole(app, answer)
-                app.env[WHOLE]&.[](app) || answer
+                kept = app.env[WHOLE]&.[](app)
+                return kept if kept
+                request = held(app)
+                request ? applied(answer, request.output) : answer
             end
 
-            # No answer of sesam's kept for `app`'s request: the one an
-            # exception replaced (error_handler's) is not answered.
-            def self.dropped!(app) = app.env[WHOLE]&.delete(app)
+            # No answer of sesam's kept for `app`'s request: the one
+            # `error` replaced (error_handler's) is not answered; and,
+            # `error` no Refused, none of the request's writes either,
+            # taken unwritten (Output#applied!), so that a session
+            # signed in before it sets no cookie on its 500. A Refused's
+            # are its refusal's (#refused).
+            def self.dropped!(app, error)
+                app.env[WHOLE]&.delete(app)
+                return if error.is_a?(Refused)
+                held(app)&.output&.applied!({})
+            end
+
+            # The Request of `app`'s current request (#request), nil
+            # where none was made.
+            def self.held(app) = app.env[Request::KEY]&.[](app)
 
             # sesam's refusal of `app`'s request for `failed` (a
             # Refused), its answer whole (Output#answer, #bodied).
@@ -183,8 +201,8 @@ module Sesam
             end
 
             # What `output` (Request#output) holds, written to `answer`
-            # (the tree's Rack triplet, Output#applied!): a status over
-            # the tree's. A Set-Cookie Array of the tree's is copied
+            # (the application's Rack triplet, Output#applied!): a status
+            # over its own. A Set-Cookie Array of the tree's is copied
             # first, since a cookie is appended to it in place: one
             # frozen, or shared with another answer, is never changed.
             def self.applied(answer, output)
@@ -248,8 +266,10 @@ module Sesam
             # the application's runs over it, as over one the tree
             # raised. Around error_handler's _roda_handle_main_route,
             # which runs the after hooks, sesam's answer reaches the
-            # client as sesam made it (RodaPlugin.whole); an exception
-            # raised after it is answered in its place.
+            # client as sesam made it, and the application's with what
+            # its request wrote (RodaPlugin.whole); an exception raised
+            # after it is answered in its place, none of those writes
+            # with it.
             module Gated
                 def _roda_handle_main_route
                     RodaPlugin.whole(self, super)
@@ -262,7 +282,7 @@ module Sesam
                 private
 
                 def _handle_error(error)
-                    RodaPlugin.dropped!(self)
+                    RodaPlugin.dropped!(self, error)
                     return super unless error.is_a?(Refused)
                     RodaPlugin.refused(self, error)
                 end
