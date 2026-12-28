@@ -941,7 +941,8 @@ publishes the Endpoint on that class alone; it returns the
 application itself. Anything it refuses raises
 `Sesam::Web::BindError` there, a `Sesam::Error`, saying so, and
 leaves the class unbound: bound again, a class is checked anew, its
-Endpoint taken away first. A class never bound, a subclass of a bound
+Endpoint taken away first, before its arguments (an unknown keyword,
+or no `settings:`, an ArgumentError). A class never bound, a subclass of a bound
 one among them, serves none of sesam's routes nor its helper: each
 raises `Sesam::Web::BindError` (a 500). `hosts` are the hosts it
 answers under (examples/minimal takes APP_URL's), named as every
@@ -1061,15 +1062,23 @@ the refusal's own status, the answer sesam's whole
 the application's own route did. On Sinatra it is answered before
 Sinatra handles it as an exception (a 500, its exception page in
 development), and no error block of the application's runs over it;
-on Roda, before `error_handler` sees it, raised in the tree, in an
-after hook or in a `class_level_routing` route alike. Any other
-exception raised in one of sesam's routes is not sesam's to answer.
-On Sinatra and bare Rack it leaves sesam's middleware, past every
-error block of the application's, to what stands outside it: the
-server's 500, or Sinatra's exception page in development. On
-Roda, whose plugin wraps `_roda_run_main_route` inside
-`error_handler`'s `_roda_handle_main_route`, the application's
-`error_handler` sees it.
+its answer, as what any request wrote of its own (a cookie a
+`sesam.sign_in` set), is finished by sesam's middleware once every
+after filter of the application's ran, so that none of them sets a
+cache policy over its no-store, and a write one of them makes
+reaches the answer. On Roda it is answered before `error_handler`
+sees it, raised in the tree, in an after hook or in a
+`class_level_routing` route alike. Any other exception raised
+in one of sesam's routes is not sesam's to answer. On Sinatra and
+bare Rack it leaves sesam's middleware, past every error block of
+the application's, to what stands outside it: the server's 500, or
+Sinatra's exception page in development. On Roda, whose plugin wraps
+`_roda_run_main_route` inside `error_handler`'s
+`_roda_handle_main_route`, the application's `error_handler` sees
+it. An exception the application's own route raises, other than a
+refusal, takes every write of the request with it in every front: a
+route that called `sesam.sign_in` before it raised answers its 500
+with no session cookie, Sinatra's own 500 included.
 
 sesam's own routes are mounted in front of the application, Rack
 middleware registering adds with Sinatra's `use`

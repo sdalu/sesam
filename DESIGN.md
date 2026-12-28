@@ -660,6 +660,12 @@ application's. In Sinatra the middleware is mounted with `use`, and
 given the class being built rather than the one registering
 (`SinatraExtension::Mounting`): a subclass inherits its parent's
 middleware, and would else be served by its parent's Endpoint. The
+same middleware finishes the application's answer on its way out,
+what its Output holds written over the answer Sinatra built, a
+Refused raised in a route or a filter answered as sesam's refusal in
+its place: an after filter of sesam's would run before the
+application's own, which could then set a cache policy over a
+refusal's no-store, or write what no one applies. The
 route sets and the request's
 collaborators are plain objects (`Web::Part`), so that what they
 name is never a method of the application's.
