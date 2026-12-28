@@ -150,25 +150,30 @@ The order `Access#caller_for` decides in:
 ### What a spent invitation does
 
 What a spent invitation does to the account it resets is said by
-who issued it, each in a policy of its own: `invitation`, an
-administrator's (`Users#invite`), wanted wherever `sign_in` names a
-way in and refused where it names none, where one kept from before
-then opens nothing; and `recovery`, a link asked for from the sign-in
-screen (`POST /session/recover`), off where not given: a link mailed
-while it was on then opens nothing, refused at each request and not
-revoked: it opens again if recovery returns within its lasts (at most
-a day), and while open it blocks a new ask. To revoke them, once
-every process serves with recovery off and their outboxes have
-drained, run `settings.with_users(&:revoke_recovery_links!)` (every
-recovery link of the store, an administrator's invitation kept). Such
-an invitation
-or link is refused at its check, its challenge and, where the route
-is on, its spend, as a token that opens nothing is (404
-`invitation_closed`, a failed lookup), before any proof guarding it
-is asked. Each is a Hash of Symbols
-naming every field the rest of the settings can answer, and no
-other: there are no defaults, so that what an account loses is
-always written where it is decided.
+who issued it, each in a policy of its own:
+
+- `invitation`, an administrator's (`Users#invite`), wanted wherever
+  `sign_in` names a way in and refused where it names none, where one
+  kept from before then opens nothing;
+- `recovery`, a link asked for from the sign-in screen
+  (`POST /session/recover`), off where not given: a link mailed while
+  it was on then opens nothing, refused at each request and not
+  revoked: it opens again if recovery returns within its lasts (at
+  most a day), and while open it blocks a new ask.
+
+  To revoke them, once every process serves with recovery off and
+  their outboxes have drained, run
+  `settings.with_users(&:revoke_recovery_links!)` (every recovery
+  link of the store, an administrator's invitation kept).
+
+Such an invitation or link is refused at its check, its challenge and,
+where the route is on, its spend, as a token that opens nothing is
+(404 `invitation_closed`, a failed lookup), before any proof guarding
+it is asked.
+
+Each policy is a Hash of Symbols naming every field the rest of the
+settings can answer, and no other: there are no defaults, so that what
+an account loses is always written where it is decided.
 
 ```ruby
 invitation: { sessions: :end, keys: :drop, passkeys: :drop,
@@ -228,22 +233,26 @@ locked by them. The mailbox alone then sets no way in that signs in
 past the app. A mailed code is not asked (the mailbox again).
 
 Where `second` names `passkey`, a recovery link asks a user holding a
-passkey (a security key included) an assertion of it too: spent on a
-password, it takes every kind held in one body, the assertion in
-`key`, over the challenge `POST /session/invite/key/challenge`
-(`{ token }`) answers, the user's credential ids offered and
-possession enough, as at a second step (403 `passkey_none` where the
-link asks none). Its challenge and its field are its own, apart from
-a passkey the spend registers (`credential`). None given, 403
-`confirmation_required` (`by: "passkey totp"` where both are held,
-`field: "key"`); a wrong one, 403 `second_refused`, counted as a
-wrong code is, its challenge spent. Nor does a recovery link add a
-passkey beside one held: `POST /session/invite/challenge` and
-`POST /session/invite/passkey` answer 403 `recovery_passkey_held`,
-the link still open for a password, since a passkey signs in alone,
-past the password and the key. A recovery link there never replaces a
-lost passkey: an administrator's invitation does. A user holding none
-is asked none, and may still spend the link on a passkey.
+passkey (a security key included) an assertion of it too:
+
+- Spent on a password, it takes every kind held in one body, the
+  assertion in `key`, over the challenge
+  `POST /session/invite/key/challenge` (`{ token }`) answers, the
+  user's credential ids offered and possession enough, as at a second
+  step (403 `passkey_none` where the link asks none).
+- Its challenge and its field are its own, apart from a passkey the
+  spend registers (`credential`).
+- None given, 403 `confirmation_required` (`by: "passkey totp"` where
+  both are held, `field: "key"`); a wrong one, 403 `second_refused`,
+  counted as a wrong code is, its challenge spent.
+
+Nor does a recovery link add a passkey beside one held:
+`POST /session/invite/challenge` and `POST /session/invite/passkey`
+answer 403 `recovery_passkey_held`, the link still open for a
+password, since a passkey signs in alone, past the password and the
+key. A recovery link there never replaces a lost passkey: an
+administrator's invitation does. A user holding none is asked none,
+and may still spend the link on a passkey.
 
 What a user holds of a kind the settings no longer declare (an app
 where no list names `totp`, passkeys with no `passkey:` given, API
@@ -273,28 +282,41 @@ of the user's own as fresh.
 ### What a caller may present
 
 Four settings say what a caller may present or be asked, each as
-given and none worked out from the objects given. `api_keys` (false
-by default): whether a Bearer key is a way in. `sign_in` (none by
-default): the kinds a browser signs in with, among `password` and
-`passkey`, in the order a sign-in screen offers them. `second`
-(none): the kinds that may be asked after a first proof, among
-`passkey`, `totp` and `code`, in the order given, where the
-application says (`second_by`, in
-[hooks.md](hooks.md#replies-and-hooks)). `confirm_only` (none):
-kinds among `passkey`, `totp` and `code` that confirm a change and
-neither sign in nor are asked second. Whatever any of the three
-lists names confirms a change, and nothing takes a kind out of that
-set. A passkey that `sign_in` does not name registers but signs no
-one in (`POST /session/challenge` is 404) and spends no invitation;
-`passkey` wants `passkey:`; `totp`, an authenticator app, wants
-`totp:` (a `Sesam::Totp.new(secret, issuer:)`, its secret 32 bytes
-or more kept as a session's is, and its own: the apps' secrets are
-sealed under it, and rotating a session's secret leaves them be);
-`code`, a code the application sends (`send_code`), is asked
-only where the application names it. A list naming anything wants
-a session, and `passkey` in `second` wants `password` in `sign_in`:
-a passkey asked second is asked only after a password. What a spent
-invitation does to an app is its policy's `totp` (above).
+given and none worked out from the objects given:
+
+- `api_keys` (false by default): whether a Bearer key is a way in;
+- `sign_in` (none by default): the kinds a browser signs in with,
+  among `password` and `passkey`, in the order a sign-in screen
+  offers them;
+- `second` (none): the kinds that may be asked after a first proof,
+  among `passkey`, `totp` and `code`, in the order given, where the
+  application says (`second_by`, in
+  [hooks.md](hooks.md#replies-and-hooks));
+- `confirm_only` (none): kinds among `passkey`, `totp` and `code`
+  that confirm a change and neither sign in nor are asked second.
+
+Whatever any of the three lists names confirms a change, and nothing
+takes a kind out of that set.
+
+### What each kind wants
+
+A passkey that `sign_in` does not name registers but signs no one in
+(`POST /session/challenge` is 404) and spends no invitation. What
+each kind wants:
+
+- `passkey` wants `passkey:`;
+- `totp`, an authenticator app, wants `totp:` (a
+  `Sesam::Totp.new(secret, issuer:)`, its secret 32 bytes or more
+  kept as a session's is, and its own: the apps' secrets are sealed
+  under it, and rotating a session's secret leaves them be);
+- `code`, a code the application sends (`send_code`), is asked only
+  where the application names it.
+
+A list naming anything wants a session, and `passkey` in `second`
+wants `password` in `sign_in`: a passkey asked second is asked only
+after a password. What a spent invitation does to an app is its
+policy's `totp` (above).
+
 [examples/totp](https://github.com/sdalu/sesam/tree/v0.9.0/examples/totp)
 runs an app set up, confirmed, and asked at sign-in.
 
@@ -304,83 +326,143 @@ A sign-in can ask a second proof after the first, where the
 application says (`second_by`, in
 [hooks.md](hooks.md#replies-and-hooks)): by default, after a
 password, any kind in `second` that the user can give (a passkey
-they registered). The first then answers 202, `{ name, second,
-pending }`,
-and no session: `second` the kinds any one of which completes it,
-`pending` a token lasting ten minutes (`Tokens::PURPOSES`, `second`),
-ended with the user's sessions. `POST /session/second/challenge`
-`{ pending }` answers a passkey's options, offering the user's own
-credentials;
-`POST /session/second` `{ pending, credential }` (or `totp`, the
-app's code, or `code` with `sent`, a mailed one's token from `POST
-/session/second/code` `{ pending }`) gives the session,
-its `how` the pair (`password+passkey`), and spends the token, the
-token and the second proof spent in one transaction: of two
-completions at once, the one finding the token spent is 404
-`pending_closed` and spends nothing of its proof. A body
-giving none of `second` is 403 `confirmation_required` (`by`: the
-kinds), not counted; a wrong one 403 `second_refused`, counted by name
-and address (5) and by name (5), which a password does not lift. Where
-the application asks what the user cannot give, 403
-`second_unavailable`: an invitation is the way back.
+they registered). A passkey asked after a password, in three calls:
+
+```text
+┌─────────┐                                ┌─────────────┐
+│ Browser │                                │ Application │
+└────┬────┘                                └──────┬──────┘
+     │                                            │
+     │  POST /session/password {name, password}   │
+     │───────────────────────────────────────────►│
+     │                                            │
+     │        202 {name, second, pending}         │
+     │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+     │                                            │
+     │  POST /session/second/challenge {pending}  │
+     │───────────────────────────────────────────►│
+     │                                            │
+     │            a passkey's options             │
+     │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+     │                                            │
+     │ POST /session/second {pending, credential} │
+     │───────────────────────────────────────────►│
+     │                                            │
+     │   the session, its how password+passkey    │
+     │◄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄│
+     │                                            │
+```
+
+In steps:
+
+1. The first then answers 202, `{ name, second, pending }`, and no
+   session:
+   - `second` the kinds any one of which completes it;
+   - `pending` a token lasting ten minutes (`Tokens::PURPOSES`,
+     `second`), ended with the user's sessions.
+2. `POST /session/second/challenge` `{ pending }` answers a passkey's
+   options, offering the user's own credentials.
+3. `POST /session/second` `{ pending, credential }` (or `totp`, the
+   app's code, or `code` with `sent`, a mailed one's token from
+   `POST /session/second/code` `{ pending }`) gives the session, its
+   `how` the pair (`password+passkey`), and spends the token, the
+   token and the second proof spent in one transaction: of two
+   completions at once, the one finding the token spent is 404
+   `pending_closed` and spends nothing of its proof.
+
+What it refuses:
+
+- A body giving none of `second` is 403 `confirmation_required`
+  (`by`: the kinds), not counted;
+- a wrong one 403 `second_refused`, counted by name and address (5)
+  and by name (5), which a password does not lift;
+- where the application asks what the user cannot give, 403
+  `second_unavailable`: an invitation is the way back.
 
 ### Refused settings
 
-A setting not in `Settings::DEFAULTS` is refused, as are networks that
-do not parse, a non-empty `lan` without `proxies` given (`[]` says
-none: a proxy on the LAN left out would pass every caller it forwards
-as itself, a LAN caller), a passkey without a session, a `store`
-that is neither a store nor a callable yielding one (a database given
-bare among them; a callable is entered once at a time by a
-confirmation, which reads everything it checks in the one store it
-yields), an `app` that is
-not ASCII letters, digits and `-` from a letter (it names a header, a
-realm and an env key), `api_keys` neither true nor false, a role
-list that is not an Array of Strings (a bare String among them),
-that names a kind twice or one that cannot play its role (`totp` in
-`sign_in`, `password` in `second` or `confirm_only`, `fresh` or `key`
-anywhere), a kind in `confirm_only` that another list names, a list
-naming anything with no session, `second` or `confirm_only` naming
-anything with `sign_in` empty, `second` naming `passkey` alone where
-`sign_in` does too (a second proof is never the first again),
-`api_keys` false with `sign_in` and `lan` empty (nobody is ever
-admitted), a list naming `passkey` with no `passkey` given (nothing
-the sign-in header advertises answers 404), `reserved` that is not
-an Array of Strings, a `cookie_path` not a path from `/` of a URI
-path's characters but `;` and `,` (Rack writes it into Set-Cookie as
-given), or holding a `.` or `..` segment (which no browser asks for:
-`Session`'s cookies refuse the same path, an ArgumentError), a
-passkey given that no list names or that is not a
-`Sesam::Passkey`, a `session` not a `Sesam::Session`, a
-`throttle` or `recovery_daily` not answering `attempt!`, `release!`,
-`retry_in`, `clear!` and `clear_prefix!`, a `throttle` without a
-`window` of ten minutes at the least where a list names `code` (a
-mailed code's life, so its guesses are counted while it lives), a
-`totp` given where no list names `totp`, or none (no
-`Sesam::Totp`) where one does, `fresh_for` missing where a session
-is given, given where none is, not a whole number of
-seconds more than 0 or past the session's `lifetime` (no proof
-is older than its session), `invitation` or `recovery` not as said
-above, and `passkey` in `second` with no `password` in `sign_in`.
+These are refused:
+
+- a setting not in `Settings::DEFAULTS`;
+- networks that do not parse;
+- a non-empty `lan` without `proxies` given (`[]` says none: a proxy
+  on the LAN left out would pass every caller it forwards as itself,
+  a LAN caller);
+- a passkey without a session;
+- a `store` that is neither a store nor a callable yielding one (a
+  database given bare among them; a callable is entered once at a
+  time by a confirmation, which reads everything it checks in the one
+  store it yields);
+- an `app` that is not ASCII letters, digits and `-` from a letter
+  (it names a header, a realm and an env key);
+- `api_keys` neither true nor false;
+- a role list that is not an Array of Strings (a bare String among
+  them), that names a kind twice or one that cannot play its role
+  (`totp` in `sign_in`, `password` in `second` or `confirm_only`,
+  `fresh` or `key` anywhere);
+- a kind in `confirm_only` that another list names;
+- a list naming anything with no session;
+- `second` or `confirm_only` naming anything with `sign_in` empty;
+- `second` naming `passkey` alone where `sign_in` does too (a second
+  proof is never the first again);
+- `api_keys` false with `sign_in` and `lan` empty (nobody is ever
+  admitted);
+- a list naming `passkey` with no `passkey` given (nothing the
+  sign-in header advertises answers 404);
+- `reserved` that is not an Array of Strings;
+- a `cookie_path` not a path from `/` of a URI path's characters but
+  `;` and `,` (Rack writes it into Set-Cookie as given), or holding a
+  `.` or `..` segment (which no browser asks for: `Session`'s cookies
+  refuse the same path, an ArgumentError);
+- a passkey given that no list names or that is not a
+  `Sesam::Passkey`;
+- a `session` not a `Sesam::Session`;
+- a `throttle` or `recovery_daily` not answering `attempt!`,
+  `release!`, `retry_in`, `clear!` and `clear_prefix!`;
+- a `throttle` without a `window` of ten minutes at the least where a
+  list names `code` (a mailed code's life, so its guesses are counted
+  while it lives);
+- a `totp` given where no list names `totp`, or none (no
+  `Sesam::Totp`) where one does;
+- `fresh_for` missing where a session is given, given where none is,
+  not a whole number of seconds more than 0 or past the session's
+  `lifetime` (no proof is older than its session);
+- `invitation` or `recovery` not as said above;
+- `passkey` in `second` with no `password` in `sign_in`.
+
+### The caller, in order
 
 The caller is, in order:
-the user a Bearer key or a session names (a key only where `api_keys`
-is true, a query string never); a LAN caller, named for the user
-known at that address if any (a name, not a proof); a request carrying
-`app.internal` in its env, which no HTTP request can set; else
-refused. Behind `proxies` the caller is the rightmost Forwarded hop
-that is no proxy, each proxy listed writing Forwarded itself, never
-passing the client's on ([The caller behind
-proxies](#the-caller-behind-proxies)); X-Forwarded-For alone never
-admits, and is read only to check Forwarded: from a trusted proxy,
-naming another caller or none it is a conflict, which withholds the
-LAN and refuses what counts an address (400 `forwarded_conflict`),
-and from a LAN peer no proxy either header withholds the LAN. An IPv4 address a
-dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address,
-for the networks, the throttle and a user's LAN addresses alike
-(`Users#address!` keeps it as the IPv4), and so is an entry of
-`lan` or `proxies` written so (`::ffff:192.0.2.0/120` is
-`192.0.2.0/24`). An IPv6 network holding every such address
-(`::/0`) is refused: it would match no IPv4 peer. The Bearer scheme
-is read whatever its case.
+
+1. the user a Bearer key or a session names (a key only where
+   `api_keys` is true, a query string never);
+2. a LAN caller, named for the user known at that address if any (a
+   name, not a proof);
+3. a request carrying `app.internal` in its env, which no HTTP
+   request can set;
+4. else refused.
+
+The Bearer scheme is read whatever its case.
+
+### Behind proxies, in short
+
+Behind `proxies` the caller is the rightmost Forwarded hop that is no
+proxy, each proxy listed writing Forwarded itself, never passing the
+client's on ([The caller behind proxies](#the-caller-behind-proxies)).
+X-Forwarded-For alone never admits, and is read only to check
+Forwarded:
+
+- from a trusted proxy, naming another caller or none it is a
+  conflict, which withholds the LAN and refuses what counts an
+  address (400 `forwarded_conflict`);
+- and from a LAN peer no proxy either header withholds the LAN.
+
+### IPv4 addresses written as IPv6
+
+An IPv4 address a dual-stack socket reports as `::ffff:a.b.c.d` is
+that IPv4 address, for the networks, the throttle and a user's LAN
+addresses alike (`Users#address!` keeps it as the IPv4), and so is an
+entry of `lan` or `proxies` written so (`::ffff:192.0.2.0/120` is
+`192.0.2.0/24`). An IPv6 network holding every such address (`::/0`)
+is refused: it would match no IPv4 peer.
 
