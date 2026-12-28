@@ -48,10 +48,11 @@ module Sesam
             private
 
             # Of `usable`, what `by` asks or the application
-            # (#confirmation).
+            # (#confirmation), told a frozen copy: a hook appending to
+            # what it is told must not widen what is enforced.
             def asked_of(usable, by, kind)
-                asked = by || sesam_confirm_by(sesam_request.who, usable,
-                                               kind)
+                asked = by || sesam_confirm_by(sesam_request.who,
+                                               usable.dup.freeze, kind)
                 named!(Array(asked), [*sesam.confirms, *fresh],
                        by ? "sesam_confirm!'s by" : "sesam_confirm_by",
                        "Settings#confirms nor fresh") & usable
