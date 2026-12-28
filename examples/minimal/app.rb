@@ -9,6 +9,8 @@ require "sesam/web/sinatra_extension"
 # /session), and one route of its own for a user alone.
 class MinimalApp < Sinatra::Base
     register Sesam::Web::SinatraExtension
+    # sesam refuses cross-site writes; JsonCsrf would hide its 403.
+    set :protection, except: :json_csrf
 
     # Cross-site writes refused, then who is calling, but on the routes
     # open to all (signing in and out).

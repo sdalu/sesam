@@ -15,6 +15,8 @@ require "sesam/web/sinatra_extension"
 # it on a new password (POST /session/invite {token, password}).
 class RecoveryApp < Sinatra::Base
     register Sesam::Web::SinatraExtension
+    # sesam refuses cross-site writes; JsonCsrf would hide its 403.
+    set :protection, except: :json_csrf
 
     before do
         sesam.same_origin!

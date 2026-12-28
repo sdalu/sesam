@@ -9,6 +9,8 @@ require "sesam/web/sinatra_extension"
 # user anywhere with their password.
 class LanAndKeysApp < Sinatra::Base
     register Sesam::Web::SinatraExtension
+    # sesam refuses cross-site writes; JsonCsrf would hide its 403.
+    set :protection, except: :json_csrf
 
     # The hosts this application answers under, and no other: Sinatra
     # refuses (403) a request naming another in Host, X-Forwarded-Host
