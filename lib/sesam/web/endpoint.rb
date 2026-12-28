@@ -66,13 +66,20 @@ module Sesam
                 own&.output&.ended!
             end
 
-            # `route` run by `request`, its answer whole, or its refusal.
+            # `route` run by `request`, its answer whole, or its refusal,
+            # kept as made (Output#refusal!) for a front's outermost
+            # layer to answer in place of what a middleware between made
+            # of it: a Roda class's middleware may pass on a request it
+            # admitted, its path rewritten onto one of sesam's routes,
+            # which the dispatch then finds (Admitted).
             def answered(env, route, request)
                 request.run(route.set, route.action, open: route.open,
                                                      params: route.params)
                 request.output.answer(head: env["REQUEST_METHOD"] == "HEAD")
             rescue Refused => e
-                request.refused(e).tap { request.output.dropped! }
+                refused = request.refused(e)
+                request.output.dropped!
+                request.output.refusal!(refused)
             end
 
             # Whether hook `name` is the application's own: its hooks

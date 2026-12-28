@@ -811,3 +811,42 @@ class RodaRescuedLimitTest < Minitest::Test
         klass.freeze
     end
 end
+
+# A Roda middleware (`use`) rewriting an admitted request's path onto
+# one of sesam's routes (POST /login to POST /session/password), then
+# setting a cache policy and a cookie of its own on what it answers:
+# that route's refusal (a wrong password) is sesam's as made, none of
+# the middleware's writes on it.
+class RodaRewrittenTest < Minitest::Test
+    include FrontCalls
+    include FrontRuleAsserts
+
+    # POST /login passed on as POST /session/password, its answer
+    # given Cache-Control: public and a cookie of its own.
+    class Rewriting < FrontSteps::Step
+        def call(env)
+            return @app.call(env) unless env["PATH_INFO"] == "/login"
+            status, headers, body = @app.call(env.merge("PATH_INFO" =>
+                                                      "/session/password"))
+            headers["cache-control"] = "public"
+            headers["set-cookie"] = "mine=1"
+            [status, headers, body]
+        end
+    end
+
+    def test_a_route_of_sesam_s_a_middleware_rewrote_onto_refuses_alone
+        got = call("POST", "/login", { name: "alice", password: "no" },
+                   peer: LAN)
+        assert_refused_alone got, "sign_in_refused"
+    end
+
+    private
+
+    def built(given, _)
+        klass = Class.new(Roda)
+        klass.use Rewriting
+        klass.plugin Sesam::Web::RodaPlugin, settings: given
+        klass.route { |r| r.sesam.answer({}) }
+        klass.freeze
+    end
+end
