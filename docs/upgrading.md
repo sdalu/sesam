@@ -147,6 +147,30 @@ what reads the caller or writes an answer (`admit!`, `user!`,
 `confirm!`, `sign_in`, `token`, `body`...) with a `Sesam::Error`
 ([Replies and hooks](hooks.md#replies-and-hooks)).
 
+Two hooks that hand something over answer `true` once they have, and
+nothing else counts. 0.8.1 took what they returned as it came, so a
+hook ending on its mailer's call, whatever that returns, now fails
+with no error raised:
+
+- `send_invitation(ctx, name, token)`: 0.8.1 ignored its result.
+  Anything but `true` now withdraws the invitation just kept, as
+  raising or the outbox's timeout does: the link mailed stops
+  working (404 `invitation_closed`), its user asking again, and the
+  server's output says `sesam: no link for alice:
+  send_invitation returned NilClass`, the class and never the
+  value. End the hook on `true`.
+- `send_code(ctx, name, code, why)`: 0.8.1 sent a code unless the
+  hook returned `nil` or `false`. Anything but `true` is now 422
+  `code_not_sent`, a String (a message id) included: no `sent`
+  token is given for a code nobody is known to have received.
+
+Recovery and codes also need their hooks written, or boot is
+refused (`Sesam::Web::BindError`): `reachable?` and
+`send_invitation` where `recovery:` is given (`named` and
+`recovery_asked` stay optional), and `send_code` where any list
+names `code`, with `second_by` too where `second` does. 0.8.1 left
+the defaults standing, which mailed no link and sent no code.
+
 ### Replies
 
 `set :sesam_replies, Mod` becomes `replies:`, an instance of a
