@@ -45,6 +45,9 @@ module Sesam
             # it answered (Refused.answer?) is answered as it is, no write
             # of this one's on it.
             class Gated
+                # The statuses Rack allows no body on.
+                BARE = ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
+
                 def initialize(app, endpoint)
                     @app = app
                     @endpoint = endpoint
@@ -63,27 +66,47 @@ module Sesam
 
                 private
 
+                # The application's answer to `env`, its request's writes
+                # over it (#written); none for an exception that leaves
+                # it, which takes them unwritten (Output#dropped!), so
+                # that no answer made in its place (a 500 of a middleware
+                # rescuing it) carries one.
                 def answered(env, request)
                     request.same_origin!
                     request.admit!
                     env[API] = request.api
-                    answer = @app.call(env)
-                    return answer.tap { request.output.dropped! } if
-                        Refused.answer?(env, answer)
-                    written(*answer, request.output)
+                    written(env, @app.call(env), request.output)
                 rescue Refused => e
                     request.refused(e).tap { request.output.dropped! }
+                rescue StandardError
+                    request.output.dropped!
+                    raise
                 end
 
-                # The application's answer, `status`, `headers` and
-                # `body`, with what `output` holds written over it
-                # (Output#applied!): a status over the application's.
-                def written(status, headers, body, output)
+                # The application's `answer` (a Rack triplet), with what
+                # `output` holds written over it (Output#applied!): a
+                # status over the application's. At a status with no
+                # body, the body is disposed of first, closed as Rack
+                # would close it, so that what its close writes reaches
+                # the answer too (#disposed). A refusal a front behind
+                # made (Refused.answer?) is answered as it is.
+                def written(env, answer, output)
+                    return answer.tap { output.dropped! } if
+                        Refused.answer?(env, answer)
+                    status, headers, body = answer
+                    code = output.status_written || status
+                    body = disposed(body) if BARE.key?(code.to_i)
                     response = ::Rack::Response.new(body, status, headers)
                     written = output.applied!(response.headers)
                     response.status = written if written
                     entityless!(response)
                     response.finish
+                end
+
+                # `body`, closed, as an answer with no body has it: none.
+                def disposed(body)
+                    body.close if body.respond_to?(:close)
+                    []
                 end
 
                 # `response` without the entity headers Rack forbids on
@@ -92,8 +115,7 @@ module Sesam
                 # one only, and a write of `output`'s (api.answer's
                 # Content-Type) would reach a streaming one.
                 def entityless!(response)
-                    return unless ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
-                                  .key?(response.status)
+                    return unless BARE.key?(response.status)
                     response.delete_header(::Rack::CONTENT_TYPE)
                     response.delete_header(::Rack::CONTENT_LENGTH)
                 end

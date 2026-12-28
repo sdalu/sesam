@@ -140,16 +140,51 @@ end
 
 # The rules (FrontRules) on bare Rack: Rescuing outside
 # RackMiddleware, the other steps behind it, the before and after
-# steps a middleware's (Stepping).
+# steps a middleware's (Stepping); and what is bare Rack's own, where
+# the dispatch is the call of what stands behind RackMiddleware:
+#
+#   POST /rescued/broken   the Api noted in `reached`, signed in, then
+#                          Broken raised
+#   GET  /bodiless         a 204 whose body's close signs in
 class RackRulesTest < Minitest::Test
     include FrontRules
 
     API = Sesam::Web::RackMiddleware::API
 
-    def self.routed(env)
+    # An exception leaving the application takes back what its request
+    # wrote, none left pending.
+    def test_an_exception_leaving_the_application_takes_its_writes_back
+        got = call("POST", "/rescued/broken", {}, peer: LAN)
+        request = @reached.first.instance_variable_get(:@request)
+        assert_equal [500, 0], [got.status, request.output.pending]
+    end
+
+    # An answer with no body is disposed of before the writes are:
+    # what its body's close wrote reaches it.
+    def test_a_bodiless_answer_carries_what_its_body_s_close_wrote
+        got = call("GET", "/bodiless", peer: LAN)
+        assert_equal [204, SESSION], [got.status, cookie(got)]
+    end
+
+    def self.routed(env, reached)
         api = env.fetch(API)
         act = FrontRoutes.act(env)
         return FrontRoutes.answer(act.call(api, env, nil)) if act
+        own(env["PATH_INFO"], api, reached) || failing(env, api)
+    end
+
+    # bare Rack's own routes, nil for another.
+    def self.own(path, api, reached)
+        case path
+        when "/rescued/broken"
+            reached << api
+            FrontCalls.broken!(api)
+        when "/bodiless"
+            [204, {}, Rack::BodyProxy.new([]) { FrontRules.signed!(api) }]
+        end
+    end
+
+    def self.failing(env, api)
         case env["PATH_INFO"]
         when "/refused" then FrontRules.refusing!(api)
         when "/rescued/late"
@@ -190,14 +225,14 @@ class RackRulesTest < Minitest::Test
 
     private
 
-    def built(given, _)
+    def built(given, reached)
         steps = [FrontSteps::Raising, FrontSteps::Copying,
                  FrontSteps::Publishing, Stepping]
         Rack::Builder.new do
             use FrontSteps::Rescuing
             use(Sesam::Web::RackMiddleware, settings: given)
             steps.each { use it }
-            run ->(env) { RackRulesTest.routed(env) }
+            run ->(env) { RackRulesTest.routed(env, reached) }
         end.to_app
     end
 end

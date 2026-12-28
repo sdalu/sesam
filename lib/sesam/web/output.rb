@@ -102,6 +102,11 @@ module Sesam
                 kept
             end
 
+            # The last status written and not applied yet, nil if none.
+            def status_written
+                @writes.reverse_each.find { it.kind == :status }&.args&.first
+            end
+
             # How many writes are pending: the mark #undone! takes the
             # later ones back to.
             def pending = @writes.size
