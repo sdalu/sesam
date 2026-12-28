@@ -1056,7 +1056,12 @@ the refusal's own status, the answer sesam's whole
 the application's own route did. On Sinatra it is answered before
 Sinatra handles it as an exception (a 500, its exception page in
 development), and no error block of the application's runs over it;
-on Roda, before `error_handler` sees it. Any other exception raised
+its answer, as what any request wrote of its own (a cookie a
+`sesam.sign_in` set), is finished by sesam's middleware once every
+after filter of the application's ran, so that none of them sets a
+cache policy over its no-store, and a write one of them makes
+reaches the answer. On Roda it is answered before `error_handler`
+sees it. Any other exception raised
 in one of sesam's routes is not sesam's to answer. On Sinatra and
 bare Rack it leaves sesam's middleware, past every error block of
 the application's, to what stands outside it: the server's 500, or

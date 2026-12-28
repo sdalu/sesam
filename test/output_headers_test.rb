@@ -4,7 +4,7 @@ require "web_support"
 
 # Every header an answer carries, in the order it carries them, for the
 # answers whose headers a request's Output writes (Request#output,
-# SinatraExtension.applied!): a refusal by the gate in front of the
+# SinatraExtension::Mounted): a refusal by the gate in front of the
 # application, by its own route and by sesam's, a refusal counted to
 # a 429, a sign-in, an application's own route signing in without
 # rendering and after rendering, a ceremony's challenge, its cookie
@@ -42,11 +42,11 @@ class OutputHeadersTest < Minitest::Test
     end
 
     # A refusal the application's own route raises is sesam's answer
-    # whole too; Sinatra sets its length again last.
+    # whole too, in place of Sinatra's.
     def test_a_refusal_by_the_application_s_route
         app.get("/mine") { sesam.answer({ user: sesam.user! }) }
         assert_equal 403, call(:get, "/mine", peer: LAN)
-        assert_equal [JSON_TYPE, NO_STORE, LENGTH, NOSNIFF], shown
+        assert_equal SESAM, shown
     end
 
     def test_a_refused_password_then_too_many
@@ -64,20 +64,22 @@ class OutputHeadersTest < Minitest::Test
         assert_equal [SESSION, *SESAM], shown
     end
 
-    # Signed in by the application's own route, its body its own: the
-    # cookie, then Sinatra's defaults for an HTML answer.
+    # Signed in by the application's own route, its body its own:
+    # Sinatra's answer, then the cookie written over it, then the
+    # protections Sinatra adds around it.
     def test_an_application_s_sign_in_without_rendering
         app.post("/plain/:name") do
             sesam.sign_in(params["name"], how: "as", by: sesam.who)
             "ok"
         end
         assert_equal 200, call(:post, "/plain/alice", peer: LAN)
-        assert_equal [SESSION, ["content-type", "text/html;charset=utf-8"],
-                      LENGTH, ["x-xss-protection", "1; mode=block"], NOSNIFF,
+        assert_equal [["content-type", "text/html;charset=utf-8"], LENGTH,
+                      SESSION, ["x-xss-protection", "1; mode=block"], NOSNIFF,
                       %w[x-frame-options SAMEORIGIN]], shown
     end
 
-    # Signed in after its answer rendered: the cookie after the type.
+    # Signed in after its answer rendered: the cookie after Sinatra's
+    # answer still.
     def test_an_application_s_sign_in_after_rendering
         app.post("/late/:name") do
             api = sesam
@@ -86,7 +88,7 @@ class OutputHeadersTest < Minitest::Test
             end
         end
         assert_equal 200, call(:post, "/late/alice", peer: LAN)
-        assert_equal [JSON_TYPE, SESSION, LENGTH, NOSNIFF], shown
+        assert_equal [JSON_TYPE, LENGTH, SESSION, NOSNIFF], shown
     end
 
     def test_a_ceremony_s_challenge_then_its_cookie_dropped

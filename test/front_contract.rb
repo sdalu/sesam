@@ -105,6 +105,9 @@ end
 #   GET /plain    "plain" as text/plain, no Api asked, gated
 #   POST /as      a cookie of its own (pref=1), then its caller signing
 #                 in as alice (api.sign_in), answered by api.answer
+#   GET /cached   as /secret, under a filter of the application's
+#                 (its framework's own, run after the route) setting
+#                 Cache-Control: public
 #
 # answering HEAD as its framework does, any other path a 404. Every
 # call goes through Rack::Lint, over https, as a browser sends it.
@@ -198,6 +201,18 @@ module FrontContract
         assert_equal [403, "user_required"], said(got)
         assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
         assert_equal ["/secret"], @reached
+    end
+
+    # A cache policy the application's filter sets is its served
+    # answer's; a refusal keeps its no-store under it.
+    def test_a_refusal_keeps_no_store_under_the_application_s_policy
+        cookie = signed_in[/\A[^;]*/]
+        got = call("GET", "/cached", "HTTP_COOKIE" => cookie)
+        assert_equal [200, "public"],
+                     [got.status, got.headers["cache-control"]]
+        got = call("GET", "/cached", peer: LAN)
+        assert_equal [403, "user_required"], said(got)
+        assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
     end
 
     def test_a_cross_site_write_is_refused_before_the_application

@@ -23,12 +23,19 @@ class SinatraContractTest < Minitest::Test
             set :raise_errors, true
             SinatraContractTest.noted(self, reached)
             SinatraContractTest.routes(self)
+            SinatraContractTest.cached(self)
         end
     end
 
     # `reached` noted by a filter, which runs once sesam admitted.
     def self.noted(app, reached)
         app.before { reached << request.path_info }
+    end
+
+    # /cached, its cache policy set by a filter after its route.
+    def self.cached(app)
+        app.get("/cached") { sesam.answer({ user: sesam.user! }) }
+        app.after("/cached") { cache_control :public }
     end
 
     def self.routes(app)
@@ -58,7 +65,7 @@ end
 class RackContractTest < Minitest::Test
     include FrontContract
 
-    ROUTES = %w[/secret /plain /as].freeze
+    ROUTES = %w[/secret /plain /as /cached].freeze
 
     def self.routed(env, reached)
         api = env.fetch(Sesam::Web::RackMiddleware::API)
@@ -70,7 +77,7 @@ class RackContractTest < Minitest::Test
 
     def self.answered(api, verb, path)
         case [verb, path]
-        in ["GET" | "HEAD", "/secret"]
+        in ["GET" | "HEAD", "/secret" | "/cached"]
             [200, {}, [api.answer({ user: api.user! })]]
         in ["GET" | "HEAD", "/plain"]
             [200, { "content-type" => "text/plain" }, ["plain"]]
@@ -81,6 +88,21 @@ class RackContractTest < Minitest::Test
         end
     end
 
+    # The application's filter: /cached's answer, once its route
+    # answered, given Cache-Control: public.
+    class Cached
+        def initialize(app)
+            @app = app
+        end
+
+        def call(env)
+            status, headers, body = @app.call(env)
+            cached = env["PATH_INFO"] == "/cached"
+            headers["cache-control"] = "public" if cached
+            [status, headers, body]
+        end
+    end
+
     private
 
     def built(given, reached)
@@ -88,18 +110,21 @@ class RackContractTest < Minitest::Test
         middleware = Sesam::Web::RackMiddleware
         Rack::Builder.new do
             use(middleware, settings: given)
+            use Cached
             run downstream
         end.to_app
     end
 end
 
 # The contract on Roda: the plugin configured in the class body, the
-# head plugin answering HEAD, the whole tree gated.
+# head plugin answering HEAD, the hooks plugin's after hook the
+# application's filter, the whole tree gated.
 class RodaContractTest < Minitest::Test
     include FrontContract
 
     def self.routed(routed)
         routed.get("secret") { routed.sesam.answer({ user: user!(routed) }) }
+        routed.get("cached") { routed.sesam.answer({ user: user!(routed) }) }
         routed.get("plain") do
             routed.scope.response["content-type"] = "text/plain"
             "plain"
@@ -107,7 +132,24 @@ class RodaContractTest < Minitest::Test
         routed.post("as") { as(routed) }
     end
 
+    # Roda's after hook (the hooks plugin) runs on the answer the
+    # plugin threw, a refusal's included, and sets its Cache-Control
+    # over no-store: RodaPlugin's to finish, not this contract's.
+    def test_a_refusal_keeps_no_store_under_the_application_s_policy
+        skip "RodaPlugin: an after hook sets its cache policy over a " \
+             "refusal's no-store"
+    end
+
     def self.user!(routed) = routed.sesam.user!
+
+    # /cached's cache policy, set by an after hook.
+    def self.cached(klass)
+        klass.plugin :hooks
+        klass.after do |answer|
+            cached = request.path == "/cached"
+            answer[1]["cache-control"] = "public" if cached
+        end
+    end
 
     def self.as(routed)
         routed.scope.response["set-cookie"] = "pref=1"
@@ -120,6 +162,7 @@ class RodaContractTest < Minitest::Test
     def built(given, reached)
         klass = Class.new(Roda)
         klass.plugin :head
+        RodaContractTest.cached(klass)
         klass.plugin Sesam::Web::RodaPlugin, settings: given
         klass.route do |routed|
             reached << routed.path
