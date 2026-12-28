@@ -25,7 +25,7 @@ Gem::Specification.new do |s|
     }
 
     s.files = Dir.chdir(__dir__) do
-        Dir["{lib}/**/*", "LICENSE.txt", "README.md"]
+        Dir["{lib}/**/*", "LICENSE.txt", "README.md", "docs/**/*.md"]
             .reject { |f| File.directory?(f) }
     end
 

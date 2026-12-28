@@ -14,14 +14,16 @@
 
 ## Documents
 
-- [ ] `README.md`: do its examples still run, do its lists and the
-  known shortfalls match the code, and do its figures (who is calling,
-  the proxies, the ceremony, an invitation's life) still draw what the
-  code does? `tessella lint --fences --web --geometry README.md`.
+- [ ] `README.md` and `docs/*.md`: do their examples still run, do
+  their lists and the known shortfalls match the code, and do their
+  figures (who is calling, the proxies, the ceremony, an invitation's
+  life) still draw what the code does? `tessella lint --fences --web
+  --geometry README.md docs/*.md`, and every link between them
+  resolves.
 - [ ] `examples/`: do the examples still run what README says? The
   gate boots each and walks its main path (test/examples_test.rb),
-  and checks every README sample a paragraph says an example runs
-  against it; a new example gets its walk there.
+  and checks every README or docs/ sample a paragraph says an example
+  runs against it; a new example gets its walk there.
 - [ ] `DESIGN.md`: did this round change a reason it gives, or make a
   choice it should record?
 

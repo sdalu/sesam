@@ -1058,24 +1058,23 @@ would, and walks its main path (test/examples_test.rb): an example
 that drifts from sesam is a red gate, where a sample in a README only
 rots. README keeps its short samples and points to the examples, and
 a sample it says an example runs whole is checked against it, line by
-line. The examples use only what README documents and name nobody's
-deployment; they are not shipped, the gemspec packing lib/ alone.
-What they set up alike, a store and secrets whose fallback serves an
-example alone, is examples/support.rb, so that each example's own
-files hold what it shows. A fallback is opt-in: only SESAM_EXAMPLE=1
-lets an example start on one, and without it every example refuses
-to boot, naming what to set, whatever RACK_ENV or APP_ENV says. An
-example is copied into projects whose environment is called
-anything, staging or Production as well as production; a refusal
-keyed to one spelling of production lets every other start on
-secrets anyone reading the tree knows. The store is opt-in alike: a
-database at SESAM_DATABASE_URL or a JsonStore at SESAM_STORE_PATH,
-and one emptied at each boot only under SESAM_EXAMPLE=1, since a
-deployment on it would forget at a restart every password and key
-its users set. Every example names the hosts it answers
-(host_authorization, APP_URL's host or the deployment's own; on Rack
-and Roda, which check none, Rack::Protection's HostAuthorization in
-front): a copy reaches production, where Sinatra permits every host
-unless told. Every Sinatra example turns Sinatra's JsonCsrf off: it
-would answer sesam's own 403 `cross_origin`, which same_origin!
-already gives, as a text/plain Forbidden.
+line. The examples use only what README and docs/ document and name
+nobody's deployment; they are not shipped, the gemspec packing lib/
+alone. What they set up alike, a store and secrets whose fallback
+serves an example alone, is examples/support.rb, so that each
+example's own files hold what it shows. A fallback is opt-in: only
+SESAM_EXAMPLE=1 lets an example start on one, and without it every
+example refuses to boot, naming what to set, whatever RACK_ENV or
+APP_ENV says. An example is copied into projects whose environment is
+called anything, staging or Production as well as production; a refusal
+keyed to one spelling of production lets every other start on secrets
+anyone reading the tree knows. The store is opt-in alike: a database at
+SESAM_DATABASE_URL or a JsonStore at SESAM_STORE_PATH, and one emptied
+at each boot only under SESAM_EXAMPLE=1, since a deployment on it would
+forget at a restart every password and key its users set. Every example
+names the hosts it answers (host_authorization, APP_URL's host or the
+deployment's own; on Rack and Roda, which check none, Rack::Protection's
+HostAuthorization in front): a copy reaches production, where Sinatra
+permits every host unless told. Every Sinatra example turns Sinatra's
+JsonCsrf off: it would answer sesam's own 403 `cross_origin`, which
+same_origin! already gives, as a text/plain Forbidden.
