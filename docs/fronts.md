@@ -193,16 +193,22 @@ application's named `answer` or `refusal` is its own.
 A refusal is sesam's own `Sesam::Web::Refused`, raised, so that it
 rolls back the transaction it crosses, and no framework's error
 class. Wherever it is raised in a request's life (the gate, a route,
-a filter or a hook before or after it, an error block, the close of a
-body sesam discards), every front answers it as sesam's refusal.
+a filter or a hook before or after it, an error block), every front
+answers it as sesam's refusal.
 
 That answer is sesam's whole: the refusal's status, the media type
 and body the Endpoint's renderer gives it, `Cache-Control: no-store`,
 and only the headers the refusal owns (the gate's `WWW-Authenticate`,
-the limits' `Retry-After`, a ceremony's cookie dropped). No write of
-the application's reaches it, made before the refusal or after it: a
-`sesam.sign_in` before a `sesam.user!` that refuses sets no session
-cookie on the 403, nor does one an after filter or hook makes.
+the limits' `Retry-After`, a ceremony's cookie dropped). Those travel
+with the refusal itself: one raised in a before filter keeps its
+`Retry-After`, and one the application rescued gives none to the
+refusal that follows. No write of the application's reaches it, made
+before the refusal or after it: a `sesam.sign_in` before a
+`sesam.user!` that refuses sets no session cookie on the 403, nor
+does one an after filter or hook makes. A front around another (an
+application handing its request to one mounted behind a sesam of its
+own) answers a refusal the inner one made as it is, none of the outer
+application's writes on it.
 
 - On Sinatra it is answered before Sinatra handles it as an exception
   (a 500, its exception page in development), and no error block of
@@ -226,13 +232,28 @@ block), Roda's outermost dispatch (past every after hook), and on
 bare Rack the call of what stands behind `RackMiddleware`. A write a
 middleware makes past that end is its own.
 
+One dispatch of a request applies its writes, the outermost. A
+dispatch nested in it (a Sinatra route triggering another with
+`call(env)`, a class registering sesam over a parent that did) gives
+its caller its answer as it is, a refusal included, and its writes
+are the outer one's to apply: the outer route's `sesam.sign_in`
+reaches the outer answer, and past the inner call the outer route
+reads its own request again. A middleware that dispatches twice gets
+each dispatch's own answer: a refusal the first made is not the
+second's.
+
 When that dispatch ends normally (a return, a halt, a redirect, a
-`pass`), every write reaches the answer that leaves it, one an after
-filter or hook makes included, and no filter or hook drops one. When
-an exception leaves it, none does, whatever a middleware or the
-server makes of the exception: a route that called `sesam.sign_in`
-before it raised answers its 500 with no session cookie, the 500 of a
-middleware rescuing it included.
+`pass`, Sinatra's own 404 for a request no route answers), every
+write reaches the answer that leaves it, one an after filter or hook
+makes included, and no filter or hook drops one. When an exception
+leaves it, none does, whatever a middleware or the server makes of
+the exception: a route that called `sesam.sign_in` before it raised
+answers its 500 with no session cookie, the 500 of a middleware
+rescuing it included. A `Sinatra::NotFound` the application raises is
+such an exception; the one Sinatra raises itself for a path no route
+matches, or a `pass` to no later route, is not. On bare Rack the
+body of an answer with no body (a 204) is closed before the writes
+are applied, so that what its close writes reaches the answer.
 
 An exception Sinatra or Roda handles inside the dispatch replaces the
 answer: what the request wrote before it is dropped, and what the
@@ -256,6 +277,39 @@ No front leaves an entity header of sesam's (the Content-Type of a
 `sesam.answer`) on an answer at a status Rack allows none on (1xx,
 204, 304): a 304 the application's route halts to an `If-None-Match`
 carries none.
+
+What the application's code makes sesam unable to answer is a
+programming error, `Sesam::Web::AnswerError`, never handled case by
+case, and these are its limits:
+
+- A renderer (`Replies#answer`, `#refusal`) renders and writes
+  nothing: a write through its Context's `api` (a `sign_in`, a
+  cookie) raises `AnswerError` naming it.
+- A refusal the refusal's renderer raises, or the close of a body
+  sesam discards (one a refusal replaces), is `AnswerError`, not
+  answered as a refusal. It leaves the front as any exception does,
+  none of the request's writes with it: on Sinatra and bare Rack to
+  what stands outside sesam's middleware (the server's 500); on Roda
+  to `error_handler` where it is raised inside the main route (a
+  refusal rendered there), and to what stands outside past it (a
+  close).
+- sesam closes a body it discards once, as it decides the answer. A
+  body the server closes once the answer left (a stream) is not
+  sesam's: a refusal its close raises reaches the server as an
+  exception, the status already sent. A refusal is decided before
+  the stream is returned.
+- An after filter or hook that raises once sesam made a refusal (or,
+  on Roda, any answer of sesam's) leaves it standing: Sinatra ignores
+  an after filter's exception once an error is set, and on Roda the
+  answer stands, the exception written to `rack.errors`, no
+  `error_handler` block run over it. On bare Rack a middleware behind
+  `RackMiddleware` that raises as the refusal passes through it
+  replaces it: the exception leaves the front, the server's 500 in
+  place of the refusal.
+- A filter or hook that raises takes back what its whole run wrote:
+  Sinatra runs a class's after filters as one run, Roda its after
+  hooks, so a sign-in an earlier one made is taken back with the one
+  that raised.
 
 ## sesam's own routes
 
@@ -526,6 +580,8 @@ sesam's names:
 - `["totp"]` (send `totp`): for a user whose only proof is their app,
   one with no password and no passkey able to confirm;
 - `["password", "passkey"]` (either);
+- `["passkey", "totp"]` (either): for a user with no password, a
+  passkey able to confirm and an app;
 - `["fresh"]` (signed in within `fresh_for`, else sign in again): only
   for a user who can give no kind a list names; where `confirm_only`
   names `code`, it is `["code"]` for them instead;
@@ -533,7 +589,8 @@ sesam's names:
 
 These are the answers of the default `confirm_by`, which asks an app
 only of a user with no password (the removal of the app asks the app
-alone). The order is that of the lists, `sign_in`, then `second`, then
+alone). The order depends on the configuration: it is that of the
+lists as the Settings give them, `sign_in`, then `second`, then
 `confirm_only`; a `confirm_by` of the application's sets its own, and
 any one of the kinds named does.
 

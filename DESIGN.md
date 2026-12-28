@@ -609,12 +609,19 @@ that what a refusal says and what a cache may keep of it never
 depends on the framework. It carries only the writes it owns, the
 headers and cookies the refusal itself sets (the gate's
 `WWW-Authenticate`, the limits' `Retry-After`, a ceremony's cookie
-dropped: `Output#kept_headers`, `#kept_cookie`), and every other
-write of the request is taken back (`Output#refused!`), made before
-the refusal or after it: a sign-in an application made before a
-`user!` that refuses would else set its session cookie on a 403, and
-a refusal answers what it says, not what the application had begun
-to say. One contract suite builds the same small
+dropped: `Output#kept_headers`, `#kept_cookie`), which travel on the
+Refused itself (`Refused#owned`, claimed from the Output as it is
+raised), and its answer is an Output of its own
+(`Request#refused`): no other write of the request reaches it, made
+before the refusal or after it, and none it owns is lost to a filter
+taking its own writes back. A sign-in an application made before a
+`user!` that refuses would else set its session cookie on a 403, a
+refusal answers what it says, not what the application had begun to
+say, and one the application rescued lends no header to the next.
+The answer is marked in the env by its body (`Refused.answered`), so
+that a front around another, an application handing its request to
+one behind a sesam of its own, answers the inner refusal as it is,
+none of its own writes on it. One contract suite builds the same small
 application on each front and asks the same answers of all three
 (test/front_contract.rb). An exception that is no Refused is not
 sesam's to answer, and goes where the front stands: out of the
@@ -696,7 +703,35 @@ because the design that applied them at several points (the
 middleware's end, a filter, an after hook) missed a path at each. It
 is the instance dispatch, not the middleware's end, so that a write
 is judged by how the dispatch ended, before a middleware or the
-server can make of an exception an answer that would carry it.
+server can make of an exception an answer that would carry it. And
+it is the outermost dispatch of the request alone
+(`Output#dispatched`): one nested in it (a Sinatra route's
+`call(env)`, a class registering sesam over a parent that did) gives
+its caller its answer as it is, takes back only its own writes
+(`Output#replaced!`), and leaves the outer one reading its own env
+again (`Request#reached`), since applying there would put the outer
+route's writes on an answer it discards. Each outermost dispatch
+starts with no refusal kept, so that a middleware dispatching twice
+is answered by the dispatch it returns. The NotFound Sinatra raises
+itself for a request no route answers is its normal end, as Roda's
+unmatched 404 is, not an exception of the application's; on bare
+Rack an exception leaving the application drops the writes
+explicitly, and a bodiless answer's body is closed before they are
+applied.
+
+What the application's code makes sesam unable to answer (a
+renderer writing through its Context, a refusal raised while one is
+rendered, or by the close of a body sesam discards) is
+`Web::AnswerError`, a programming error leaving the front as any
+exception does, rather than a case each front handles its own way:
+each such case handled was another path to get wrong, and an answer
+sesam half made is worse than none. The Output is sealed while a
+renderer runs, and every body sesam discards is closed through one
+method (`Output#closed!`), once. Where a refusal sesam made meets an
+exception past it (an after filter or hook raising), the refusal
+stands where the front can keep it at no cost (Sinatra ignores the
+filter's exception, Roda's plugin answers its kept answer and logs
+the exception); docs/fronts.md lists the limits.
 The route sets and the request's
 collaborators are plain objects (`Web::Part`), so that what they
 name is never a method of the application's.

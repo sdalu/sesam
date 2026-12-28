@@ -254,6 +254,12 @@ also answered `http_status`; 0.9.0's is a plain `StandardError`, so
 a renderer reading `failed.http_status` raises `NoMethodError` on
 every refusal.
 
+A renderer writes nothing of the answer: one that signed its caller
+in, or set a cookie, through `ctx.api` raises
+`Sesam::Web::AnswerError`, as does a `refusal` renderer that raises a
+refusal in its turn, and a refusal the close of a body sesam discards
+raises; none is answered as a refusal.
+
 ### What boot refuses
 
 Each is a `Sesam::Web::BindError`: a public method of the hooks
@@ -431,8 +437,13 @@ Rack and Roda forms are in the README and
     address (a sign-in, a second proof, an invitation looked up, a
     link asked for...) answers 400 `forwarded_conflict` where it
     first counts, before it checks any proof. What a route refuses
-    before it counts still answers first: a body that is no JSON
-    object is 422 `body_not_object`, even from a conflicting proxy. A
+    before it counts still answers first: on a route that reads its
+    body before it counts (`POST /session/password`,
+    `/session/second`), a body that is no JSON object is 422
+    `body_not_object`, even from a conflicting proxy, where one that
+    counts first (`POST /session`, `/session/challenge`,
+    `/session/invite/check`, `/session/link`) answers 400
+    `forwarded_conflict`. A
     proxy that writes X-Forwarded-For writes Forwarded too, naming
     the same client, or stops writing it.
   - From a LAN peer that is no declared proxy, a request carrying

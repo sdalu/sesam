@@ -44,7 +44,11 @@ is no Replies, a public method of another name, or one that cannot
 take its two arguments is refused at boot by the Endpoint
 (`Sesam::Web::BindError`), read off its parameters, never called; a
 renderer returning anything but two Strings fails the request
-(`Sesam::Error`):
+(`Sesam::Error`). A renderer writes nothing of the answer it renders:
+a write through its Context's `api` (a `sign_in`, a cookie) raises
+`Sesam::Web::AnswerError` naming it, as does a refusal the
+`refusal` renderer raises (docs/fronts.md, "Refusals and
+exceptions"):
 
 - `answer(ctx, data)`: every answer; by default `application/json`,
   `{"data": …}`.

@@ -221,9 +221,13 @@ mailed code too), the anonymous sign-in challenge excepted.
 
 ### Registering a passkey
 
-A registration's (`POST /passkeys`) is spent whatever the answer once
-the request carries one: one refused by verification spends it too,
-and its cookie tries no more. A request refused before the
+A registration's (`POST /passkeys`) is spent once the request carries
+one: one registered spends it in the change that registers it, one
+refused by verification spends it too, and its cookie tries no more.
+One the application rolls back (its `changed` hook: 409
+`change_refused`) leaves it open, the change that spent it undone:
+the same answer sent again with its cookie is refused as the
+rollback again, not as a ceremony spent. A request refused before the
 `credential` is read (passkeys off, no session of their own, a body
 with no `credential` object: 404, 401, 403, 422 `credential_missing`)
 spends none, and its ceremony stays open.
