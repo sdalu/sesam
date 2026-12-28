@@ -23,6 +23,7 @@ it is meant.
 | `proofs: %w[totp]` | `second: %w[totp]` |
 | `proofs: %w[passkey]`, asked after a password | `second: %w[passkey]`, with `sign_in` naming `password` |
 | `proofs: %w[passkey]`, kept to confirm a change and never asked after a sign-in | `confirm_only: %w[passkey]` |
+| `proofs: %w[code]` | `second: %w[code]` (wants `second_by`), or `confirm_only: %w[code]`; both want `send_code` |
 | `reset_sessions: "end"` | `sessions: :end`, in `invitation:` and in `recovery:` |
 | `reset_keys: "drop"` | `keys: :drop`, said where `api_keys` is true |
 | `reset_passkeys: "keep"` | `passkeys: :keep`, said where `passkey:` is given, not in `recovery:` under `second: %w[passkey]` |
@@ -82,6 +83,25 @@ What follows from the table:
   wants the application's own `second_by`, or the boot is refused
   ([What a caller may present](proxies.md#what-a-caller-may-present)).
 - A `lan` or `proxies` that is no list, `nil` among them, is refused.
+- Values are no longer coerced. 0.8.1 read `accept: "password"` and
+  `proofs: [:totp]` through `Array()` and `to_s`; each list is now an
+  Array of Strings, and `sign_in: :password` is refused (`sign_in: an
+  Array of Strings, not :password`). `api_keys` is `true` or `false`.
+  A policy's values are Symbols (`sessions: :end`), where
+  `reset_sessions: "end"` and `:end` were alike. `recovery: false` is
+  refused (`recovery: a Hash, not false`): leave `recovery` out for
+  none.
+- `throttle` and `recovery_daily` are two counters: one object given
+  as both is refused (`recovery_daily: the day's count needs its own
+  counter, not the throttle`), its two limits being one otherwise.
+- The cookies' names and path are checked where 0.8.1 took any
+  String: `Session.new`'s `cookie:` and `ceremony:` are each an
+  RFC 6265 cookie name (a token: no space, no control, none of
+  `( ) < > @ , ; : \ " / [ ] ? = { }`) and two different names;
+  `lifetime:` and `marked_for:` are whole seconds above 0 (a Float is
+  an `ArgumentError`); and `cookie_path` is a path from `/` of a URI
+  path's characters but `;` and `,`, holding no `.` or `..` segment
+  (`%2e` too), refused as `cookie_path: a path from /`.
 - Readers: `Settings#mount` is `Settings#cookie_path`; `Sesam::Accept`,
   `Settings#accept` and `Settings#proofs` are gone for
   `Settings#sign_in`, `#second`, `#confirm_only`, `#api_keys?`,
