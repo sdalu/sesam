@@ -266,4 +266,8 @@ registration's confirmation is then neither checked nor counted), except
 the invitation's key challenge (`POST /session/invite/key/challenge`):
 it finds the invitation first (404 `invitation_closed` for none open),
 then answers 403 `passkey_none` where no passkey is given, as where its
-link asks none.
+link asks none; and the second step's (`POST /session/second/challenge`):
+it reads the pending token first (404 `pending_closed` for none
+open), then answers 403 `confirmation_required`, naming the kinds the
+pending sign-in takes, where passkey is not among them, as it never
+is where no `passkey` is given.
