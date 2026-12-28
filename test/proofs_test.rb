@@ -4,8 +4,8 @@ require "test_helper"
 
 # The proof registry (Sesam::Proofs): every kind of proof sesam knows,
 # each saying the roles it plays (first, second, confirm), in one
-# order; what a session may say it was given by comes from it, as does
-# what an application may offer besides the ways in (Settings#proofs).
+# order; what a session may say it was given by comes from it, as do
+# the kinds an application may ask second (Settings#second).
 class ProofsTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
 
@@ -33,25 +33,22 @@ class ProofsTest < Minitest::Test
         assert Sesam::Proofs.hows.frozen?
     end
 
-    # What Settings#proofs answers: the kinds offered, in the order
-    # given, each the registry's.
-    def test_the_settings_offer_kinds_of_the_registry
-        offered = settings(proofs: %w[code totp],
-                           totp: Sesam::Totp.new("t" * 32, issuer: "app"))
-                  .proofs
-        assert_instance_of Sesam::Proofs, offered
-        assert_equal %w[code totp], offered.kinds, "the kinds offered"
-        assert offered.offers?("totp")
-        refute offered.offers?("passkey")
-        assert offered.frozen?
+    # What Settings#second answers: the kinds asked second, in the
+    # order given, each the registry's.
+    def test_the_settings_ask_kinds_of_the_registry
+        asked = settings(second: %w[code totp],
+                         totp: Sesam::Totp.new("t" * 32, issuer: "app"))
+                .second
+        assert_equal %w[code totp], asked, "the kinds asked second"
+        assert asked.frozen?
     end
 
-    # Only a kind playing a second proof may be offered: a password
-    # and a fresh sign-in are no setting.
-    def test_only_second_proofs_may_be_offered
+    # Only a kind playing a second proof may be asked second: a
+    # password and a fresh sign-in are no setting.
+    def test_only_second_proofs_may_be_asked_second
         %w[password fresh sms].each do |kind|
             assert_raises(Sesam::Settings::Error, kind) do
-                settings(proofs: [kind])
+                settings(second: [kind])
             end
         end
     end
@@ -60,6 +57,7 @@ class ProofsTest < Minitest::Test
 
     def settings(**)
         session = Sesam::Session.new("s" * 40, lifetime: 60)
-        Sesam::Settings.new(store: STORE, session:, **)
+        Sesam::Settings.new(store: STORE, session:,
+                            sign_in: %w[password], **)
     end
 end

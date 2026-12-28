@@ -75,7 +75,7 @@ class ConfirmTest < Minitest::Test
 
     # A password no page offers is not asked for.
     def test_passwords_off_want_a_fresh_proof
-        @given = { accept: %w[key passkey] }
+        @given = { sign_in: %w[passkey] }
         users.password!("alice", PASSWORD)
         assert_equal 200, confirm(nil, **held("alice", how: "passkey", ago: 0))
         assert_equal 403, confirm(PASSWORD,
@@ -121,7 +121,7 @@ class ConfirmTest < Minitest::Test
     end
 
     def test_passwords_off_are_not_asked_for
-        @given = { accept: %w[key passkey] }
+        @given = { sign_in: %w[passkey] }
         users.password!("alice", PASSWORD)
         assert_equal ["fresh"],
                      said_confirm(**held("alice", how: "passkey", ago: 0))

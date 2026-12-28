@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# Passkeys kept as a proof (Settings#proofs) rather than a way in.
+# Passkeys kept as a proof (Settings#second) rather than a way in.
 class PasskeyProofTest < Minitest::Test
     include WebSupport
 
@@ -13,7 +13,7 @@ class PasskeyProofTest < Minitest::Test
 
     # Passkeys kept as a proof alone register, but sign no one in.
     def test_a_passkey_as_a_proof_signs_no_one_in
-        @given = { accept: %w[key password], proofs: %w[passkey] }
+        @given = { sign_in: %w[password], second: %w[passkey] }
         signed_in_as_alice
         assert_equal 201, register
         assert_equal 404, call(:post, "/session/challenge")

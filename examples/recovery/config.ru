@@ -49,7 +49,7 @@ RecoveryApp.set :base_url, base
 RecoveryApp.set :host_authorization, { permitted_hosts: [URI(base).host] }
 
 RecoveryApp.set :sesam, Sesam::Settings.new(
-    store:, accept: %w[password],
+    store:, sign_in: %w[password],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
     recovery: true,                # a link may be asked for

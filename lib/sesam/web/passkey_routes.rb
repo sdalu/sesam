@@ -91,11 +91,11 @@ module Sesam
                 sesam.passkey || sesam_request.refuse(404, :passkey_off)
             end
 
-            # The Passkey, where passkeys are a way in: kept only as
-            # a proof (Settings#proofs), they sign no one in, nor
-            # spend an invitation.
+            # The Passkey, where passkeys are a way in (Settings#sign_in):
+            # kept only as a proof (Settings#second, #confirm_only), they
+            # sign no one in, nor spend an invitation.
             def passkey_sign_in!
-                return passkey! if sesam.accept.include?("passkey")
+                return passkey! if sesam.sign_in.include?("passkey")
                 sesam_request.refuse(404, :passkey_off)
             end
 

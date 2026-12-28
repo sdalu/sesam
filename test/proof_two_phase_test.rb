@@ -30,7 +30,7 @@ class ProofTwoPhaseTest < Minitest::Test
     end
 
     def test_a_passkey_whose_counter_moved_before_the_change_is_refused
-        @given = { proofs: %w[passkey] }
+        @given = { second: %w[passkey] }
         @client = WebAuthn::FakeClient.new(ORIGIN)
         signed_in_as_alice
         register

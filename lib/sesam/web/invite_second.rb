@@ -3,7 +3,7 @@
 module Sesam
     module Web
         # What an invitation's spend takes besides its token: one of the
-        # second proofs offered (Settings#proofs) that its user can give
+        # kinds the lists name (Settings#confirms) that its user can give
         # and its reset keeps (Proof#guards_invitation?: an app's code
         # where reset_totp keeps the enrolment), given in the same body
         # and checked as a sign-in's second step checks it, spent once.
@@ -45,7 +45,7 @@ module Sesam
             private
 
             def asked(invite, store)
-                sesam.proofs.select do |proof|
+                sesam.confirms.map { Proofs[it] }.select do |proof|
                     proof.guards_invitation?(invite, sesam) &&
                         proof.usable?(invite.user, store, :second)
                 end

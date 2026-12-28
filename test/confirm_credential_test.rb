@@ -16,7 +16,7 @@ class ConfirmCredentialTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[totp], totp: TOTP }
+        @given = { second: %w[totp], totp: TOTP }
     end
 
     def test_one_session_guesses_five_times_whatever_its_addresses

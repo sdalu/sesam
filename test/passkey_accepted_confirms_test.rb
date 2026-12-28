@@ -4,7 +4,7 @@ require "passkey_answers"
 require "web_support"
 
 # A passkey accepted as a way in confirms a change, as an accepted
-# password does: `proofs` need not offer it. Its challenge opens where
+# password does: `second` need not name it. Its challenge opens where
 # passkeys are accepted, a passkey alone asked names its field, and
 # its user must be verified there as anywhere a passkey confirms.
 class PasskeyAcceptedConfirmsTest < Minitest::Test
@@ -18,13 +18,13 @@ class PasskeyAcceptedConfirmsTest < Minitest::Test
 
     def test_the_challenge_opens_where_passkeys_are_accepted
         signed_in_with_a_passkey
-        assert_empty app.settings.sesam.proofs.kinds
+        assert_empty app.settings.sesam.second
         assert_equal 200, call(:post, "/session/confirm/challenge"),
                      "no challenge where passkeys are only accepted"
     end
 
     def test_no_passkey_at_all_is_still_passkey_off
-        @given = { passkey: nil, accept: %w[key password] }
+        @given = { passkey: nil, sign_in: %w[password] }
         signed_in_as_alice
         assert_equal 404, call(:post, "/session/confirm/challenge")
         assert_equal "passkey_off", reply["code"]

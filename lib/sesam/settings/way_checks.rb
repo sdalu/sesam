@@ -3,66 +3,121 @@
 module Sesam
     class Settings
         # How the ways in are checked (Checks' rule: refused when the
-        # Settings is made): what is accepted, what is offered as a
-        # proof, and the Passkey they need, so that nothing advertised
-        # answers 404 and nothing given goes unused.
+        # Settings is made): whether a key is one (`api_keys`), the role
+        # lists (`sign_in`, `second`, `confirm_only`), and the Passkey
+        # and Totp they need, so that nothing advertised answers 404,
+        # nothing named is never asked and nothing given goes unused.
         module WayChecks
-            # What is accepted (Accept): as given, or unless given every
-            # way in that answers (#accepted_by_default). A browser's way
-            # in (a password, a passkey) said where there is no session
-            # is refused: it would sign in to nothing; passkeys said
-            # where no Passkey is given too: nothing advertised answers
-            # 404. Accept's own refusal is a setting's (Error), for a
-            # caller rescuing Settings::Error to catch it.
-            def accept_of(given, session, passkey)
-                return accepted_by_default(session, passkey) if given.nil?
-                accept = given.is_a?(Accept) ? given : accept!(given)
-                unless session || accept.sign_in.empty?
-                    raise Error, "accept: #{accept.sign_in.join(", ")} " \
-                                 "wants a session, and there is none"
+            # Each role list, and the role its kinds play (Proof::ROLES).
+            LISTS = { sign_in: :first, second: :second,
+                      confirm_only: :confirm }.freeze
+
+            # Kinds that confirm and are never named in confirm_only: a
+            # password confirms where it signs in, and nobody without
+            # sign_in holds one; a fresh sign-in is the session's own.
+            NOT_CONFIRM_ONLY = %w[password fresh].freeze
+
+            # The kinds `list` (LISTS' keys) may name.
+            def self.allowed(list)
+                kinds = Proofs::ALL.select { it.plays?(LISTS[list]) }
+                                   .map(&:kind)
+                list == :confirm_only ? kinds - NOT_CONFIRM_ONLY : kinds
+            end
+
+            private
+
+            # The role lists, each as given (#list_of), and what
+            # confirms: whatever any of them names, in their order.
+            def lists!(set)
+                @api_keys = one_of!(set, :api_keys, [true, false])
+                @sign_in, @second, @confirm_only =
+                    LISTS.keys.map { list_of(set, it) }
+                lists_held!
+                @confirms = (@sign_in + @second + @confirm_only).uniq.freeze
+            end
+
+            # set[list], an Array of Strings, each once, each a kind
+            # playing the list's role (WayChecks.allowed); frozen
+            # copies: the caller's Strings changed after change nothing.
+            def list_of(set, list)
+                given = set[list]
+                unless given.is_a?(Array) && given.all?(String)
+                    raise Error, "#{list}: an Array of Strings, not " \
+                                 "#{given.inspect}"
                 end
-                return accept if passkey || !accept.include?("passkey")
-                raise Error, "accept: passkey wants a passkey, and none " \
-                             "is given"
+                twice = given.select { given.count(it) > 1 }.uniq
+                raise Error, "#{list}: #{twice.join(", ")} twice" if twice.any?
+                kinds!(list, given)
+                given.map(&:-@).freeze
             end
 
-            # An Accept of `given`, refused as a setting: Accept's
-            # messages name it already ("accept: ").
-            def accept!(given)
-                Accept.new(given)
-            rescue Accept::Error => e
-                raise Error, e.message
+            def kinds!(list, given)
+                allowed = WayChecks.allowed(list)
+                stray = given - allowed
+                return if stray.empty?
+                raise Error, "#{list}: among #{allowed.join(", ")}, not " \
+                             "#{stray.join(", ")}"
             end
 
-            # Every way in where there is a session, passkeys only where
-            # a Passkey is given; keys alone where there is no session.
-            def accepted_by_default(session, passkey)
-                return Accept.new(%w[key]) unless session
-                Accept.new(passkey ? Accept::ALL : Accept::ALL - %w[passkey])
+            # What the lists say together: nothing in confirm_only that
+            # another list names, nothing named that no one could be
+            # asked, and someone admitted.
+            def lists_held!
+                both = @confirm_only & (@sign_in + @second)
+                unless both.empty?
+                    raise Error, "confirm_only: #{both.join(", ")}, named " \
+                                 "in sign_in or second already"
+                end
+                session_held!
+                signed_in_held!
+                admitted!
             end
 
-            # The proofs offered (Proofs), each ending in a session.
-            def proofs_of(given, session)
-                proofs = Proofs.new(given)
-                return proofs if proofs.empty? || session
-                raise Error, "proofs: a proof ends in a session, and " \
+            # A kind named signs in to a session, or is asked of a user
+            # signed in to one: none named where there is no session.
+            def session_held!
+                named = LISTS.keys.reject { unnamed?(it) }.first
+                return if named.nil? || @session
+                raise Error, "#{named}: a proof ends in a session, and " \
                              "there is no session"
-            rescue ArgumentError => e
-                raise Error, e.message
             end
 
-            # The Passkey, kept where passkeys sign in (`accept`) or prove
-            # (`proofs`), and refused where neither would use it (a setting
-            # that does nothing) or there is no session for it to end in.
-            def passkey_of(passkey, accept, proofs, session)
-                return nil unless passkey
-                unless accept.include?("passkey") || proofs.offers?("passkey")
-                    raise Error, "passkey: given, and neither accept " \
-                                 "nor proofs names passkey"
+            # What is asked of a user signed in wants a way to sign in;
+            # a second proof is never the first again (SecondRoutes), so
+            # passkey alone after passkey alone is never asked.
+            def signed_in_held!
+                if @sign_in.empty?
+                    asked = %i[second confirm_only].reject { unnamed?(it) }
+                                                   .first
+                    asked and raise Error, "#{asked}: asked of a user " \
+                                           "signed in, and sign_in is empty"
                 end
-                session or raise Error, "passkey: passkeys end in a " \
-                                        "session, and there is no session"
-                passkey!(passkey)
+                return if @second.empty? || @second != @sign_in
+                raise Error, "second: #{@second.join(", ")}, never asked " \
+                             "after itself, all sign_in names"
+            end
+
+            # Someone is admitted: by a key, a sign-in or the LAN.
+            def admitted!
+                return if @api_keys || !@sign_in.empty? || !@lan.to_a.empty?
+                raise Error, "sign_in: empty, with api_keys false and no " \
+                             "lan: nobody is ever admitted"
+            end
+
+            # Whether the list `key` (LISTS' keys) names nothing.
+            def unnamed?(key) = public_send(key).empty?
+
+            # The list naming `kind` first (LISTS' order).
+            def naming(kind)
+                LISTS.keys.find { public_send(it).include?(kind) }
+            end
+
+            # The Passkey, kept where a list names passkey, and refused
+            # where none does (a setting that does nothing).
+            def passkey_of(passkey)
+                return nil unless passkey
+                return passkey!(passkey) if @confirms.include?("passkey")
+                raise Error, "passkey: given, and no list names passkey"
             end
 
             # `given`, a Sesam::Passkey: none is, where sesam/passkey
@@ -71,6 +126,23 @@ module Sesam
                 return given if defined?(Sesam::Passkey) &&
                                 given.is_a?(Sesam::Passkey)
                 raise Error, "passkey: a Sesam::Passkey, not a #{given.class}"
+            end
+
+            # The app's Totp where a list names totp; one given where
+            # none does is a setting that does nothing.
+            def totp_of(given)
+                return given if @confirms.include?("totp")
+                return nil if given.nil?
+                raise Error, "totp: given, and no list names totp"
+            end
+
+            # What each kind named wants of the Settings (Proof#wants),
+            # refused under the list naming it.
+            def wanted!
+                @confirms.each do |kind|
+                    said = Proofs[kind].wants(self) or next
+                    raise Error, "#{naming(kind)}: #{said}"
+                end
             end
         end
     end

@@ -8,9 +8,9 @@ module Sesam
             KIND = "totp"
             ROLES = %i[second confirm].freeze
 
-            # An app offered wants the Sesam::Totp that checks its codes.
+            # An app named wants the Sesam::Totp that checks its codes.
             def wants(settings)
-                "proofs: totp, and no totp given (a Sesam::Totp)" unless
+                "totp, and no totp given (a Sesam::Totp)" unless
                     settings.totp.is_a?(Sesam::Totp)
             end
 

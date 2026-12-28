@@ -11,7 +11,7 @@ class ConfirmChallengeIdsTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[passkey] }
+        @given = { second: %w[passkey] }
         signed_in_as_alice
         @passkey = registered(true)
         @key = registered(false)

@@ -14,7 +14,7 @@ class TotpRotationTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[totp],
+        @given = { second: %w[totp],
                    totp: Sesam::Totp.new(["n" * 32, "o" * 32], issuer: "app") }
     end
 

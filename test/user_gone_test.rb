@@ -78,7 +78,7 @@ class UserGoneTest < Minitest::Test
 
     # As a wrong password is refused there: 403 sign_in_refused.
     def test_a_first_step_whose_user_is_removed_is_a_wrong_credential
-        @given = { proofs: %w[passkey] }
+        @given = { second: %w[passkey] }
         users.password!("alice", PASSWORD)
         removed_after(:first, :users)
         assert_equal 403, call(:post, "/session/password",
@@ -106,7 +106,7 @@ class UserGoneTest < Minitest::Test
 
     # alice's sign-in by password, waiting for her passkey: its token.
     def pending_sign_in
-        @given = { proofs: %w[passkey] }
+        @given = { second: %w[passkey] }
         @client = WebAuthn::FakeClient.new(ORIGIN)
         signed_in_as_alice
         register

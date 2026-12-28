@@ -12,7 +12,7 @@ class NoChangeNoProofTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[totp], totp: TOTP }
+        @given = { second: %w[totp], totp: TOTP }
     end
 
     def test_a_passkey_not_there_spends_no_code

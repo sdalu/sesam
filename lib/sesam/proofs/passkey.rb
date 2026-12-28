@@ -2,17 +2,17 @@
 
 module Sesam
     class Proofs
-        # A passkey: a way in where accepted, confirming a change there
-        # as a password does (its user verified); offered as a proof,
-        # a second one after a password (the device enough) or one
-        # confirming a change.
+        # A passkey: a way in where sign_in names it, confirming a
+        # change wherever a list does, as a password does (its user
+        # verified); a second proof after a password where second
+        # names it (the device enough).
         class Passkey < Proof
             KIND = "passkey"
             ROLES = %i[first second confirm].freeze
 
-            # A passkey offered wants the Passkey that checks it.
+            # A passkey named wants the Passkey that checks it.
             def wants(settings)
-                "proofs: passkey, and no passkey given" unless
+                "passkey, and no passkey given" unless
                     settings.passkey
             end
 

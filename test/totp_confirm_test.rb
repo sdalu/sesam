@@ -15,7 +15,7 @@ class TotpConfirmTest < Minitest::Test
     # default is asked alone (Hooks#sesam_confirm_by).
     def setup
         super
-        @given = { proofs: %w[totp], totp: TOTP }
+        @given = { second: %w[totp], totp: TOTP }
         app.define_method(:sesam_confirm_by) do |_name, usable, _purpose|
             usable - %w[code fresh]
         end

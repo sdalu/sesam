@@ -16,7 +16,7 @@ class ConfirmStoreOnceTest < Minitest::Test
     def setup
         super
         @strict = false
-        @given = { store: locked, proofs: %w[passkey totp], totp: TOTP }
+        @given = { store: locked, second: %w[passkey totp], totp: TOTP }
         @client = WebAuthn::FakeClient.new(ORIGIN)
         app.define_method(:sesam_confirm_by) do |_name, usable, _purpose|
             usable - %w[code fresh]

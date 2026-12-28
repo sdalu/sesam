@@ -94,8 +94,7 @@ module Sesam
             end
 
             def ways_in
-                sesam.accept.sign_in +
-                    (sesam.recovery ? ["recover"] : [])
+                sesam.sign_in + (sesam.recovery ? ["recover"] : [])
             end
         end
     end

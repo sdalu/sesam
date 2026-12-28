@@ -15,7 +15,7 @@ class CarriedProofTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[totp], totp: TOTP }
+        @given = { second: %w[totp], totp: TOTP }
     end
 
     def test_a_bare_value_carries_no_proof

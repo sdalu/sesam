@@ -3,7 +3,7 @@
 require "test_helper"
 
 # The bounds sesam reads a password's cost within, a marked session's
-# length, and what is accepted where no session is given.
+# length, and that the ways in are what is said.
 class ReviewDecisionsTest < Minitest::Test
     STORE = Sesam::JsonStore.new(File.join(Dir.mktmpdir, "s.json"))
     SESSION = Sesam::Session.new("s" * 40, lifetime: 60)
@@ -28,15 +28,15 @@ class ReviewDecisionsTest < Minitest::Test
         Sesam::Session.new("s" * 40, lifetime: 60)
     end
 
-    # Without a session only keys are accepted unless said; saying a
-    # browser's way in without one is refused.
-    def test_without_a_session_keys_alone_are_accepted
-        assert_equal %w[key], Sesam::Settings.new(store: STORE).accept.to_a
-        assert_equal %w[key password],
-                     Sesam::Settings.new(store: STORE, session: SESSION)
-                                    .accept.to_a
+    # Nothing is derived: keys and browsers' ways in are what is
+    # said, a session given naming none; saying a browser's way in
+    # without one is refused.
+    def test_the_ways_in_are_what_is_said
+        assert Sesam::Settings.new(store: STORE, api_keys: true).api_keys?
+        assert_empty Sesam::Settings.new(store: STORE, api_keys: true,
+                                         session: SESSION).sign_in
         assert_raises(Sesam::Settings::Error) do
-            Sesam::Settings.new(store: STORE, accept: %w[key password])
+            Sesam::Settings.new(store: STORE, sign_in: %w[password])
         end
     end
 end

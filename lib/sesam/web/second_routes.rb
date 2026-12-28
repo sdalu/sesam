@@ -85,14 +85,13 @@ module Sesam
             end
 
             # The second proofs `name` can give after `first`: those
-            # offered (Settings#proofs), but the first again, and a
+            # asked second (Settings#second), but the first again, and a
             # passkey only where they have one.
             def second_usable(name, first)
                 store do |store|
-                    sesam.proofs.select do |proof|
-                        proof.kind != first &&
-                            proof.usable?(name, store, :second)
-                    end.map(&:kind)
+                    (sesam.second - [first]).select do |kind|
+                        Proofs[kind].usable?(name, store, :second)
+                    end
                 end
             end
 

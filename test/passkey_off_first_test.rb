@@ -11,7 +11,7 @@ class PasskeyOffFirstTest < Minitest::Test
 
     def setup
         super
-        @given = { accept: %w[key password], passkey: nil }
+        @given = { sign_in: %w[password], passkey: nil }
         signed_in_as_alice
     end
 

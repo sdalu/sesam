@@ -10,7 +10,7 @@ class MailedCodeTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[code] }
+        @given = { second: %w[code] }
         hooked
         users.password!("alice", PASSWORD)
     end

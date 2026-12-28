@@ -37,12 +37,12 @@ module Sesam
                 raise Error, "#{key}: answering #{THROTTLE.join(", ")}"
             end
 
-            # The throttle, where codes are mailed (proofs "code"),
-            # counting a code's guesses (Throttle#window) for as long as
-            # the code lives at the least: a count lapsing first would
-            # let the guesses start again.
-            def code_window!(throttle, proofs)
-                return unless proofs.offers?("code")
+            # The throttle, where codes are mailed (a list names
+            # "code"), counting a code's guesses (Throttle#window) for as
+            # long as the code lives at the least: a count lapsing first
+            # would let the guesses start again.
+            def code_window!(throttle, confirms)
+                return unless confirms.include?("code")
                 lives = %w[code.second code.confirm]
                         .map { Tokens.purpose(it).longest }.max
                 window = throttle.window if throttle.respond_to?(:window)
@@ -51,22 +51,14 @@ module Sesam
                              "the least, the life of a mailed code"
             end
 
-            # The app's Totp where proofs offers totp; one given where
-            # it does not is a setting that does nothing.
-            def totp_of(given, proofs)
-                return given if proofs.offers?("totp")
-                return nil if given.nil?
-                raise Error, "totp: given, and proofs names no totp"
-            end
-
             # Whether a link may be asked for (true or false): a link
-            # ends in a session, refused where there is none.
-            def recovery_of(given, session)
+            # ends in a sign-in, refused where nothing signs in.
+            def recovery_of(given, sign_in)
                 recovery = one_of!({ recovery: given }, :recovery,
                                    [true, false])
-                return recovery if session || !recovery
-                raise Error, "recovery: a link ends in a session, and " \
-                             "there is no session"
+                return recovery if !sign_in.empty? || !recovery
+                raise Error, "recovery: a link ends in a sign-in, and " \
+                             "sign_in is empty"
             end
 
             # set[key], seconds as a whole number more than 0: none, or

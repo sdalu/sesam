@@ -8,16 +8,19 @@ require "test_helper"
 class SettingsStringsCopiedTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
     SECRET = "s" * 40
+    SESSION = Sesam::Session.new(SECRET, lifetime: 60)
+
+    def settings(**) = Sesam::Settings.new(store: STORE, session: SESSION, **)
 
     def test_a_string_given_to_the_settings_changes_nothing_after
         given = { app: +"shop", cookie_path: +"/app",
                   reset_password: +"keep" }
-        ways = [+"key"]
-        made = Sesam::Settings.new(store: STORE, accept: ways, **given)
+        ways = [+"password"]
+        made = settings(sign_in: ways, **given)
         [*given.values, *ways].each { it << "x" }
         held = [made.app, made.cookie_path, made.reset_password,
-                *made.accept.to_a]
-        assert_equal %w[shop /app keep key], held,
+                *made.sign_in]
+        assert_equal %w[shop /app keep password], held,
                      "a string given changed what the settings hold"
         assert held.all?(&:frozen?), "a string held is not frozen"
     end

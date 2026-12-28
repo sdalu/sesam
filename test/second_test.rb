@@ -11,7 +11,7 @@ class SecondTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[passkey] }
+        @given = { second: %w[passkey] }
         @client = WebAuthn::FakeClient.new(ORIGIN)
         signed_in_as_alice
         register

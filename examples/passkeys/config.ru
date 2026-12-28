@@ -42,7 +42,7 @@ hosts = [URI(SesamExample.url("APP_URL")).host]
 PasskeysApp.set :host_authorization, { permitted_hosts: hosts }
 
 PasskeysApp.set :sesam, Sesam::Settings.new(
-    store:, accept: %w[password passkey], proofs: %w[passkey],
+    store:, sign_in: %w[password passkey], second: %w[passkey],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
     passkey: Sesam::Passkey.new(

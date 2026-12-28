@@ -33,7 +33,7 @@ class NameAsciiTest < Minitest::Test
     def test_a_name_folding_to_ascii_makes_no_application_name
         assert_raises(Sesam::Settings::Error) do
             Sesam::Settings.new(store: ->(&block) { block.call(@store) },
-                                app: "\u212Aiosk")
+                                api_keys: true, app: "\u212Aiosk")
         end
     end
 end

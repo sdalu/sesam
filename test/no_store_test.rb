@@ -23,7 +23,7 @@ class NoStoreTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[totp], totp: TOTP, recovery: true }
+        @given = { second: %w[totp], totp: TOTP, recovery: true }
     end
 
     def test_sesam_s_answers_are_not_stored

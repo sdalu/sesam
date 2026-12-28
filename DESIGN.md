@@ -79,11 +79,13 @@ A change of a way in (a password, a passkey added or removed, a new
 mail address, which can reset a password) is confirmed by one rule,
 which sesam's routes and the application's (`sesam_confirm!`) all
 run: by default the current password where there is one, which
-proves the moment whatever the session's age, or a passkey of theirs
-where passkeys are accepted, or a proof offered that the user can
-give (below: a passkey, or their app where no password can be
-asked), and where nothing else remains (neither password nor
-passkey, or neither accepted), a fresh proof. A recent
+proves the moment whatever the session's age, or a passkey of theirs,
+or another kind a list names that the user can give (below: their
+app where no password can be asked), and where nothing else remains
+(no kind named that they can give), a fresh proof. What confirms is
+whatever `sign_in`, `second` or `confirm_only` names: a kind trusted
+to sign in, or asked as a second proof, is trusted to confirm, so no
+setting takes one out of that set. A recent
 session alone would let whoever finds a browser left open within
 `fresh_for` move the account's way back in elsewhere; a password is
 what such a browser does not hold. A password's failures count as a
@@ -93,20 +95,28 @@ counted. What the rule
 asks is said to the page (`confirm` in `GET /session`) from the same
 predicate, so that a page never works it out again.
 
-An accepted passkey confirms as an accepted password does, whether
-`proofs` names it or not. Its assertion proves the moment as a
+A passkey in `sign_in` confirms as a password there does, whether
+`second` names it or not. Its assertion proves the moment as a
 password does, its user verified by the authenticator, and is what
 a browser left open does not hold either; leaving it out made a
 passkey-only user's every change ride on a fresh sign-in, the very
 proof a browser left open within `fresh_for` gives. Only a passkey
 recorded as verifying its user (registered discoverable) is asked: a
 security key kept for possession proves who holds the device, a
-second step's worth, not the person. Accepting passkeys asks no
-second step at sign-in: a passkey signing in already verifies its
-user, and a second proof after a sign-in stays what `proofs` says,
-so an application adding passkeys changes no one's sign-in. `proofs`
-names a passkey to ask it after a password, or to keep it as a proof
-alone, a way in it is not.
+second step's worth, not the person. A passkey signing in asks no
+second step: it already verifies its user, and a second proof after
+a sign-in stays what `second` says, so an application adding
+passkeys to `sign_in` changes no one's sign-in. `second` names a
+passkey to ask it after a password, `confirm_only` to keep it as a
+proof alone, a way in it is not.
+
+The role lists are given, never worked out from the objects given:
+a list filled in from them (passkeys wherever a Passkey is) would
+let adding an object change who can sign in. Each list is
+checked against what it can do when the Settings is made: a kind
+that cannot play the list's role, a list asked of nobody (`second`
+with `sign_in` empty, passkey alone after passkey alone), and
+settings admitting nobody are refused there, not found at a request.
 
 A passkey is confirmed at its challenge, before the authenticator
 makes one that could not be registered, and the challenge is kept
@@ -128,7 +138,7 @@ application. Each is a kind of the proof registry (Sesam::Proofs, one
 file in lib/sesam/proofs), which says where a body carries it
 (Proof#field, #extras), whether it is asked by default (#default?,
 #asks_second?, #gives_way?, #preferred?, #confirms_alone?), whether it
-confirms as a way in (#way_in?), how its tries are counted (#bound,
+is a way in (#way_in?), how its tries are counted (#bound,
 read by one routine, Web::Limits#bounded), what proves it (#holds?,
 through its prover: #prover names the web's route set that asks it,
 with a challenge or a code sent, and checks and spends it), the token
@@ -411,7 +421,7 @@ argument gives.
 
 ## The gate in the core, the routes in Sinatra
 
-Who is calling (Access, Credential, Accept, Settings) needs a Rack env
+Who is calling (Access, Credential, Settings) needs a Rack env
 and nothing more, so it is in the core, for any Rack application; the
 routes need a framework, and are a Sinatra extension, loaded on its
 own like passkeys. One Settings object carries everything the gate
@@ -832,7 +842,7 @@ user. Its guesses are counted in memory, but the last of them spends
 its token in the store, as a use would: six digits allow a million
 codes, and a count a restart forgets, or a window shorter than the
 code's life lets lapse, would give a guesser five more each time.
-The throttle is therefore refused where codes are offered and its
+The throttle is therefore refused where a list names code and its
 window is shorter than a code lives. sesam sends nothing and keeps
 no address: the application hands the code over, and says when one
 is asked at all, since a mailbox is the way back in for an account

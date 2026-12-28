@@ -38,7 +38,7 @@ hosts = [URI(SesamExample.url("APP_URL")).host]
 MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 
 sesam = Sesam::Settings.new(
-    store:, accept: %w[password],
+    store:, sign_in: %w[password],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400)
 )

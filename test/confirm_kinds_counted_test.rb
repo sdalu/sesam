@@ -18,7 +18,7 @@ class ConfirmKindsCountedTest < Minitest::Test
     # The application asks for the app beside the password.
     def setup
         super
-        @given = { proofs: %w[totp code], totp: TOTP }
+        @given = { second: %w[totp code], totp: TOTP }
         app.define_method(:sesam_confirm_by) do |_name, usable, _purpose|
             usable - %w[code fresh]
         end

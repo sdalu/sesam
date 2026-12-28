@@ -90,8 +90,8 @@ module Sesam
             def sesam_notify(_name, _kind, **) = nil
 
             # What a sign-in of `name` by `first` (password, passkey)
-            # asks besides, among `usable` (the proofs offered they can
-            # give, Settings#proofs), an Array: any one of those
+            # asks besides, among `usable` (the kinds asked second they
+            # can give, Settings#second), an Array: any one of those
             # returned completes it, in their order; [] for none, a
             # session at once (anything but an Array raises). By
             # default, after a password (Proof#asks_second?), whatever

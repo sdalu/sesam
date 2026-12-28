@@ -92,14 +92,14 @@ are optional.
 - `Sesam::Proofs`: the proof registry, every kind of proof sesam knows
   (`Proofs::ALL`: password, passkey, totp, code, fresh, each a
   `Sesam::Proof` saying the roles it plays: first, second, confirm),
-  and what an application offers besides the ways in (`proofs`,
-  `Settings#proofs`), each wanting what it says
+  which the role lists name (`Settings#sign_in`, `#second`,
+  `#confirm_only`), each wanting what it says
 - `Sesam::Spent`: challenges and tokens spent, kept in the store
   (table `spent`, their SHA-256) until they would have lapsed, and a
   skew (`Spent::SKEW`, 5 minutes) past it, so that a process whose
   clock is behind finds them spent too
 - `Sesam::Settings`: what the application tells sesam: its store,
-  networks, what it accepts, its Session and Passkey, its limits;
+  networks, its role lists, its Session and Passkey, its limits;
   frozen, the running counters and outbox held apart
   (`Sesam::Services`)
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
@@ -582,7 +582,7 @@ the page to name in its own language.
 SESAM = Sesam::Settings.new(
     store: Sesam::SequelStore.new(db),  # or a callable yielding a store
     lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
-    accept: %w[key passkey password], cookie_path: "/app",
+    api_keys: true, sign_in: %w[password passkey], cookie_path: "/app",
     session:, passkey:, reserved: %w[root], app: "app"
 )
 found = SESAM.access.caller_for(env)
@@ -607,8 +607,8 @@ The order `Access#caller_for` decides in:
 
 ```text
 ┌──────────────────────────────────┐
-│ a Bearer key (key accepted) or a │
-│ session cookie naming a user     │──► admitted as that user
+│ a Bearer key (api_keys true) or  │
+│ a session cookie naming a user   │──► admitted as that user
 └─────────────────┬────────────────┘
                   │ else
                   ▼
@@ -677,20 +677,26 @@ application signed in itself, `sesam_sign_in`, or one whose password
 `Users#unpassword!` took while their sessions stayed; a security key
 is neither), and what the application asks `sesam_fresh!` for.
 
-`proofs` (none by default) is what may be asked besides the ways in,
-as a second factor after a sign-in or to confirm a change, where the
-application says. The ways in accepted confirm a change by
-themselves, a password and a passkey alike, so `proofs` names a
-passkey only to ask it as a second factor, or to keep it as a proof
-alone: `passkey`, where `accept` does not list it, then registers but
-signs no one in
-(`POST /session/challenge` is 404) and spends no invitation; `totp`,
-an authenticator app, wanting `totp:` (a `Sesam::Totp.new(secret,
-issuer:)`, its secret 32 bytes or more kept as a session's is, and its
-own: the apps' secrets are sealed under it, and rotating a session's
-secret leaves them be); `code`, a code the application sends
-(`sesam_send_code`), asked only where it names it. A proof wants a
-session. What a spent invitation does to an app is `reset_totp`'s
+Four settings say what a caller may present or be asked, each as
+given and none worked out from the objects given. `api_keys` (false
+by default): whether a Bearer key is a way in. `sign_in` (none by
+default): the kinds a browser signs in with, among `password` and
+`passkey`, in the order a sign-in screen offers them. `second`
+(none): the kinds that may be asked after a first proof, among
+`passkey`, `totp` and `code`, in the order given, where the
+application says (`sesam_second_by`, below). `confirm_only` (none):
+kinds among `passkey`, `totp` and `code` that confirm a change and
+neither sign in nor are asked second. Whatever any of the three
+lists names confirms a change, and nothing takes a kind out of that
+set. A passkey that `sign_in` does not name registers but signs no
+one in (`POST /session/challenge` is 404) and spends no invitation;
+`passkey` wants `passkey:`; `totp`, an authenticator app, wants
+`totp:` (a `Sesam::Totp.new(secret, issuer:)`, its secret 32 bytes
+or more kept as a session's is, and its own: the apps' secrets are
+sealed under it, and rotating a session's secret leaves them be);
+`code`, a code the application sends (`sesam_send_code`), is asked
+only where the application names it. A list naming anything wants
+a session. What a spent invitation does to an app is `reset_totp`'s
 (above): an app taken away, a recovered account signs in with its
 password alone until its user sets up their app again, where the app
 was its only second proof. [examples/totp](examples/totp) runs an
@@ -698,8 +704,9 @@ app set up, confirmed, and asked at sign-in.
 
 A sign-in can ask a second proof after the first, where the
 application says (`sesam_second_by`, below): by default, after a
-password, any proof offered that the user can give (a passkey they
-registered). The first then answers 202, `{ name, second, pending }`,
+password, any kind in `second` that the user can give (a passkey
+they registered). The first then answers 202, `{ name, second,
+pending }`,
 and no session: `second` the kinds any one of which completes it,
 `pending` a token lasting ten minutes (`Tokens::PURPOSES`, `second`),
 ended with the user's sessions. `POST /session/second/challenge`
@@ -724,28 +731,34 @@ store nor a callable yielding one (a database given bare among them;
 a callable is entered once at a time by a confirmation, which reads
 everything it checks in the one store it yields), an `app` that is
 not ASCII letters, digits and `-` from a letter (it names a header, a
-realm and an env key), `accept` empty or naming anything but `key`,
-`passkey` and `password` (every way in unless given where there is a
-session, passkeys only where a `passkey` is given, keys alone where
-there is none; a password or a passkey named with no session is
-refused, and passkeys named with no `passkey`: nothing the sign-in
-header advertises answers 404), `reserved` that is not an Array of
-Strings, a `cookie_path` not a path from `/` of a URI path's
-characters but `;` and `,` (Rack writes it into Set-Cookie as given),
-a passkey given that neither `accept` nor `proofs` names or that is
-not a `Sesam::Passkey`, a `session` not a `Sesam::Session`, a
+realm and an env key), `api_keys` neither true nor false, a role
+list that is not an Array of Strings (a bare String among them),
+that names a kind twice or one that cannot play its role (`totp` in
+`sign_in`, `password` in `second` or `confirm_only`, `fresh` or `key`
+anywhere), a kind in `confirm_only` that another list names, a list
+naming anything with no session, `second` or `confirm_only` naming
+anything with `sign_in` empty, `second` naming `passkey` alone where
+`sign_in` does too (a second proof is never the first again),
+`api_keys` false with `sign_in` and `lan` empty (nobody is ever
+admitted), a list naming `passkey` with no `passkey` given (nothing
+the sign-in header advertises answers 404), `reserved` that is not
+an Array of Strings, a `cookie_path` not a path from `/` of a URI
+path's characters but `;` and `,` (Rack writes it into Set-Cookie as
+given), a passkey given that no list names or that is not a
+`Sesam::Passkey`, a `session` not a `Sesam::Session`, a
 `throttle` or `recovery_daily` not answering `attempt!`, `release!`,
 `retry_in`, `clear!` and `clear_prefix!`, a `throttle` without a
-`window` of ten minutes at the least where `proofs` names `code` (a
+`window` of ten minutes at the least where a list names `code` (a
 mailed code's life, so its guesses are counted while it lives), a
-`totp` given where `proofs` names no `totp`, `fresh_for` or
+`totp` given where no list names `totp`, or none (no
+`Sesam::Totp`) where one does, `fresh_for` or
 `recovery_for` not a whole number of seconds more than 0, a
 `fresh_for` given past the session's `lifetime` (no proof is older
-than its session), and `recovery` true with no session (a link
-signing in to nothing). The
+than its session), and `recovery` true with `sign_in` empty (a link
+setting no way to sign in). The
 caller is, in order:
-the user a Bearer key or a session names (a key only where `key` is
-accepted, a query string never); a LAN caller, named for the user
+the user a Bearer key or a session names (a key only where `api_keys`
+is true, a query string never); a LAN caller, named for the user
 known at that address if any (a name, not a proof); a request carrying
 `app.internal` in its env, which no HTTP request can set; else
 refused. Behind `proxies` the caller is the rightmost Forwarded hop
@@ -923,8 +936,8 @@ and sends no mail; it gives the pieces:
   caller's name, confirmed as a password change and a passkey's are,
   by any one of the proofs `by` names (`sesam_confirm_by` unless
   told), among those they can give: `password` (theirs, where
-  passwords are accepted), `passkey` (an assertion of theirs, where
-  passkeys are accepted or `proofs` offers them, and one of theirs is
+  `sign_in` names it), `passkey` (an assertion of theirs, where a
+  list names it, and one of theirs is
   a passkey: a security key, registered `discoverable: false`, is not
   asked), `totp` (their app's code), `code` (a
   code sent, from `POST /session/confirm/code`, given with its `sent`
@@ -1343,7 +1356,7 @@ passkey of theirs, from that address; an invitation spent, from
 every address, since it is often opened on another device (a one-shot
 link spent forgets nothing). An
 address's own count (20) is never forgotten: a reset does not lift
-it. A way not accepted answers 404 on its routes; every passkey
+it. A kind no list names answers 404 on its routes; every passkey
 route, the listing and the deletion among them, answers 404
 `passkey_off` where no `passkey` is given, before anything else: a
 registration's confirmation is then neither checked nor counted.
@@ -1445,8 +1458,9 @@ what is missing:
   what is queued, 5 seconds at most: what is still waiting then is
   lost, said by nothing.
 - `sesam_second_by(name, first, usable)`: what a sign-in by `first`
-  (`password`, `passkey`) asks besides, among `usable` (the proofs
-  offered the user can give); it returns an Array, `[]` for none,
+  (`password`, `passkey`) asks besides, among `usable` (the kinds in
+  `second` the user can give, `first` left out); it returns an Array,
+  `[]` for none,
   which signs in at once (anything else raises `Sesam::Error`). By
   default, after a password, `usable` but a mailed code; after a
   passkey, nothing.

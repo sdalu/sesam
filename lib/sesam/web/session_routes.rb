@@ -31,7 +31,7 @@ module Sesam
                 said = asking.came.merge(
                     password: password_set?, confirm: confirm_by,
                     origin: sesam.passkey&.origin,
-                    sign_in: sesam.accept.sign_in
+                    sign_in: sesam.sign_in
                 )
                 answer(profiled(asking.caller.user, said))
             end
@@ -82,9 +82,9 @@ module Sesam
                 answer({ name: })
             end
 
-            # 404 where passwords are not accepted.
+            # 404 where passwords sign no one in (Settings#sign_in).
             def passwords!
-                return if sesam.accept.include?("password")
+                return if sesam.sign_in.include?("password")
                 sesam_request.refuse(404, :password_off)
             end
 

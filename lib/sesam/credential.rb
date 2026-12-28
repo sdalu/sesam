@@ -28,8 +28,8 @@ module Sesam
 
         # The user the request's key is, else the user its session
         # names, as Found; nil. A key in the query string is never read:
-        # a link must not act; nor one in the header where keys are not
-        # accepted.
+        # a link must not act; nor one in the header where keys are no
+        # way in (Settings#api_keys?).
         def found_for(env)
             key = key_in(env)
             held = @settings.session&.held_from(env)
@@ -45,7 +45,7 @@ module Sesam
         private
 
         def key_in(env)
-            return nil unless @settings.accept.include?("key")
+            return nil unless @settings.api_keys?
             env["HTTP_AUTHORIZATION"].to_s[BEARER, 1]
         end
 

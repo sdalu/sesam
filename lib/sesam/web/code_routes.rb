@@ -5,7 +5,8 @@ require "securerandom"
 module Sesam
     module Web
         # A code sent by mail (or any way the application has), where
-        # it offers one (Settings#proofs) and names it
+        # a list names code (Settings#confirms) and the application
+        # asks it
         # (sesam_second_by, sesam_confirm_by): sesam makes it, the
         # application hands it over (Hooks#sesam_send_code), and the
         # caller gives it back with the `sent` token that names it.

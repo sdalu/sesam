@@ -61,7 +61,8 @@ class OutboxTest < Minitest::Test
     def test_sesam_alone_loads_no_web_layer
         alone = <<~RUBY
             require "sesam"
-            Sesam::Settings.new(store: Sesam::JsonStore.new("/nonexistent"))
+            Sesam::Settings.new(store: Sesam::JsonStore.new("/nonexistent"),
+                                api_keys: true)
             print defined?(Sesam::Web).inspect
         RUBY
         out, err, = Open3.capture3(RbConfig.ruby, "-Ilib", "-e", alone)

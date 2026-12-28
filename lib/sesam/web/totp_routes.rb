@@ -2,8 +2,8 @@
 
 module Sesam
     module Web
-        # A user's authenticator app (TOTP, Sesam::Totp), where the
-        # application offers it (Settings#proofs): enrolled by a code of
+        # A user's authenticator app (TOTP, Sesam::Totp), where a
+        # list names it (Settings#confirms): enrolled by a code of
         # its own before anything is kept, removed, and checked as a
         # second proof or a confirmation (#holds?). Enrolling
         # and removing are changes of a way in: confirmed

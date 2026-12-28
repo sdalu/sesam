@@ -8,7 +8,7 @@ require "test_helper"
 class SettingsEarlyTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
 
-    def settings(**) = Sesam::Settings.new(store: STORE, **)
+    def settings(**) = Sesam::Settings.new(store: STORE, api_keys: true, **)
 
     def session = Sesam::Session.new("s" * 40, lifetime: 3600)
 
@@ -42,12 +42,12 @@ class SettingsEarlyTest < Minitest::Test
         assert_equal "not a setting: mount", error.message
     end
 
-    # A passkey neither accepted nor a proof is a setting that does
-    # nothing: refused, not dropped.
+    # A passkey no list names is a setting that does nothing: refused,
+    # not dropped.
     def test_a_passkey_nothing_uses_is_refused
         error = assert_raises(Sesam::Settings::Error,
                               "an unused passkey was dropped") do
-            settings(passkey: Object.new, session:, accept: %w[key password])
+            settings(passkey: Object.new, session:, sign_in: %w[password])
         end
         assert_match(/passkey/, error.message)
     end

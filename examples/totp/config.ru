@@ -40,7 +40,7 @@ hosts = [URI(SesamExample.url("APP_URL")).host]
 TotpApp.set :host_authorization, { permitted_hosts: hosts }
 
 TotpApp.set :sesam, Sesam::Settings.new(
-    store:, accept: %w[password], proofs: %w[totp],
+    store:, sign_in: %w[password], second: %w[totp],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
     totp: Sesam::Totp.new(SesamExample.secret("TOTP_SECRET"),

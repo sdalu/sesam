@@ -80,7 +80,7 @@ class PasskeyRoutesTest < Minitest::Test
     end
 
     def test_passkeys_not_accepted_no_routes
-        @given = { accept: %w[key password], passkey: nil }
+        @given = { sign_in: %w[password], passkey: nil }
         assert_equal 404, call(:post, "/session/challenge")
         assert_equal "passkey_off", reply["code"]
         call(:get, "/session", peer: LAN)

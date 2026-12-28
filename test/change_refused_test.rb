@@ -13,7 +13,7 @@ class ChangeRefusedTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[totp], totp: TOTP }
+        @given = { second: %w[totp], totp: TOTP }
         signed_in_as_alice
     end
 

@@ -3,27 +3,21 @@
 require "web_support"
 
 # One effective set of ways in: nothing advertised answers 404. With
-# no Sesam::Passkey configured, passkeys are not accepted by default
-# (and one named in `accept` is refused), the sign-in header names no
-# passkey, and every passkey route, the listing and the deletion
-# included, answers 404 passkey_off.
+# no Sesam::Passkey configured, passkeys named in a list are refused,
+# the sign-in header names no passkey, and every passkey route, the
+# listing and the deletion included, answers 404 passkey_off.
 class PasskeyCapabilityTest < Minitest::Test
     include WebSupport
 
-    def no_passkey(**) = settings(passkey: nil, accept: nil, **)
+    def no_passkey(**) = settings(passkey: nil, sign_in: %w[password], **)
 
     def app
         @app ||= TestApp.build(no_passkey, @told, @profiles)
     end
 
-    def test_passkeys_are_not_accepted_by_default_without_one
-        assert_equal %w[key password], no_passkey.accept.to_a,
-                     "passkeys accepted with no Passkey to verify them"
-    end
-
-    def test_an_accept_naming_passkeys_without_one_is_refused
+    def test_a_sign_in_naming_passkeys_without_one_is_refused
         assert_raises(Sesam::Settings::Error) do
-            settings(passkey: nil, accept: %w[key password passkey])
+            settings(passkey: nil, sign_in: %w[password passkey])
         end
     end
 

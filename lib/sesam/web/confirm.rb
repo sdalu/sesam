@@ -119,10 +119,9 @@ module Sesam
                 Array(asked).map(&:to_s) & usable
             end
 
-            # What the caller can confirm by: their password or passkey
-            # where they have one and it is accepted (Proofs.ways_in: a
-            # way in no page offers is not asked for); a proof offered
-            # (Settings#proofs) they can give; "fresh", a recent sign-in
+            # What the caller can confirm by: a kind a list names
+            # (Settings#confirms: a way in no page offers is not asked
+            # for) that they can give; "fresh", a recent sign-in
             # of their own (Proofs.of_session), where their session gives
             # a moment (a key gives none).
             def confirm_usable(store)
@@ -136,12 +135,9 @@ module Sesam
                 proofs.map(&:kind)
             end
 
-            # What may confirm a caller who can give it: the ways in
-            # confirming as a proof (Proofs.ways_in), then the proofs
-            # offered, each kind once (a passkey accepted and offered).
-            def confirmable
-                [*Proofs.ways_in(sesam.accept), *sesam.proofs].uniq(&:kind)
-            end
+            # What may confirm a caller who can give it: whatever the
+            # lists name (Settings#confirms), in their order.
+            def confirmable = sesam.confirms.map { Proofs[it] }
 
             # What `name` gives to be confirmed (#sesam_confirm!),
             # checked before any transaction (Proof#checked: writing

@@ -10,7 +10,7 @@ class CodeSentTrueTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[code] }
+        @given = { second: %w[code] }
         app.define_method(:sesam_second_by) { |_, _, usable| usable }
         users.password!("alice", PASSWORD)
     end

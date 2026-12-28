@@ -24,14 +24,14 @@ class PasskeyPossessionConfirmTest < Minitest::Test
     end
 
     def test_offered_it_is_not_asked_to_confirm_either
-        @given = { proofs: %w[passkey] }
+        @given = { second: %w[passkey] }
         with_a_security_key
         assert_equal %w[password], told_confirm,
                      "a security key offered was asked to confirm"
     end
 
     def test_offered_it_is_still_a_second_proof
-        @given = { proofs: %w[passkey] }
+        @given = { second: %w[passkey] }
         with_a_security_key
         call(:post, "/session/password", { name: "alice", password: PASSWORD })
         assert_equal %w[passkey], reply.dig("data", "second"),

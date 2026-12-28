@@ -4,7 +4,7 @@ require "passkey_answers"
 require "web_support"
 
 # Where a passkey confirms, by how passkeys are configured: offered
-# only (a proof alone, `accept` without it), neither (no Passkey, the
+# only (a proof alone, `sign_in` without it), neither (no Passkey, the
 # challenge 404); an explicit `by:` overriding the default; and a
 # sign-in unchanged, accepting passkeys asking no second step.
 class PasskeyConfirmMatrixTest < Minitest::Test
@@ -20,7 +20,7 @@ class PasskeyConfirmMatrixTest < Minitest::Test
     end
 
     def test_offered_only_it_confirms
-        @given = { accept: %w[key password], proofs: %w[passkey] }
+        @given = { sign_in: %w[password], second: %w[passkey] }
         signed_in_with_a_passkey
         assert_equal %w[password passkey], told_confirm
         assert_equal 200, confirm_by_passkey,
@@ -28,7 +28,7 @@ class PasskeyConfirmMatrixTest < Minitest::Test
     end
 
     def test_neither_it_is_not_asked
-        @given = { passkey: nil, accept: %w[key password] }
+        @given = { passkey: nil, sign_in: %w[password] }
         signed_in_as_alice
         assert_equal %w[password], told_confirm
     end
@@ -72,7 +72,7 @@ class PasskeyConfirmMatrixTest < Minitest::Test
     # alice's passkey registered, then an app of hers enrolled and
     # offered, and her browser signed out.
     def with_a_passkey_and_an_app
-        @given = { proofs: %w[totp], totp: TOTP }
+        @given = { second: %w[totp], totp: TOTP }
         signed_in_with_a_passkey
         Sesam::Totps.new(@store).enrol("alice",
                                        TOTP.seal("alice", TOTP.generate))

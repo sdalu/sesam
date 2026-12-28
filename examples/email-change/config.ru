@@ -50,7 +50,7 @@ hosts = [URI(SesamExample.url("APP_URL")).host]
 EmailChangeApp.set :host_authorization, { permitted_hosts: hosts }
 
 EmailChangeApp.set :sesam, Sesam::Settings.new(
-    store:, accept: %w[password],
+    store:, sign_in: %w[password],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400)
 )

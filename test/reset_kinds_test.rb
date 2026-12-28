@@ -49,7 +49,7 @@ class ResetKindsTest < Minitest::Test
         KEPT.each do |value, expected|
             %w[administrator recovery].zip(expected) do |kind, kept|
                 define_method("test_#{key}_#{value}_by_#{kind}") do
-                    @given = { proofs: %w[totp], totp: TOTP, key => value }
+                    @given = { second: %w[totp], totp: TOTP, key => value }
                     held!
                     invite_spent(kind == "recovery")
                     assert_equal kept, instance_exec(&holds),

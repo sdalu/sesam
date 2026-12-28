@@ -13,7 +13,7 @@ class TotpRoutesTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[totp], totp: TOTP }
+        @given = { second: %w[totp], totp: TOTP }
     end
 
     def test_an_app_is_enrolled_by_its_first_code

@@ -138,7 +138,7 @@ module Sesam
                 { name: invite.user,
                   expires_at: invite.expires_at.xmlschema(3),
                   password:, origin: sesam.passkey&.origin,
-                  sign_in: sesam.accept.sign_in,
+                  sign_in: sesam.sign_in,
                   second: part(InviteSecond).kinds(invite) }
             end
 

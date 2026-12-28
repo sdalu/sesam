@@ -4,8 +4,8 @@ require "test_helper"
 
 # Settings refused when given, as Settings::Checks says, rather than
 # at the request they would first reach: a throttle that does not
-# count, a session or a passkey of another kind, an app's Totp nothing
-# offers, a freshness that is not whole seconds or outlasts the
+# count, a session or a passkey of another kind, an app's Totp no list
+# names, a freshness that is not whole seconds or outlasts the
 # session, a recovery link that signs in to nothing, and a cookie
 # path that would end the cookie's Path.
 class SettingsFailEarlyTest < Minitest::Test
@@ -20,7 +20,7 @@ class SettingsFailEarlyTest < Minitest::Test
         def clear_prefix!(*) = nil
     end
 
-    def settings(**) = Sesam::Settings.new(store: STORE, **)
+    def settings(**) = Sesam::Settings.new(store: STORE, api_keys: true, **)
 
     def session = Sesam::Session.new("s" * 40, lifetime: 3600)
 
@@ -51,7 +51,8 @@ class SettingsFailEarlyTest < Minitest::Test
     end
 
     def test_a_passkey_kept_is_a_passkey
-        refused(:passkey, "x", session:, proofs: %w[passkey])
+        refused(:passkey, "x", session:, sign_in: %w[password],
+                               second: %w[passkey])
     end
 
     def test_an_app_s_totp_nothing_offers_is_refused
@@ -74,9 +75,11 @@ class SettingsFailEarlyTest < Minitest::Test
         assert_equal 86_400, settings(fresh_for: 86_400).fresh_for
     end
 
-    def test_a_recovery_link_wants_a_session
+    def test_a_recovery_link_wants_a_sign_in
         refused(:recovery, true)
-        assert settings(recovery: true, session:).recovery
+        refused(:recovery, true, session:)
+        assert settings(recovery: true, session:,
+                        sign_in: %w[password]).recovery
     end
 
     def test_a_cookie_path_holds_a_path_s_characters_alone

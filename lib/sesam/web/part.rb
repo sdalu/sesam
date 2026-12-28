@@ -86,10 +86,10 @@ module Sesam
             end
 
             # 404 as the kind this Part proves says (Proof#off) where it
-            # is no proof here (Settings#proofs).
+            # is no proof here (Settings#confirms).
             def offered!
                 proof = own_proof
-                return if sesam.proofs.offers?(proof.kind)
+                return if sesam.confirms.include?(proof.kind)
                 sesam_request.refuse(404, proof.off)
             end
         end

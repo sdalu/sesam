@@ -8,7 +8,7 @@ class ConfirmUsableOnceTest < Minitest::Test
     include WebSupport
 
     def test_a_passkey_accepted_and_offered_is_told_once
-        @given = { proofs: %w[passkey] }
+        @given = { second: %w[passkey] }
         signed_in_with_a_passkey
         told = []
         app.define_method(:sesam_confirm_by) do |_name, usable, _kind|

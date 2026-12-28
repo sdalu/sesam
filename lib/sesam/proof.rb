@@ -72,9 +72,8 @@ module Sesam
         # where it is not offered; nil for none.
         def off = nil
 
-        # Whether it confirms as a way in does (Settings#accept), not as
-        # a proof offered (Settings#proofs): asked where accepted, and
-        # the field a refusal names where it alone is asked.
+        # Whether it is a way in (a kind Settings#sign_in may name): the
+        # field a refusal names where it alone is asked.
         def way_in? = false
 
         # Whether a sign-in by it asks a second proof by default

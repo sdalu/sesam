@@ -46,10 +46,10 @@ class OutboxBoundsTest < Minitest::Test
 
     def test_the_timeout_is_a_setting
         store = Sesam::JsonStore.new("/nonexistent")
-        given = Sesam::Settings.new(store:, outbox_timeout: 5)
+        given = Sesam::Settings.new(store:, api_keys: true, outbox_timeout: 5)
         assert_equal 5, given.outbox.timeout, "the timeout given is not used"
         assert_raises(Sesam::Settings::Error) do
-            Sesam::Settings.new(store:, outbox_timeout: 0)
+            Sesam::Settings.new(store:, api_keys: true, outbox_timeout: 0)
         end
     end
 

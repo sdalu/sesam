@@ -14,7 +14,7 @@ class CodeGuessesSpentTest < Minitest::Test
 
     def setup
         super
-        @given = { proofs: %w[code] }
+        @given = { second: %w[code] }
         hooked
         users.password!("alice", PASSWORD)
     end
@@ -54,10 +54,10 @@ class CodeGuessesSpentTest < Minitest::Test
         lives = Sesam::Tokens::PURPOSES.fetch("code.second").longest
         short = Sesam::Throttle.new(window: lives - 1)
         error = assert_raises(Sesam::Settings::Error) do
-            settings(proofs: %w[code], throttle: short)
+            settings(second: %w[code], throttle: short)
         end
         assert_match(/\Athrottle: /, error.message)
-        assert settings(proofs: %w[code],
+        assert settings(second: %w[code],
                         throttle: Sesam::Throttle.new(window: lives))
         assert settings(throttle: short), "refused where no code is offered"
     end
