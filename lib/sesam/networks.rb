@@ -21,12 +21,18 @@ module Sesam
         # name: what the list is called, in a refusal.
         def initialize(given, name = "networks")
             @list = Array(given).map do |net|
-                Networks.entry(net.is_a?(IPAddr) ? net : IPAddr.new(net.to_s),
-                               name)
+                Networks.entry(Networks.copy(net), name).freeze
             end.freeze
             freeze
         rescue IPAddr::Error
             raise Error, "#{name}: networks, as 192.0.2.0/24 or ::1/128"
+        end
+
+        # `net` as a new IPAddr: one given stays the caller's, who could
+        # change its prefix once the list is frozen.
+        def self.copy(net)
+            return IPAddr.new(net.to_s) unless net.is_a?(IPAddr)
+            IPAddr.new("#{net}/#{net.prefix}")
         end
 
         # `net` as addresses are compared: a mapped IPv4 network as its

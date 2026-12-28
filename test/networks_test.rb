@@ -13,6 +13,18 @@ class NetworksTest < Minitest::Test
         assert lan.include?("::ffff:10.1.2.3")
     end
 
+    # IPAddr is mutable (prefix=): an entry kept as given would let the
+    # caller widen a frozen Settings' LAN afterwards.
+    def test_a_network_given_is_copied_not_kept
+        given = IPAddr.new("192.0.2.0/24")
+        lan = Sesam::Networks.new([given])
+        given.prefix = 0
+        refute lan.include?("10.1.2.3")
+        assert lan.include?("192.0.2.9")
+        assert lan.to_a.all?(&:frozen?)
+        refute_same given, lan.to_a.first
+    end
+
     def test_a_network_is_written_as_given
         assert_equal "10.0.0.0/8", Sesam::Networks.canonical("10.0.0.0/8")
         assert_equal "10.1.2.3", Sesam::Networks.canonical("::ffff:10.1.2.3")
