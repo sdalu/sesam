@@ -38,6 +38,22 @@ class RodaBodyTest < Minitest::Test
         assert_equal [true], closed
     end
 
+    # A body an after hook swaps in before raising a Refused is closed:
+    # sesam's refusal is answered in its place, over sesam's answer or
+    # the tree's.
+    def test_a_body_swapped_in_before_a_refusal_is_closed
+        closed = []
+        klass = hooked do |answer|
+            answer[2] = Rack::BodyProxy.new(["other"]) { closed << true }
+            request.sesam.user!
+        end
+        %w[/session /api].each do |path|
+            got = call(klass, "GET", path, peer: LAN)
+            assert_equal [403, "user_required"], said(got)
+        end
+        assert_equal [true, true], closed
+    end
+
     # A subclass configured again, its after hook its own, holds Gated
     # twice: the hook is given the answer sesam threw, never the one
     # kept whole, which reaches the client as without the hook.
