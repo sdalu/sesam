@@ -2,6 +2,8 @@
 
 Back to the [README](../README.md).
 
+## Replies
+
 How sesam's answers and refusals render is declared, never taken
 from a method's name: a front's `replies:`, an instance of a subclass of
 `Sesam::Web::Replies` defining either or both of these, each given
@@ -27,6 +29,8 @@ renderer returning anything but two Strings fails the request
   caller through. A `Refused` carries a Message and nothing else
   (`TypeError`).
 
+### What every answer carries
+
 Every answer of a sesam route says `Cache-Control: no-store`, its
 refusals (401, 403, 404, 409, 413, 415, 422, 429) included: what a
 sign-in, a session or a secret answers is kept by no cache on the
@@ -37,6 +41,8 @@ route, by the gate (401, 403 `cross_origin`) or raised in it (403
 `user_required`), is sesam's answer whole in every front, no-store
 included; what the application's own routes answer keeps its own
 cache policy.
+
+### The request's body
 
 The body is sesam's to read (`sesam.body`): the JSON object, parsed
 once and kept in `request.env["sesam.body"]`, so that every later
@@ -49,6 +55,8 @@ before any read, and the read stopping there whatever it says. Every
 string in it, key or value at any depth, is valid UTF-8 free of NUL,
 else 422 `body_not_text`: what a route hands a regex or the store is
 text.
+
+## Hooks
 
 The hooks are an object of the application's, given its front as
 `hooks:`: an instance of a subclass of `Sesam::Web::Hooks`, built
@@ -73,6 +81,8 @@ class MailHooks < Sesam::Web::Hooks
 end
 ```
 
+
+### The hooks one by one
 
 - `changed(ctx, change, store)`: in the store's transaction where a
   user's way in changed or their sessions ended (or the block of
@@ -178,6 +188,8 @@ end
   by the outbox (`outbox_timeout`), withdraws the invitation: a mail cut may have gone out, its link then no longer
   works and its user asks again, rather than wait out the open one.
 
+### After the answer: the outbox
+
 These four run after the answer, on the outbox's workers: a
 thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
@@ -211,6 +223,8 @@ exception's class and a random id
 its message, which may hold an address or the link itself: the
 application logs more in its own hooks. A test waits for them with
 `settings.outbox.drain`.
+
+### Checking the hooks at boot
 
 The Endpoint checks the hooks against the settings, at boot, raising
 `Sesam::Web::BindError` naming what it found; no hook is called

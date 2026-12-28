@@ -9,6 +9,8 @@ Sesam::Forwarded.fors('for=192.0.2.60, for="[2001:db8::17]:4711"')
 # => ["192.0.2.60", "2001:db8::17"]
 ```
 
+### What a hop may hold
+
 A comma or a semicolon inside a quoted value splits nothing, and a hop
 whose element is malformed (an unterminated quote, a parameter twice),
 or whose address is followed by anything but a port (digits, or an
@@ -47,6 +49,8 @@ trusts. Failures are counted by that hop as it is written, so every
 client a proxy writes as `unknown` shares one count, while an
 obfuscated name, kept by the proxy for one client, has its own.
 
+### Writing Forwarded at the proxy
+
 Every proxy listed in `proxies` must write Forwarded itself: the one
 the client reaches replaces any the client sent, and one behind it
 appends to what that one wrote. In nginx, at the proxy the client
@@ -61,6 +65,8 @@ trusted: its rightmost `for`, the caller, is then the client's to
 write (a LAN address, to be admitted as the LAN), and so are its
 `proto` and `host`, which say the scheme and the host the request
 came by.
+
+### X-Forwarded-For
 
 X-Forwarded-For alone never admits: it is read only to check
 Forwarded, both read once for the LAN verdict and for the client
@@ -115,6 +121,8 @@ The proxy the client reaches answers those hosts alone and replaces
 the forwarded headers the client sent rather than pass them on
 ([The caller behind proxies](#the-caller-behind-proxies)).
 
+### The order of decision
+
 The order `Access#caller_for` decides in:
 
 ```text
@@ -138,6 +146,8 @@ The order `Access#caller_for` decides in:
 │ refused (401) │
 └───────────────┘
 ```
+
+### What a spent invitation does
 
 What a spent invitation does to the account it resets is said by
 who issued it, each in a policy of its own: `invitation`, an
@@ -244,6 +254,8 @@ link is refused while its user holds an app it cannot ask (403
 the link still open): the mailbox alone never takes it off, and an
 administrator's invitation is the way.
 
+### Freshness
+
 `fresh_for` (seconds, no default: given wherever a session is, and
 refused without one) is how recent a user's own proof
 must be where there is nothing else to give: setting
@@ -257,6 +269,8 @@ security key is neither), and what the application asks
 one, and `GET /session` says `["code"]` in `confirm`. It
 may equal the session's `lifetime`, which counts every live session
 of the user's own as fresh.
+
+### What a caller may present
 
 Four settings say what a caller may present or be asked, each as
 given and none worked out from the objects given. `api_keys` (false
@@ -284,6 +298,8 @@ invitation does to an app is its policy's `totp` (above).
 [examples/totp](../examples/totp) runs an
 app set up, confirmed, and asked at sign-in.
 
+### A second proof
+
 A sign-in can ask a second proof after the first, where the
 application says (`second_by`, in
 [hooks.md](hooks.md#replies-and-hooks)): by default, after a
@@ -307,6 +323,8 @@ kinds), not counted; a wrong one 403 `second_refused`, counted by name
 and address (5) and by name (5), which a password does not lift. Where
 the application asks what the user cannot give, 403
 `second_unavailable`: an invitation is the way back.
+
+### Refused settings
 
 A setting not in `Settings::DEFAULTS` is refused, as are networks that
 do not parse, a non-empty `lan` without `proxies` given (`[]` says

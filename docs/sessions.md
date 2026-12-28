@@ -40,6 +40,8 @@ session.held_from(env)  # => Held(name: "alice", issued: MILLISECONDS,
 session.forget("/app")  # the attributes that drop it
 ```
 
+### The secret
+
 The secret (32 bytes or more of randomness: a String any shorter is
 an ArgumentError, from `Session.new` as from `Tokens.new`) must
 outlive the process. The token service is the session's, made from
@@ -49,6 +51,8 @@ session is given). The two cookie names (`sesam_session` and
 RFC 6265 has it, no space nor any of `()<>@,;:\"/[]?={}`, or
 `Session.new` raises an ArgumentError: one name for both would have
 every passkey ceremony overwrite the session.
+
+### Rotating the secret
 
 To rotate the secret, give `[current, *previous]` in its place:
 cookies and tokens are signed under the current one and read under
@@ -61,6 +65,8 @@ same: a sealed app secret names its key, opens under whichever it
 is, and is sealed again under the current one at its next code
 accepted, so the previous key is dropped once every enrolment has
 served a code since.
+
+### How a session was given
 
 A session says how it was given (`how`, one `Session.how?` takes): by
 its user's own proof, `password` or `passkey` (the proofs playing
@@ -77,6 +83,8 @@ sesam's routes that change a way in refuse them. A session lasts what
 the settings say when it is read: one whose expiry lies past its
 issue plus the current `lifetime` (`marked_for`, for a marked one)
 is refused, so lowering either shortens the sessions already given.
+
+### Generations
 
 A session is given under its user's generations (`Users#gens`: 16
 random base64url characters each, `sessions`, `given` and `ways`),

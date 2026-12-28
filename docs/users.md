@@ -2,6 +2,8 @@
 
 Back to the [README](../README.md).
 
+## The calls
+
 ```ruby
 require "sesam/sequel"       # SequelStore and Sesam.migrate
 
@@ -36,6 +38,8 @@ users.remove("alice")                  # their ways in go with them
 Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey
 ```
 
+## Stores
+
 Users and Passkeys take a store, never a database given bare (an
 `Error` naming `SequelStore`). Both stores answer `all`, `first`,
 `locked`, `count`, `insert`, `claim`, `update`, `delete`,
@@ -55,6 +59,8 @@ A user removed takes their keys,
 invitations, addresses and passkeys along in Users itself, as a file
 has no foreign keys.
 
+### The JSON store
+
 `Sesam::JsonStore.new(path)` keeps the seven tables as one JSON
 document, made at the first write (mode 0600; a rewrite keeps the
 file's mode, and its owner when written by root), its lock file
@@ -71,6 +77,8 @@ written back at the first read, so that it is upgraded once, as a
 database is migrated. One process keeps one JsonStore per file:
 two on the same file, one used inside the other's transaction, wait
 for each other forever. Its limits are in the known shortfalls.
+
+### Sequel and its migrations
 
 On Sequel (`require "sesam/sequel"`), `Sesam.migrate` keeps its own
 version (`sesam_schema`), apart from the application's migrations, and
@@ -125,6 +133,8 @@ Migrating a database whose moments were times reads each as the
 migrating process does: run it with the Sequel timezone they were
 written with, and on SQLite 3.35 or later.
 
+## Names
+
 A name is refused when a user's differs from it by case alone, and a
 `reserved` one (strings or symbols) whatever its case. A name is ASCII
 letters, digits and `_ . -`, which is what makes its case one rule in
@@ -146,6 +156,8 @@ comparing with padding would take for one (`alice `): it is counted
 with every such name, and no sign-in by it clears that count. What
 `Users` refuses is a `Users::Error`, whose
 `said` is the Message ([What sesam says](refusals.md#what-sesam-says)).
+
+## Invitations
 
 An invitation lasts a week unless told, and the newest withdraws
 those still open: one per user, a key of the store, so of two issued

@@ -2,6 +2,8 @@
 
 Back to the [README](../README.md).
 
+## Route by route
+
 - `GET /session`: who is calling: name, via, how and by (as
   `sesam.caller` says), the profile, password set, what confirming
   them takes (`confirm`), the passkeys' origin, the ways in
@@ -99,6 +101,8 @@ Back to the [README](../README.md).
 - `POST /session/link` (open): spends a one-shot link (`token`) for a
   marked session; 404, `token_closed`, for one used, lapsed or withdrawn
 
+## An invitation's life
+
 An invitation's life:
 
 ```text
@@ -141,6 +145,8 @@ An invitation's life:
            └──────────────────────────────────────┘
 ```
 
+## Ceremonies
+
 A ceremony's challenge is a token of its kind (`ceremony.sign_in`,
 `ceremony.register`, ...), bound to its user's sessions and ways,
 and spent once in the store, so an answer sent again with its cookie
@@ -157,6 +163,8 @@ zero. The counter an assertion moves is written only where the
 record still holds the public key it was verified against. Whatever
 refuses an invitation's password or passkey leaves the invitation
 open.
+
+## Links asked for
 
 A link asked for (`POST /session/recover`) is answered the same
 whether or not it names anyone, and at once, by the same work: the
@@ -182,6 +190,8 @@ the mail. A deployment mails it, never prints it: the server's output
 is a log, and a link printed there is a credential in it, a way into
 the account for whoever reads the log.
 
+## Bodies and limits
+
 Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 `label`, `discoverable`, `pending`, `totp`, `code`, `sent`, `who`).
 Failed sign-ins are counted by name and address (5) and by address
@@ -199,6 +209,8 @@ another key or value is refused when the Settings is made. Past
 them, 429, saying in `Retry-After` and in `values.seconds` how long
 until one more try is let through: the window at most, shrinking as
 the failures lapse.
+
+## What a proof forgets
 
 A proof of who the caller is forgets their name's failures: their
 password matched (at sign-in, or as the current one in a change) or a

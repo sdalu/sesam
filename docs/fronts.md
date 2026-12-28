@@ -18,6 +18,8 @@ examples/roda run the same sign-in on each, the other examples on
 Sinatra; one suite (test/front_contract.rb) asks the same answers of
 all three.
 
+## Sinatra
+
 `require "sesam/web"` is the shared layer, which needs Rack alone;
 `sesam/web/sinatra_extension` is its front for Sinatra, and requires
 `sinatra` itself. config.ru runs the application through
@@ -42,6 +44,8 @@ answers under (examples/minimal takes APP_URL's), named as every
 deployment names them: outside development Sinatra permits every host
 unless told ([Who is calling](proxies.md#who-is-calling)).
 
+### Public pages
+
 A request for one of sesam's routes is the Endpoint's; every other is
 gated before the application, always (`same_origin!`, then
 `admit!`), by the middleware registering mounts, before any filter,
@@ -57,6 +61,8 @@ map("/welcome") { run WelcomePage }
 run Sesam::Web::SinatraExtension.bind(MinimalApp, settings:)
 ```
 
+### Sinatra's own protections
+
 Sinatra's own protections stay as Sinatra sets them, but one, which
 every example turns off (`set :protection, except: :json_csrf`):
 JsonCsrf answers a JSON reply to a cross-site request carrying no
@@ -64,6 +70,8 @@ Origin with a text/plain `403 Forbidden`, in place of what sesam
 said, its own 403 `cross_origin` among them. `sesam.same_origin!`
 refuses a cross-site write already (below). sesam does not change
 Sinatra's defaults itself.
+
+## Rack
 
 `use(Sesam::Web::RackMiddleware, settings:, hooks:, replies:)` makes
 the Endpoint as the stack is built, so that a configuration sesam
@@ -95,6 +103,8 @@ end
 Rack checks no host: examples/rack puts
 `Rack::Protection::HostAuthorization` in front of sesam.
 
+## Roda
+
 `plugin Sesam::Web::RodaPlugin, settings:, hooks:, replies:` is
 loaded before the class is frozen (a frozen class takes no plugin,
 and freezing one never configured raises `Sesam::Web::BindError`),
@@ -123,6 +133,8 @@ run App.freeze
 Roda checks no host either: examples/roda puts
 `Rack::Protection::HostAuthorization` in front of it.
 
+## The request's API
+
 What the application calls of sesam is the request's
 `Sesam::Web::Api`, which a Sinatra route reaches as `sesam`, the one
 helper registering adds, a Rack application as `env["sesam.api"]`
@@ -138,6 +150,8 @@ application whose own `sesam` would shadow that helper, and one
 keeping a method named `sesam_`, which no sesam calls: sesam's routes
 are objects of sesam's own, and a method of the application's named
 `answer` or `refusal` is its own.
+
+## Refusals and exceptions
 
 A refusal is sesam's own `Sesam::Web::Refused`, raised, so that it
 rolls back the transaction it crosses, and no framework's error
@@ -172,6 +186,8 @@ refusal, takes every write of the request with it in every front: a
 route that called `sesam.sign_in` before it raised answers its 500
 with no session cookie, Sinatra's own 500 included.
 
+## sesam's own routes
+
 sesam's own routes are mounted in front of the application, Rack
 middleware registering adds with Sinatra's `use`
 (`Sesam::Web::SinatraExtension::Mounted`): the Endpoint answers them
@@ -185,6 +201,8 @@ HEAD is answered as its GET with no body. An application's own route
 on one of sesam's verbs and paths is never reached; `sesam.open?`
 tells a request by its verb and path alone, so that on the
 application's own paths, all gated, it is false.
+
+### Same origin, admission and the caller
 
 `sesam.same_origin!` refuses (403) a write a browser makes for a
 page of
@@ -237,6 +255,8 @@ application giving one on a user's behalf marks it (`how: "as"` or
 spelling kept ("ALICE" signs in alice); a name nobody holds raises
 `Users::Error` (`user_unknown`).
 
+## Signing in as someone
+
 To sign in as someone (an administrator seeing what a user sees), the
 application's own route, behind its own rule of who may, gives a
 marked session and writes its own audit line; the user's own sessions
@@ -259,6 +279,8 @@ end
 The page reads `how` and `by` from `GET /session` to say so. The
 administrator's own session is replaced in that browser: they sign in
 again after, or act from a private window.
+
+## One-shot links
 
 A one-shot link signs its user in once, for a guest who should not
 have to invent a password, or a device the administrator hands over:
@@ -287,6 +309,8 @@ post("/admin/link/:name") do
     sesam.answer({ link: "https://app.example.org/welcome##{token}" })
 end
 ```
+
+## Confirming a change
 
 A token of the application's own purpose confirms what the
 application keeps itself, a user's new mail address above all: an
@@ -439,6 +463,8 @@ and sends no mail; it gives the pieces:
   `kind:`. Like `sesam.confirm!`, it is then never called in a
   transaction the application opened.
 
+### Confirming in a transaction, an example
+
 `sesam.confirm!` (and `sesam.spend!` given `kind:`) changes the store,
 and never in a transaction the application opened: called inside one it
 raises `Sesam::Error` and keeps nothing, since what a refused proof
@@ -523,6 +549,8 @@ class EmailChangeHooks < Sesam::Web::Hooks   # bind's hooks:
     end
 end
 ```
+
+### Checking an address
 
 An address is checked before anything is asked: one that is no mail
 address, or holds a control character (a CR and LF would write a
