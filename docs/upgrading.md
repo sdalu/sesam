@@ -133,6 +133,17 @@ Every setting, its default and where it is described:
   `Settings#sign_in`, `#second`, `#confirm_only`, `#api_keys?`,
   `#invitation` and `#recovery`.
 
+## A store of the application's own
+
+A store is what answers every call of `Sesam::STORE`, and 0.9.0 adds
+one: `after_rollback { }`, its block run where the transaction or the
+savepoint it was registered in keeps nothing, never on a commit nor
+outside a transaction ([Transactions](users.md#transactions)). A
+store written for 0.8.1 lacks it and is refused: by `Settings.new`
+as `store: a store, or a callable yielding one`, by Users and
+Passkeys with a `Sesam::Error` naming the calls it lacks. sesam's own
+stores, `SequelStore` and `JsonStore`, answer it.
+
 ## The web layer
 
 0.8.1 had Sinatra alone; 0.9.0 has three fronts over one shared

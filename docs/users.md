@@ -43,8 +43,10 @@ Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey
 Users and Passkeys take a store, never a database given bare (an
 `Error` naming `SequelStore`). Both stores answer `all`, `first`,
 `locked`, `count`, `insert`, `claim`, `update`, `delete`,
-`delete_before`, `transaction`, `rollback!`, `in_transaction?` and
-`after_commit` alike (lib/sesam/store.rb).
+`delete_before`, `transaction`, `rollback!`, `in_transaction?`,
+`after_commit` and `after_rollback` alike (lib/sesam/store.rb). A
+store of the application's own answers them too: Users and Passkeys
+refuse one lacking any with an `Error` naming those it lacks.
 
 ### Transactions
 
@@ -58,6 +60,11 @@ anywhere in it undoes the whole, which answers nil.
   back alone);
 - at once outside one: the cookie and the notice a change gives wait
   there.
+
+`after_rollback { }` runs its block where the transaction, or the
+savepoint, it was registered in keeps nothing (a `rollback!`, an
+exception); never on a commit, nor outside a transaction. What waited
+for a commit (a sign-in's cookie) is taken back there.
 
 ### Keys and removal
 
