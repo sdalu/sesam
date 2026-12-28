@@ -376,3 +376,26 @@ Rack and Roda forms are in the README and
   above says: a Settings with a session and no `fresh_for` is refused,
   and a `Session` of a lifetime under an hour with no `marked_for` is
   an `ArgumentError`, where each had a default of its own.
+- X-Forwarded-For, which 0.8.1 never read, now checks Forwarded, and a
+  deployment whose proxies write the two apart loses what it relied
+  on. From a declared proxy, an X-Forwarded-For with no Forwarded, or
+  naming another client than Forwarded does, is a conflict: no one is
+  admitted on the LAN, and every route counting failures by address
+  (a sign-in, a second proof, an invitation looked up, a link asked
+  for...) answers 400 `forwarded_conflict` before it checks anything.
+  A proxy that writes X-Forwarded-For writes Forwarded too, naming
+  the same client, or stops writing it. From a LAN peer that is no
+  declared proxy, a request carrying either header is no longer
+  admitted on the LAN, where 0.8.1 admitted it as the peer: list that
+  proxy in `proxies`
+  ([X-Forwarded-For](proxies.md#x-forwarded-for)).
+- An IPv4 peer a dual-stack socket reports as `::ffff:192.0.2.9` is
+  `192.0.2.9` for `lan` and `proxies`, and an entry written so
+  (`::ffff:192.0.2.0/120`) is `192.0.2.0/24`, neither of which 0.8.1
+  matched. An IPv6 network holding every such address (`::/0`) is
+  refused when the Settings is made, since no IPv4 peer matches it:
+  give the IPv4 networks beside the IPv6 ones.
+- `Access#client(env)` is gone: what it answered, the caller counted
+  and admitted on the LAN, is `settings.access.reading(env).client`,
+  which also says whether the headers conflict
+  (`reading(env).conflict?`).
