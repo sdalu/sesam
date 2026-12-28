@@ -663,11 +663,16 @@ The order `Access#caller_for` decides in:
 What a spent invitation does to the account it resets is said by
 who issued it, each in a policy of its own: `invitation`, an
 administrator's (`Users#invite`), wanted wherever `sign_in` names a
-way in and refused where it names none; and `recovery`, a link asked
-for from the sign-in screen (`POST /session/recover`), off where not
-given: a link mailed while it was on then opens nothing, its check,
-challenge and spend refused as a token that opens nothing (404
-`invitation_closed`, a failed lookup). Each is a Hash of Symbols
+way in and refused where it names none, where one kept from before
+then opens nothing; and `recovery`, a link asked for from the sign-in
+screen (`POST /session/recover`), off where not given: a link mailed
+while it was on then opens nothing, withdrawn when the application
+is bound (`Users#recovery_closed!`, every recovery link at once), so
+that recovery turned on again opens none of them. Such an invitation
+or link is refused at its check, its challenge and, where the route
+is on, its spend, as a token that opens nothing is (404
+`invitation_closed`, a failed lookup), before any proof guarding it
+is asked. Each is a Hash of Symbols
 naming every field the rest of the settings can answer, and no
 other: there are no defaults, so that what an account loses is
 always written where it is decided.
@@ -1635,7 +1640,9 @@ what is missing:
 - `sesam_recovery_asked(name, store)`: a link about to be handed to
   `name`, in the invitation's transaction in `store`; by default
   nothing. One it rolls back (`store.rollback!`) keeps no invitation,
-  and nothing is handed over.
+  and nothing is handed over; one whose transaction fails after its
+  commit (an `after_commit` of its raising) is withdrawn, never
+  handed over.
 - `sesam_send_invitation(name, token)`: hand the invitation over (mail
   it), once it is kept, and return `true`; by default nothing (`nil`).
   One returning anything but `true` (said on the server's output by

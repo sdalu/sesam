@@ -67,6 +67,26 @@ class RecoveryOffClosedTest < Minitest::Test
                                { token: users.invite("bruno") })
     end
 
+    # Served once without recovery, the link is withdrawn: recovery
+    # turned on again before it lapses opens it no more.
+    def test_recovery_on_again_leaves_it_closed
+        Sesam::Web.bind(app)
+        @app = nil
+        @given = { recovery: {} }
+        @off = false
+        with_session(:again) do
+            call(:post, "/session/invite/check", { token: @token })
+            assert_refusal 404, "invitation_closed"
+        end
+    end
+
+    # An administrator's invitation is no recovery link: kept.
+    def test_an_administrator_s_invitation_is_kept
+        token = users.invite("bruno")
+        Sesam::Web.bind(app)
+        refute_nil users.invitation(token)
+    end
+
     private
 
     def assert_closed(*)

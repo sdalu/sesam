@@ -681,7 +681,9 @@ an address is one more door, and answering it differently for a name
 that exists would tell who does. Turned off, it closes the links it
 mailed while on as well: an application turning recovery off over a
 leak must not leave the mailboxes it fears holding links that still
-work. It answers the same in every case,
+work, nor leave them to open again once it is turned back on:
+binding an application without recovery withdraws them all. It
+answers the same in every case,
 in the same time too, by the same work: the request checks the shape
 and counts the address, and the outbox's workers do the rest after
 the answer, since looking a name up and mailing it take long and
@@ -709,11 +711,12 @@ recovery, while counted per link the most they cause is one mail a
 link's life. The invitation is kept in a short transaction and
 handed over after it commits: no mail waits inside a transaction.
 One whose hand-over does not return, failed or cut by the outbox's
-timeout, is withdrawn, rather than left open for nobody, where it
-would hold back the next ask until it lapses. A mail cut may have
-gone out all the same: its link then no longer works, and its user
-asks again, which is better than being locked out of recovery for as
-long as the link lasts.
+timeout, or whose transaction fails after its commit (an
+`after_commit` raising), is withdrawn, rather than left open for
+nobody, where it would hold back the next ask until it lapses. A
+mail cut may have gone out all the same: its link then no longer
+works, and its user asks again, which is better than being locked
+out of recovery for as long as the link lasts.
 
 A reset follows the policy of whoever issued the invitation, which
 the invitation records (`invites.recovery`): an administrator's

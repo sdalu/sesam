@@ -9,9 +9,14 @@ require "web_support"
 class SignOutAndUnsetTest < Minitest::Test
     include WebSupport
 
-    # The suite's settings, counting each time the store is opened.
+    # The suite's settings, counting each time the store is opened;
+    # recovery on, so that binding again before each call
+    # (WebSupport#call) opens none, as a binding without it does to
+    # withdraw its links (Sesam::Web.bind): what is counted is the
+    # request's.
     def app
-        @app ||= TestApp.build(settings(store: counting), @told, @profiles)
+        @app ||= TestApp.build(settings(store: counting, recovery: {}),
+                               @told, @profiles)
     end
 
     def counting

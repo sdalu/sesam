@@ -27,6 +27,13 @@ module RecoveryAsking
             true
         end
     end
+
+    # The invitations a read from another thread finds within a
+    # second; nil where it waits on a transaction still open (one
+    # connection to the database, one lock to the file).
+    def committed_invites
+        Thread.new { @store.count(:invites) }.join(1)&.value
+    end
 end
 
 # A link asked for from the sign-in screen (recovery): by a login name
@@ -85,6 +92,18 @@ class RecoveryTest < Minitest::Test
         assert_equal 3, invited.size
     end
 
+    # An ask a later count fails on (the day's, raising) keeps no
+    # count by name: the next asks are counted from zero, three of
+    # them mailed in the window.
+    def test_an_ask_a_count_fails_on_keeps_no_count
+        daily = app.settings.sesam.recovery_daily
+        daily.stub(:attempt!, ->(*, **) { raise IOError, "no count" }) do
+            capture_io { ask("alice") }
+        end
+        3.times { asked_and_spent(it) }
+        assert_equal 3, invited.size, "the failed ask kept its count"
+    end
+
     # An address asks twenty times a window, then waits.
     def test_an_address_asks_twenty_times_a_window
         20.times { ask("carol#{it}") }
@@ -116,11 +135,19 @@ class RecoveryTest < Minitest::Test
     end
 
     # The link is handed over once its invitation is kept: after the
-    # transaction that told sesam_recovery_asked.
+    # transaction that told sesam_recovery_asked, its row committed,
+    # which a read from another thread then sees at once rather than
+    # waiting on a transaction still open.
     def test_the_link_is_handed_over_after_the_invitation_is_kept
+        seen = []
+        handing do |*given|
+            seen << committed_invites
+            @told << [:invited, *given]
+        end
         ask("alice")
         order = @told.map(&:first) & %i[asked invited]
         assert_equal %i[asked invited], order, "handed over before kept"
+        assert_equal [1], seen, "handed over before its row was committed"
     end
 
     # Who is named is looked up off the request, so that its answer
@@ -159,6 +186,13 @@ class RecoveryTest < Minitest::Test
     end
 
     def invited = @told.select { it.first == :invited }.map { it.drop(1) }
+
+    # alice asked for from an address of its own, so that the count by
+    # address plays no part, and the links mailed spent.
+    def asked_and_spent(round)
+        ask("alice", peer: "198.51.100.#{round}")
+        invited.each { users.accept_invitation(it.last) }
+    end
 end
 
 # A hand-over that does not return, failed or cut by the outbox's
@@ -217,6 +251,20 @@ class RecoveryHandOverTest < Minitest::Test
                      "a hand-over returning true was withdrawn"
     end
 
+    # A link kept whose transaction then fails (an after_commit of
+    # sesam_recovery_asked's raising) is never handed over: withdrawn
+    # as a failed hand-over's is, the next ask mailing a new one.
+    def test_a_link_failing_after_its_commit_leaves_no_invitation
+        failing_after_commit_once
+        capture_io { ask("alice") }
+        assert_equal 0, @store.count(:invites),
+                     "a link never handed over was kept"
+        sent = []
+        handing { |_, token| sent << token }
+        ask("alice")
+        assert_equal 1, sent.size, "the next ask mailed no link"
+    end
+
     # A hand-over the outbox cuts (outbox_timeout: Timeout's own
     # exception, no StandardError) withdraws its invitation as a failed
     # one does: the next ask mails a new link rather than finding the
@@ -243,5 +291,14 @@ class RecoveryHandOverTest < Minitest::Test
             never.pop(timeout: 5) if sent.one?
         end
         sent
+    end
+
+    # The transaction telling sesam_recovery_asked failing after its
+    # commit the first time, an after_commit of the hook's raising.
+    def failing_after_commit_once
+        raising = [true]
+        app.define_method(:sesam_recovery_asked) do |_, store|
+            store.after_commit { raise IOError, "no audit" if raising.pop }
+        end
     end
 end

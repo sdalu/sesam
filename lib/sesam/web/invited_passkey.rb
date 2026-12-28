@@ -40,15 +40,17 @@ module Sesam
             private
 
             # The invitation spent on the passkey the answer registers,
-            # where it may add one (#passkey_unheld!, before the proofs
-            # it asks: InviteSecond); its user. A passkey registered
-            # meanwhile withdraws the link (Users::Account#ways_changed!).
+            # where passkeys sign in (404 passkey_off first, before the
+            # token is looked up or a proof beside it counted) and it
+            # may add one (#passkey_unheld!, before the proofs it asks:
+            # InviteSecond); its user. A passkey registered meanwhile
+            # withdraws the link (Users::Account#ways_changed!).
             def invited_registration(credential, label)
+                passkey = part(PasskeyRoutes).passkey_sign_in!
                 invite = invited!
                 store { passkey_unheld!(invite, it) }
                 accepted(:passkey_added) do |store, user|
                     keys = sesam.passkeys_in(store, guarded: true)
-                    passkey = part(PasskeyRoutes).passkey_sign_in!
                     challenge = ceremony.recalled!("invited", user)
                     passkey.register!(user, credential, challenge, keys,
                                       label:)
