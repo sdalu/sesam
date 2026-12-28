@@ -68,21 +68,30 @@ served a code since.
 
 ### How a session was given
 
-A session says how it was given (`how`, one `Session.how?` takes): by
-its user's own proof, `password` or `passkey` (the proofs playing
-`first` in `Proofs::ALL`), followed by a second one where the
-application asks for it, the pair written `F+S` (`password+totp`;
-those playing `second` are `passkey`, `totp` and `code`; every one is
-in `Proofs.hows`; `Held#proofs` and `Caller#proofs` split it), or
-on their behalf by the application, `link` or `as`, with `by` naming
-who gave it. Those two are marked (`Held#marked?`): they last
-`marked_for` (an hour unless `Session.new` is told; one longer than
-`lifetime` raises, told or not, so a `lifetime` under the hour needs
-a `marked_for` given), and
-sesam's routes that change a way in refuse them. A session lasts what
-the settings say when it is read: one whose expiry lies past its
-issue plus the current `lifetime` (`marked_for`, for a marked one)
-is refused, so lowering either shortens the sessions already given.
+A session says how it was given (`how`, one `Session.how?` takes):
+
+- by its user's own proof, `password` or `passkey` (the proofs
+  playing `first` in `Proofs::ALL`), followed by a second one where
+  the application asks for it, the pair written `F+S`
+  (`password+totp`; those playing `second` are `passkey`, `totp` and
+  `code`; every one is in `Proofs.hows`; `Held#proofs` and
+  `Caller#proofs` split it);
+- or on their behalf by the application, `link` or `as`, with `by`
+  naming who gave it.
+
+Those two are marked (`Held#marked?`):
+
+- they last `marked_for` (an hour unless `Session.new` is told; one
+  longer than `lifetime` raises, told or not, so a `lifetime` under
+  the hour needs a `marked_for` given);
+- and sesam's routes that change a way in refuse them.
+
+### How long a session lasts
+
+A session lasts what the settings say when it is read: one whose
+expiry lies past its issue plus the current `lifetime` (`marked_for`,
+for a marked one) is refused, so lowering either shortens the
+sessions already given.
 
 ### Generations
 
@@ -94,32 +103,57 @@ from the secret for session cookies, so that no token passes for one.
 The format before generations (`NAME:ISSUED_MS`, under the secret
 itself) is not read: upgrading to it signs everybody out once.
 
-`Users#end_given!(name)` ends what was given on a user's behalf (a
-marked session, a one-shot link, an application's token still
-pending) and leaves their own sessions; `Users#end_sessions!(name)`
-ends both. Each writes a new random generation, so a session given
-the very millisecond before ends too, and a name removed and added
-again holds none of the old sessions. `Users#uninvite(name)`
-withdraws their open invitations, a mailed recovery link among them;
-`Users#recovery_withdrawn!(name)` their recovery links alone, an
-administrator's invitation kept. Every change of a way in, whoever
-makes it, calls the latter in its transaction and renews the user's
-ways generation: `Users#password!` and `#unpassword!`,
-`Passkeys#add`, `#clear` and `#remove`, `Totps#enrol` and `#remove`,
-an administrator's call included. A link mailed before opens nothing
-after, a second step or a ceremony begun before closes, and a change
-the user proved before is refused (409 `change_conflict`). An
-application calls `#recovery_withdrawn!` when it changes the address
-recovery mails to.
-No one session or token is ended alone: none is stored.
+### Ending sessions
+
+- `Users#end_given!(name)` ends what was given on a user's behalf (a
+  marked session, a one-shot link, an application's token still
+  pending) and leaves their own sessions;
+- `Users#end_sessions!(name)` ends both.
+
+Each writes a new random generation, so a session given the very
+millisecond before ends too, and a name removed and added again holds
+none of the old sessions. No one session or token is ended alone:
+none is stored.
+
+### Withdrawing links
+
+- `Users#uninvite(name)` withdraws their open invitations, a mailed
+  recovery link among them;
+- `Users#recovery_withdrawn!(name)` their recovery links alone, an
+  administrator's invitation kept.
+
+Every change of a way in, whoever makes it, calls
+`Users#recovery_withdrawn!` in its transaction and renews the user's
+ways generation, an administrator's call included:
+
+- `Users#password!` and `#unpassword!`;
+- `Passkeys#add`, `#clear` and `#remove`;
+- `Totps#enrol` and `#remove`.
+
+After one:
+
+- a link mailed before opens nothing;
+- a second step or a ceremony begun before closes;
+- and a change the user proved before is refused (409
+  `change_conflict`).
+
+An application calls `#recovery_withdrawn!` when it changes the
+address recovery mails to.
+
+### The cookie
+
 A cookie is Secure, HttpOnly, SameSite=Lax, its path `cookie_path`
-(`/` unless given; it scopes the cookies and routes nothing).
-A forged, tampered or expired cookie reads as nil. Nothing on the
-server holds a session: its holder decides whether the name still
-counts, its `sessions` generation (and a marked one's `given`) against
-the user's; `issued` serves `fresh_for`, and names the session a
-confirmation's failures are counted by (`confirm_by_credential`, each
-kind of proof apart: a right one forgets its own kind's count only).
-The cookies' names default to `sesam_session` and `sesam_ceremony`;
-changing one signs everybody out.
+(`/` unless given; it scopes the cookies and routes nothing). A
+forged, tampered or expired cookie reads as nil. The cookies' names
+default to `sesam_session` and `sesam_ceremony`; changing one signs
+everybody out.
+
+### What the server holds
+
+Nothing on the server holds a session: its holder decides whether the
+name still counts, its `sessions` generation (and a marked one's
+`given`) against the user's; `issued` serves `fresh_for`, and names
+the session a confirmation's failures are counted by
+(`confirm_by_credential`, each kind of proof apart: a right one
+forgets its own kind's count only).
 
