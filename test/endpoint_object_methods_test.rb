@@ -39,6 +39,22 @@ class EndpointObjectMethodsTest < Minitest::Test
         end
     end
 
+    def test_hooks_undefining_an_object_method_are_refused
+        hooks = Class.new(Sesam::Web::Hooks) { undef_method :dup }.new
+        error = assert_raises(Sesam::Web::BindError) do
+            Sesam::Web::Endpoint.new(settings:, hooks:)
+        end
+        assert_match(/hooks' dup is undefined/, error.message)
+    end
+
+    def test_replies_undefining_an_object_method_are_refused
+        replies = Class.new(Sesam::Web::Replies) { undef_method :dup }.new
+        error = assert_raises(Sesam::Web::BindError) do
+            Sesam::Web::Endpoint.new(settings:, replies:)
+        end
+        assert_match(/replies' dup is undefined/, error.message)
+    end
+
     private
 
     def settings

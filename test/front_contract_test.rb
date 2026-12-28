@@ -209,13 +209,6 @@ class RodaContractTest < Minitest::Test
 
     def self.user!(routed) = routed.sesam.user!
 
-    # RodaPlugin.applied writes the request's Content-Type back over
-    # the 304 the caching plugin halted: Roda's side of it is a fix of
-    # its own, which takes this skip away.
-    def test_a_not_modified_answer_carries_no_entity_header
-        skip "RodaPlugin.applied puts a Content-Type on a 304"
-    end
-
     # The caller's user, answered (GET /secret, GET /cached).
     def self.user(routed) = routed.sesam.answer({ user: user!(routed) })
 

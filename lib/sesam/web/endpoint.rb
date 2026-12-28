@@ -18,7 +18,7 @@ module Sesam
         #
         # Checked: the Settings a Settings; the hooks a Hooks, each hook
         # public, none misspelt (a public method that is no hook), none
-        # of Object's methods overridden (#plain!), each
+        # of Object's methods overridden nor undefined (Plain), each
         # of the application's own (#own?) able to take what sesam
         # calls it with, its notify taking `**`, and those the settings
         # need, and only those, its own (Uses); the renderer a Replies,
@@ -27,10 +27,6 @@ module Sesam
         # hooks and the renderer held are the objects given, frozen. No
         # hook nor renderer is called here.
         class Endpoint
-            # How a given object's singleton class is read without
-            # asking it (#plain!).
-            SINGLETON = Kernel.instance_method(:singleton_class)
-
             attr_reader :settings, :hooks, :replies
 
             def initialize(settings:, hooks: Hooks.new, replies: Replies.new)
@@ -129,33 +125,13 @@ module Sesam
             # and one more is a name misspelt (send_invite), leaving the
             # default answering.
             def public!(given, base, what, by)
-                plain!(given, by)
+                Plain.check!(given, by)
                 hidden!(given, base, what, by)
                 stray = given.public_methods - base.public_instance_methods
                 return if stray.empty?
                 raise BindError, "sesam: #{stray.sort.join(", ")} is no " \
                                  "#{what} of sesam's (#{base}): a helper " \
                                  "of its own is private"
-            end
-
-            # No public method of Object's (freeze, dup, clone, ==,
-            # respond_to?, method..., and what a gem gives every object,
-            # as to_json) answered by `given` below Object: the checks
-            # here call them and trust what they say, and one answering
-            # otherwise (a freeze that freezes nothing, a respond_to?
-            # hiding a hook) would have the Endpoint hold an object
-            # other than it checked. They are read off its singleton
-            # class, which its own methods cannot answer for.
-            def plain!(given, by)
-                methods = SINGLETON.bind_call(given)
-                objects = Object.ancestors
-                overridden = Object.public_instance_methods.reject do |name|
-                    objects.include?(methods.instance_method(name).owner)
-                end
-                return if overridden.empty?
-                raise BindError, "sesam: #{by}' " \
-                                 "#{overridden.sort.join(", ")} overrides " \
-                                 "Object's: sesam holds it as Object answers"
             end
 
             def hidden!(given, base, what, by)
@@ -262,6 +238,51 @@ module Sesam
                 raise BindError, "sesam: #{why}: the hooks' " \
                                  "#{defined.join(", ")} would never be called"
             end
+        end
+
+        # No public method of Object's (freeze, dup, clone, ==,
+        # respond_to?, method..., and what a gem gives every object, as
+        # to_json) answered by a given object below Object, nor
+        # undefined on it: an Endpoint's checks call them and trust what
+        # they say, and one answering otherwise (a freeze that freezes
+        # nothing, a respond_to? hiding a hook) would have the Endpoint
+        # hold an object other than it checked. They are read off its
+        # singleton class, which its own methods cannot answer for.
+        module Plain
+            # How a given object's singleton class is read without
+            # asking it.
+            SINGLETON = Kernel.instance_method(:singleton_class)
+
+            # `given` plain, BindError naming `by` (hooks, replies) and
+            # the methods else.
+            def self.check!(given, by)
+                methods = SINGLETON.bind_call(given)
+                objects = Object.ancestors
+                overridden = defined(methods, by).reject do |name|
+                    objects.include?(methods.instance_method(name).owner)
+                end
+                refuse!(overridden, by,
+                        "overrides Object's: sesam holds it as Object answers")
+            end
+
+            # Object's public methods `methods` (a singleton class)
+            # defines; one undefined (undef_method) is refused here,
+            # where instance_method would raise a NameError naming no
+            # hook.
+            def self.defined(methods, by)
+                gone, kept = Object.public_instance_methods.partition do |name|
+                    !methods.method_defined?(name) &&
+                        !methods.private_method_defined?(name)
+                end
+                refuse!(gone, by, "is undefined: sesam calls it as Object's")
+                kept
+            end
+
+            def self.refuse!(names, by, why)
+                return if names.empty?
+                raise BindError, "sesam: #{by}' #{names.sort.join(", ")} #{why}"
+            end
+            private_class_method :defined, :refuse!
         end
     end
 end

@@ -6,7 +6,8 @@ require "roda_support"
 # answers is no empty answer for status_handler nor
 # class_level_routing to replace, an after hook's r.sesam is the
 # request's one Api, and a Refused raised after the tree (an after
-# hook, a class_level_routing route) is answered as sesam's refusal.
+# hook, a class_level_routing route) is answered as sesam's refusal,
+# whatever classes error_handler rescues.
 class RodaAfterTest < Minitest::Test
     include RodaSupport
 
@@ -44,6 +45,9 @@ class RodaAfterTest < Minitest::Test
     def test_a_refusal_in_an_after_hook_is_sesam_s
         assert_after_refused { nil }
         assert_after_refused { plugin(:error_handler) { "handled" } }
+        assert_after_refused do
+            plugin(:error_handler, classes: [IOError]) { "handled" }
+        end
     end
 
     def test_a_refusal_in_a_class_level_route_is_sesam_s

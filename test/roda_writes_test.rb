@@ -5,7 +5,8 @@ require "roda_support"
 # What a request wrote through r.sesam of the application's own
 # answer is written over it once every after hook ran: no hook drops
 # it, one a hook makes reaches the answer, and an exception
-# error_handler answers takes every write with it.
+# error_handler answers takes every write with it; an answer Rack
+# allows no entity header (1xx, 204, 304) gets none from them.
 class RodaWritesTest < Minitest::Test
     include RodaSupport
 
@@ -34,6 +35,22 @@ class RodaWritesTest < Minitest::Test
         got = call(klass, "POST", "/as", {}, peer: LAN)
         assert_equal [500, "handled IOError", nil],
                      [got.status, got.body, got.headers["set-cookie"]]
+    end
+
+    # A 304 an after hook makes of an answer the tree rendered by
+    # r.sesam (its Content-Type sesam's write) holds no entity header
+    # once sesam's writes are applied: Rack::Lint refuses one.
+    def test_a_not_modified_answer_gets_no_entity_header
+        klass = hooked do |answer|
+            answer[0] = 304
+            answer[1].delete("content-type")
+            answer[1].delete("content-length")
+            answer[2] = []
+        end
+        got = call(klass, "GET", "/secret", "HTTP_COOKIE" => signed_in(klass))
+        assert_equal [304, nil, nil],
+                     [got.status, got.headers["content-type"],
+                      got.headers["content-length"]]
     end
 
     private
