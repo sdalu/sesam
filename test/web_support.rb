@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "json"
+require "minitest/mock"
 require "openssl"
 require "rack/test"
 
@@ -106,6 +107,13 @@ module WebSupport
     end
 
     def reply = JSON.parse(last_response.body)
+
+    # The clock a second on, as a session issued now and one after would
+    # be told apart.
+    def travel(seconds, &)
+        later = Time.now + seconds
+        Time.stub(:now, later, &)
+    end
 
     # `client`'s answer to the registration options just answered, its
     # user verified (a passkey registers only so).

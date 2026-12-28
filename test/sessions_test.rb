@@ -1,12 +1,9 @@
 # frozen_string_literal: true
 
-require "minitest/mock"
-
 require "web_support"
 
 # Becoming a user in a browser: an invitation read without being spent,
-# then spent once with a password; a password changed only with the
-# current one; and what the application is told.
+# then spent once with a password; and what the application is told.
 class SessionsTest < Minitest::Test
     include WebSupport
 
@@ -72,30 +69,6 @@ class SessionsTest < Minitest::Test
         end
     end
 
-    # Changed here, the password ends the other sessions, not this one.
-    def test_a_password_changed_keeps_this_session
-        signed_in_as_alice
-        before = users.gens("alice").sessions
-        travel(1) do
-            call(:put, "/session/password",
-                 { current: PASSWORD, password: "z" * 12 })
-            assert_equal 200, call(:get, "/secret")
-            refute_equal before, users.gens("alice").sessions
-        end
-        assert_equal [:notify, "alice", :password_set], @told.last
-    end
-
-    def test_a_password_changed_with_the_current_one
-        signed_in_as_alice
-        wrong = { current: "not the password", password: "x" * 12 }
-        assert_equal 403, call(:put, "/session/password", wrong)
-        assert_equal 422, call(:put, "/session/password",
-                               { current: PASSWORD, password: "short" })
-        assert_equal 200, call(:put, "/session/password",
-                               { current: PASSWORD, password: "y" * 12 })
-        assert users.password_match?("alice", "y" * 12)
-    end
-
     # Looking tokens up is counted by address.
     def test_invitation_lookups_are_counted
         20.times { call(:post, "/session/invite/check", { token: "nope" }) }
@@ -112,39 +85,9 @@ class SessionsTest < Minitest::Test
         assert_empty @told
     end
 
-    # The LAN has no name to set a password for.
-    def test_the_lan_has_no_password
-        assert_equal 200, call(:get, "/session", peer: LAN)
-        assert_equal({ "name" => "lan:#{LAN}", "via" => "lan",
-                       "how" => "lan", "by" => nil,
-                       "password" => false, "confirm" => [],
-                       "origin" => ORIGIN,
-                       "sign_in" => %w[password passkey] }, reply["data"])
-        assert_equal 403, call(:put, "/session/password",
-                               { password: "y" * 12 }, peer: LAN)
-    end
-
     def test_signing_out_drops_the_session
         signed_in_as_alice
         assert_equal 200, call(:delete, "/session")
         assert_equal 401, call(:get, "/secret")
-    end
-
-    # A password is text: anything else is refused, as an invitation does.
-    def test_a_password_changed_to_no_text_is_refused
-        signed_in_as_alice
-        assert_equal 422, call(:put, "/session/password",
-                               { current: PASSWORD,
-                                 password: { "a" => 1_234_567 } })
-        assert users.password_match?("alice", PASSWORD)
-    end
-
-    private
-
-    # The clock a second on, as a session issued now and one after would
-    # be told apart.
-    def travel(seconds, &)
-        later = Time.now + seconds
-        Time.stub(:now, later, &)
     end
 end
