@@ -53,10 +53,14 @@ class RoleListsTest < Minitest::Test
         assert_match(/password twice/, error.message)
     end
 
+    # The refusal names every kind a list may not hold, and the kinds
+    # it may.
     def test_an_unknown_kind_is_refused
         refused(:sign_in, sign_in: %w[pin])
         refused(:second, second: %w[sms])
         refused(:confirm_only, confirm_only: %w[sms])
+        error = refused(:sign_in, sign_in: %w[pin sms])
+        assert_match(/, not pin, sms\z/, error.message)
     end
 
     # Each list names the kinds playing its role (Proof::ROLES).
