@@ -13,6 +13,7 @@ class PasskeyRegistrationVerifiedTest < Minitest::Test
 
     def setup
         super
+        @given = { second: %w[passkey] }
         @client = WebAuthn::FakeClient.new(ORIGIN)
         signed_in_as_alice
     end

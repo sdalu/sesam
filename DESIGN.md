@@ -103,7 +103,9 @@ passkey-only user's every change ride on a fresh sign-in, the very
 proof a browser left open within `fresh_for` gives. Only a passkey
 recorded as verifying its user (registered discoverable) is asked: a
 security key kept for possession proves who holds the device, a
-second step's worth, not the person. A passkey signing in asks no
+second step's worth, not the person, and is registered only where
+`second` names passkey: elsewhere it would serve for nothing. A
+passkey signing in asks no
 second step: it already verifies its user, and a second proof after
 a sign-in stays what `second` says, so an application adding
 passkeys to `sign_in` changes no one's sign-in. `second` names a

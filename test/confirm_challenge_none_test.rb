@@ -12,6 +12,7 @@ class ConfirmChallengeNoneTest < Minitest::Test
 
     def setup
         super
+        @given = { second: %w[passkey] }
         signed_in_as_alice
     end
 

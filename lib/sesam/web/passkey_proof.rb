@@ -26,6 +26,17 @@ module Sesam
                 answer(options.as_json)
             end
 
+            # Whether the body asks a passkey its authenticator stores
+            # (`discoverable` not false); 404 security_key_off for a
+            # security key where Settings#second names no passkey: it
+            # proves possession alone, which signs no one in and
+            # confirms nothing, so it would serve for nothing.
+            def discoverable!
+                return true if sesam_request.body["discoverable"] != false
+                return false if sesam.second.include?(own_proof.kind)
+                sesam_request.refuse(404, :security_key_off, "discoverable")
+            end
+
             # The options to sign the second proof (SecondRoutes) with a
             # passkey of the pending user's own: their ids offered, so a
             # key that stores none answers; possession is the proof, a

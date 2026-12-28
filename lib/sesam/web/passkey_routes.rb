@@ -48,12 +48,14 @@ module Sesam
             # makes one that could not be registered. The ceremony is
             # this caller's alone. `discoverable` false in the body
             # registers a security key, offered by its id. With passkeys
-            # off, 404 before the confirmation is checked or spent.
+            # off, or a security key asked where it serves for nothing
+            # (PasskeyProof#discoverable!), 404 before the confirmation
+            # is checked or spent.
             def registration_options
                 passkey!
+                discoverable = discoverable!
                 name = confirm.way_in_caller!(sesam_request.body,
                                               :passkey_added)
-                discoverable = sesam_request.body["discoverable"] != false
                 answer(registration_begun(name, discoverable).as_json)
             end
 

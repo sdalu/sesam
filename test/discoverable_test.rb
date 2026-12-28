@@ -10,6 +10,7 @@ class DiscoverableTest < Minitest::Test
     include WebSupport
 
     def test_a_security_key_is_registered_as_one
+        @given = { second: %w[passkey] }
         signed_in_as_alice
         client = WebAuthn::FakeClient.new(ORIGIN)
         call(:post, "/passkeys/challenge",
@@ -64,8 +65,10 @@ class DiscoverableTest < Minitest::Test
 
     private
 
-    # alice signed in, a security key of hers registered: its client.
+    # alice signed in, a security key of hers registered (passkeys
+    # asked second, where alone it serves): its client.
     def security_key
+        @given = { second: %w[passkey] }
         signed_in_as_alice
         client = WebAuthn::FakeClient.new(ORIGIN)
         call(:post, "/passkeys/challenge",

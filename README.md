@@ -1217,7 +1217,9 @@ the recovery links as sesam's are; it still takes a key, which
   which then spends no proof. `discoverable: false` in the
   challenge's body registers a security key (not stored by the
   authenticator, offered by its id: a second
-  factor, not a way in alone); `GET /passkeys` lists `discoverable`
+  factor, not a way in alone; 404 `security_key_off` where `second`
+  names no passkey, before the confirmation is checked, since it
+  would serve for nothing); `GET /passkeys` lists `discoverable`
 - `POST /session/second/code` (open), `POST /session/confirm/code`: a
   code made and handed to `sesam_send_code`, 202 `{ sent }`, the token
   to give back with it: ten minutes, once, for its own purpose (a
