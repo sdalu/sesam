@@ -107,59 +107,19 @@ module Sesam
             # request's one Request (#request), which an after hook's
             # r.sesam reaches too; any other admitted, then the tree (the
             # block) run, a halt of the tree's included, what its Api
-            # wrote left for #whole to write once every after hook ran;
+            # wrote left for Answers.whole to write once every after hook ran;
             # a Refused answered as sesam's refusal (#refused). The
             # answer is thrown as a halt is, which Roda answers as it
-            # is, sesam's own kept whole (#kept!) past the after hooks.
+            # is, sesam's own kept whole (Answers.kept!) past the after hooks.
             def self.gated(app, routed, &)
                 request = request(app)
                 answered = endpoint(app.class).call(app.env, request:)
-                throw :halt, kept!(app, bodied(answered)) if answered
+                if answered
+                    throw :halt, Answers.kept!(app, Answers.bodied(answered))
+                end
                 throw :halt, treed(app, routed, request, &)
             rescue Refused => e
-                throw :halt, kept!(app, refused(app, e))
-            end
-
-            # The env key holding sesam's answers to a request (#kept!),
-            # each for the application instance it answered, compared by
-            # identity, as its Request is (#request): no instance
-            # variable of the application's.
-            WHOLE = "sesam.roda.whole"
-
-            # `answer`, one of sesam's to `app`'s request, kept as it is
-            # (its headers copied) for #whole: the after hooks Roda runs
-            # on the answer thrown (error_handler's) change that one in
-            # place, a cache policy over no-store among them.
-            def self.kept!(app, answer)
-                status, headers, body = answer
-                kept = app.env[WHOLE] ||= {}.compare_by_identity
-                kept[app] = [status, headers.dup, body]
-                answer
-            end
-
-            # What `app` answers once every after hook ran (`answer`):
-            # sesam's own answer whole (#kept!) where it made one; else
-            # the application's, what its request's Api wrote (in the
-            # tree or in an after hook) written over it (#applied), so
-            # that no after hook undoes a write, and one made in a late
-            # hook reaches the answer, as on Sinatra past its filters.
-            def self.whole(app, answer)
-                kept = app.env[WHOLE]&.[](app)
-                return kept if kept
-                request = held(app)
-                request ? applied(answer, request.output) : answer
-            end
-
-            # No answer of sesam's kept for `app`'s request: the one
-            # `error` replaced (error_handler's) is not answered; and,
-            # `error` no Refused, none of the request's writes either,
-            # taken unwritten (Output#applied!), so that a session
-            # signed in before it sets no cookie on its 500. A Refused's
-            # are its refusal's (#refused).
-            def self.dropped!(app, error)
-                app.env[WHOLE]&.delete(app)
-                return if error.is_a?(Refused)
-                held(app)&.output&.applied!({})
+                throw :halt, Answers.kept!(app, refused(app, e))
             end
 
             # The Request of `app`'s current request (#request), nil
@@ -167,26 +127,12 @@ module Sesam
             def self.held(app) = app.env[Request::KEY]&.[](app)
 
             # sesam's refusal of `app`'s request for `failed` (a
-            # Refused), its answer whole (Output#answer, #bodied).
+            # Refused), its answer whole (Output#answer, Answers.bodied).
             def self.refused(app, failed)
                 request = request(app)
                 request.refusal(failed)
-                bodied(request.output.answer(head: app.request.head?))
+                Answers.bodied(request.output.answer(head: app.request.head?))
             end
-
-            # An answer of sesam's (`answer`, a Rack triplet) whose body
-            # is no empty Array: status_handler and class_level_routing
-            # take one for an answer not given, and replace it after the
-            # tree, a HEAD's headers (no-store, WWW-Authenticate) and
-            # status with it.
-            def self.bodied(answer)
-                status, headers, body = answer
-                return answer unless body.is_a?(Array) && body.empty?
-                [status, headers, NOTHING]
-            end
-
-            # An empty body, no Array.
-            NOTHING = [].each
 
             # The tree's answer (a Rack triplet), its caller admitted
             # first, as Roda makes it of what the tree returned, or of
@@ -200,19 +146,6 @@ module Sesam
                 end
             end
 
-            # What `output` (Request#output) holds, written to `answer`
-            # (the application's Rack triplet, Output#applied!): a status
-            # over its own. A Set-Cookie Array of the tree's is copied
-            # first, since a cookie is appended to it in place: one
-            # frozen, or shared with another answer, is never changed.
-            def self.applied(answer, output)
-                status, headers, body = answer
-                key = ::Rack::SET_COOKIE
-                cookies = headers[key]
-                headers[key] = cookies.dup if cookies.is_a?(Array)
-                [output.applied!(headers) || status, headers, body]
-            end
-
             # Roda's dispatch through the gate: an instance call of the
             # class's or of a plugin's makes Roda 3.111 answer by its old
             # API (Roda#call), which never runs _roda_run_main_route, so
@@ -223,6 +156,80 @@ module Sesam
                                  "call, which Roda dispatches around " \
                                  "sesam's gate: override " \
                                  "_roda_run_main_route instead"
+            end
+
+            # What a request answers past Roda's after hooks: sesam's own
+            # answers kept whole, the application's with what its
+            # request's Api wrote.
+            module Answers
+                # The env key holding sesam's answers to a request (#kept!),
+                # each for the application instance it answered, compared by
+                # identity, as its Request is (RodaPlugin.request): no instance
+                # variable of the application's.
+                WHOLE = "sesam.roda.whole"
+
+                # `answer`, one of sesam's to `app`'s request, kept as it is
+                # (its headers copied) for #whole: the after hooks Roda runs
+                # on the answer thrown (error_handler's) change that one in
+                # place, a cache policy over no-store among them.
+                def self.kept!(app, answer)
+                    status, headers, body = answer
+                    kept = app.env[WHOLE] ||= {}.compare_by_identity
+                    kept[app] = [status, headers.dup, body]
+                    answer
+                end
+
+                # What `app` answers once every after hook ran (`answer`):
+                # sesam's own answer whole (#kept!) where it made one; else
+                # the application's, what its request's Api wrote (in the
+                # tree or in an after hook) written over it (#applied), so
+                # that no after hook undoes a write, and one made in a late
+                # hook reaches the answer, as on Sinatra past its filters.
+                def self.whole(app, answer)
+                    kept = app.env[WHOLE]&.[](app)
+                    return kept if kept
+                    request = RodaPlugin.held(app)
+                    request ? applied(answer, request.output) : answer
+                end
+
+                # No answer of sesam's kept for `app`'s request: the one
+                # `error` replaced (error_handler's) is not answered; and,
+                # `error` no Refused, none of the request's writes either,
+                # taken unwritten (Output#applied!), so that a session
+                # signed in before it sets no cookie on its 500. A Refused's
+                # are its refusal's (RodaPlugin.refused).
+                def self.dropped!(app, error)
+                    app.env[WHOLE]&.delete(app)
+                    return if error.is_a?(Refused)
+                    RodaPlugin.held(app)&.output&.applied!({})
+                end
+
+                # An answer of sesam's (`answer`, a Rack triplet) whose body
+                # is no empty Array: status_handler and class_level_routing
+                # take one for an answer not given, and replace it after the
+                # tree, a HEAD's headers (no-store, WWW-Authenticate) and
+                # status with it.
+                def self.bodied(answer)
+                    status, headers, body = answer
+                    return answer unless body.is_a?(Array) && body.empty?
+                    [status, headers, NOTHING]
+                end
+
+                # An empty body, no Array.
+                NOTHING = [].each
+
+                # What `output` (Request#output) holds, written to `answer`
+                # (the application's Rack triplet, Output#applied!): a status
+                # over its own. A Set-Cookie Array of the tree's is copied
+                # first, since a cookie is appended to it in place: one
+                # frozen, or shared with another answer, is never changed.
+                def self.applied(answer, output)
+                    status, headers, body = answer
+                    key = ::Rack::SET_COOKIE
+                    cookies = headers[key]
+                    headers[key] = cookies.dup if cookies.is_a?(Array)
+                    [output.applied!(headers) || status, headers, body]
+                end
             end
 
             # The class's checks (RodaPlugin.checked!) when it is frozen,
@@ -272,7 +279,7 @@ module Sesam
             # with it.
             module Gated
                 def _roda_handle_main_route
-                    RodaPlugin.whole(self, super)
+                    RodaPlugin::Answers.whole(self, super)
                 end
 
                 def _roda_run_main_route(routed)
@@ -282,7 +289,7 @@ module Sesam
                 private
 
                 def _handle_error(error)
-                    RodaPlugin.dropped!(self, error)
+                    RodaPlugin::Answers.dropped!(self, error)
                     return super unless error.is_a?(Refused)
                     RodaPlugin.refused(self, error)
                 end
