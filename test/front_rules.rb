@@ -78,9 +78,11 @@ module FrontSteps
         end
     end
 
-    # The answer of /retried/... by `api`: answered once retried, else
-    # signed in, then the block (an exception, a refusal).
+    # The answer of /retried/... by `api`, its entry noted (:routed):
+    # answered once retried, else signed in, then the block (an
+    # exception, a refusal).
     def self.retried(api, env)
+        FrontRules.routed(env)
         return api.answer({}) if env[Retrying::RETRIED]
         FrontRules.signed!(api)
         yield
@@ -649,10 +651,12 @@ module FrontCopies
     # refusal, whose sign-in reaches no answer.
     def test_a_dispatch_again_past_an_exception_is_an_answer_error
         assert_again call("POST", "/retried/raising", {}, peer: LAN)
+        assert_equal [:routed], @reached
     end
 
     def test_a_dispatch_again_past_a_refusal_is_an_answer_error
         assert_again call("POST", "/retried/refused", {}, peer: LAN)
+        assert_equal [:routed], @reached
     end
 
     # And one keeping either answer: the first refused, the second

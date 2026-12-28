@@ -25,11 +25,18 @@ module FrontCalls
     class Broken < StandardError; end
 
     # POST /broken, on every front: `api`'s caller signed in as alice,
-    # then Broken raised.
+    # then Broken raised, `api` noted (#broke).
     def self.broken!(api)
+        broke << api
         api.sign_in("alice", how: "as", by: api.who)
         raise Broken
     end
+
+    # The Apis POST /broken was answered by since the last #broken.
+    def self.broke = Thread.current[:sesam_test_broke] ||= []
+
+    # How many writes the request of `api` holds pending.
+    def self.pending(api) = api.instance_variable_get(:@request).output.pending
 
     # The headers sesam writes, which every front answers alike; those
     # a framework adds of its own (a protection's, a length) are its
@@ -124,6 +131,7 @@ module FrontCalls
     # The answer to POST /broken: the server's 500, with no header,
     # where Broken leaves the front.
     def broken
+        FrontCalls.broke.clear
         call("POST", "/broken", {}, peer: LAN)
     rescue Broken
         Rack::MockResponse.new(500, {}, [])
@@ -173,6 +181,8 @@ module FrontWrites
         assert_equal 500, got.status
         assert_nil got.headers["set-cookie"], "a 500 set a cookie"
         assert_equal ["/broken"], @reached
+        assert_equal [0], FrontCalls.broke.map { FrontCalls.pending(it) },
+                     "the request holds the writes of the exception's route"
     end
 
     # What a request wrote of its answer is written once every filter
