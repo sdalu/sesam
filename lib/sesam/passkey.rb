@@ -133,7 +133,8 @@ module Sesam
         # in, or to confirm. No allow-list to sign in (`allow` nil):
         # naming the credentials we accept would tell anybody which
         # users exist. A user already known (a confirmation) is offered
-        # their own ids, so a key that stores none still answers.
+        # the ids of their passkeys alone: a security key's answer
+        # proves no person, and #authenticate! refuses it.
         def authentication(allow: nil)
             @party.options_for_authentication(allow:,
                                               user_verification: "required")
@@ -151,13 +152,13 @@ module Sesam
         # authenticator, or nil: a signature that does not verify, a
         # credential nobody here registered, a challenge not ours, are
         # all one ordinary refusal; so is one the authenticator did not
-        # verify its user for; one whose user handle names another user
-        # than the credential's owner; and, to sign in (`stored`), one
-        # returning no user handle, or a security key, which is a
-        # second factor and no way in alone, whatever its authenticator
-        # kept; and one whose record's counter moved, or which was
-        # removed, since it was read (Passkeys#seen!). What the store
-        # raises propagates.
+        # verify its user for; a security key's, a second factor and no
+        # proof of the person, whatever its authenticator kept or says;
+        # one whose user handle names another user than the
+        # credential's owner; to sign in (`stored`), one returning no
+        # user handle; and one whose record's counter moved, or which
+        # was removed, since it was read (Passkeys#seen!). What the
+        # store raises propagates.
         def authenticate!(credential, challenge, keys, stored: false)
             checked(credential, challenge, keys, user_verification: true,
                                                  stored:)

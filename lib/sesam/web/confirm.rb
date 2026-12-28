@@ -146,8 +146,8 @@ module Sesam
             # checked before any transaction (Proof#checked: writing
             # nothing for a costly one), among what the caller can give
             # as `by` and `kind` say (#confirmation): what
-            # #spent_held! spends. With no password to give, a fresh
-            # proof instead: a password set gives the session again,
+            # #spent_held! spends. With no password nor passkey to give,
+            # a fresh proof instead: a password set gives the session again,
             # newly stamped, and a stale one held by someone else must
             # not come out of it as a fresh proof. A proof not given is
             # no guess: it is not counted, so a page that forgot it

@@ -46,9 +46,10 @@ module Sesam
                     .signed_in_or_second!(identity, refused: :sign_in_refused)
             end
 
-            # Its own password, the current one given when there is
-            # one: a session left open somewhere must not be enough to
-            # take the account. Its other sessions end; this browser's
+            # Its own password, the change confirmed as sesam_confirm!
+            # says (Confirm#changed!: the current password, a passkey's
+            # assertion, ...): a session left open somewhere must not be
+            # enough to take the account. Its other sessions end; this browser's
             # is given again, as it was given (a passkey's stays one).
             # A key changes none (Request#session_user!).
             def password_change

@@ -558,9 +558,10 @@ options `registration_for` gives require it; a security key,
 What the store raises (`Passkeys#add`, `#seen!`, the lookup), and
 what sesam's own code raises while the gem verifies, propagate from
 both as they were rather than as a refused passkey: only what the
-gem and its decoders raise on the answer is a refusal. `stored:
-true`, as `POST /session` passes it, refuses a security key (a second
-factor, no way in alone) and wants a user handle returned.
+gem and its decoders raise on the answer is a refusal.
+`authenticate!` refuses a security key's assertion whatever `stored`
+is (a second factor, no proof of the person); `stored: true`, as
+`POST /session` passes it, also wants a user handle returned.
 
 `authentication` and `authenticate!` prove the person: the options
 require their authenticator to verify them (a PIN, a finger), and the
@@ -670,8 +671,10 @@ code (the mailbox again).
 `fresh_for` (ten minutes by default) is how recent a user's own proof
 must be where there is neither password nor passkey to give: setting
 a first password, a passkey added and any other sensitive change
-(`sesam_confirm!`) by a user with neither (one an invitation signed
-in), and what the application asks `sesam_fresh!` for.
+(`sesam_confirm!`) by a user with neither to give (one the
+application signed in itself, `sesam_sign_in`, or one whose password
+`Users#unpassword!` took while their sessions stayed; a security key
+is neither), and what the application asks `sesam_fresh!` for.
 
 `proofs` (none by default) is what may be asked besides the ways in,
 as a second factor after a sign-in or to confirm a change, where the
@@ -1148,8 +1151,9 @@ the recovery links as sesam's are; it still takes a key, which
   answers 202 where a second proof follows
 - `POST /session/second/challenge`, `POST /session/second` (open): the
   second proof, with the first's `pending` token
-- `PUT /session/password`: changes one's password, confirmed by the
-  `current` one given (as `sesam_confirm!` does); other sessions end,
+- `PUT /session/password`: changes one's password, confirmed as
+  `sesam_confirm!` says (the `current` password, a passkey's
+  `credential`, an app's `totp`, ...); other sessions end,
   and a browser's is given again, as it came.
   This, `DELETE /sessions`, the `/passkeys` writes and the `/totp`
   writes refuse a marked session (403, `proof_required`), which may
@@ -1186,8 +1190,9 @@ the recovery links as sesam's are; it still takes a key, which
   is raised as it was
 - `GET /passkeys`, `POST /passkeys/challenge`, `POST /passkeys`,
   `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
-  the challenge, removing one on the DELETE, each by its body's
-  `current` as `sesam_confirm!` says; the answer to `POST /passkeys`
+  the challenge, removing one on the DELETE, each by its body as
+  `sesam_confirm!` says (the `current` password, a passkey's
+  `credential`, ...); the answer to `POST /passkeys`
   counts only for a challenge this caller asked to register. A passkey
   not there is 404 `passkey_unknown` before the DELETE's confirmation,
   which then spends no proof. `discoverable: false` in the
