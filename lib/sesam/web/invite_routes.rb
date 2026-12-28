@@ -99,7 +99,7 @@ module Sesam
             end
 
             # The invitation spent, in the Change of its user, which
-            # records the second proof it took (InviteSecond#held!);
+            # records the proofs it took (InviteSecond#held!);
             # its user, nil for none open. One spent meanwhile is
             # closed, the change refused with nothing kept.
             def spent(kind)
@@ -114,12 +114,12 @@ module Sesam
                 end
             end
 
-            # The second proof the invitation took, where it asks one
-            # (InviteSecond#held!), checked in its spend's transaction and
-            # recorded on its Change for sesam_changed.
+            # The proofs the invitation took besides its token, each it
+            # asks (InviteSecond#held!), checked in its spend's
+            # transaction and recorded on its Change for sesam_changed.
             def second_recorded!(invite, store, change)
-                proved = part(InviteSecond).held!(invite, store)
-                change.proved(proved) if proved
+                part(InviteSecond).held!(invite, store)
+                                  .each { change.proved(it) }
             end
 
             # `password` hashed, outside the spend's transaction, once

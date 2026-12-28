@@ -2,36 +2,37 @@
 
 module Sesam
     module Web
-        # What an invitation's spend takes besides its token: one of the
-        # kinds the lists name (Settings#confirms) that its user can give
-        # and its reset keeps (Proof#guards_invitation?: an app's code
-        # where the issuer's policy keeps the enrolment), given in the
-        # same body and checked as a sign-in's second step checks it,
-        # spent once.
-        # A mailbox alone (a recovery link) then sets no way in that
-        # passes over the second proof the user set up. Wrong ones are
-        # counted by the invitation and by address, never by the
-        # user's name: whoever holds the link cannot lock its owner's
-        # sign-in; past second_by_try the invitation is withdrawn
-        # (#withdrawn_if_guessed_out!), as a mailed code's token is
-        # spent past its guesses.
+        # What an invitation's spend takes besides its token: a proof of
+        # each kind its user holds that the spend keeps
+        # (Proof#guards_invitation?: an app's code where the issuer's
+        # policy keeps the enrolment, a recovery link's always), read
+        # off what is stored, each given in the same body and checked
+        # as a sign-in's second step checks it, spent once; one whose
+        # kind no list names any more refuses the link
+        # (#unverifiable!). A mailbox alone (a recovery link) then sets
+        # no way in that passes over a second proof the user set up.
+        # Wrong ones are counted by the invitation and by address,
+        # never by the user's name: whoever holds the link cannot lock
+        # its owner's sign-in; past second_by_try the invitation is
+        # withdrawn (#withdrawn_if_guessed_out!), as a mailed code's
+        # token is spent past its guesses.
         class InviteSecond < Part
             # The kinds `invite` asks, in their order; [] for none.
             def kinds(invite) = store { asked(invite, it) }.map(&:kind)
 
-            # `invite` held by what it asks, in `store` (the spend's
-            # transaction, which spends the proof with the invitation):
-            # nothing given, 403 confirmation_required saying by what,
-            # uncounted; a wrong one refused as at a second step
-            # (Proof#bound), counted by the invitation. The proof held
-            # (Proof::Proved), nil where none is asked.
+            # `invite` held by each proof it asks, in `store` (the
+            # spend's transaction, which spends the proofs with the
+            # invitation): any not given, 403 confirmation_required
+            # saying by what, uncounted; a wrong one refused as at a
+            # second step (Proof#bound), counted by the invitation. The
+            # proofs held (Proof::Proved), in order; [] where none is
+            # asked.
             def held!(invite, store)
                 proofs = asked(invite, store)
-                return if proofs.empty?
                 body = sesam_request.body
-                proof = proofs.find { !body[it.field(:second)].nil? } or
-                    missing!(proofs)
-                proved!(invite, proof)
+                missing = proofs.select { body[it.field(:second)].nil? }
+                missing!(missing) if missing.any?
+                proofs.map { proved!(invite, it) }
             end
 
             # The invitation `token` is withdrawn where its wrong
@@ -45,11 +46,14 @@ module Sesam
 
             private
 
+            # Each kind guarding `invite` that its user holds, in the
+            # registry's order; refused where one cannot be asked.
             def asked(invite, store)
-                unverifiable!(invite, store)
-                sesam.confirms.map { Proofs[it] }.select do |proof|
+                guarding = Proofs::ALL.map(&:new).select do |proof|
                     guarding?(proof, invite, store)
                 end
+                unverifiable!(guarding)
+                guarding
             end
 
             # Whether `proof` guards `invite`, its user holding it.
@@ -58,16 +62,13 @@ module Sesam
                     proof.usable?(invite.user, store, :second)
             end
 
-            # A kind guarding `invite`, held by its user, that no list
-            # names (its verifier gone with it) refuses the link, 403
+            # A kind guarding the invitation, held by its user, that no
+            # list names (its verifier gone with it) refuses the link, 403
             # recovery_unavailable: the mailbox alone must not take it
             # off, and an administrator's invitation, which drops it
             # (Settings#drops?), is the way.
-            def unverifiable!(invite, store)
-                unasked = Proofs::ALL.map(&:new).select do |proof|
-                    !sesam.confirms.include?(proof.kind) &&
-                        guarding?(proof, invite, store)
-                end
+            def unverifiable!(guarding)
+                unasked = guarding.reject { sesam.confirms.include?(it.kind) }
                 return if unasked.empty?
                 sesam_request.refuse(403, :recovery_unavailable,
                                      by: unasked.map(&:kind).join(" "))
