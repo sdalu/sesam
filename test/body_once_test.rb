@@ -3,16 +3,35 @@
 require "web_support"
 
 # A request's body is read once: the object sesam.body gives is the
-# one every later call returns, the application's first, sesam's after.
+# one every later call returns, and another application seeing the
+# env (a middleware in front of sesam's) reads it first, sesam after.
 # A body said to be nothing is taken only empty: a page elsewhere can
 # send a typeless one without a preflight.
 class BodyOnceTest < Minitest::Test
     include WebSupport
 
-    # The application reads the body before sesam's route does.
+    # Another application reads the body of POST /session/password
+    # before sesam's route does, on the same env: a filter of the
+    # application's own never runs before one of sesam's routes.
+    def build_rack_test_session(_name)
+        inner = app
+        Rack::Test::Session.new(lambda do |env|
+            BodyOnceTest.read_first(inner, env)
+            inner.call(env)
+        end)
+    end
+
+    # Its refusal of a body is its own to answer: here none.
+    def self.read_first(app, env)
+        return unless env["PATH_INFO"] == "/session/password"
+        endpoint = Sesam::Web::SinatraExtension.endpoint(app)
+        endpoint.request(Rack::Request.new(env)).body
+    rescue Sesam::Web::Refused
+        nil
+    end
+
     def app
         @app ||= super.tap do |built|
-            built.before("/session/password") { sesam.body }
             built.post("/twice") do
                 sesam.answer({ same: sesam.body.equal?(sesam.body),
                                body: sesam.body })

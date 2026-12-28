@@ -17,6 +17,7 @@ require "sesam/web/request"
 require "sesam/web/detached"
 require "sesam/web/api"
 require "sesam/web/endpoint"
+require "sesam/web/middleware"
 require "sesam/web/part"
 require "sesam/web/route_table"
 require "sesam/web/change"
@@ -49,10 +50,12 @@ module Sesam
     # request of sesam's is (Request, its Output, its Api), the hooks
     # and the renderer an application gives (Hooks, Replies), and the
     # Endpoint that checks them all once, at boot, and makes every
-    # Request. It needs Rack alone and knows no framework: a front
-    # (Sinatra's: SinatraExtension, `require
-    # "sesam/web/sinatra_extension"`) draws the routes (SETS) and
-    # writes each request's Output to its own response.
+    # Request, and answers sesam's routes (Endpoint#call, the routes
+    # of SETS matched by TABLE). It needs Rack alone and knows no
+    # framework: a front (Sinatra's: SinatraExtension, `require
+    # "sesam/web/sinatra_extension"`) mounts it in front of the
+    # application (Middleware) and writes what the application's own
+    # routes wrote of their Output to its own response.
     #
     # A refusal is always sesam's own Refused, raised, so that it rolls
     # back the transaction it crosses; the front renders it as the

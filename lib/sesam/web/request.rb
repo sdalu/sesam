@@ -152,7 +152,7 @@ module Sesam
 
             # A route of sesam's answered: the gate run (#same_origin!,
             # then #admit! unless the route is `open`), then `action` of
-            # the request's `set` (a Part's ROUTES, drawn by the front),
+            # the request's `set` (a Part's ROUTES, matched by Web::TABLE),
             # given the route's `params` (its path's captures), what it
             # answers the Output's body.
             def run(set, action, open: false, params: {})

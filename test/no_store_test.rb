@@ -3,11 +3,10 @@
 require "web_support"
 
 # Every answer of a sesam route says `Cache-Control: no-store`, its
-# refusals too, and those the application's own filters raise before
-# the route runs (the gate it calls itself): what a sign-in, a session
-# or a secret answers must not be kept by a cache on the way or the
-# browser's. A declared renderer cannot drop it; a route of the
-# application's own keeps the application's policy.
+# refusals too: what a sign-in, a session or a secret answers must not
+# be kept by a cache on the way or the browser's. A declared renderer
+# cannot drop it; a route of the application's own keeps the
+# application's policy.
 class NoStoreTest < Minitest::Test
     include WebSupport
 
@@ -61,14 +60,14 @@ class NoStoreTest < Minitest::Test
                      "the application's own policy was replaced"
     end
 
-    # Where the application sets strict_paths false, Sinatra serves
-    # sesam's routes with a trailing slash too: those answers are
-    # sesam's, not stored either. Strict (Sinatra's default), such a
-    # path is no route of sesam's.
-    def test_a_trailing_slash_is_sesam_s_where_paths_are_not_strict
+    # sesam's paths match exactly in every front (Web::TABLE): where
+    # the application sets strict_paths false, a trailing slash is
+    # still no route of sesam's, and Sinatra finds none of its own.
+    def test_a_trailing_slash_is_no_route_where_paths_are_not_strict
         @app = app.tap { it.set :strict_paths, false }
-        assert_no_store 200, :get, "/session/", peer: LAN
-        assert_no_store [401, "sign_in_required"], :get, "/passkeys/"
+        assert_equal 404, call(:get, "/session/", peer: LAN)
+        assert_nil last_response.headers["Cache-Control"],
+                   "a trailing slash answered as sesam's"
     end
 
     def test_a_trailing_slash_is_no_route_of_sesam_s_where_strict

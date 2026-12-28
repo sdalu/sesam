@@ -954,15 +954,18 @@ the extension answers it before Sinatra handles it as an exception
 renderer says, at the refusal's own status. No error block of the
 application's runs over it.
 
-sesam's own routes run the gate themselves: `sesam.same_origin!`,
-then `sesam.admit!` unless the route is open to all (signing in, an
-invitation,
-a link, recovery, signing out; `sesam.open?` says which). Each runs
-once a request, whoever asks first, so the before filter above, which
-gates the application's own routes, costs sesam's nothing. An
-application defines no route of its own on sesam's paths: one there
-would be open alike, `sesam.open?` telling a request by its verb and
-path alone.
+sesam's own routes are mounted in front of the application, Rack
+middleware registering adds with Sinatra's `use`
+(`Sesam::Web::SinatraExtension::Mounted`): the Endpoint answers them
+(`Sesam::Web::Endpoint#call`), and a request for one reaches no
+filter, route nor error block of the application's. They run the
+gate themselves: `sesam.same_origin!`, then `sesam.admit!` unless the
+route is open to all (signing in, an invitation, a link, recovery,
+signing out; `sesam.open?` says which). Their paths match exactly, a
+trailing slash being another path whatever `strict_paths` says, and a
+HEAD is answered as its GET with no body. An application's own route
+on one of sesam's verbs and paths is never reached; on its paths,
+`sesam.open?` tells a request by its verb and path alone.
 
 `sesam.same_origin!` refuses (403) a write a browser makes for a
 page of
@@ -1550,15 +1553,12 @@ renderer returning anything but two Strings fails the request
   (`TypeError`).
 
 Every answer of a sesam route says `Cache-Control: no-store`, its
-refusals (401, 403, 404, 409, 413, 415, 422, 429) included, and
-those the application's own filters raise before the route runs (the
-gate it calls itself): what a sign-in, a session or a secret answers
-is kept by no cache on the way, nor the browser's. It is set on the
-final answer, by Rack middleware sesam adds (`Sesam::Web::NoStore`),
-so a renderer of the application's, or an after filter, cannot drop it; where the
-application sets `strict_paths` false, a sesam path with a trailing
-slash, which Sinatra then routes to sesam, is said so too. The
-application's own routes keep its own cache policy.
+refusals (401, 403, 404, 409, 413, 415, 422, 429) included: what a
+sign-in, a session or a secret answers is kept by no cache on the
+way, nor the browser's. The Endpoint sets it last on its own answer,
+which no filter of the application's sees, so a renderer of the
+application's cannot drop it. The application's own routes keep its
+own cache policy, a refusal its own gate raises among them.
 
 The body is sesam's to read (`sesam.body`): the JSON object, parsed
 once and kept in `request.env["sesam.body"]`, so that every later

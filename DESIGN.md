@@ -544,9 +544,12 @@ never over it: one naming a key of sesam's raises, since a display
 name answered as `name` would pass for the login.
 
 The web layer is shared, and knows no framework: `require
-"sesam/web"` loads Rack alone, and a front (Sinatra's,
-`Web::SinatraExtension`) draws the routes and writes each request's
-Output to its own response. What the application gives sesam is
+"sesam/web"` loads Rack alone, and its Endpoint answers sesam's own
+routes from a Rack env (`Endpoint#call`), matched by one table
+(`Web::TABLE`); a front (Sinatra's, `Web::SinatraExtension`) mounts
+it in front of the application (`Web::Middleware`) and writes what
+the application's own routes wrote of their Output to its response.
+What the application gives sesam is
 three objects, the same for every front: its Settings, its hooks (an
 instance of a subclass of `Web::Hooks`) and its renderer (a
 `Web::Replies`). Hooks are an object rather than methods of the
@@ -605,8 +608,22 @@ sesam's routes run the gate themselves (`Request#run`): the check of
 the page's origin, then the caller admitted unless the route is open
 to all, each once a request (`Web::Gate` does the checking). An
 application that forgets its before filter, or orders it after one
-of its own, leaves no route of sesam's ungated, and one that keeps
-it has the caller read once. The route sets and the request's
+of its own, leaves no route of sesam's ungated.
+
+sesam's routes are answered in front of the application, as Rack
+middleware, rather than drawn as routes of each framework's: one
+table (`Web::RouteTable`) serves the dispatch, the gate's openness
+and no-store in every front alike, so that a path is sesam's by the
+same rule under Sinatra, Rack or Roda, exactly (no trailing slash
+that one framework forgives), a HEAD as its GET. The cost, accepted,
+is that the application's filters no longer run around sesam's
+routes: what sesam answers is sesam's whole, its headers and
+no-store set last, never seen by an after filter of the
+application's. In Sinatra the middleware is mounted with `use`, and
+given the class being built rather than the one registering
+(`SinatraExtension::Mounting`): a subclass inherits its parent's
+middleware, and would else be served by its parent's Endpoint. The
+route sets and the request's
 collaborators are plain objects (`Web::Part`), so that what they
 name is never a method of the application's.
 
