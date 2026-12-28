@@ -48,8 +48,9 @@ class SinatraRulesTest < Minitest::Test
     end
 
     def self.before(app)
-        FrontRules.signed!(app.sesam)
         path = app.request.path_info
+        return FrontRules.limited!(app.sesam) if path == "/before/limited"
+        FrontRules.signed!(app.sesam)
         app.halt 202 if path == "/before/halted"
         app.redirect "/" if path == "/before/redirected"
     end
@@ -59,8 +60,15 @@ class SinatraRulesTest < Minitest::Test
         %w[/after/refused /copied/secret /published /proxied/refused
            /proxied/refusing].each { |path| app.get(path) { sesam.user! } }
         app.post("/before/refused") { sesam.user! }
+        limited(app)
         answering(app)
         failing(app)
+    end
+
+    def self.limited(app)
+        app.post("/limited") { FrontRules.limited!(sesam) }
+        app.post("/limited/rescued") { FrontRules.rescued!(sesam) }
+        app.post("/before/limited") { "never" }
     end
 
     def self.answering(app)
@@ -138,6 +146,8 @@ class RackRulesTest < Minitest::Test
         api = env.fetch(API)
         case env["PATH_INFO"]
         when "/refused" then FrontRules.refusing!(api)
+        when "/limited" then FrontRules.limited!(api)
+        when "/limited/rescued" then FrontRules.rescued!(api)
         when "/rescued/late"
             FrontRules.signed!(api)
             [200, {}, [api.answer({})]]
@@ -153,12 +163,18 @@ class RackRulesTest < Minitest::Test
             path = env["PATH_INFO"]
             return after(env) if path.start_with?("/after/")
             return @app.call(env) unless path.start_with?("/before/")
+            return limited(env) if path == "/before/limited"
             FrontRules.signed!(env.fetch(API))
             case path
             when "/before/halted" then [202, {}, []]
             when "/before/redirected" then [302, { "location" => "/" }, []]
             else @app.call(env)
             end
+        end
+
+        def limited(env)
+            FrontRules.limited!(env.fetch(API))
+            @app.call(env)
         end
 
         def after(env)
@@ -193,10 +209,16 @@ class RodaRulesTest < Minitest::Test
         api = r.sesam
         r.post("refused") { FrontRules.refusing!(api) }
         r.post("before/refused") { api.user! }
+        limited(r, api)
         r.post(%r{copied/(?:body|twice)}) { api.answer(api.body) }
         r.post("rescued/late") { late(api) }
         failing(r)
         r.get(REFUSED) { api.user! }
+    end
+
+    def self.limited(r, api)
+        r.post("limited/rescued") { FrontRules.rescued!(api) }
+        r.post("limited") { FrontRules.limited!(api) }
     end
 
     def self.failing(r)
@@ -246,6 +268,8 @@ class RodaRulesTest < Minitest::Test
     def self.before(app)
         path = app.request.path
         return unless path.start_with?("/before/")
+        return FrontRules.limited!(app.request.sesam) if
+            path == "/before/limited"
         FrontRules.signed!(app.request.sesam)
         app.request.halt([202, {}, []]) if path == "/before/halted"
         app.request.redirect("/") if path == "/before/redirected"

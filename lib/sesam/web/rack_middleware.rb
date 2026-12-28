@@ -38,7 +38,7 @@ module Sesam
             # call wrote of its Output written to the application's
             # answer. A Refused raised there, by the gate or by the
             # application (api.user!), is answered as sesam's refusal
-            # (Request#refusal, Output#answer). Another RackMiddleware on
+            # (Request#refused). Another RackMiddleware on
             # the same env (Rack::Cascade, a nested mount) makes its own
             # Request, so admits by its own Settings, and the Api of the
             # one around it is put back once its own answered.
@@ -66,8 +66,7 @@ module Sesam
                     env[API] = request.api
                     written(*@app.call(env), request.output)
                 rescue Refused => e
-                    request.refusal(e)
-                    request.output.answer(head: env["REQUEST_METHOD"] == "HEAD")
+                    request.refused(e).tap { request.output.dropped! }
                 end
 
                 # The application's answer, `status`, `headers` and

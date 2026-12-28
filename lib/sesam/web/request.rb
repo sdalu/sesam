@@ -135,9 +135,11 @@ module Sesam
             # against MESSAGES, raised as sesam's own Refused: never a
             # method of the application's, which might return and let
             # the refused caller through. The application renders it
-            # (Replies#refusal), and that alone.
+            # (Replies#refusal), and that alone. It carries the writes
+            # it owns made before it (Output#owned!).
             def refuse(status, code, field = nil, **values)
-                raise Refused.new(status, Message.new(code:, values:), field)
+                raise Refused.new(status, Message.new(code:, values:), field,
+                                  owned: @output.owned!)
             end
 
             # A route of sesam's answered: the gate run (#same_origin!,
@@ -170,11 +172,19 @@ module Sesam
             # Output.
             def answer(data) = render(:answer, data)
 
-            # The refusal `failed` rendered, at its status, the Output's
-            # body, the writes it does not own dropped (Output#refused!).
-            def refusal(failed)
-                @output.refused!(failed.status)
-                @output.body = render(:refusal, failed)
+            # The answer to `failed` (a Refused), sesam's whole, as
+            # Output#answer makes it: an Output of its own, holding the
+            # writes the refusal owns (Refused#owned; else those the
+            # request's Output holds unclaimed, Output#owned!), its
+            # status, and the media type and body its renderer gives it.
+            # No write of the request's Output reaches it, made before
+            # the refusal or past it, and none is taken from there: what
+            # becomes of those is the front's rule.
+            def refused(failed)
+                output = Output.new(failed.owned || @output.owned!)
+                output.status(failed.status)
+                output.body = render(:refusal, failed, output)
+                output.answer(head: http.head?)
             end
 
             def status(code) = @output.status(code)
@@ -200,10 +210,10 @@ module Sesam
             private
 
             # `name` (answer, refusal) rendered by the Endpoint's Replies,
-            # given the Context: its media type the Output's
-            # Content-Type, its body returned. Sesam::Error for a result
-            # that is not those two Strings.
-            def render(name, given)
+            # given the Context: its media type `output`'s Content-Type,
+            # its body returned. Sesam::Error for a result that is not
+            # those two Strings.
+            def render(name, given, output = @output)
                 rendered = theirs(@endpoint.replies, name, context, given)
                 type, body = rendered if rendered.is_a?(Array)
                 unless rendered.is_a?(Array) && rendered.size == 2 &&
@@ -212,7 +222,7 @@ module Sesam
                                         "[media_type, body], two Strings, " \
                                         "not #{rendered.class}"
                 end
-                headers("content-type" => type)
+                output.headers("content-type" => type)
                 body
             end
         end

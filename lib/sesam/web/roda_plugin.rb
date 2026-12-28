@@ -22,7 +22,7 @@ module Sesam
         # every other request is admitted first (same_origin!, then
         # admit!), so that no route of the tree can forget the gate; a
         # Refused raised in the tree is answered as sesam's refusal
-        # (Request#refusal) before error_handler sees it. The tree
+        # (Request#refused) before error_handler sees it. The tree
         # reaches the request's Api as `r.sesam`.
         #
         # A route that must answer a caller not signed in (a recovery
@@ -160,12 +160,12 @@ module Sesam
             def self.held(app) = app.env[Request::KEY]&.[](app)
 
             # sesam's refusal of `app`'s request for `failed` (a
-            # Refused), its answer whole (Answers.bodied), kept as made
-            # for Admitted (Output#refusal!).
+            # Refused: Request#refused), its answer whole
+            # (Answers.bodied), kept as made for Admitted
+            # (Output#refusal!).
             def self.refused(app, failed)
                 request = request(app)
-                request.refusal(failed)
-                Answers.bodied(request.output.refusal!(head: app.request.head?))
+                Answers.bodied(request.output.refusal!(request.refused(failed)))
             end
 
             # The tree's answer (a Rack triplet), its caller admitted
@@ -419,7 +419,7 @@ module Sesam
                     return @base.call(env) if sesams?(env)
                     request = RodaPlugin.endpoint(@klass)
                                         .request(::Rack::Request.new(env))
-                    refused = refused(request, head: request.http.head?)
+                    refused = refused(request)
                     return refused if refused
                     (env[KEY] ||= {}.compare_by_identity)[@klass] = request
                     request.output.restored(@built.call(env))
@@ -433,13 +433,12 @@ module Sesam
                 end
 
                 # `request` admitted, nil; its refusal answered else.
-                def refused(request, head:)
+                def refused(request)
                     request.same_origin!
                     request.admit!
                     nil
                 rescue Refused => e
-                    request.refusal(e)
-                    request.output.answer(head:)
+                    request.refused(e)
                 end
             end
 

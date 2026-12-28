@@ -48,22 +48,20 @@ module Sesam
             # application's: the route run by a Request of its own, or
             # by `request` where a front keeps the request's one (its
             # Api then the same through the whole dispatch: RodaPlugin)
-            # (Request#run: the gate, then the route set's action), a
-            # Refused it raises rendered as its refusal
-            # (Request#refusal), and what it wrote answered whole
-            # (Output#answer), a HEAD with no body.
+            # (Request#run: the gate, then the route set's action), and
+            # what it wrote answered whole (Output#answer), a HEAD with
+            # no body; a Refused it raises answered as its refusal
+            # (Request#refused), what it wrote then dropped.
             def call(env, route: Web.route(env["REQUEST_METHOD"],
                                            env["PATH_INFO"].to_s),
                      request: nil)
                 return unless route
                 request ||= self.request(::Rack::Request.new(env))
-                begin
-                    request.run(route.set, route.action, open: route.open,
-                                                         params: route.params)
-                rescue Refused => e
-                    request.refusal(e)
-                end
+                request.run(route.set, route.action, open: route.open,
+                                                     params: route.params)
                 request.output.answer(head: env["REQUEST_METHOD"] == "HEAD")
+            rescue Refused => e
+                request.refused(e).tap { request.output.dropped! }
             end
 
             # Whether hook `name` is the application's own: its hooks

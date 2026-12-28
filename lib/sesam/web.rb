@@ -60,7 +60,7 @@ module Sesam
     #
     # A refusal is always sesam's own Refused, raised, so that it rolls
     # back the transaction it crosses; the front renders it as the
-    # Replies say (Request#refusal).
+    # Replies say (Request#refused).
     module Web
         # The route sets, each a Part answering its ROUTES.
         SETS = [SessionRoutes, PasskeyRoutes, SecondRoutes, TotpRoutes,

@@ -10,12 +10,13 @@ module Sesam
         # answer of one of sesam's routes is made of it whole (#answer); for
         # the application's own route, the front writes what is pending to
         # its own response (#applied!), taking it once, so that no write
-        # reaches it twice. A refusal answers none but the writes it owns
-        # (#refused!: those made `kept`), and an answer an exception
-        # replaced none at all (#dropped!).
+        # reaches it twice. A refusal's answer is an Output of its own,
+        # made of the writes it owns alone (#owned!, Request#refused),
+        # and an answer an exception replaced carries none (#dropped!).
         class Output
             # One write: its kind (:status, :headers, :cookie), what it
-            # was given, and whether a refusal keeps it (#refused!).
+            # was given, and whether a refusal owns it, none yet
+            # claiming it (#owned!).
             Write = Data.define(:kind, :args, :kept)
 
             # What every answer of sesam's routes says of caching.
@@ -24,11 +25,12 @@ module Sesam
             # The header each cookie written is a line of.
             SET_COOKIE = "set-cookie"
 
-            # The body answered (Request#run, Request#refusal); nil before.
+            # The body answered (Request#run, Request#refused); nil before.
             attr_accessor :body
 
-            def initialize
-                @writes = []
+            # `writes`: those it starts with (a refusal's own: #owned!).
+            def initialize(writes = [])
+                @writes = writes.dup
             end
 
             # The answer's status, `code`.
@@ -41,9 +43,9 @@ module Sesam
             # path, expires...), a Set-Cookie line of its own.
             def cookie(name, value) = written(:cookie, name, value)
 
-            # The same, a write a refusal owns, which it keeps
-            # (#refused!): the gate's WWW-Authenticate, the limits'
-            # Retry-After, a ceremony's cookie dropped.
+            # The same, a write the refusal that follows owns (#owned!):
+            # the gate's WWW-Authenticate, the limits' Retry-After, a
+            # ceremony's cookie dropped.
             def kept_headers(given) = written(:headers, given, kept: true)
 
             def kept_cookie(name, value)
@@ -70,14 +72,14 @@ module Sesam
                 [status, headers, head ? [] : body]
             end
 
-            # A refusal's answer whole (#answer), kept as made for the
-            # front's outermost layer to answer in place of what a
-            # middleware between made of it (#refusal), a copy of it
-            # returned: no middleware's write, Cache-Control: public
-            # over no-store, reaches a refusal.
-            def refusal!(head: false)
-                @refusal = answer(head:)
-                status, headers, body = @refusal
+            # `refused`, a refusal's answer whole (Request#refused), kept
+            # as made for the front's outermost layer to answer in place
+            # of what a middleware between made of it (#refusal), a copy
+            # of it returned: no middleware's write, Cache-Control:
+            # public over no-store, reaches a refusal.
+            def refusal!(refused)
+                @refusal = refused
+                status, headers, body = refused
                 copy = headers.to_h { |name, value| [name, copied(value)] }
                 [status, copy, copied(body)]
             end
@@ -112,15 +114,15 @@ module Sesam
                 nil
             end
 
-            # A refusal's answer at `code`: every write it does not own
-            # (#kept_headers, #kept_cookie) taken back unwritten, whenever
-            # it was made, before the refusal or past it, then its
-            # status: a refusal's answer is sesam's whole, and sets no
-            # cookie of a sign-in the application made, nor any header
-            # of its.
-            def refused!(code)
-                @writes = @writes.select(&:kept)
-                status(code)
+            # The writes a refusal owns (#kept_headers, #kept_cookie) that
+            # none claimed yet, claimed: the refusal raised next carries
+            # them (Refused#owned), and no later one does. They stay
+            # pending, as any write, for an answer made past a refusal
+            # the application rescued.
+            def owned!
+                owned = @writes.select(&:kept)
+                @writes = @writes.map { it.kept ? it.with(kept: false) : it }
+                owned
             end
 
             # Every write taken back unwritten: the answer they were made

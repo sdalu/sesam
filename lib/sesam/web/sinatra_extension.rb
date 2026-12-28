@@ -186,7 +186,7 @@ module Sesam
                 rescue Refused => e
                     raise unless request
                     left = false
-                    refused(env, request, e)
+                    refused(request, e)
                 ensure
                     request.output.dropped! if left
                 end
@@ -205,16 +205,13 @@ module Sesam
                     failed = env[FAILED]&.delete(app)
                     return applied(answer, request.output) unless failed
                     answer[2].close if answer[2].respond_to?(:close)
-                    refused(env, request, failed)
+                    refused(request, failed)
                 end
 
-                # `failed` answered as sesam's refusal (Request#refusal),
-                # whole (Output#refusal!: no-store with it), kept for
-                # Mounted to answer as made.
-                def self.refused(env, request, failed)
-                    request.refusal(failed)
-                    head = env["REQUEST_METHOD"] == "HEAD"
-                    request.output.refusal!(head:)
+                # `failed` answered as sesam's refusal (Request#refused),
+                # kept for Mounted to answer as made (Output#refusal!).
+                def self.refused(request, failed)
+                    request.output.refusal!(request.refused(failed))
                 end
 
                 # What `output` holds written to `answer` (Output#applied!),
@@ -314,7 +311,7 @@ module Sesam
                 # class seeing the same env (Rack::Cascade) admits by its
                 # own; the gate run (same_origin!, then admit!), then the
                 # application called. A Refused at the gate is answered as
-                # sesam's refusal (#refused), and no filter, route nor
+                # sesam's refusal (Request#refused), and no filter, route nor
                 # static file of the application's runs; one the
                 # dispatch answered is answered as it made it, in place of
                 # what the class's middleware made of it (Output#restored),
@@ -326,14 +323,7 @@ module Sesam
                     request.admit!
                     request.output.restored(super)
                 rescue Refused => e
-                    refused(env, request, e)
-                end
-
-                # `failed` answered as sesam's refusal (Request#refusal),
-                # whole (Output#answer: no-store with it).
-                def refused(env, request, failed)
-                    request.refusal(failed)
-                    request.output.answer(head: env["REQUEST_METHOD"] == "HEAD")
+                    request.refused(e)
                 end
 
                 # The Request kept for the class in `env`, made by its

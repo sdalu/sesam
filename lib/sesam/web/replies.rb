@@ -20,7 +20,7 @@ module Sesam
 
             def answer(_ctx, data) = [JSON_TYPE, JSON.generate({ data: })]
 
-            # What a Refused answers (Request#refusal): the English, the
+            # What a Refused answers (Request#refused): the English, the
             # field, and the code and values ({} for none) a page
             # translates by.
             def refusal(_ctx, failed)

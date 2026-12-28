@@ -96,14 +96,38 @@ end
 #   GET  /copied/secret    refused behind Copying
 #   GET  /published        refused behind Publishing
 #   POST /rescued/late     signed in and answered, then Raising
+#   POST /limited          alice confirming by a wrong password until
+#                          the limit refuses her (FrontRules.limited!)
+#   POST /before/limited   the same in a before step
+#   POST /limited/rescued  the same, the 429 rescued, then refused 403
+#                          user_required
 module FrontRules
     include FrontCalls
 
-    # `api`'s caller signed in as alice.
     # What api.user! refuses a caller signed in "as" another.
     PROOF = "proof_required"
 
+    # `api`'s caller signed in as alice.
     def self.signed!(api) = api.sign_in("alice", how: "as", by: api.who)
+
+    # `api`'s caller (alice) confirming by a wrong password until the
+    # limit refuses her: 429, and its Retry-After, a header the refusal
+    # owns.
+    def self.limited!(api)
+        loop do
+            api.confirm!({ "current" => "no" })
+        rescue Sesam::Web::Refused => e
+            raise if e.status == 429
+        end
+    end
+
+    # The same, the 429 rescued, then another refusal, which owns no
+    # header.
+    def self.rescued!(api)
+        limited!(api)
+    rescue Sesam::Web::Refused
+        api.refuse(403, :user_required)
+    end
 
     # `api`'s caller signed in, then refused.
     def self.refusing!(api)
@@ -151,7 +175,36 @@ module FrontRules
         assert_equal [500, "rescued", nil], [got.status, got.body, cookie(got)]
     end
 
+    # A refusal raised in the application's own route carries the
+    # header it owns.
+    def test_a_route_s_refusal_carries_the_header_it_owns
+        assert_limited call("POST", "/limited", {}, **alice)
+    end
+
+    # So does one raised in a before step, whose writes are taken back.
+    def test_a_before_step_s_refusal_carries_the_header_it_owns
+        assert_limited call("POST", "/before/limited", {}, **alice)
+    end
+
+    # A refusal carries none another one owned: the 429 rescued, the
+    # 403 past it has no Retry-After.
+    def test_a_refusal_carries_no_header_another_refusal_owned
+        got = call("POST", "/limited/rescued", {}, **alice)
+        assert_refused_alone got
+    end
+
     private
+
+    # The Cookie of alice's session.
+    def alice = { "HTTP_COOKIE" => signed_in[/\Asesam_session=[^;]*/] }
+
+    # `got` the limit's 429, its Retry-After with it, no other header
+    # but its media type and no-store.
+    def assert_limited(got)
+        assert_equal [429, "too_many_tries"], said(got)
+        assert_equal({ "retry-after" => "<v>", **JSON_TYPE, **NO_STORE },
+                     shown(got))
+    end
 
     # `got` sesam's refusal `code` (403), with no header but those it
     # owns (none here): its media type and no-store.
