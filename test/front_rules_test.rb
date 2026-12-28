@@ -492,3 +492,29 @@ class RodaRulesTest < Minitest::Test
         klass.freeze
     end
 end
+
+# An after hook's exception past sesam's answer on Roda where
+# error_handler rescues none of its class (classes: ArgumentError
+# alone): the refusal stands all the same, the error logged. GET
+# /stood: refused, then an after hook raising IOError.
+class RodaNarrowHandlerTest < Minitest::Test
+    include FrontCalls
+
+    def test_an_after_hook_s_error_error_handler_leaves_is_logged
+        got = call("GET", "/stood", peer: LAN)
+        assert_equal [403, "user_required"], said(got)
+        assert_match(/IOError .*which stands/, got.errors)
+    end
+
+    private
+
+    def built(given, _)
+        klass = Class.new(Roda)
+        klass.plugin(:error_handler, classes: [ArgumentError]) { "handled" }
+        klass.plugin :hooks
+        klass.after { |answer| raise IOError if answer }
+        klass.plugin Sesam::Web::RodaPlugin, settings: given
+        klass.route { |r| r.get("stood") { r.sesam.user! } }
+        klass.freeze
+    end
+end

@@ -243,12 +243,18 @@ module Sesam
 
                 # What `app`'s dispatch (the block) answers, a Refused
                 # raised past the tree answered as sesam's refusal
-                # (RodaPlugin.refused).
+                # (RodaPlugin.refused); sesam's own answer standing past
+                # an exception an after hook raised on it which
+                # error_handler left (its classes naming others, or none
+                # loaded), logged (Handled.stood), as one it rescues is.
                 def self.answered(app)
                     yield
                 rescue Refused => e
                     dropped!(app, e)
                     RodaPlugin.refused(app, e)
+                rescue StandardError, ScriptError => e
+                    raise unless Handled.stands?(app, e)
+                    Handled.stood(app, e)
                 end
 
                 # `answer`, one of sesam's to `app`'s request, kept as it
