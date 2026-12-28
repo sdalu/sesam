@@ -6,7 +6,8 @@ require "web_support"
 # naming another client than Forwarded, says the proxy may have passed
 # the client's own Forwarded through: the client counted is then not
 # known. What counts failures by address refuses it (400
-# forwarded_conflict) before counting or checking anything, so that a
+# forwarded_conflict) before counting, once the body is read (one that
+# is no JSON object is refused 422 body_not_object first), so that a
 # guesser writing a new Forwarded each try is never counted apart from
 # their own address; what counts no address serves its credential.
 class ForwardedConflictTest < Minitest::Test
