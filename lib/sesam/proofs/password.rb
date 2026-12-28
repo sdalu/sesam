@@ -42,10 +42,19 @@ module Sesam
             # issuer's policy says (Settings#drops?,
             # password_on_passkey): what an invitation spent on a
             # passkey leaves it; one spent on a password sets the new
-            # one, the resets running first.
+            # one, the resets running first. Dropped as well, by an
+            # administrator's invitation, where sign_in no longer names
+            # password: a kind not declared stays dropped, as the
+            # others are (Settings#drops?).
             def reset(invite, store, settings)
-                return unless settings.drops?(:password_on_passkey, invite)
+                return unless settings.drops?(:password_on_passkey, invite) ||
+                              undeclared?(invite, settings)
                 Users.new(store, guarded: true).unpassword!(invite.user)
+            end
+
+            # A password kept by no way in: sign_in does not name it.
+            def undeclared?(invite, settings)
+                !invite.recovery && !settings.sign_in.include?(KIND)
             end
 
             # A right one forgets the password's confirmations by the

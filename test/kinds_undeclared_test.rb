@@ -4,12 +4,12 @@ require "web_support"
 
 # What a user holds of a kind the settings no longer declare (an app
 # with no list naming totp, passkeys with no passkey given, API keys
-# with api_keys false): an administrator's invitation drops it, so that
-# it does not come back once the kind is declared again; a recovery
-# link is refused while its user holds an app it cannot ask (403
-# recovery_unavailable, at the check and at the spend), so that the
-# mailbox alone never takes it off: an administrator's invitation is
-# the way.
+# with api_keys false, a password with sign_in not naming it): an
+# administrator's invitation drops it, so that it does not come back
+# once the kind is declared again; a recovery link is refused while its
+# user holds an app it cannot ask (403 recovery_unavailable, at the
+# check and at the spend), so that the mailbox alone never takes it
+# off: an administrator's invitation is the way.
 class KindsUndeclaredTest < Minitest::Test
     include WebSupport
 
@@ -28,6 +28,18 @@ class KindsUndeclaredTest < Minitest::Test
         assert_equal 200, spent(users.invite("alice"))
         assert_empty Sesam::Passkeys.new(@store).of("alice"),
                      "the passkeys were kept"
+    end
+
+    def test_an_administrator_s_invitation_drops_a_password_undeclared
+        users.password!("alice", PASSWORD)
+        @given = { sign_in: %w[passkey] }
+        token = users.invite("alice")
+        client = WebAuthn::FakeClient.new(ORIGIN)
+        call(:post, "/session/invite/challenge", { token: })
+        made = created(client)
+        assert_equal 201, call(:post, "/session/invite/passkey",
+                               { token:, credential: made })
+        refute users.password?("alice"), "the password was kept"
     end
 
     def test_an_administrator_s_invitation_drops_keys_undeclared
