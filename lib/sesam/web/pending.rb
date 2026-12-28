@@ -11,7 +11,9 @@ module Sesam
             # The pending sign-in the body names: its user's identity
             # (how: the first proof), read with the token, and the
             # second kinds; 404 pending_closed for one forged, lapsed,
-            # spent, or outlived by the user's sessions ended.
+            # spent, or outlived by the user's sessions ended, and for
+            # one whose kinds the settings no longer declare
+            # (#declared!).
             def read!
                 sesam_request.acting_for!(:pending)
                 found, identity = store do |store|
@@ -19,7 +21,9 @@ module Sesam
                 end
                 closed! unless found
                 first, kinds = found.data.split(":", 2)
-                [identity.as(first), kinds.split]
+                kinds = kinds.split
+                declared!(first, kinds)
+                [identity.as(first), kinds]
             end
 
             # The pending token for `identity` (its how the first proof)
@@ -51,6 +55,16 @@ module Sesam
                     found.user, how: "second"
                 )
                 [found, identity] if identity
+            end
+
+            # A token issued under other settings (a redeploy) completes
+            # no session they do not allow: its first kind a way in
+            # still (Settings#sign_in), each second kind asked second
+            # still (Settings#second).
+            def declared!(first, kinds)
+                return if sesam.sign_in.include?(first) &&
+                          (kinds - sesam.second).empty?
+                closed!
             end
 
             def closed! = sesam_request.refuse(404, :pending_closed, "pending")
