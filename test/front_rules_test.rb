@@ -756,3 +756,36 @@ class RodaMountedParentTest < Minitest::Test
         child.freeze
     end
 end
+
+# A Roda route rescuing the limit's 429, then halting with an answer of
+# its own (a plain Hash of headers, Roda's): the Retry-After the
+# refusal owned, pending still, reaches it by a lowercase name, as
+# Rack asks (Rack::Lint). POST /limited/handled, by alice.
+class RodaRescuedLimitTest < Minitest::Test
+    include FrontCalls
+    include FrontRuleAsserts
+
+    def test_a_header_a_rescued_refusal_owned_is_named_lowercase
+        got = call("POST", "/limited/handled", {}, **alice)
+        assert_equal [202, "handled", true],
+                     [got.status, got.body, got.headers.key?("retry-after")]
+    end
+
+    # The limit's 429 rescued, then a 202 of the route's own.
+    def self.handled(r)
+        FrontRules.limited!(r.sesam)
+    rescue Sesam::Web::Refused
+        r.halt([202, {}, ["handled"]])
+    end
+
+    private
+
+    def built(given, _)
+        klass = Class.new(Roda)
+        klass.plugin Sesam::Web::RodaPlugin, settings: given
+        klass.route do |r|
+            r.post("limited/handled") { RodaRescuedLimitTest.handled(r) }
+        end
+        klass.freeze
+    end
+end

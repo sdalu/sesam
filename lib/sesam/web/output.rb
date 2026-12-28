@@ -279,15 +279,24 @@ module Sesam
             end
 
             # One write (#applied!) made to `headers`; the status written,
-            # `status` (the one before) else.
+            # `status` (the one before) else. A header's name is written
+            # lowercase, as Rack asks: a plain Hash (Roda's, an answer a
+            # route halted with) keeps a name as given (the limits'
+            # Retry-After).
             def write!(headers, status, kind, *args)
                 case kind
                 when :status then return args.first
-                when :headers then headers.merge!(*args)
+                when :headers then lowercase!(headers, *args)
                 when :cookie then cookie!(headers, *args)
                 else raise ArgumentError, "sesam: #{kind} is no write"
                 end
                 status
+            end
+
+            # `given` (a Hash of names to values) among `headers`, each
+            # name lowercase.
+            def lowercase!(headers, given)
+                given.each { |name, value| headers[name.to_s.downcase] = value }
             end
 
             # The cookie `name` set to `value` among `headers`, a
