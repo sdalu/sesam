@@ -296,12 +296,20 @@ module Sesam
             # raised. Around error_handler's _roda_handle_main_route,
             # which runs the after hooks, sesam's answer reaches the
             # client as sesam made it, and the application's with what
-            # its request wrote (RodaPlugin.whole); an exception raised
+            # its request wrote (Answers.whole); an exception raised
             # after it is answered in its place, none of those writes
-            # with it.
+            # with it. A Refused error_handler does not rescue (its
+            # classes: naming others) is answered as sesam's refusal
+            # there, never raised past the front.
             module Gated
                 def _roda_handle_main_route
-                    RodaPlugin::Answers.whole(self, super)
+                    answer = begin
+                        super
+                    rescue Refused => e
+                        RodaPlugin::Answers.dropped!(self, e)
+                        RodaPlugin.refused(self, e)
+                    end
+                    RodaPlugin::Answers.whole(self, answer)
                 end
 
                 def _roda_run_main_route(routed)
