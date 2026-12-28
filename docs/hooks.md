@@ -2,6 +2,90 @@
 
 Back to the [README](../README.md).
 
+## At a glance
+
+Each hook of `Sesam::Web::Hooks`: what it is called with, whether it
+runs inline, in the request, or on the outbox, after the answer, and
+what it answers where the application leaves it out.
+
+| Hook | Runs | Default |
+| --- | --- | --- |
+| `changed(ctx, change, store)` | inline | `nil` |
+| `notify(ctx, name, kind, **data)` | outbox | `nil` |
+| `second_by(ctx, name, first, usable)` | inline | per proof, below |
+| `named(ctx, text)` | outbox | `nil` |
+| `confirm_by(ctx, name, usable, kind)` | inline | per proof, below |
+| `send_code(ctx, name, code, why)` | inline | `nil` |
+| `profile(ctx, name)` | inline | `{}` |
+| `reachable?(ctx, name)` | outbox | `false` |
+| `send_invitation(ctx, name, token)` | outbox | `nil` |
+| `recovery_asked(ctx, name, store)` | outbox | `nil` |
+
+The two renderers of `Sesam::Web::Replies`, and what each makes where
+the application leaves it out.
+
+| Renderer | Default |
+| --- | --- |
+| `answer(ctx, data)` | `application/json`, `{ data }` |
+| `refusal(ctx, failed)` | `application/json`, `{ error, field, code, values }` |
+
+Run options: --seed 49348
+
+# Running:
+
+FFFFFFF.F.F
+
+Finished in 0.003829s, 2872.9260 runs/s, 4439.9766 assertions/s.
+
+  1) Failure:
+HooksTableTest#test_each_signature_is_the_methods [test/hooks_table_test.rb:24]:
+no 'At a glance' part in docs/hooks.md.
+Expected nil to not be nil.
+
+  2) Failure:
+HooksTableTest#test_each_renderer_signature_is_the_methods [test/hooks_table_test.rb:24]:
+no 'At a glance' part in docs/hooks.md.
+Expected nil to not be nil.
+
+  3) Failure:
+HooksTableTest#test_every_hook_has_a_row_and_no_other_has [test/hooks_table_test.rb:24]:
+no 'At a glance' part in docs/hooks.md.
+Expected nil to not be nil.
+
+  4) Failure:
+HooksTableTest#test_every_renderer_has_a_row_and_no_other_has [test/hooks_table_test.rb:24]:
+no 'At a glance' part in docs/hooks.md.
+Expected nil to not be nil.
+
+  5) Failure:
+HooksTableTest#test_the_two_proof_hooks_say_per_proof [test/hooks_table_test.rb:24]:
+no 'At a glance' part in docs/hooks.md.
+Expected nil to not be nil.
+
+  6) Failure:
+HooksTableTest#test_each_simple_default_is_what_the_hook_answers [test/hooks_table_test.rb:24]:
+no 'At a glance' part in docs/hooks.md.
+Expected nil to not be nil.
+
+  7) Failure:
+HooksTableTest#test_every_hook_is_called_where_the_table_says [test/hooks_table_test.rb:24]:
+no 'At a glance' part in docs/hooks.md.
+Expected nil to not be nil.
+
+  8) Failure:
+HooksTableTest#test_confirm_by_keeps_a_mailed_code_for_last [test/hooks_table_test.rb:125]:
+Expected: ["code"]
+  Actual: ["fresh"]
+
+  9) Failure:
+HooksTableTest#test_each_renderer_default_is_the_json_it_makes [test/hooks_table_test.rb:24]:
+no 'At a glance' part in docs/hooks.md.
+Expected nil to not be nil.
+
+11 runs, 17 assertions, 9 failures, 0 errors, 0 skips
+
+## In full
+
 ## Replies
 
 How sesam's answers and refusals render is declared, never taken
