@@ -69,6 +69,16 @@ class SecondTest < Minitest::Test
         assert_equal 200, sign_in_by_password
     end
 
+    # The hook answers an Array: nil is a programming error, raised
+    # (a 500, as any hook raising), never a sign-in with no second
+    # step; [] alone skips it.
+    def test_the_application_answering_no_array_is_an_error
+        app.define_method(:sesam_second_by) { |*| nil }
+        error = assert_raises(Sesam::Error) { sign_in_by_password }
+        assert_match(/sesam_second_by.*NilClass/, error.message)
+        assert_equal 401, call(:get, "/secret"), "nil gave a session"
+    end
+
     # Asking what the user cannot give is refused.
     def test_the_application_asks_what_cannot_be_given
         app.define_method(:sesam_second_by) { |*| %w[totp] }

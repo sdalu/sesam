@@ -1446,8 +1446,10 @@ what is missing:
   lost, said by nothing.
 - `sesam_second_by(name, first, usable)`: what a sign-in by `first`
   (`password`, `passkey`) asks besides, among `usable` (the proofs
-  offered the user can give); `[]` signs in at once. By default, after
-  a password, `usable` but a mailed code; after a passkey, nothing.
+  offered the user can give); it returns an Array, `[]` for none,
+  which signs in at once (anything else raises `Sesam::Error`). By
+  default, after a password, `usable` but a mailed code; after a
+  passkey, nothing.
 - `sesam_confirm_by(name, usable, kind)`: what confirms a change
   where `sesam_confirm!` is not told, among `usable`; `kind` the
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,

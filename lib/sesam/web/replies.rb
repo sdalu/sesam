@@ -91,8 +91,9 @@ module Sesam
 
             # What a sign-in of `name` by `first` (password, passkey)
             # asks besides, among `usable` (the proofs offered they can
-            # give, Settings#proofs): any one of those returned
-            # completes it, in their order; none, a session at once. By
+            # give, Settings#proofs), an Array: any one of those
+            # returned completes it, in their order; [] for none, a
+            # session at once (anything but an Array raises). By
             # default, after a password (Proof#asks_second?), whatever
             # they can give that is asked by default (Proof#default?, not
             # a mailed code): what a user set up is asked for.
