@@ -30,8 +30,9 @@ class NoChangeNoProofTest < Minitest::Test
     def test_no_app_set_up_counts_no_guess
         cookie = held_with_password("alice")
         6.times do
-            assert_equal 404, call(:delete, "/totp", { current: "wrong" },
-                                   **cookie)
+            assert_refusal 404, "totp_none",
+                           call(:delete, "/totp", { current: "wrong" },
+                                **cookie)
         end
         assert_equal "totp_none", reply["code"]
         assert_equal 200, call(:post, "/confirm", { current: PASSWORD },

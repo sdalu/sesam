@@ -22,18 +22,21 @@ class TokenTest < Minitest::Test
     # no token of this purpose, nor this token one of theirs.
     def test_a_token_is_its_purpose_s_alone
         token = minted("alice")
-        others.each { assert_equal 404, confirm(it) }
-        assert_equal 404, call(:post, "/session/link", { token: })
+        others.each do |other|
+            assert_refusal 404, "token_closed", confirm(other)
+        end
+        assert_refusal 404, "token_closed",
+                       call(:post, "/session/link", { token: })
     end
 
     # Lapsed, or withdrawn by the user's sessions ended (a password
     # reset).
     def test_a_token_no_longer_open_is_refused
         old = issued("app.email", seconds: 60, now: Time.now - 61)
-        assert_equal 404, confirm(old)
+        assert_refusal 404, "token_closed", confirm(old)
         token = minted("alice")
         users.end_sessions!("alice")
-        assert_equal 404, confirm(token)
+        assert_refusal 404, "token_closed", confirm(token)
     end
 
     def test_a_token_is_made_within_bounds
@@ -72,12 +75,13 @@ class TokenTest < Minitest::Test
                                                now: Time.now - 120)
         assert_equal 403, proof("HTTP_COOKIE" => "sesam_session=#{old[:value]}")
         assert_equal "proof_required", reply["code"]
-        assert_equal 403, proof("HTTP_AUTHORIZATION" => "Bearer #{ALICE}")
+        assert_refusal 403, "proof_required",
+                       proof("HTTP_AUTHORIZATION" => "Bearer #{ALICE}")
     end
 
     def test_a_marked_session_is_no_proof
         call(:post, "/as/alice", peer: LAN)
-        assert_equal 403, call(:post, "/proof")
+        assert_refusal 403, "proof_required", call(:post, "/proof")
     end
 
     private
