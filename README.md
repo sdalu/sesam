@@ -752,8 +752,11 @@ proxies](#the-caller-behind-proxies)); X-Forwarded-For is never
 read. An IPv4 address a
 dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address,
 for the networks, the throttle and a user's LAN addresses alike
-(`Users#address!` keeps it as the IPv4). The Bearer scheme is read
-whatever its case.
+(`Users#address!` keeps it as the IPv4), and so is an entry of
+`lan` or `proxies` written so (`::ffff:192.0.2.0/120` is
+`192.0.2.0/24`). An IPv6 network holding every such address
+(`::/0`) is refused: it would match no IPv4 peer. The Bearer scheme
+is read whatever its case.
 
 ## The routes
 

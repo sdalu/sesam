@@ -29,3 +29,27 @@ class NetworksTest < Minitest::Test
         assert_equal "", counted.call("")
     end
 end
+
+# A network written as mapped IPv4 (::ffff:a.b.c.d/n) is its IPv4
+# network, compared as peers are; an IPv6 network holding the whole
+# mapped range would read as every IPv4 address and match none.
+class NetworksMappedTest < Minitest::Test
+    def test_a_mapped_entry_is_its_ipv4
+        assert Sesam::Networks.new(["::ffff:192.0.2.5"]).include?("192.0.2.5")
+        mapped = Sesam::Networks.new(["::ffff:192.0.2.0/120"])
+        assert mapped.include?("192.0.2.77")
+        refute mapped.include?("192.0.3.1")
+        written = mapped.to_a.map { "#{it}/#{it.prefix}" }
+        assert_equal ["192.0.2.0/24"], written
+    end
+
+    def test_a_network_holding_the_mapped_range_is_refused
+        ["::/0", "::/64", "::ffff:0:0/95"].each do |net|
+            error = assert_raises(Sesam::Networks::Error) do
+                Sesam::Networks.new([net], "lan")
+            end
+            assert_match(/\Alan: /, error.message)
+        end
+        assert Sesam::Networks.new(["2001:db8::/32"]).include?("2001:db8::1")
+    end
+end
