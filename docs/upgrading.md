@@ -16,6 +16,11 @@ otherwise changes without an error, and is listed apart
 nothing out of the objects given, and every list and policy is said as
 it is meant.
 
+Every setting, its default and where it is described:
+[The settings](settings.md).
+
+### Ways in and proofs
+
 | 0.8.1 | 0.9.0 |
 | --- | --- |
 | `accept: %w[key ...]` (every way in that answers where unset) | `api_keys: true` (false unless given) |
@@ -24,24 +29,36 @@ it is meant.
 | `proofs: %w[passkey]`, asked after a password | `second: %w[passkey]`, with `sign_in` naming `password` |
 | `proofs: %w[passkey]`, kept to confirm a change and never asked after a sign-in | `confirm_only: %w[passkey]` |
 | `proofs: %w[code]` | `second: %w[code]` (wants `second_by`), or `confirm_only: %w[code]`; both want `send_code` |
+
+### Invitation and recovery policies
+
+| 0.8.1 | 0.9.0 |
+| --- | --- |
 | `reset_sessions: "end"` | `sessions: :end`, in `invitation:` and in `recovery:` |
 | `reset_keys: "drop"` | `keys: :drop`, said where `api_keys` is true |
 | `reset_passkeys: "keep"` | `passkeys: :keep`, said where `passkey:` is given, not in `recovery:` under `second: %w[passkey]` |
 | `reset_totp: "drop_unless_recovery"` | `totp: :drop` in `invitation:` alone: a recovery link never drops an app |
 | `reset_password: "drop_unless_recovery"` | `password_on_passkey: :drop` in `invitation:`, `:keep` in `recovery:` |
 | `recovery: true`, `recovery_for: 3600` | `recovery: { lasts: 3600, ... }`, from 1 to 86400 seconds, and wants `invitation:` |
+
+### Cookies, freshness and networks
+
+| 0.8.1 | 0.9.0 |
+| --- | --- |
 | `mount: ""` | `cookie_path: "/"`, the default; `""` is refused |
 | `fresh_for` unset (600) | `fresh_for: 600`, given wherever a session is, at most its `lifetime` |
 | `lan: [...]` alone | `lan: [...], proxies: []`, or the proxies; `[]` says none |
 | `Session.new(secret, lifetime: 1800)` | `marked_for:` given too where `lifetime` is under an hour: it is an hour unless given, never above `lifetime` |
 
-What follows from the table:
+### What follows from the tables
 
 - `drop_unless_recovery` of `reset_keys`, `reset_passkeys`,
   `reset_totp` and `reset_password` is two fields, `:drop` in
   `invitation:` and `:keep` in `recovery:` (`reset_totp` has none in
   `recovery:`). 0.8.1's defaults, written out where every field
-  answers:
+  answers (`api_keys: true`, `sign_in: %w[password passkey]`, a
+  `passkey:` and `second: %w[totp]`, so that no passkey is asked
+  second):
 
   ```ruby
   invitation: { sessions: :end, keys: :drop, passkeys: :keep,
@@ -55,15 +72,19 @@ What follows from the table:
   mailbox never takes off, so the field given is refused at boot
   (`recovery: passkeys: given, and second names passkey`), whatever
   the 0.8.1 setting said, and `reset_passkeys: "drop"` cannot be said
-  for a link. `invitation:` keeps its `passkeys`. A recovery link then
-  asks what 0.8.1's did not: a user holding a passkey (a security key
-  included) gives an assertion of it in `key`, over the challenge
-  `POST /session/invite/key/challenge` answers (`{ token }`), beside
-  the password, a wrong one being 403 `second_refused`; and the link
-  adds no passkey beside a held one (403 `recovery_passkey_held`, the
-  link still open for a password), replacing one being an
-  administrator's invitation. A user holding none is asked none
-  ([What a spent invitation does](proxies.md#what-a-spent-invitation-does)).
+  for a link. `invitation:` keeps its `passkeys`.
+- A recovery link then asks what 0.8.1's did not:
+  - a user holding a passkey (a security key included) gives an
+    assertion of it in `key`, over the challenge
+    `POST /session/invite/key/challenge` answers (`{ token }`),
+    beside the password, a wrong one being 403 `second_refused`;
+  - the link adds no passkey beside a held one (403
+    `recovery_passkey_held`, the link still open for a password),
+    replacing one being an administrator's invitation.
+
+  A user holding none is asked none
+  ([What a spent
+  invitation does](proxies.md#what-a-spent-invitation-does)).
 
 - `invitation:` and `recovery:` are Hashes of Symbols with no
   default: each names every field the other settings can answer, and
@@ -106,9 +127,6 @@ What follows from the table:
   `Settings#accept` and `Settings#proofs` are gone for
   `Settings#sign_in`, `#second`, `#confirm_only`, `#api_keys?`,
   `#invitation` and `#recovery`.
-
-Every setting, its default and where it is described:
-[The settings](settings.md).
 
 ## The web layer
 
@@ -380,23 +398,24 @@ Rack and Roda forms are in the README and
   `reset_password` for an administrator's invitation holds only for a
   kind declared, as said above. Every other value of every `reset_*`
   is a field of `invitation:` or `recovery:`.
-- `fresh_for` and the `Session`'s `marked_for` are told, as the table
-  above says: a Settings with a session and no `fresh_for` is refused,
+- `fresh_for` and the `Session`'s `marked_for` are told, as the tables
+  above say: a Settings with a session and no `fresh_for` is refused,
   and a `Session` of a lifetime under an hour with no `marked_for` is
   an `ArgumentError`, where each had a default of its own.
 - X-Forwarded-For, which 0.8.1 never read, now checks Forwarded, and a
   deployment whose proxies write the two apart loses what it relied
-  on. From a declared proxy, an X-Forwarded-For with no Forwarded, or
-  naming another client than Forwarded does, is a conflict: no one is
-  admitted on the LAN, and every route counting failures by address
-  (a sign-in, a second proof, an invitation looked up, a link asked
-  for...) answers 400 `forwarded_conflict` before it checks anything.
-  A proxy that writes X-Forwarded-For writes Forwarded too, naming
-  the same client, or stops writing it. From a LAN peer that is no
-  declared proxy, a request carrying either header is no longer
-  admitted on the LAN, where 0.8.1 admitted it as the peer: list that
-  proxy in `proxies`
-  ([X-Forwarded-For](proxies.md#x-forwarded-for)).
+  on:
+  - From a declared proxy, an X-Forwarded-For with no Forwarded, or
+    naming another client than Forwarded does, is a conflict: no one
+    is admitted on the LAN, and every route counting failures by
+    address (a sign-in, a second proof, an invitation looked up, a
+    link asked for...) answers 400 `forwarded_conflict` before it
+    checks anything. A proxy that writes X-Forwarded-For writes
+    Forwarded too, naming the same client, or stops writing it.
+  - From a LAN peer that is no declared proxy, a request carrying
+    either header is no longer admitted on the LAN, where 0.8.1
+    admitted it as the peer: list that proxy in `proxies`
+    ([X-Forwarded-For](proxies.md#x-forwarded-for)).
 - An IPv4 peer a dual-stack socket reports as `::ffff:192.0.2.9` is
   `192.0.2.9` for `lan` and `proxies`, and an entry written so
   (`::ffff:192.0.2.0/120`) is `192.0.2.0/24`, neither of which 0.8.1
