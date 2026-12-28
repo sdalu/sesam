@@ -75,8 +75,9 @@ module ExampleRun
         Sesam::Web::RodaPlugin.endpoint(roda)
     end
 
-    # The Roda class examples/roda runs, behind its host check.
-    def roda = app.instance_variable_get(:@app)
+    # The Roda class examples/roda runs, behind its host check (its
+    # reader, Rack::Protection::Base#app).
+    def roda = app.app
 
     def reply = JSON.parse(last_response.body)
 
