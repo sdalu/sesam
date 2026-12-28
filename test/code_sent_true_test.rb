@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# A code is sent only where sesam_send_code answers true: a String (a
+# A code is sent only where send_code answers true: a String (a
 # message id, a status) or any other result is a code not sent, as
 # nil is, and gives no `sent` token for a code nobody received. Nor is
 # it counted against codes_sent: a sender failing once must not hold
@@ -39,16 +39,16 @@ class CodeSentTrueTest < Minitest::Test
     def coded(**limits)
         @given = { second: %w[code], limits: }
         @app = nil
-        app.define_method(:sesam_second_by) { |_, _, usable| usable }
+        hooks.define_method(:second_by) { |_ctx, _, _, usable| usable }
     end
 
     # The application's sender answering what the block gives, the
     # earlier one removed first so that a second definition on the same
     # class warns of no redefinition.
     def sender(&answer)
-        app.send(:remove_method, :sesam_send_code) if
-            app.method_defined?(:sesam_send_code, false)
-        app.define_method(:sesam_send_code) { |*| answer.call }
+        hooks.send(:remove_method, :send_code) if
+            hooks.method_defined?(:send_code, false)
+        hooks.define_method(:send_code) { |*| answer.call }
     end
 
     # A code asked for a pending sign-in by password.

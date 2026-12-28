@@ -4,11 +4,11 @@ module Sesam
     module Web
         # A link asked for from the sign-in screen, where the settings
         # allow it (Settings#recovery): by a login name or anything the
-        # application knows a user by (sesam_named: an email address),
+        # application knows a user by (named: an email address),
         # answered the same whether or not it names anyone, so that
         # asking tells nobody who exists. For a user the application
-        # can reach (sesam_reachable?), an invitation lasting
-        # recovery[:lasts], kept, then handed over (sesam_send_invitation,
+        # can reach (reachable?), an invitation lasting
+        # recovery[:lasts], kept, then handed over (send_invitation,
         # which mails the link), unless they hold an invitation an
         # administrator gave them, or a recovery link still open, which
         # their mailbox holds already; for anyone else, nothing, and
@@ -23,8 +23,8 @@ module Sesam
         # The request does the same work whoever is named: the shape
         # checked, the address counted, a Recover event delivered to
         # the outbox (Settings#outbox), 202. The lookups, the bounds by
-        # name and the hooks (sesam_named, sesam_reachable?,
-        # sesam_recovery_asked, sesam_send_invitation) run there, off
+        # name and the hooks (named, reachable?,
+        # recovery_asked, send_invitation) run there, off
         # the request's thread, its thread-locals unset: a mail takes
         # its time only for a user who exists, and an answer that
         # waited for it would tell who does.
@@ -83,14 +83,14 @@ module Sesam
             # reaching them, and handed over. The invitation withdrawn
             # on any way out but a link handed over, issuance and
             # hand-over alike: a transaction failing after its commit
-            # (an after_commit of sesam_recovery_asked's raising), a
+            # (an after_commit of recovery_asked's raising), a
             # hand-over failed, not returning true or cut (outbox_timeout,
             # whose exception is no StandardError, landing in either). An
             # open link nobody may hold would hold back the next ask
             # (#recovered), and a link mailed before a cut then stops
             # working, its user asking again.
             def mailed?(name)
-                return false unless sesam_reachable?(name)
+                return false unless hook(:reachable?, name)
                 token = nil
                 kept = invited(name) { token = it }
                 handed = kept && handed_over(name, token)
@@ -103,7 +103,7 @@ module Sesam
             # knows by it, both asked whichever answers; nil for none.
             def named(who)
                 login = with_users { it.named(who) }
-                named = sesam_named(who)
+                named = hook(:named, who)
                 login || named
             end
 
@@ -150,7 +150,7 @@ module Sesam
 
             # An invitation for `name`, issued by recovery
             # (Invite#recovery), kept in a short transaction that tells
-            # it (sesam_recovery_asked); its token, nil where that rolled
+            # it (recovery_asked); its token, nil where that rolled
             # it back: nothing to hand over. The token is given to the
             # block first, inside the transaction, so that one failing
             # after its commit leaves it known to withdraw (#mailed?).
@@ -160,7 +160,7 @@ module Sesam
                     users = sesam.users_in(store)
                     users.invite(name, seconds:, recovery: true) do |token|
                         yield token
-                        sesam_recovery_asked(name, store)
+                        hook(:recovery_asked, name, store)
                     end
                 end
             end
@@ -173,9 +173,9 @@ module Sesam
             # said by its class, never its value, which may be the mail
             # itself; the invitation is then withdrawn (#mailed?).
             def handed_over(name, token)
-                result = sesam_send_invitation(name, token)
+                result = hook(:send_invitation, name, token)
                 return true if true.equal?(result)
-                warn "sesam: no link for #{name}: sesam_send_invitation " \
+                warn "sesam: no link for #{name}: send_invitation " \
                      "returned #{result.class}"
             rescue StandardError => e
                 warn "sesam: no link for #{name}: #{Sesam.failure(e)}"

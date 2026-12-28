@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# sesam_sign_in signs in the user a name finds, under the spelling
+# sesam.sign_in signs in the user a name finds, under the spelling
 # kept: "ALICE" is alice, and a name nobody holds is a Users::Error
 # (user_unknown), never an ArgumentError of the session's.
 class SignInNamedTest < Minitest::Test

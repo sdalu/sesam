@@ -4,7 +4,7 @@ require "test_helper"
 require "sesam/web"
 
 # Change::KINDS is the one list of the kinds sesam itself tells
-# sesam_notify, which an application's kind may not take
+# notify, which an application's kind may not take
 # (Change.applications!). Its routes name a kind as a Symbol of a
 # word and what was done (`:passkey_added`, `:link_spent`): every such
 # Symbol in the web layer is in the list, and every one of the list is
@@ -12,7 +12,7 @@ require "sesam/web"
 # application's change. A proof names the kind of the change it
 # confirms alone (`:totp_removed`), and each it names is in the list
 # too. README's list of them is the same, and so are
-# its lists of the kinds sesam_changed and sesam_confirm_by are handed
+# its lists of the kinds changed and confirm_by are handed
 # by the routes (all but :link_spent, which changes no way in).
 class ChangeKindsTest < Minitest::Test
     WEB = File.expand_path("../lib/sesam/web", __dir__)
@@ -45,7 +45,7 @@ class ChangeKindsTest < Minitest::Test
 
     def test_the_readme_hooks_list_the_routes_kinds
         routes = kinds - %w[link_spent]
-        %w[sesam_changed sesam_confirm_by].each do |hook|
+        %w[changed confirm_by].each do |hook|
             assert_equal routes, hook_listed(hook),
                          "README's #{hook} list is not KINDS but link_spent"
         end

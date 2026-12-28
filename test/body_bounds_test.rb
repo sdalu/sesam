@@ -14,7 +14,7 @@ class BodyBoundsTest < Minitest::Test
 
     def app
         @app ||= super.tap do |built|
-            built.post("/keys") { sesam_answer(sesam_body.keys) }
+            built.post("/keys") { sesam.answer(sesam.body.keys) }
         end
     end
 

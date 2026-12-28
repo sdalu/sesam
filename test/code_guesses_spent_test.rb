@@ -30,7 +30,7 @@ class CodeGuessesSpentTest < Minitest::Test
     end
 
     def test_a_confirmation_s_code_stays_closed_once_the_count_is_forgotten
-        app.define_method(:sesam_confirm_by) { |*| %w[code] }
+        hooks.define_method(:confirm_by) { |*| %w[code] }
         signed_in_without_a_second
         sent = confirm_code
         GUESSES.times { call(:post, "/confirm", { sent:, code: wrong }) }
@@ -71,16 +71,16 @@ class CodeGuessesSpentTest < Minitest::Test
     end
 
     # What a restart forgets: every count in memory.
-    def restarted = app.settings.sesam.throttle.clear_prefix!("")
+    def restarted = app.test_settings.throttle.clear_prefix!("")
 
     def hooked
         @sent = sent = []
-        app.define_method(:sesam_send_code) do |name, code, why|
+        hooks.define_method(:send_code) do |_ctx, name, code, why|
             sent << [name, code, why]
             true
         end
         @asks = asks = [true]
-        app.define_method(:sesam_second_by) do |_name, _first, usable|
+        hooks.define_method(:second_by) do |_ctx, _name, _first, usable|
             asks.first ? usable : []
         end
     end

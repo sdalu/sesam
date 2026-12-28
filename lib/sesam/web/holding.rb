@@ -42,9 +42,9 @@ module Sesam
             # which tells no notice to carry it.
             def tell(**data)
                 return @changing.tell(**data) if @changing&.kind
-                raise Sesam::Error, "sesam: sesam_tell is called in the " \
-                                    "block of sesam_confirm! or " \
-                                    "sesam_spend!, either given kind:"
+                raise Sesam::Error, "sesam: tell is called in the " \
+                                    "block of confirm! or " \
+                                    "spend!, either given kind:"
             end
 
             # Users, given to the block, in the request's store.

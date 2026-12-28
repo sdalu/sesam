@@ -24,19 +24,19 @@ class ForwardedConflictTest < Minitest::Test
         assert_equal 400, sign_in("wrong password!", "for=#{WAN}",
                                   "198.51.100.7")
         assert_equal "forwarded_conflict", reply["code"]
-        assert_equal 0, app.settings.sesam.throttle.size
+        assert_equal 0, app.test_settings.throttle.size
     end
 
     def test_a_malformed_rightmost_element_is_a_conflict
         assert_equal 400, sign_in("wrong password!", "for=\"x", nil)
         assert_equal "forwarded_conflict", reply["code"]
-        assert_equal 0, app.settings.sesam.throttle.size
+        assert_equal 0, app.test_settings.throttle.size
     end
 
     def test_x_forwarded_for_alone_is_a_conflict
         assert_equal 400, sign_in(PASSWORD, nil, WAN)
         assert_equal "forwarded_conflict", reply["code"]
-        assert_equal 0, app.settings.sesam.throttle.size
+        assert_equal 0, app.test_settings.throttle.size
     end
 
     # The same client in both: the sign-in checked, a wrong password
@@ -44,7 +44,7 @@ class ForwardedConflictTest < Minitest::Test
     def test_agreeing_headers_proceed
         assert_refusal 403, "sign_in_refused",
                        sign_in("wrong password!", "for=#{WAN}", WAN)
-        refute_equal 0, app.settings.sesam.throttle.size
+        refute_equal 0, app.test_settings.throttle.size
         assert_equal 200, sign_in(PASSWORD, "for=#{WAN}", WAN)
     end
 

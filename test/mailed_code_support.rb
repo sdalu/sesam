@@ -21,12 +21,12 @@ module MailedCodeSupport
     # proof while @asks says so.
     def hooked
         @sent = sent = []
-        app.define_method(:sesam_send_code) do |name, code, why|
+        hooks.define_method(:send_code) do |_ctx, name, code, why|
             sent << [name, code, why]
             true
         end
         @asks = asks = [true]
-        app.define_method(:sesam_second_by) do |_name, _first, usable|
+        hooks.define_method(:second_by) do |_ctx, _name, _first, usable|
             asks.first ? usable : []
         end
     end

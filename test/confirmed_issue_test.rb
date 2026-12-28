@@ -65,13 +65,10 @@ class ConfirmedIssueTest < Minitest::Test
     end
 
     # The application's own token, issued for its caller after
-    # sesam_confirm!, is bound alike: an administrator ending alice's
+    # sesam.confirm!, is bound alike: an administrator ending alice's
     # sessions between the two leaves a token that opens nothing.
     def test_an_app_token_issued_across_a_reset_opens_nothing
-        app.post("/me/link") do
-            sesam_confirm!(sesam_body)
-            sesam_answer({ token: sesam_token("mail", "alice") })
-        end
+        link_route
         @tokens.race = -> { users.end_sessions!("alice") }
         assert_equal 200, call(:post, "/me/link", { current: PASSWORD })
         token = reply.dig("data", "token")
@@ -80,6 +77,16 @@ class ConfirmedIssueTest < Minitest::Test
     end
 
     private
+
+    # POST /me/link: alice's token of the application's, issued once
+    # its caller is confirmed.
+    def link_route
+        app.post("/me/link") do
+            api = sesam
+            api.confirm!(api.body)
+            api.answer({ token: api.token("mail", "alice") })
+        end
+    end
 
     # An administrator's reset of alice's password, run as the next
     # token is issued: after the confirmation's spend.

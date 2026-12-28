@@ -23,9 +23,10 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
 - `require "sesam"` loads nothing under `Sesam::Web` (test/
   outbox_test.rb): the Outbox Settings makes is the core's
   (`Sesam::Outbox`), and what a test asks of the web layer needs
-  `require "sesam/web"`. A test reading what a hook was told off the
-  request (sesam_notify, the recovery hooks) drains the outbox first
-  (WebSupport#call).
+  `require "sesam/web"`, which loads no Sinatra: its front needs
+  `require "sesam/web/sinatra_extension"`. A test reading what a hook
+  was told off the request (notify, the recovery hooks) drains the
+  outbox first (WebSupport#call).
 - Sequel is optional: `require "sesam"` must not load it (test/
   sequel_test.rb); SequelStore and `Sesam.migrate` come with
   `require "sesam/sequel"`.
@@ -37,8 +38,8 @@ Ruby style: the `ruby` skill (4-space indentation, double quotes,
   gives `totp:` (test/totp_held.rb has the secret and a code).
 - test/examples_test.rb parses an example's config.ru again for each
   test and loads its app.rb once: a config.ru defines no constant or
-  method (a second parse would warn), sets its Settings on the class
-  each time (`set :sesam`), and a test that changes the class (`set
-  :environment`) puts it back.
+  method (a second parse would warn; hooks are a class in app.rb),
+  binds the class each time (`SinatraExtension.bind`), and a test that
+  changes the class (`set :environment`) puts it back.
 - base64 is no longer a default gem in Ruby 3.4: it is a dependency
   in the gemspec, or `require "base64"` fails under bundler.

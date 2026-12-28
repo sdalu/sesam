@@ -85,7 +85,7 @@ module Sesam
             # `kind`. The
             # user; a refusal of the block's (a password too short), a
             # 422; a reset the application rolls back (store.rollback!
-            # in sesam_changed), a 409, the invitation still open.
+            # in changed), a 409, the invitation still open.
             # Their failed sign-ins are forgotten once the spend is
             # kept, not inside it: a transaction rolled back leaves the
             # throttle as it was.
@@ -122,7 +122,7 @@ module Sesam
 
             # The proofs the invitation took besides its token, each it
             # asks (InviteSecond#held!), checked in its spend's
-            # transaction and recorded on its Change for sesam_changed.
+            # transaction and recorded on its Change for changed.
             def second_recorded!(invite, store, change)
                 part(InviteSecond).held!(invite, store)
                                   .each { change.proved(it) }

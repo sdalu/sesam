@@ -35,7 +35,7 @@ class SecurityKeyServedTest < Minitest::Test
         signed_in_as_alice
         assert_equal 200, asked
         made = WebAuthn::FakeClient.new(ORIGIN).create(challenge:)
-        app.set :sesam, settings
+        app.set :test_settings, settings
         assert_refusal 404, "security_key_off",
                        call(:post, "/passkeys", { credential: made })
         assert_empty Sesam::Passkeys.new(@store).of("alice"),

@@ -19,7 +19,7 @@ class ConfirmKindsCountedTest < Minitest::Test
     def setup
         super
         @given = { second: %w[totp code], totp: TOTP }
-        app.define_method(:sesam_confirm_by) do |_name, usable, _purpose|
+        hooks.define_method(:confirm_by) do |_ctx, _name, usable, _purpose|
             usable - %w[code fresh]
         end
     end
@@ -82,12 +82,12 @@ class ConfirmKindsCountedTest < Minitest::Test
     # The application sends codes, and a mailed one confirms too: those
     # sent.
     def codes_confirming
-        app.remove_method(:sesam_confirm_by)
-        app.define_method(:sesam_confirm_by) do |_, usable, _|
+        hooks.remove_method(:confirm_by)
+        hooks.define_method(:confirm_by) do |_ctx, _, usable, _|
             usable - %w[fresh]
         end
         mailed = []
-        app.define_method(:sesam_send_code) do |_name, code, _why|
+        hooks.define_method(:send_code) do |_ctx, _name, code, _why|
             mailed << code
             true
         end

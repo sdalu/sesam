@@ -2,21 +2,21 @@
 
 require "sinatra/base"
 
-require "sesam/web"
+require "sesam/web/sinatra_extension"
 
 # An application behind sesam: its own routes gated, sesam's sign-in
 # routes beside them (POST /session/password, DELETE /session, GET
 # /session), and one route of its own for a user alone.
 class MinimalApp < Sinatra::Base
-    register Sesam::Web
+    register Sesam::Web::SinatraExtension
 
     # Cross-site writes refused, then who is calling, but on the routes
     # open to all (signing in and out).
     before do
-        sesam_same_origin!
-        sesam_admit! unless sesam_open?
+        sesam.same_origin!
+        sesam.admit! unless sesam.open?
     end
 
     # A user by a credential of their own: a session here.
-    get("/secret") { sesam_answer({ user: sesam_user! }) }
+    get("/secret") { sesam.answer({ user: sesam.user! }) }
 end

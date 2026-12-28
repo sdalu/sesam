@@ -12,15 +12,15 @@ class CallerTransactionTest < Minitest::Test
 
     # Routes doing sesam's work inside a transaction of their own.
     WRAPPED = {
-        "/wrapped/confirm" => -> { sesam_confirm!(sesam_body) },
-        "/wrapped/change" => -> { sesam_confirm!(sesam_body) { nil } }
+        "/wrapped/confirm" => -> { sesam.confirm!(sesam.body) },
+        "/wrapped/change" => -> { sesam.confirm!(sesam.body) { nil } }
     }.freeze
 
     def app
         @app ||= super.tap do |built|
             WRAPPED.each do |path, work|
                 built.post(path) do
-                    settings.sesam.store do |store|
+                    sesam.settings.store do |store|
                         store.transaction { instance_exec(&work) }
                     end
                 end

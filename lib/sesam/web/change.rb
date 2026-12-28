@@ -3,12 +3,12 @@
 module Sesam
     module Web
         # A change of a user's way in or of their sessions (all ended),
-        # or of what the application guards by sesam_confirm!'s block
-        # or sesam_spend!'s, given kind:, as sesam_changed is handed it:
+        # or of what the application guards by confirm!'s block
+        # or spend!'s, given kind:, as changed is handed it:
         # the user's name as kept (`name`: Users#named, never a body's
-        # spelling), what the change is (`kind`: the kind sesam_notify
-        # is told; the application's own as sesam_confirm! or
-        # sesam_spend! is given it, nil where it gives none), the
+        # spelling), what the change is (`kind`: the kind notify
+        # is told; the application's own as confirm! or
+        # spend! is given it, nil where it gives none), the
         # proofs that confirmed it (Proof::Proved, as Confirm checks
         # them), the caller (`client`, nil on a route open to all) and
         # the user's generations (`gens`): the caller's, as their
@@ -18,7 +18,7 @@ module Sesam
         # #commit is one transaction: the guard first, renewing the
         # user's ways generation where it is still the one read, then
         # the block (the proofs' spends and the change itself), then
-        # sesam_changed; the notice of its kind (sesam_notify) is
+        # changed; the notice of its kind (notify) is
         # delivered once it is kept. The guard's write takes the user's
         # row on every store, so two changes of one user run in turn, and
         # the second, its generation gone, is refused rather than kept
@@ -31,7 +31,7 @@ module Sesam
         # that ended the caller's credential (their sessions ended, the
         # user removed) leaves them as the gate now finds them.
         class Change
-            # The kinds sesam itself tells sesam_notify: its routes'
+            # The kinds sesam itself tells notify: its routes'
             # changes and a one-shot link spent.
             KINDS = %i[password_set passkey_added passkey_removed totp_added
                        totp_removed sessions_ended link_spent].freeze
@@ -48,13 +48,13 @@ module Sesam
             private_constant :Own
 
             # `kind` as an application's own change may carry it
-            # (sesam_confirm!'s and sesam_spend!'s kind:), marked so (Own),
+            # (confirm!'s and spend!'s kind:), marked so (Own),
             # nil for none: nil, or a Symbol that is none of sesam's
             # (KINDS), so that its change never passes as one of
-            # sesam's to sesam_confirm_by, sesam_changed or
-            # sesam_notify; ArgumentError else, said as `by` (the
+            # sesam's to confirm_by, changed or
+            # notify; ArgumentError else, said as `by` (the
             # helper given it) takes it.
-            def self.applications!(kind, by: "sesam_confirm!")
+            def self.applications!(kind, by: "confirm!")
                 said = case kind
                        when *KINDS then "is sesam's own"
                        when nil then return
@@ -119,7 +119,7 @@ module Sesam
             # transaction; 409 change_conflict where the user's ways
             # changed since they were read (or the user is gone), 409
             # change_refused where the application rolled it back
-            # (store.rollback! in sesam_changed): nothing is said done
+            # (store.rollback! in changed): nothing is said done
             # that was not kept.
             def commit(&)
                 kept = @request.changing do |store|
@@ -135,11 +135,11 @@ module Sesam
             # `key` a Symbol and `value` plain (#tell); TypeError else.
             def plain!(key, value)
                 unless key.is_a?(Symbol)
-                    raise TypeError, "sesam_tell: #{key.inspect}: a key " \
+                    raise TypeError, "tell: #{key.inspect}: a key " \
                                      "is a Symbol, not #{key.class}"
                 end
                 return if PLAIN.any? { value.is_a?(it) }
-                raise TypeError, "sesam_tell: #{key}: #{value.class} " \
+                raise TypeError, "tell: #{key}: #{value.class} " \
                                  "is not a plain value"
             end
 
@@ -158,7 +158,7 @@ module Sesam
             end
 
             # A change of a kind (sesam's, or the application's given
-            # to sesam_confirm! or sesam_spend!)
+            # to confirm! or spend!)
             # withdraws the user's recovery links with it (#withdraw).
             # Its notice is queued for the commit (Request#notice!), in
             # the store held: a store that is a lock is taken once.
@@ -166,7 +166,7 @@ module Sesam
                 guard!(store)
                 result = @request.holding(self, @name, @gens) { yield store }
                 withdraw(store) if @kind
-                @request.hook(:sesam_changed, self, store)
+                @request.hook(:changed, self, store)
                 notice(store) if @kind
                 result
             end

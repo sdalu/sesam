@@ -7,8 +7,8 @@ module Sesam
         # A code sent by mail (or any way the application has), where
         # a list names code (Settings#confirms) and the application
         # asks it
-        # (sesam_second_by, sesam_confirm_by): sesam makes it, the
-        # application hands it over (Hooks#sesam_send_code), and the
+        # (second_by, confirm_by): sesam makes it, the
+        # application hands it over (Hooks#send_code), and the
         # caller gives it back with the `sent` token that names it.
         # Signed, not stored: the token carries the code's keyed digest,
         # never the code, so its holder cannot work it out, and serves
@@ -31,7 +31,7 @@ module Sesam
                 code_sent!(identity.name, :second)
             end
 
-            # A code to confirm the caller (sesam_confirm!), sent.
+            # A code to confirm the caller (confirm!), sent.
             def confirm_code
                 name = sesam_request.user!
                 offered!
@@ -99,7 +99,7 @@ module Sesam
             # handed to the application; 202 with its `sent` token.
             # 429 past codes_sent a window; 422 code_not_sent where the
             # application could not: anything but true from
-            # sesam_send_code, so a forgotten return sends no `sent`
+            # send_code, so a forgotten return sends no `sent`
             # token for a code nobody received. The send is counted
             # before the hand-over, so that sends at once are let
             # through codes_sent at most, and given back where it
@@ -109,7 +109,7 @@ module Sesam
                 code = SecureRandom.random_number(10**DIGITS)
                                    .to_s.rjust(DIGITS, "0")
                 sent = code_token(name, why, code)
-                handed = true.equal?(sesam_send_code(name, code, why))
+                handed = true.equal?(hook(:send_code, name, code, why))
                 sesam_request.refuse(422, :code_not_sent) unless handed
                 status(202)
                 answer({ sent: })

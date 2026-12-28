@@ -71,7 +71,7 @@ class RecoveryOffClosedTest < Minitest::Test
     # turned on again before it lapses opens it again, and while open
     # it blocks a new ask.
     def test_recovery_on_again_opens_it_again
-        Sesam::Web.bind(app)
+        WebSupport.bind(app)
         @app = nil
         @given = { recovery: {} }
         @off = false

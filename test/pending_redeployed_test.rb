@@ -9,8 +9,8 @@ module Redeployed
     # first.
     def redeployed(**given)
         yield app if block_given?
-        app.set :sesam, settings(**given)
-        Sesam::Web.bind(app)
+        app.set :test_settings, settings(**given)
+        WebSupport.bind(app)
     end
 end
 
@@ -75,8 +75,8 @@ class PendingFirstRedeployedTest < Minitest::Test
 
     def test_a_first_kind_no_longer_declared_closes_it
         pending = first_proof
-        redeployed(**@given, sign_in: %w[passkey]) do |app|
-            app.define_method(:sesam_second_by) { |*| %w[totp] }
+        redeployed(**@given, sign_in: %w[passkey]) do |_app|
+            hooks.define_method(:second_by) { |*| %w[totp] }
         end
         assert_refusal 404, "pending_closed",
                        call(:post, "/session/second",

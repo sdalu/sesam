@@ -36,7 +36,7 @@ class PasskeyConfirmMatrixTest < Minitest::Test
     def test_an_explicit_by_overrides_the_default
         signed_in_with_a_passkey
         app.post(BY_PASSWORD) do
-            sesam_answer({ name: sesam_confirm!(sesam_body, by: %w[password],
+            sesam.answer({ name: sesam.confirm!(sesam.body, by: %w[password],
                                                             within: 60) })
         end
         assert_equal 403, call(:post, BY_PASSWORD, { credential: asserted })

@@ -11,14 +11,7 @@ class WebGateTest < Minitest::Test
 
     # An application of the suite's settings with no before filter of
     # its own.
-    def ungated
-        sesam = settings
-        Class.new(Sinatra::Base) do
-            register Sesam::Web
-            set :sesam, sesam
-            TestApp.settings(self)
-        end
-    end
+    def ungated = TestApp.plain(settings, @told, @profiles)
 
     def test_a_route_of_sesam_s_admits_its_caller_itself
         @app = ungated
@@ -49,11 +42,7 @@ class WebGateTest < Minitest::Test
     # The application's filter and sesam's route both ask: the caller
     # is read once.
     def test_the_gate_runs_once_a_request
-        sesam = settings
-        @app = Class.new(Sinatra::Base) do
-            register Sesam::Web
-            set :sesam, sesam
-            TestApp.settings(self)
+        @app = TestApp.plain(settings, @told, @profiles) do
             TestApp.gate(self)
         end
         reads = counted { call(:get, "/session", peer: LAN) }

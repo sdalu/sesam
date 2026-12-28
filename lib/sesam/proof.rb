@@ -77,10 +77,10 @@ module Sesam
         def way_in? = false
 
         # Whether a sign-in by it asks a second proof by default
-        # (Hooks#sesam_second_by).
+        # (Hooks#second_by).
         def asks_second? = false
 
-        # Whether, at a confirmation by default (Hooks#sesam_confirm_by),
+        # Whether, at a confirmation by default (Hooks#confirm_by),
         # it gives way to a kind preferred to it (#preferred?) that can
         # be asked instead.
         def gives_way? = false
@@ -92,7 +92,7 @@ module Sesam
 
         # Whether `change`, a change's kind (one taking it off), is
         # confirmed by default by it alone where it can be given
-        # (Hooks#sesam_confirm_by).
+        # (Hooks#confirm_by).
         def confirms_alone?(_change) = false
 
         # The proof `body` gives of `user` in `role` (Proved), checked

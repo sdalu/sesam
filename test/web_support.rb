@@ -8,7 +8,7 @@ require "rack/test"
 require "test_helper"
 require "suite_policies"
 require "sesam/passkey"
-require "sesam/web"
+require "sesam/web/sinatra_extension"
 # fake_client reaches for Forwardable without requiring it.
 require "forwardable"
 require "webauthn/fake_client"
@@ -88,10 +88,24 @@ module WebSupport
     end
 
     # Built once a test, with the settings it gave (@given), and bound
-    # (Sesam::Web.bind).
+    # (WebSupport.bind).
     def app
-        @app ||= Sesam::Web.bind(
+        @app ||= WebSupport.bind(
             TestApp.build(settings(**@given.to_h), @told, @profiles)
+        )
+    end
+
+    # The test's hooks, a class (TestApp.hooks): a test defines a hook
+    # of its own on it, the application bound again with a new one
+    # before each call.
+    def hooks = app.test_hooks
+
+    # `klass` (TestApp.build's) bound with what it was built with: its
+    # Settings, a new instance of its hooks class, and its renderer.
+    def self.bind(klass)
+        Sesam::Web::SinatraExtension.bind(
+            klass, settings: klass.test_settings, hooks: klass.test_hooks.new,
+                   replies: klass.test_replies.new
         )
     end
 
@@ -100,10 +114,10 @@ module WebSupport
     # hook defined, a route added); the status, once what it delivered
     # to the outbox ran.
     def call(verb, path, body = nil, peer: WAN, **headers)
-        Sesam::Web.bind(app)
+        WebSupport.bind(app)
         send(verb, "https://#{HOST}#{path}", body && JSON.generate(body),
              from(peer, "CONTENT_TYPE" => "application/json", **headers))
-        app.settings.sesam&.outbox&.drain
+        app.test_settings.outbox.drain
         last_response.status
     end
 
@@ -131,18 +145,30 @@ module WebSupport
     # The application: sesam's routes, routes behind the gate (GET
     # /secret, answering who; POST /as/NAME, its caller signing in as
     # NAME, and POST /link/NAME, a one-shot link for NAME, as an
-    # administrator's routes would), and the hooks.
+    # administrator's routes would), and what it is bound with
+    # (WebSupport.bind): the Settings, the hooks, the renderer.
     module TestApp
         def self.build(sesam, told, profiles)
-            Class.new(Sinatra::Base) do
-                register Sesam::Web
-                set :sesam, sesam
-                TestApp.settings(self)
+            plain(sesam, told, profiles) do
                 TestApp.gate(self)
                 TestApp.routes(self)
                 TestApp.token_routes(self)
                 TestApp.proof_routes(self)
-                TestApp.hooks(self, sesam, told, profiles)
+            end
+        end
+
+        # An application registering sesam, with the suite's settings
+        # (TestApp.settings) and what WebSupport.bind binds it with,
+        # nothing else: no gate; its routes and filters the block's,
+        # run on the class.
+        def self.plain(sesam, told, profiles, &)
+            Class.new(Sinatra::Base) do
+                register Sesam::Web::SinatraExtension
+                set :test_settings, sesam
+                set :test_hooks, TestApp.hooks(sesam, told, profiles)
+                set :test_replies, Sesam::Web::Replies
+                TestApp.settings(self)
+                class_eval(&) if block_given?
             end
         end
 
@@ -150,11 +176,13 @@ module WebSupport
         # carrying ?data=, spent by POST /email/confirm.
         def self.token_routes(app)
             app.post("/email/ask/:name") do
-                sesam_answer({ token: sesam_token("email", params["name"],
-                                                  data: params["data"].to_s) })
+                api = sesam
+                api.answer({ token: api.token("email", params["name"],
+                                              data: params["data"].to_s) })
             end
             app.post("/email/confirm") do
-                sesam_answer(sesam_spend!("email", sesam_body["token"]).to_h)
+                api = sesam
+                api.answer(api.spend!("email", api.body["token"]).to_h)
             end
         end
 
@@ -163,22 +191,27 @@ module WebSupport
         # current).
         def self.proof_routes(app)
             app.post("/proof") do
-                sesam_answer({ name: sesam_fresh!(within: 60) })
+                sesam.answer({ name: sesam.fresh!(within: 60) })
             end
             app.post("/confirm") do
-                sesam_answer({ name: sesam_confirm!(sesam_body,
-                                                    within: 60) })
+                sesam.answer({ name: sesam.confirm!(sesam.body, within: 60) })
             end
         end
 
         def self.routes(app)
-            app.get("/secret") { sesam_answer({ who: sesam_who }) }
+            app.get("/secret") { sesam.answer({ who: sesam.who }) }
+            admin_routes(app)
+        end
+
+        # An administrator's: signing in as NAME, a one-shot link for it.
+        def self.admin_routes(app)
             app.post("/as/:name") do
-                sesam_sign_in(params["name"], how: "as", by: sesam_who)
-                sesam_answer({ name: params["name"] })
+                api = sesam
+                api.sign_in(params["name"], how: "as", by: api.who)
+                api.answer({ name: params["name"] })
             end
             app.post("/link/:name") do
-                sesam_answer({ token: sesam_link(params["name"]) })
+                sesam.answer({ token: sesam.link(params["name"]) })
             end
         end
 
@@ -197,41 +230,50 @@ module WebSupport
         # who is calling, but on the routes open to all.
         def self.gate(app)
             app.before do
-                sesam_same_origin!
-                sesam_admit! unless sesam_open?
+                sesam.same_origin!
+                sesam.admit! unless sesam.open?
             end
         end
 
-        # The hooks are a module the app includes, not methods of its own:
-        # a test then defines its own on the app over them, with no
-        # "method redefined" warning in the gate's output. Those `sesam`
-        # leaves idle are not defined (Sesam::Web.bind refuses them).
-        def self.hooks(app, sesam, told, profiles)
-            defaults = Module.new
+        # The hooks, a class of their own (TestHooks.build).
+        def self.hooks(...) = TestHooks.build(...)
+    end
+
+    # The suite's hooks (TestApp.hooks).
+    module TestHooks
+        # The hooks, a class of their own below one holding the suite's
+        # (Sesam::Web::Hooks's subclass): a test then defines its own on
+        # the class over them, with no "method redefined" warning in the
+        # gate's output. Those `sesam` leaves idle are not defined (the
+        # Endpoint refuses them).
+        def self.build(sesam, told, profiles)
+            defaults = Class.new(Sesam::Web::Hooks)
             noting(defaults, told, profiles)
             recovery(defaults, told, profiles) if sesam.recovery
             coding(defaults, sesam)
-            app.include(defaults)
+            Class.new(defaults)
         end
 
         # What a change and a notice told, and the profiles.
         def self.noting(defaults, told, profiles)
-            defaults.define_method(:sesam_changed) do |change, store|
+            defaults.define_method(:changed) do |_ctx, change, store|
                 told << [:changed, change.name, store.in_transaction?]
             end
-            defaults.define_method(:sesam_notify) do |name, kind|
+            defaults.define_method(:notify) do |_ctx, name, kind, **|
                 told << [:notify, name, kind]
             end
-            defaults.define_method(:sesam_profile) { profiles.fetch(it, {}) }
+            defaults.define_method(:profile) do |_ctx, name|
+                profiles.fetch(name, {})
+            end
         end
 
-        # Where a list names code, the hooks it needs (Sesam::Web.bind)
-        # as the application's own, answering as sesam's defaults do: a
+        # Where a list names code, the hooks it needs (the Endpoint) as
+        # the application's own, answering as sesam's defaults do: a
         # test sending codes defines its own over them.
         def self.coding(defaults, sesam)
             names = []
-            names << :sesam_send_code if sesam.confirms.include?("code")
-            names << :sesam_second_by if sesam.second.include?("code")
+            names << :send_code if sesam.confirms.include?("code")
+            names << :second_by if sesam.second.include?("code")
             names.each do |name|
                 default = Sesam::Web::Hooks.instance_method(name)
                 defaults.define_method(name) do |*given|
@@ -243,10 +285,10 @@ module WebSupport
         # A user by their email (a profile's :email), and a link asked
         # for told, in its transaction.
         def self.recovery(defaults, told, profiles)
-            defaults.define_method(:sesam_named) do |text|
+            defaults.define_method(:named) do |_ctx, text|
                 profiles.find { |_, profile| profile[:email] == text }&.first
             end
-            defaults.define_method(:sesam_recovery_asked) do |name, store|
+            defaults.define_method(:recovery_asked) do |_ctx, name, store|
                 told << [:asked, name, store.in_transaction?]
             end
             reaching(defaults, told, profiles)
@@ -255,10 +297,10 @@ module WebSupport
         # Reachable where a profile has an email, and a link mailed to
         # them told (true: handed).
         def self.reaching(defaults, told, profiles)
-            defaults.define_method(:sesam_reachable?) do |name|
+            defaults.define_method(:reachable?) do |_ctx, name|
                 !profiles.dig(name, :email).nil?
             end
-            defaults.define_method(:sesam_send_invitation) do |name, token|
+            defaults.define_method(:send_invitation) do |_ctx, name, token|
                 told << [:invited, name, token]
                 true
             end

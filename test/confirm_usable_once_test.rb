@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# What sesam_confirm_by is told the user can give lists each kind once:
+# What confirm_by is told the user can give lists each kind once:
 # a passkey both accepted and offered is one passkey.
 class ConfirmUsableOnceTest < Minitest::Test
     include WebSupport
@@ -11,7 +11,7 @@ class ConfirmUsableOnceTest < Minitest::Test
         @given = { second: %w[passkey] }
         signed_in_with_a_passkey
         told = []
-        app.define_method(:sesam_confirm_by) do |_name, usable, _kind|
+        hooks.define_method(:confirm_by) do |_ctx, _name, usable, _kind|
             told << usable
             usable
         end

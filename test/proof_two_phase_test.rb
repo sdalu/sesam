@@ -15,7 +15,7 @@ class ProofTwoPhaseTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             built.post("/change") do
-                sesam_answer({ name: sesam_confirm!(sesam_body) { nil } })
+                sesam.answer({ name: sesam.confirm!(sesam.body) { nil } })
             end
         end
     end
@@ -32,7 +32,7 @@ class ProofTwoPhaseTest < Minitest::Test
     def test_a_passkey_whose_counter_moved_before_the_change_is_refused
         assertion = asserted_by_a_second_passkey
         moved = ->(*) { @store.update(:passkeys, { sign_count: 99 }) }
-        stubbed(app.settings.sesam.passkey, :verified, moved) do
+        stubbed(app.test_settings.passkey, :verified, moved) do
             assert_refusal 403, "passkey_refused",
                            call(:post, "/change", { credential: assertion }),
                            "a passkey kept though its counter moved"

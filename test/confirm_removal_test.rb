@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# An application's own change confirmed by sesam_confirm! with a
+# An application's own change confirmed by sesam.confirm! with a
 # `kind` may remove its user (Users#remove), which takes their
 # invitations with them: it is answered as a change that keeps the user
 # is, never as a failure, and the kind is told once it is kept, the
@@ -30,11 +30,11 @@ class ConfirmRemovalTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             built.delete("/own/account") do
-                sesam_confirm!(sesam_body,
+                sesam.confirm!(sesam.body,
                                kind: :account_removed) do |user, store|
-                    settings.sesam.users_in(store).remove(user)
+                    sesam.settings.users_in(store).remove(user)
                 end
-                sesam_answer({})
+                sesam.answer({})
             end
         end
     end

@@ -10,9 +10,9 @@ module Sesam
             # the caller, which every check here reads: a store that is a
             # lock is taken once): the kinds any one of which does, in
             # order, among what they can give (#confirm_usable), as `by`
-            # says or the application (sesam_confirm_by, told the change's
+            # says or the application (confirm_by, told the change's
             # `kind`, a Change's: the application's own as
-            # sesam_confirm! is given it, nil for none); []
+            # confirm! is given it, nil for none); []
             # where nothing can (the LAN, a marked session, a key with
             # nothing beside it).
             def confirmation(store, by = nil, kind = nil)
@@ -25,7 +25,7 @@ module Sesam
             # of their own (Proofs.of_session), where their session gives
             # a moment (a key gives none). Only else: a session left open
             # must not stand in for a proof a body would carry, so no
-            # `by` nor sesam_confirm_by can ask it beside one.
+            # `by` nor confirm_by can ask it beside one.
             def confirm_usable(store)
                 admitted = sesam_request
                 return [] unless admitted.credential?
@@ -51,10 +51,10 @@ module Sesam
             # (#confirmation), told a frozen copy: a hook appending to
             # what it is told must not widen what is enforced.
             def asked_of(usable, by, kind)
-                asked = by || sesam_confirm_by(sesam_request.who,
-                                               usable.dup.freeze, kind)
+                asked = by || hook(:confirm_by, sesam_request.who,
+                                   usable.dup.freeze, kind)
                 named!(Array(asked), [*sesam.confirms, *fresh],
-                       by ? "sesam_confirm!'s by" : "sesam_confirm_by",
+                       by ? "confirm!'s by" : "confirm_by",
                        "Settings#confirms nor fresh") & usable
             end
 

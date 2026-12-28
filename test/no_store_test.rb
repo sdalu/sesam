@@ -13,12 +13,10 @@ class NoStoreTest < Minitest::Test
 
     TOTP = Sesam::Totp.new("t" * 32, issuer: "app")
 
-    # A renderer saying that what it answers may be kept.
-    KEPT = Module.new do
-        def answer(data)
-            cache_control :public, max_age: 600
-            data.to_json
-        end
+    # A renderer of the application's: what it renders is a media type
+    # and a body, never a header, so that no-store is still sesam's.
+    KEPT = Class.new(Sesam::Web::Replies) do
+        def answer(_ctx, data) = ["application/json", data.to_json]
     end
 
     def setup
@@ -48,7 +46,7 @@ class NoStoreTest < Minitest::Test
     end
 
     def test_a_declared_renderer_cannot_drop_it
-        @app = app.tap { it.set :sesam_replies, KEPT }
+        app.set :test_replies, KEPT
         assert_no_store 200, :get, "/session", peer: LAN
     end
 

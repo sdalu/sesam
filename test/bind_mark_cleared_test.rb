@@ -2,19 +2,17 @@
 
 require "web_support"
 
-# Binding again takes the mark away before it checks: an application
+# Binding again takes the Endpoint away before it checks: an application
 # that fails its checks then (a hook its settings need removed) serves
-# nothing of sesam's, rather than going on under the mark it earned
+# nothing of sesam's, rather than going on under the Endpoint it earned
 # before.
 class BindMarkClearedTest < Minitest::Test
     include WebSupport
 
     def test_a_failed_rebind_leaves_the_application_unbound
         @given = { recovery: {} }
-        Sesam::Web.bind(app)
-        hooks = app.instance_method(:sesam_send_invitation).owner
-        hooks.remove_method(:sesam_send_invitation)
-        assert_raises(Sesam::Web::BindError) { Sesam::Web.bind(app) }
+        hooks.superclass.remove_method(:send_invitation)
+        assert_raises(Sesam::Web::BindError) { WebSupport.bind(app) }
         failed = assert_raises(Sesam::Web::BindError) do
             get("https://#{HOST}/session", nil, from(LAN))
         end

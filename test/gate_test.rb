@@ -26,12 +26,8 @@ class GateTest < Minitest::Test
     # A route the application leaves open, past no gate, asking who
     # its caller is: refused, not a 500.
     def test_an_open_route_asking_for_a_user_refuses
-        sesam = settings
-        @app = Class.new(Sinatra::Base) do
-            register Sesam::Web
-            set :sesam, sesam
-            TestApp.settings(self)
-            post("/open") { sesam_answer({ name: sesam_fresh! }) }
+        @app = TestApp.plain(settings, @told, @profiles) do
+            post("/open") { sesam.answer({ name: sesam.fresh! }) }
         end
         assert_equal 403, call(:post, "/open")
         assert_equal "user_required", reply["code"]

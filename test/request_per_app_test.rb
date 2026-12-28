@@ -4,7 +4,7 @@ require "web_support"
 
 # A request's Web::Request belongs to the application instance that
 # made it: two applications seeing one env (Rack::Cascade) each run
-# their own gate, with their own Settings, the first's admission
+# their own gate, with their own Endpoint, the first's admission
 # never the second's.
 class RequestPerAppTest < Minitest::Test
     include WebSupport
@@ -30,15 +30,12 @@ class RequestPerAppTest < Minitest::Test
 
     private
 
-    def gated(sesam, secret: false)
-        built = Class.new(Sinatra::Base) do
-            register Sesam::Web
-            set :sesam, sesam
-            WebSupport::TestApp.settings(self)
-            WebSupport::TestApp.gate(self)
-            get("/secret") { sesam_answer({ who: sesam_who }) } if secret
+    def gated(given, secret: false)
+        built = TestApp.plain(given, @told, @profiles) do
+            TestApp.gate(self)
+            get("/secret") { sesam.answer({ who: sesam.who }) } if secret
         end
-        Sesam::Web.bind(built)
+        WebSupport.bind(built)
     end
 
     # The status once the outbox drained; a cascade has no settings.

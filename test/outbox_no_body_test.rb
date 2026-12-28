@@ -3,10 +3,10 @@
 require "web_support"
 
 # A hook run by the outbox reads where the request came from, never
-# its body nor a credential it bore: the event carries a fresh
-# application whose env is the request's allowlisted, so no password,
-# key or cookie survives the answer in a queued closure. The route's
-# own request is left as it was.
+# its body nor a credential it bore: the event carries a Request of
+# its own whose env is the request's allowlisted, so no password, key
+# or cookie survives the answer in a queued closure, nor the caller
+# the gate admitted. The route's own request is left as it was.
 class OutboxNoBodyTest < Minitest::Test
     include WebSupport
 
@@ -23,23 +23,21 @@ class OutboxNoBodyTest < Minitest::Test
               HTTP_USER_AGENT rack.errors rack.logger rack.input sesam.request
               sesam.body].freeze
 
-    # What the hook run on `app` finds of the request, told `kind`.
-    def self.seen(app, kind)
-        env = app.request.env
-        { kind:, body: app.sesam_body, input: app.request.body.read,
+    # What the hook given `ctx` finds of the request, told `kind`.
+    def self.seen(ctx, kind)
+        env = ctx.request.env
+        { kind:, body: ctx.api.body, input: ctx.request.body.read,
           env: env.inspect, keys: env.keys, host: env["HTTP_HOST"],
-          url: app.request.base_url, errors: env.key?("rack.errors"),
-          held: app.instance_variables }
+          url: ctx.request.base_url, errors: env.key?("rack.errors"),
+          who: ctx.api.who }
     end
 
-    # sesam_notify writing down what it finds of the request, the
-    # route having kept something of its own on its instance.
+    # notify writing down what it finds of the request.
     def app
         @app ||= super.tap do |built|
             seen = @seen = []
-            built.before { @held_by_route = "kept by the route" }
-            built.define_method(:sesam_notify) do |_name, kind|
-                seen << OutboxNoBodyTest.seen(self, kind)
+            built.test_hooks.define_method(:notify) do |ctx, _name, kind, **|
+                seen << OutboxNoBodyTest.seen(ctx, kind)
             end
         end
     end
@@ -53,16 +51,15 @@ class OutboxNoBodyTest < Minitest::Test
         assert_equal HOST, seen[:host], "the hook lost the request's env"
     end
 
-    # The hook runs on an application of its own, its env the request's
-    # allowlisted: no credential the request bore, no cookie, nothing
-    # the route kept on its instance.
+    # The hook runs on a Request of its own, its env the request's
+    # allowlisted: no credential the request bore, no cookie, no
+    # caller admitted.
     def test_a_queued_hook_finds_no_credential
         seen = password_changed("HTTP_AUTHORIZATION" => "Basic c2VjcmV0")
         refute_includes seen[:keys], "HTTP_AUTHORIZATION",
                         "the hook found the Authorization header"
         refute_includes seen[:keys], "HTTP_COOKIE", "the hook found the cookie"
-        refute_includes seen[:held], :@held_by_route,
-                        "the hook found what the route kept"
+        assert_nil seen[:who], "the hook found the request's caller"
         assert_empty seen[:keys] - KEPT, "the hook's env is not the allowlist"
     end
 
@@ -85,7 +82,7 @@ class OutboxNoBodyTest < Minitest::Test
         users.password!("alice", PASSWORD)
         body = JSON.generate({ current: PASSWORD, password: NEW })
         put "http://#{HOST}/session/password", body, through_tls_proxy
-        app.settings.sesam.outbox.drain
+        app.test_settings.outbox.drain
         assert_equal 200, last_response.status
         @seen.find { it[:kind] == :password_set } or flunk "not told"
     end

@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# A sensitive change confirmed (sesam_confirm!) as a password change
+# A sensitive change confirmed (sesam.confirm!) as a password change
 # is: by the current password where there is one, by a fresh proof
 # where there is none to give.
 class ConfirmTest < Minitest::Test

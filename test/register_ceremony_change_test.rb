@@ -12,7 +12,7 @@ class RegisterCeremonyChangeTest < Minitest::Test
     def setup
         super
         signed_in_as_alice
-        app.define_method(:sesam_changed) { |_name, store| store.rollback! }
+        hooks.define_method(:changed) { |_ctx, _name, store| store.rollback! }
     end
 
     def test_a_registration_rolled_back_keeps_its_ceremony

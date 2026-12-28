@@ -31,7 +31,7 @@ end
 # change of :email_changed, sets the address only where its revision
 # is still the newest asked, withdraws the recovery links mailed to
 # the address it replaces, and the old address is told by README's
-# sesam_notify once it is kept.
+# notify once it is kept.
 class ReadmeEmailChangeTest < Minitest::Test
     include WebSupport
     include HeldNotices
@@ -58,17 +58,15 @@ class ReadmeEmailChangeTest < Minitest::Test
         users.password!("alice", PASSWORD)
     end
 
-    # README's routes, the mail they send written down.
+    # README's routes and hooks, the mail they send written down, the
+    # application bound with README's hooks below the suite's.
     def app
-        @app ||= Class.new(Sinatra::Base).tap do |built|
-            built.register Sesam::Web
-            built.set :sesam, sesam = settings
-            TestApp.settings(built)
+        @app ||= TestApp.plain(settings, @told, @profiles).tap do |built|
             TestApp.gate(built)
-            TestApp.hooks(built, sesam, @told, @profiles)
-            mailing(built, @mails)
+            built.const_set(:EmailChangeMail, mailing(@mails))
             built.class_eval(EXAMPLE, "README.md")
-            notified(built, @told)
+            built.include(built::EmailChangeMail)
+            built.set :test_hooks, notified(built::EmailChangeHooks, @told)
         end
     end
 
@@ -82,7 +80,7 @@ class ReadmeEmailChangeTest < Minitest::Test
 
     # Two addresses asked and spent before the outbox runs the first
     # notice: each notice carries the address its own change replaced,
-    # or would replace at the ask (sesam_tell), so each old address is
+    # or would replace at the ask (sesam.tell), so each old address is
     # warned of its ask and told of its change once.
     def test_each_old_address_is_told_once
         held = held_back
@@ -103,7 +101,7 @@ class ReadmeEmailChangeTest < Minitest::Test
     end
 
     # The ask's kind is told where the application defines
-    # sesam_notify, as this one does (TestApp.hooks).
+    # notify, as this one does (TestApp.hooks).
     def test_the_ask_is_told
         ask(NEW)
         assert_includes @told, [:notify, "alice", :email_asked],
@@ -141,10 +139,10 @@ class ReadmeEmailChangeTest < Minitest::Test
                    "a link asked after the ask still opens"
     end
 
-    # A confirmation the application rolls back (sesam_changed) keeps
+    # A confirmation the application rolls back (changed) keeps
     # no revision and mails no link: both are the change's.
     def test_a_change_rolled_back_keeps_nothing
-        app.define_method(:sesam_changed) { |_, store| store.rollback! }
+        hooks.define_method(:changed) { |_ctx, _, store| store.rollback! }
         signed_in_as_alice
         assert_refusal 409, "change_refused",
                        call(:put, "/me/email",
@@ -156,20 +154,24 @@ class ReadmeEmailChangeTest < Minitest::Test
 
     private
 
-    # The mail README's routes and hook send, written down.
-    def mailing(built, mails)
-        built.define_method(:mail) { |to, text| mails << [to, text] }
+    # The mail README's routes and hook send (its EmailChangeMail),
+    # written down.
+    def mailing(mails)
+        Module.new do
+            define_method(:mail) { |to, text| mails << [to, text] }
+            private :mail
+        end
     end
 
-    # README's sesam_notify, the example's own, written down before it
-    # runs, as TestApp.hooks's would be.
-    def notified(built, told)
-        built.prepend(Module.new do
-            define_method(:sesam_notify) do |name, kind, **data|
+    # README's hooks, its notify written down before it runs, as
+    # TestApp.hooks's would be, and the suite's changed over them.
+    def notified(hooks, told)
+        Class.new(hooks) do
+            define_method(:notify) do |ctx, name, kind, **data|
                 told << [:notify, name, kind]
-                super(name, kind, **data)
+                super(ctx, name, kind, **data)
             end
-        end)
+        end
     end
 
     # A new address asked by alice, her password confirming it: the

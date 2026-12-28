@@ -3,7 +3,7 @@
 require "web_support"
 
 # A second proof after the password, where the application asks one
-# (sesam_second_by): a passkey of the user's own, possession enough. The
+# (second_by): a passkey of the user's own, possession enough. The
 # first answers 202 with a pending token and no session; the second
 # gives the session, its pair said.
 class SecondTest < Minitest::Test
@@ -69,7 +69,7 @@ class SecondTest < Minitest::Test
 
     # The application decides: asking nothing signs in at once.
     def test_the_application_asks_nothing
-        app.define_method(:sesam_second_by) { |*| [] }
+        hooks.define_method(:second_by) { |*| [] }
         assert_equal 200, sign_in_by_password
     end
 
@@ -77,9 +77,9 @@ class SecondTest < Minitest::Test
     # (a 500, as any hook raising), never a sign-in with no second
     # step; [] alone skips it.
     def test_the_application_answering_no_array_is_an_error
-        app.define_method(:sesam_second_by) { |*| nil }
+        hooks.define_method(:second_by) { |*| nil }
         error = assert_raises(Sesam::Error) { sign_in_by_password }
-        assert_match(/sesam_second_by.*NilClass/, error.message)
+        assert_match(/second_by.*NilClass/, error.message)
         assert_refusal 401, "sign_in_required",
                        call(:get, "/secret"),
                        "nil gave a session"
@@ -88,7 +88,7 @@ class SecondTest < Minitest::Test
     # Asking what the user cannot give is refused.
     def test_the_application_asks_what_cannot_be_given
         Sesam::Passkeys.new(@store).clear("alice")
-        app.define_method(:sesam_second_by) { |*| %w[passkey] }
+        hooks.define_method(:second_by) { |*| %w[passkey] }
         assert_equal 403, sign_in_by_password
         assert_equal "second_unavailable", reply["code"]
     end

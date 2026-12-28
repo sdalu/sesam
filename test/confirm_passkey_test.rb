@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# A passkey of the user's own confirms a change (sesam_confirm!) where
+# A passkey of the user's own confirms a change (sesam.confirm!) where
 # passkeys are a proof, its user verified by the authenticator; the
 # application chooses which proofs confirm.
 class ConfirmPasskeyTest < Minitest::Test
@@ -41,7 +41,7 @@ class ConfirmPasskeyTest < Minitest::Test
     # The application decides: a passkey alone, and the password is no
     # longer enough.
     def test_the_application_chooses_the_proofs
-        app.define_method(:sesam_confirm_by) { |*| %w[passkey] }
+        hooks.define_method(:confirm_by) { |*| %w[passkey] }
         assert_equal 403, call(:post, "/confirm", { current: PASSWORD })
         assert_equal "confirmation_required", reply["code"]
         assert_equal 200, confirm_by_passkey(verified: true)

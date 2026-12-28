@@ -4,25 +4,26 @@ Who may use a small Rack application, and how they prove it.
 
 ## At a glance
 
-The host application requires `sesam/web` for the gate and the
-sign-in routes, and `sesam/passkey` beside the core for WebAuthn; both
-are optional.
+The host application requires `sesam/web/sinatra_extension` for the
+gate and the sign-in routes on Sinatra (the shared layer,
+`sesam/web`, needs Rack alone), and `sesam/passkey` beside the core
+for WebAuthn; both are optional.
 
 ```text
 ┌──────────────────────────────────────────────┐
 │ the host application                         │
 │                                              │
-│ sesam_replies: answer · refusal              │
-│ sesam_changed · sesam_notify · sesam_profile │
-│ sesam_named · sesam_reachable?               │
-│ sesam_send_invitation                        │
+│ Replies: answer · refusal                    │
+│ Hooks: changed · notify · profile · named    │
+│ reachable? · send_invitation · ...           │
 └───────────────────────┬──────────────────────┘
                         │
                         ▼
    ┌────────────────────┴───────────────────┐
    │ sesam/web (optional require)           │
    │                                        │
-   │ the gate's helpers, the sign-in routes │
+   │ Endpoint · Api · the sign-in routes    │
+   │ SinatraExtension, its front            │
    └────────────────────┬───────────────────┘
                         │
                         ▼
@@ -104,8 +105,9 @@ are optional.
   (`Sesam::Services`)
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
   the application itself, or refused
-- `Sesam::Web`: the gate's helpers and the sign-in routes
-  (`require "sesam/web"`, with the `sinatra` gem)
+- `Sesam::Web`: the gate and the sign-in routes (`require
+  "sesam/web"`, with Rack alone), and their front for Sinatra
+  (`require "sesam/web/sinatra_extension"`, with the `sinatra` gem)
 
 Ruby ≥ 3.4; depends on `rack` (3.2.8 or later) and `base64`; a
 SequelStore also on `sequel` (5.100 or later, refused below:
@@ -630,7 +632,7 @@ keys behind a proxy. It names the hosts it answers under, as every
 deployment does: `set :host_authorization, permitted_hosts:
 ["app.example.org"]`, the deployment's own hosts in place of that
 one. Outside development Sinatra permits every host unless told,
-and `sesam_same_origin!` takes the request's `Host` for the
+and `sesam.same_origin!` takes the request's `Host` for the
 application's own ([Known shortfalls](#known-shortfalls)); a host
 not listed, in `Host`, `X-Forwarded-Host` or `Forwarded`, is
 refused (403) before any route or filter runs, from the LAN too.
@@ -771,11 +773,11 @@ administrator's invitation is the way.
 refused without one) is how recent a user's own proof
 must be where there is nothing else to give: setting
 a first password, a passkey added and any other sensitive change
-(`sesam_confirm!`) by a user who can give no kind a list names (one
-the application signed in itself, `sesam_sign_in`, or one whose
+(`sesam.confirm!`) by a user who can give no kind a list names (one
+the application signed in itself, `sesam.sign_in`, or one whose
 password `Users#unpassword!` took while their sessions stayed; a
 security key is neither), and what the application asks
-`sesam_fresh!` for. A recent sign-in confirms only such a user: where
+`sesam.fresh!` for. A recent sign-in confirms only such a user: where
 `confirm_only` names `code`, which anyone can be sent, it confirms no
 one, and `GET /session` says `["code"]` in `confirm`. It
 may equal the session's `lifetime`, which counts every live session
@@ -788,7 +790,7 @@ default): the kinds a browser signs in with, among `password` and
 `passkey`, in the order a sign-in screen offers them. `second`
 (none): the kinds that may be asked after a first proof, among
 `passkey`, `totp` and `code`, in the order given, where the
-application says (`sesam_second_by`, below). `confirm_only` (none):
+application says (`second_by`, below). `confirm_only` (none):
 kinds among `passkey`, `totp` and `code` that confirm a change and
 neither sign in nor are asked second. Whatever any of the three
 lists names confirms a change, and nothing takes a kind out of that
@@ -798,7 +800,7 @@ one in (`POST /session/challenge` is 404) and spends no invitation;
 `totp:` (a `Sesam::Totp.new(secret, issuer:)`, its secret 32 bytes
 or more kept as a session's is, and its own: the apps' secrets are
 sealed under it, and rotating a session's secret leaves them be);
-`code`, a code the application sends (`sesam_send_code`), is asked
+`code`, a code the application sends (`send_code`), is asked
 only where the application names it. A list naming anything wants
 a session, and `passkey` in `second` wants `password` in `sign_in`:
 a passkey asked second is asked only after a password. What a spent
@@ -807,7 +809,7 @@ invitation does to an app is its policy's `totp` (above).
 app set up, confirmed, and asked at sign-in.
 
 A sign-in can ask a second proof after the first, where the
-application says (`sesam_second_by`, below): by default, after a
+application says (`second_by`, below): by default, after a
 password, any kind in `second` that the user can give (a passkey
 they registered). The first then answers 202, `{ name, second,
 pending }`,
@@ -892,66 +894,77 @@ A password sign-in and a route for a user alone, run whole in
 [examples/minimal](examples/minimal):
 
 ```ruby
-require "sesam/web"
+require "sesam/web/sinatra_extension"
 
 class MinimalApp < Sinatra::Base
-    register Sesam::Web
+    register Sesam::Web::SinatraExtension
 
     before do
-        sesam_same_origin!
-        sesam_admit! unless sesam_open?
+        sesam.same_origin!
+        sesam.admit! unless sesam.open?
     end
 
-    get("/secret") { sesam_answer({ user: sesam_user! }) }
+    get("/secret") { sesam.answer({ user: sesam.user! }) }
 end
 
-MinimalApp.set :sesam, sesam  # a Sesam::Settings, as SESAM above
 MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 
-run Sesam::Web.bind(MinimalApp)  # in config.ru
+run Sesam::Web::SinatraExtension.bind(MinimalApp, settings:)  # in config.ru
 ```
 
-`set :sesam` takes the `Sesam::Settings`. config.ru runs the
-application through `Sesam::Web.bind`, once its settings are set and
-its helpers defined (a classic application binds
-`Sinatra::Application`); it returns the application itself, and
-checks it at boot (its hooks as said below): an application that leaves `:sesam` unset, or sets anything else, raises
-`Sesam::Web::BindError` there, a `Sesam::Error`, saying so. One not
-bound, or whose `:sesam` was set again after, serves none of sesam's
-routes nor helpers: each raises `Sesam::Web::BindError` (a 500) until
-it is bound again. `hosts` are the hosts it answers under
-(examples/minimal takes APP_URL's), named as every deployment names
-them: outside development Sinatra permits every host unless told
-([Who is calling](#who-is-calling)).
+`require "sesam/web"` is the shared layer, which needs Rack alone;
+`sesam/web/sinatra_extension` is its front for Sinatra, and requires
+`sinatra` itself. config.ru runs the application through
+`Sesam::Web::SinatraExtension.bind(App, settings:, hooks:,
+replies:)`, its last line: `settings:` the `Sesam::Settings`,
+`hooks:` the application's hooks (a `Sesam::Web::Hooks`, below;
+sesam's own by default), `replies:` how answers render (a
+`Sesam::Web::Replies`; sesam's JSON by default). It makes of them a
+`Sesam::Web::Endpoint`, whose constructor checks them all at boot
+(the hooks as said below) and freezes them, checks the class, and
+publishes the Endpoint on that class alone; it returns the
+application itself. Anything it refuses raises
+`Sesam::Web::BindError` there, a `Sesam::Error`, saying so, and
+leaves the class unbound: bound again, a class is checked anew, its
+Endpoint taken away first. A class never bound, a subclass of a bound
+one among them, serves none of sesam's routes nor its helper: each
+raises `Sesam::Web::BindError` (a 500). `hosts` are the hosts it
+answers under (examples/minimal takes APP_URL's), named as every
+deployment names them: outside development Sinatra permits every host
+unless told ([Who is calling](#who-is-calling)).
 
-What the application calls of sesam is `Sesam::Web::Api`, every name
-`sesam_`: `sesam_admit!`, `sesam_same_origin!`, `sesam_open?`,
-`sesam_who`, `sesam_caller`, `sesam_sign_in`, `sesam_user!`,
-`sesam_fresh!`, `sesam_confirm!`, `sesam_link`, `sesam_token`,
-`sesam_spend!`, `sesam_refuse` (a refusal by one of sesam's codes),
-`sesam_body` (the request's body, read once) and `sesam_answer` (an
-answer rendered as sesam's are), with one private name,
-`sesam_request`. These names are sesam's: registering over an
-application that already defines one, public or private, raises
-`Sesam::Error`, as binding one that defined it later does, and sesam's
-own routes never call the application's methods by them.
-Registering adds no other method to the application than these and
-the defaults of the hooks it may define (below) that
-it lacks: sesam's routes and their helpers are objects of sesam's
-own, and a method of the application's named `answer` or `refusal`
-is its own.
+What the application calls of sesam is the request's
+`Sesam::Web::Api`, which a Sinatra route reaches as `sesam`, the one
+helper registering adds: `sesam.admit!`, `sesam.same_origin!`,
+`sesam.open?`, `sesam.who`, `sesam.caller`, `sesam.sign_in`,
+`sesam.user!`, `sesam.fresh!`, `sesam.confirm!`, `sesam.link`,
+`sesam.token`, `sesam.spend!`, `sesam.tell`, `sesam.refuse` (a
+refusal by one of sesam's codes), `sesam.body` (the request's body,
+read once), `sesam.answer` (an answer rendered as sesam's are) and
+`sesam.settings` (the Endpoint's Settings). bind refuses an
+application whose own `sesam` would shadow that helper, and one
+keeping a method named `sesam_`, which no sesam calls: sesam's routes
+are objects of sesam's own, and a method of the application's named
+`answer` or `refusal` is its own.
 
-sesam's own routes run the gate themselves: `sesam_same_origin!`,
-then `sesam_admit!` unless the route is open to all (signing in, an
+A refusal is sesam's own `Sesam::Web::Refused`, raised, so that it
+rolls back the transaction it crosses, and no Sinatra error class:
+the extension answers it before Sinatra handles it as an exception
+(a 500, its exception page in development), as the Endpoint's
+renderer says, at the refusal's own status. No error block of the
+application's runs over it.
+
+sesam's own routes run the gate themselves: `sesam.same_origin!`,
+then `sesam.admit!` unless the route is open to all (signing in, an
 invitation,
-a link, recovery, signing out; `sesam_open?` says which). Each runs
+a link, recovery, signing out; `sesam.open?` says which). Each runs
 once a request, whoever asks first, so the before filter above, which
 gates the application's own routes, costs sesam's nothing. An
 application defines no route of its own on sesam's paths: one there
-would be open alike, `sesam_open?` telling a request by its verb and
+would be open alike, `sesam.open?` telling a request by its verb and
 path alone.
 
-`sesam_same_origin!` refuses (403) a write a browser makes for a
+`sesam.same_origin!` refuses (403) a write a browser makes for a
 page of
 another origin, on every route, open or not: a page elsewhere must not
 drive a LAN browser into acting, nor sign it in as someone else. Over
@@ -970,7 +983,7 @@ not read.
 No page can set either header, and a program sends neither and
 passes. This holds for the application's own routes too, HTML forms
 among them, so a LAN-trusting application needs no form token of its
-own against current browsers. `sesam_admit!` refuses an unknown
+own against current browsers. `sesam.admit!` refuses an unknown
 caller
 with a 401, `WWW-Authenticate: Bearer realm="app"` and
 `X-App-Sign-In` listing the browser's ways in
@@ -981,17 +994,17 @@ own user is gone, 404 `invitation_closed` where the route reads or
 spends an invitation, 404 `pending_closed` for a sign-in waiting for
 its second proof, and a first proof's 403 for a wrong credential
 (`sign_in_refused`, `passkey_refused`) where it signs them in. What
-an application's own hook raises (`sesam_second_by`) is its own, a
+an application's own hook raises (`second_by`) is its own, a
 `Users::Error` among them, and is raised as before.
-`sesam_who` is the caller's name, a label for an audit:
+`sesam.who` is the caller's name, a label for an audit:
 it names a LAN caller known at an address (`Users#address!`) by that
 user's name, without any proof, so a rule of who may asks
-`sesam_user!` instead. `sesam_caller` is the
+`sesam.user!` instead. `sesam.caller` is the
 caller whole (`Access::Caller`): `how` it came (`key`, a session's
 `how`, `lan`, `app`; never nil for a caller admitted), `by` whom for
 a marked session, and the session's `issued` moment, for an
-application's own rules (a change of a way in asks `sesam_confirm!`).
-`sesam_sign_in(name, how:, by: nil)` gives the browser a session; an
+application's own rules (a change of a way in asks `sesam.confirm!`).
+`sesam.sign_in(name, how:, by: nil)` gives the browser a session; an
 application giving one on a user's behalf marks it (`how: "as"` or
 `"link"`). The session is the user's that `name` finds, under the
 spelling kept ("ALICE" signs in alice); a name nobody holds raises
@@ -1001,7 +1014,7 @@ To sign in as someone (an administrator seeing what a user sees), the
 application's own route, behind its own rule of who may, gives a
 marked session and writes its own audit line; the user's own sessions
 are left alone, and `DELETE /session` ends it. Its guard asks the
-administrator's own proof, given just now (`sesam_fresh!`), not any
+administrator's own proof, given just now (`sesam.fresh!`), not any
 session or key of theirs, since what it gives is a way into another's
 account; the name, the caller's to write, goes into the audit line
 quoted (`inspect`), so that a line break in it writes no line of its
@@ -1009,10 +1022,10 @@ own:
 
 ```ruby
 post("/admin/as/:name") do
-    halt 403 unless admin?(sesam_fresh!) # the application's rule
-    audit("#{sesam_who} as #{params["name"].inspect}")
-    sesam_sign_in(params["name"], how: "as", by: sesam_who)
-    sesam_answer({ name: params["name"] })
+    halt 403 unless admin?(sesam.fresh!) # the application's rule
+    audit("#{sesam.who} as #{params["name"].inspect}")
+    sesam.sign_in(params["name"], how: "as", by: sesam.who)
+    sesam.answer({ name: params["name"] })
 end
 ```
 
@@ -1023,12 +1036,12 @@ again after, or act from a private window.
 A one-shot link signs its user in once, for a guest who should not
 have to invent a password, or a device the administrator hands over:
 the application's own code makes it
-(`sesam_link(name, by: sesam_who)`, a
+(`sesam.link(name, by: sesam.who)`, a
 token, `Users::Error` for no such user), never a route of sesam's and
 never recovery, and carries it after the `#` of a link to its page,
 which posts it to `POST /session/link`. Spent, it gives a session
 marked `link`, by whom, and tells the application
-(`sesam_notify(name, :link_spent)`). It lasts 15 minutes
+(`notify(name, :link_spent)`). It lasts 15 minutes
 (`Tokens::PURPOSES`, `link`), is spent once, and is withdrawn when the
 user's sessions are ended, or what was given on their behalf. What is
 spent is kept in the store until it lapses and a skew past it, so
@@ -1042,9 +1055,9 @@ transaction holds the store, not before it waited for it.
 
 ```ruby
 post("/admin/link/:name") do
-    halt 403 unless admin?(sesam_fresh!) # the application's rule
-    token = sesam_link(params["name"])
-    sesam_answer({ link: "https://app.example.org/welcome##{token}" })
+    halt 403 unless admin?(sesam.fresh!) # the application's rule
+    token = sesam.link(params["name"])
+    sesam.answer({ link: "https://app.example.org/welcome##{token}" })
 end
 ```
 
@@ -1055,9 +1068,9 @@ so a change of it is confirmed as a password change is, and a link
 mailed to the new address before it counts. sesam keeps no address
 and sends no mail; it gives the pieces:
 
-- `sesam_confirm!(body, by: nil, within: seconds, kind: nil)`: the
+- `sesam.confirm!(body, by: nil, within: seconds, kind: nil)`: the
   caller's name, confirmed as a password change and a passkey's are,
-  by any one of the proofs `by` names (`sesam_confirm_by` unless
+  by any one of the proofs `by` names (`confirm_by` unless
   told), among those they can give: `password` (theirs, where
   `sign_in` names it), `passkey` (an assertion of theirs, where a
   list names it, and one of theirs is
@@ -1068,7 +1081,7 @@ and sends no mail; it gives the pieces:
   (their own sign-in within `within` seconds; a key gives no moment),
   this one only for a user who can give none of the others: where a
   password, a passkey, an app or a code can be, `fresh` is nothing
-  they can give, whatever `by` or `sesam_confirm_by` names.
+  they can give, whatever `by` or `confirm_by` names.
   A kind in `by` that no list names, and no `fresh`, raises
   `Sesam::Error`.
   `body` is the request's (a Hash: a `TypeError` else), read under
@@ -1108,10 +1121,10 @@ and sends no mail; it gives the pieces:
   `["code"]` for them instead), or
   `[]` (nothing can).
   `kind:` (a Symbol, the application's own: `:email_asked`) is
-  what `sesam_confirm_by` is told, so that a change of its own may ask
+  what `confirm_by` is told, so that a change of its own may ask
   a stronger proof; with no block, that is all it does, there being
   no change to tell, and given with a `by:` naming proofs (not false
-  or nil) it raises `ArgumentError`, `sesam_confirm_by` being then
+  or nil) it raises `ArgumentError`, `confirm_by` being then
   not asked. With a block, it makes
   the change one of sesam's kind (below): it always also withdraws
   the user's recovery links and tells a notice, so it is for a change
@@ -1128,15 +1141,15 @@ and sends no mail; it gives the pieces:
   sesam's. A kind sesam adds later is therefore a breaking change for
   an application that uses it as its own kind, which then raises,
   and the release notes name it so.
-- `sesam_confirm!(body, by:, within:, kind:) { |name, store| ... }`:
+- `sesam.confirm!(body, by:, within:, kind:) { |name, store| ... }`:
   the same, the block the application's change, run in the
   confirmation's transaction in `store`, which the user's change of a
   way in is too: the user's ways generation renewed first, then the
-  proof checked and spent, then the block, then `sesam_changed`; the
+  proof checked and spent, then the block, then `changed`; the
   name is answered. Given a `kind`, the block is a change of it as
-  sesam's are: `sesam_changed` sees it, the user's recovery links are
-  withdrawn with it, and `sesam_notify(name, kind, **data)` is told
-  once it is kept, `data` what the block told (`sesam_tell`); without
+  sesam's are: `changed` sees it, the user's recovery links are
+  withdrawn with it, and `notify(name, kind, **data)` is told
+  once it is kept, `data` what the block told (`sesam.tell`); without
   one, none of these. A block may remove the user
   (`Users#remove`, which takes their links with them): the change is
   answered and told alike. A proof refused runs no block,
@@ -1155,28 +1168,28 @@ and sends no mail; it gives the pieces:
   removed them, ended the credential the request came by: the caller
   is then who the gate finds without it, so a second change answers 401
   `sign_in_required`, or 403 `user_required` on the LAN.
-- `sesam_user!`: the caller's user name by a credential of their own,
+- `sesam.user!`: the caller's user name by a credential of their own,
   a key or a session, for the application's rule of who may (an
   administrator's routes); 403 `user_required` for the LAN, a caller
   known at an address by a user's name among it, and 403
   `proof_required` for a marked session (someone acting as them).
-- `sesam_fresh!(within: seconds)`: the caller's name, by their own
+- `sesam.fresh!(within: seconds)`: the caller's name, by their own
   recent proof alone (no LAN, no marked session) given at most that
   long ago (`fresh_for` unless said; a `within` that is not a whole
   number of seconds more than 0, or past the session's `lifetime`,
-  raises `ArgumentError`, as it does for `sesam_confirm!`); 403
+  raises `ArgumentError`, as it does for `sesam.confirm!`); 403
   `proof_required` else,
   which the page answers by asking them to sign in again. A key gives
   no moment, so it is never fresh. It is for freshness alone: a change
-  of a way in asks `sesam_confirm!`, which asks a password of whoever
+  of a way in asks `sesam.confirm!`, which asks a password of whoever
   has one.
-- `sesam_token(purpose, name, data:, seconds: 3600)`: a token for the
+- `sesam.token(purpose, name, data:, seconds: 3600)`: a token for the
   application's `purpose` (a word, no dot), naming a user and carrying
   `data` (any text), lasting at most a day (`Tokens::LONGEST`). One
   for the caller is bound to the generations their credential was
   checked with, and a confirmation held, never read again: their
   sessions ended between the two leave a token that opens nothing.
-- `sesam_spend!(purpose, token, kind: nil) { |store, token| ... }`:
+- `sesam.spend!(purpose, token, kind: nil) { |store, token| ... }`:
   the token spent once, as `Tokens::Token` (`user`, `data`,
   `expires`), and the block, where given, run with it in the spend's
   transaction: a refusal there undoes the spend, the token still
@@ -1185,33 +1198,33 @@ and sends no mail; it gives the pieces:
   by the user's sessions ended (a password reset withdraws a change
   asked for before it) or by `Users#end_given!`.
   Failed spends are counted by address. `kind:` (a Symbol, the
-  application's own, refused as `sesam_confirm!`'s `kind:` is; the
+  application's own, refused as `sesam.confirm!`'s `kind:` is; the
   token's `purpose` is the String it was made for) runs the spend and
   its block as a change of that kind for the token's user, as
-  `sesam_confirm!`'s block is: `sesam_changed` sees it, the user's
-  recovery links are withdrawn with it, and `sesam_notify(name,
+  `sesam.confirm!`'s block is: `changed` sees it, the user's
+  recovery links are withdrawn with it, and `notify(name,
   kind, **data)` is told once it is kept, `data` what the block
-  told (`sesam_tell`). The change's `client` is whoever spends and
+  told (`sesam.tell`). The change's `client` is whoever spends and
   its `proofs` are empty, the token being the authority: an audit
   row tells a change a token confirmed by its purpose. A token
   closed between its read and its spend (its user removed, or it
   spent meanwhile) is 404 `token_closed` there too, as without
-  `kind:`. Like `sesam_confirm!`, it is then never called in a
+  `kind:`. Like `sesam.confirm!`, it is then never called in a
   transaction the application opened.
 
-`sesam_confirm!` (and `sesam_spend!` given `kind:`) changes the store,
+`sesam.confirm!` (and `sesam.spend!` given `kind:`) changes the store,
 and never in a transaction the application opened: called inside one it
 raises `Sesam::Error` and keeps nothing, since what a refused proof
 spends alone (a passkey's ceremony) would be undone by its rollback. The
 application's work that belongs with it goes in its block, which runs in
-sesam's own transaction. `sesam_spend!` without `kind:` and
-`sesam_sign_in` run inside one: the spend is kept or undone with it, and
+sesam's own transaction. `sesam.spend!` without `kind:` and
+`sesam.sign_in` run inside one: the spend is kept or undone with it, and
 the session cookie is set only once it is kept. In the example below the
 address asked and its revision are kept in the confirmation's
 transaction, a change of `:email_asked`, which withdraws the recovery
 links open then, the address being what recovery mails to, and tells
-the address it would replace (`sesam_tell(current:)`), which
-`sesam_notify` mails once the change is kept: its owner is warned of
+the address it would replace (`sesam.tell(current:)`), which
+`notify` mails once the change is kept: its owner is warned of
 an ask while the link is still unspent, should someone else have made
 it. The token is made and mailed only once that is kept: a
 confirmation refused or rolled back mails and tells nothing. The token
@@ -1222,7 +1235,7 @@ unspent, even where a newer one is asked while it is spent. The spend is
 a change of `:email_changed`, named for what it does: it withdraws the
 user's recovery links asked since, mailed to the address being replaced,
 so that they open nothing after it, and it tells the address replaced
-(`sesam_tell(previous: old)`), which `sesam_notify` mails once the
+(`sesam.tell(previous: old)`), which `notify` mails once the
 change is kept, on the outbox: a mail failing fails no answer over a
 change kept, and each notice carries the address its own change
 replaced, however late the outbox runs it. The example prints its mails,
@@ -1232,81 +1245,85 @@ whole in [examples/email-change](examples/email-change):
 
 ```ruby
 put("/me/email") do
-    body = sesam_body
+    body = sesam.body
     address = body["email"].to_s
     mailable = URI::MailTo::EMAIL_REGEXP.match?(address) &&
                !address.match?(/[[:cntrl:]]/)  # no header written
-    sesam_refuse(422, :change_refused, "email") unless mailable
-    waited = settings.sesam.throttle.attempt!("email:#{sesam_who}", 3)
-    sesam_refuse(429, :too_many_tries, seconds: waited) if waited
+    sesam.refuse(422, :change_refused, "email") unless mailable
+    waited = sesam.settings.throttle.attempt!("email:#{sesam.who}", 3)
+    sesam.refuse(429, :too_many_tries, seconds: waited) if waited
     revision = SecureRandom.hex(8)         # the newest asked wins
-    name = sesam_confirm!(body,                     # sesam_confirm_by's
+    name = sesam.confirm!(body,          # the confirm_by hook's
                           kind: :email_asked) do |user, store|
         row = store.db[:emails].where(user:)  # the application's table
-        sesam_tell(current: row.get(:address))       # for the notice
+        sesam.tell(current: row.get(:address))       # for the notice
         row.update(pending: revision, pending_address: address)
     end
-    token = sesam_token("email", name, data: revision)  # once kept
+    token = sesam.token("email", name, data: revision)  # once kept
     mail(address, "https://app.example.org/email##{token}")  # the app's
     status 202
 end
 
 post("/email/confirm") do
     address = nil
-    sesam_spend!("email", sesam_body["token"],
+    sesam.spend!("email", sesam.body["token"],
                  kind: :email_changed) do |store, token|
         row = store.db[:emails].where(user: token.user)
         old = row.get(:address)                  # the address replaced
         set = row.where(pending: token.data)          # still the newest
                  .update(address: Sequel[:pending_address],
                          pending: nil, pending_address: nil)
-        sesam_refuse(409, :change_conflict) unless set == 1
-        sesam_tell(previous: old)                # for the notice
+        sesam.refuse(409, :change_conflict) unless set == 1
+        sesam.tell(previous: old)                # for the notice
         address = row.get(:address)
     end
-    sesam_answer({ email: address })
+    sesam.answer({ email: address })
 end
 
-def sesam_notify(_name, kind, **data)         # on the outbox, once kept
-    case kind
-    when :email_asked                    # while the link is unspent
-        to = data[:current]
-        text = "a change of address was asked from your account"
-    when :email_changed
-        to = data[:previous]             # as this change replaced it
-        text = "your address changed"
+class EmailChangeHooks < Sesam::Web::Hooks   # bind's hooks:
+    include EmailChangeMail                    # mail, the routes' too
+
+    def notify(_ctx, _name, kind, **data)  # on the outbox, once kept
+        case kind
+        when :email_asked                # while the link is unspent
+            to = data[:current]
+            text = "a change of address was asked from your account"
+        when :email_changed
+            to = data[:previous]         # as this change replaced it
+            text = "your address changed"
+        end
+        mail(to, text) if to                         # the notice
     end
-    mail(to, text) if to                             # the notice
 end
 ```
 
 An address is checked before anything is asked: one that is no mail
 address, or holds a control character (a CR and LF would write a
 header of the mail it is sent in), is 422 `change_refused` (`field`:
-`email`). sesam counts wrong passwords given to `sesam_confirm!`;
+`email`). sesam counts wrong passwords given to `sesam.confirm!`;
 asking for a change is the application's to throttle, since each ask
 mails a link to an address the asker names: here three a window by
 caller (`sesam.throttle`), 429 `too_many_tries` past them. Of the
 `Users` calls an application makes behind its own routes, those that
-give a way in want `sesam_confirm!` before them when a user asks for
+give a way in want `sesam.confirm!` before them when a user asks for
 themselves: a key minted for oneself (`Users#key`), as a new mail
 address does. Ending one's sessions (`Users#end_sessions!`) wants it
 too, as `DELETE /sessions` does: a stolen cookie alone must not sign
 its owner out of every browser. An application's own route confirmed
-by `sesam_confirm!` with a `kind:` of its own is told and closes
+by `sesam.confirm!` with a `kind:` of its own is told and closes
 the recovery links as sesam's are; it still takes a key, which
 `DELETE /sessions` refuses (refuse it with
-`sesam_caller.how == "key"`).
+`sesam.caller.how == "key"`).
 
 - `GET /session`: who is calling: name, via, how and by (as
-  `sesam_caller` says), the profile, password set, what confirming
+  `sesam.caller` says), the profile, password set, what confirming
   them takes (`confirm`), the passkeys' origin, the ways in
 - `POST /session/password` (open): signs in by name and password, or
   answers 202 where a second proof follows
 - `POST /session/second/challenge`, `POST /session/second` (open): the
   second proof, with the first's `pending` token
 - `PUT /session/password`: changes one's password, confirmed as
-  `sesam_confirm!` says (the `current` password, a passkey's
+  `sesam.confirm!` says (the `current` password, a passkey's
   `credential`, an app's `totp`, ...); other sessions end,
   and a browser's is given again, as it came.
   This, `DELETE /sessions`, the `/passkeys` writes and the `/totp`
@@ -1321,7 +1338,7 @@ the recovery links as sesam's are; it still takes a key, which
 - `DELETE /sessions`: signs the user out everywhere, this browser
   included: every session of theirs ends (`Users#end_sessions!`) and
   this browser's cookie is dropped; 200 `{ name }`. A change,
-  confirmed by its body as `sesam_confirm!` says (kind
+  confirmed by its body as `sesam.confirm!` says (kind
   `:sessions_ended`, the same 403 codes as the other changes when
   the proof is missing or wrong), refused to a key (403,
   `session_required`), 401 without a session. As every change does,
@@ -1345,7 +1362,7 @@ the recovery links as sesam's are; it still takes a key, which
 - `GET /passkeys`, `POST /passkeys/challenge`, `POST /passkeys`,
   `DELETE /passkeys/:id`: one's passkeys. Adding one is confirmed at
   the challenge, removing one on the DELETE, each by its body as
-  `sesam_confirm!` says (the `current` password, a passkey's
+  `sesam.confirm!` says (the `current` password, a passkey's
   `credential`, ...); the answer to `POST /passkeys`
   counts only for a challenge this caller asked to register. A passkey
   not there is 404 `passkey_unknown` before the DELETE's confirmation,
@@ -1356,7 +1373,7 @@ the recovery links as sesam's are; it still takes a key, which
   names no passkey, before the confirmation is checked, since it
   would serve for nothing); `GET /passkeys` lists `discoverable`
 - `POST /session/second/code` (open), `POST /session/confirm/code`: a
-  code made and handed to `sesam_send_code`, 202 `{ sent }`, the token
+  code made and handed to `send_code`, 202 `{ sent }`, the token
   to give back with it: ten minutes, once, for its own purpose (a
   confirmation's signs no one in), closed for good after five wrong
   guesses (the last spends its token in the store, so neither the
@@ -1459,13 +1476,13 @@ whether or not it names anyone, and at once, by the same work: the
 ask is delivered to the outbox, whose workers look the name up and
 hand the link over after the answer, since a mail sent only for
 someone who exists would otherwise show in the time it takes. It is
-made only for a user the application can reach (`sesam_reachable?`),
+made only for a user the application can reach (`reachable?`),
 so that an open invitation of someone else's is never withdrawn in
 vain, and never while they hold one an administrator gave them,
 which the link would withdraw, nor while a recovery link mailed them
 is still open, which their mailbox holds (the answer the same,
 nothing mailed); kept first, then handed over
-(`sesam_send_invitation`, `true` once handed): a mail failing or
+(`send_invitation`, `true` once handed): a mail failing or
 cut, or any other result, withdraws it, so that no link nobody
 holds stands in the next one's way. An address
 asks 20 times a window (429 after); a name is mailed 3 times a window
@@ -1508,25 +1525,29 @@ route, the listing and the deletion among them, answers 404
 registration's confirmation is then neither checked nor counted.
 
 How sesam's answers and refusals render is declared, never taken
-from a method's name: `set :sesam_replies, MyReplies`, a module
-defining either or both of these, each run as the application (its
-`content_type`, `status`); what it leaves out is sesam's
-(`Sesam::Web::Replies`). A Class, a method of another name, or one
-that cannot take its one argument is refused at boot by
-`Sesam::Web.bind` (`Sesam::Web::BindError`), read off its
-parameters, never called. A renderer changed after bind is checked
-again at each answer or refusal (`Sesam::Error`); bind again to have
-it refused at boot:
+from a method's name: bind's `replies:`, an instance of a subclass of
+`Sesam::Web::Replies` defining either or both of these, each given
+the request's Context first (`ctx`, as a hook is: below) and
+returning the media type and the body, two Strings; what it leaves
+out is sesam's. sesam sets the status (the refusal's own on a
+refusal) and every other header: a renderer writes neither. One that
+is no Replies, a public method of another name, or one that cannot
+take its two arguments is refused at boot by the Endpoint
+(`Sesam::Web::BindError`), read off its parameters, never called; a
+renderer returning anything but two Strings fails the request
+(`Sesam::Error`):
 
-- `answer(data)`: every answer; by default `{"data": …}`.
-- `refusal(failed)`: what a `Refused` answers; by default
-  `{"error", "field", "code", "values"}`, the English beside the code
-  and values (`{}` for none); the one place to translate. Every
-  refusal sesam makes raises its own `Sesam::Web::Refused`
-  (`status`, `said`, a `Sesam::Message`, and `field`), whatever the
-  application defines: rendering it is all an application changes,
-  so no method of its own can let a refused caller through. A
-  `Refused` carries a Message and nothing else (`TypeError`).
+- `answer(ctx, data)`: every answer; by default `application/json`,
+  `{"data": …}`.
+- `refusal(ctx, failed)`: what a `Refused` answers; by default
+  `application/json`, `{"error", "field", "code", "values"}`, the
+  English beside the code and values (`{}` for none); the one place
+  to translate. Every refusal sesam makes raises its own
+  `Sesam::Web::Refused` (`status`, `said`, a `Sesam::Message`, and
+  `field`), whatever the application defines: rendering it is all an
+  application changes, so no method of its own can let a refused
+  caller through. A `Refused` carries a Message and nothing else
+  (`TypeError`).
 
 Every answer of a sesam route says `Cache-Control: no-store`, its
 refusals (401, 403, 404, 409, 413, 415, 422, 429) included, and
@@ -1534,12 +1555,12 @@ those the application's own filters raise before the route runs (the
 gate it calls itself): what a sign-in, a session or a secret answers
 is kept by no cache on the way, nor the browser's. It is set on the
 final answer, by Rack middleware sesam adds (`Sesam::Web::NoStore`),
-so a declared renderer, or an after filter, cannot drop it; where the
+so a renderer of the application's, or an after filter, cannot drop it; where the
 application sets `strict_paths` false, a sesam path with a trailing
 slash, which Sinatra then routes to sesam, is said so too. The
 application's own routes keep its own cache policy.
 
-The body is sesam's to read (`sesam_body`): the JSON object, parsed
+The body is sesam's to read (`sesam.body`): the JSON object, parsed
 once and kept in `request.env["sesam.body"]`, so that every later
 call, the application's then sesam's, returns the same object; 415
 for a body said to be anything but `application/json`, an empty one
@@ -1551,17 +1572,37 @@ string in it, key or value at any depth, is valid UTF-8 free of NUL,
 else 422 `body_not_text`: what a route hands a regex or the store is
 text.
 
-The hooks the application may define, as helper modules, before or
-after registering sesam, each named `sesam_`; sesam's own fills only
-what is missing:
+The hooks are an object of the application's, given bind as
+`hooks:`: an instance of a subclass of `Sesam::Web::Hooks`, built
+with the application's own data (`MailHooks.new(emails:)`), shared by
+every request and frozen by the Endpoint, so that it holds no
+request's state. Each hook is a public method of it, given the
+request's Context first (`ctx`: `ctx.request`, its Rack request;
+`ctx.settings`, the Endpoint's Settings; `ctx.api`, the request's
+Api); a helper of its own is private. A hook runs as the hooks
+object, never as the application: no `settings`, helper nor `status`
+of the application's there. What the subclass leaves out answers as
+`Sesam::Web::Hooks` does:
 
-- `sesam_changed(change, store)`: in the store's transaction where a
+```ruby
+class MailHooks < Sesam::Web::Hooks
+    def initialize(emails:)
+        super()
+        @emails = emails
+    end
+
+    def reachable?(_ctx, name) = @emails.key?(name)
+end
+```
+
+
+- `changed(ctx, change, store)`: in the store's transaction where a
   user's way in changed or their sessions ended (or the block of
-  `sesam_confirm!` ran, or that of `sesam_spend!` given `kind:`),
+  `sesam.confirm!` ran, or that of `sesam.spend!` given `kind:`),
   handed the change (`Sesam::Web::Change`): its `name`, its `kind`
   (`:password_set`, `:passkey_added`, `:passkey_removed`,
   `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
-  application's own, the `kind:` `sesam_confirm!` or `sesam_spend!`
+  application's own, the `kind:` `sesam.confirm!` or `sesam.spend!`
   was given, nil for none), the
   `proofs` that confirmed it (`kind`, `at`: for a passkey or an app
   added, the confirmation given at the first call, which its ceremony
@@ -1571,24 +1612,25 @@ what is missing:
   what an audit row records; on a SequelStore, `store.db` writes in
   it; by default nothing. A `store.rollback!` there
   refuses the change (409 `change_refused`): nothing kept, no session
-  given, no `sesam_notify`, and an invitation it was spent on still
+  given, no `notify`, and an invitation it was spent on still
   open.
-- `sesam_notify(name, kind, **data)`: after it, or after a one-shot
+- `notify(ctx, name, kind, **data)`: after it, or after a one-shot
   link spent (`:link_spent`), one of sesam's own kinds (the list is
-  `Sesam::Web::Change::KINDS`, as `sesam_confirm!` above gives it),
-  and the application's own kind given to `sesam_confirm!`'s block
-  or `sesam_spend!` as `kind:` (none where it gives none); by
+  `Sesam::Web::Change::KINDS`, as `sesam.confirm!` above gives it),
+  and the application's own kind given to `sesam.confirm!`'s block
+  or `sesam.spend!` as `kind:` (none where it gives none); by
   default nothing. `data` is what that block told by
-  `sesam_tell(**data)`: called in the block of `sesam_confirm!` or
-  `sesam_spend!`, either given `kind:`, it adds to what the change's
+  `sesam.tell(**data)`: called in the block of `sesam.confirm!` or
+  `sesam.spend!`, either given `kind:`, it adds to what the change's
   notice carries, as the change left it (several
   calls merge, a later key winning), Symbol keys and plain values
   only (String, Integer, Symbol, nil, true, false; `TypeError` else),
   kept as a frozen copy; called anywhere else it raises
-  `Sesam::Error`. sesam's own kinds tell no data, so a hook taking
-  two parameters serves them; one for the application's own
-  kinds takes `**data`. Told once the change is kept, off the
-  request's thread, by the outbox (`settings.sesam.outbox`, a
+  `Sesam::Error`. sesam's own kinds tell no data; one of the
+  application's own takes `**data` (bind refuses a notify taking no
+  `**`), so that what a route tells never fails it on a worker. Told
+  once the change is kept, off the request's thread, by the outbox
+  (`settings.outbox`, a
   `Sesam::Outbox`). Recovery asks wait
   in a queue of their own, the notices and the rest in another, each
   with two workers and at most 100 events waiting, one more dropped
@@ -1607,7 +1649,7 @@ what is missing:
   reads what it was told after it. At exit the process waits for
   what is queued, 5 seconds at most: what is still waiting then is
   lost, said by nothing.
-- `sesam_second_by(name, first, usable)`: what a sign-in by `first`
+- `second_by(ctx, name, first, usable)`: what a sign-in by `first`
   (`password`, `passkey`) asks besides, among `usable` (the kinds in
   `second` the user can give, `first` left out); it returns an Array,
   `[]` for none,
@@ -1616,11 +1658,11 @@ what is missing:
   user cannot give is dropped). By
   default, after a password, `usable` but a mailed code; after a
   passkey, nothing.
-- `sesam_confirm_by(name, usable, kind)`: what confirms a change
-  where `sesam_confirm!` is not told, among `usable`; `kind` the
+- `confirm_by(ctx, name, usable, kind)`: what confirms a change
+  where `sesam.confirm!` is not told, among `usable`; `kind` the
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
   `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
-  application's own, the `kind:` `sesam_confirm!` was given, `nil`
+  application's own, the `kind:` `sesam.confirm!` was given, `nil`
   for none). A kind no list names, and no `fresh`, raises
   `Sesam::Error`, beside others or not; one the user cannot give is
   dropped.
@@ -1631,25 +1673,25 @@ what is missing:
   among them; `code` where it is all they can give (a code not sent,
   422 `code_not_sent`, never falls back to `fresh`); and `fresh` only
   where nothing else.
-- `sesam_send_code(name, code, why)`: hands a code over (mailed, to
+- `send_code(ctx, name, code, why)`: hands a code over (mailed, to
   the address the application keeps), `why` `:second` or `:confirm`;
   `true` once it is, and anything else is a code not sent (422
   `code_not_sent`). By default nil: no code is sent.
-- `sesam_profile(name)`: merged into `GET /session` and the invitation
+- `profile(ctx, name)`: merged into `GET /session` and the invitation
   check; by default `{}`. A key of sesam's own there (`name`, `via`,
   `how`, `password`…) raises `Sesam::Error` rather than replace it.
-- `sesam_named(text)`: a link asked for: the user `text` names besides a
+- `named(ctx, text)`: a link asked for: the user `text` names besides a
   login (an email address); by default `nil`.
-- `sesam_reachable?(name)`: a link asked for: whether `name` can be
+- `reachable?(ctx, name)`: a link asked for: whether `name` can be
   handed one at all (an address known); false keeps no invitation;
   by default `false`.
-- `sesam_recovery_asked(name, store)`: a link about to be handed to
+- `recovery_asked(ctx, name, store)`: a link about to be handed to
   `name`, in the invitation's transaction in `store`; by default
   nothing. One it rolls back (`store.rollback!`) keeps no invitation,
   and nothing is handed over; one whose transaction fails after its
   commit (an `after_commit` of its raising) is withdrawn, never
   handed over.
-- `sesam_send_invitation(name, token)`: hand the invitation over (mail
+- `send_invitation(ctx, name, token)`: hand the invitation over (mail
   it), once it is kept, and return `true`; by default nothing (`nil`).
   One returning anything but `true` (said on the server's output by
   the hook and the result's class), or not returning, raising or cut
@@ -1660,54 +1702,55 @@ These four run after the answer, on the outbox's workers: a
 thread-local the application set for the request (who acts, for an
 audit) is not there, so they take what they need from the request
 itself: where it came from and how, never its body nor a credential
-it bore. Each runs on a fresh instance of the application (Sinatra's
-`new!`, no middleware), not the route's: none of the route's instance
-variables, no `params`, `rack.input` empty, `sesam_body` `{}`, and an
-env holding only these keys of the request's (`Web::Detached::KEPT`):
+it bore. Each is given the Context of a request of its own, not the
+route's: no caller admitted, no `params`, `rack.input` empty,
+`ctx.api.body` `{}`, and a Rack request whose env holds only these
+keys of the request's (`Web::Detached::KEPT`):
 `REQUEST_METHOD`, `SCRIPT_NAME`, `PATH_INFO`, `QUERY_STRING`,
 `SERVER_NAME`, `SERVER_PORT`, `HTTP_HOST`, `rack.url_scheme`,
 `HTTPS`, `REMOTE_ADDR`, `HTTP_FORWARDED`, `HTTP_X_FORWARDED_FOR`,
 `HTTP_X_FORWARDED_HOST`, `HTTP_X_FORWARDED_PROTO`,
 `HTTP_X_FORWARDED_SSL`, `HTTP_X_FORWARDED_SCHEME`,
-`HTTP_X_FORWARDED_PORT` (so that `url()` builds the request's own
+`HTTP_X_FORWARDED_PORT` (so that `ctx.request.url` builds the request's own
 link behind a proxy), `HTTP_ACCEPT_LANGUAGE`, `HTTP_USER_AGENT`,
-`rack.errors` and `rack.logger`. `url()` is only as trusted as the
+`rack.errors` and `rack.logger`. That URL is only as trusted as the
 request's `Host`, which the asker writes: a link mailed to a user is
 built from the application's configured base URL, never from the
 request (examples/recovery's `APP_URL`). No `Authorization`
 header, no cookie, no session: no password, key or cookie outlives
 the answer in a queued event. What a hook needs of the body is
-handed to it (recovery's `who`). `sesam_notify` runs on such an
-instance too. A failure of
-`sesam_send_invitation` is said on the server's output by the
+handed to it (recovery's `who`). `notify` is given such a
+Context too. A failure of
+`send_invitation` is said on the server's output by the
 exception's class and a random id
 (`sesam: no link for alice: IOError (id 9f2c41d07a6b3e85)`), never by
 its message, which may hold an address or the link itself: the
 application logs more in its own hooks. A test waits for them with
-`settings.sesam.outbox.drain`.
+`settings.outbox.drain`.
 
-`Sesam::Web.bind` checks the hooks against the settings, at boot,
-raising `Sesam::Web::BindError` naming what it found. A hook is the
-application's own wherever it defines it (a `helpers` block or
-module, a superclass, a subclass, a classic application's top-level
-`def`, public or private), as told by the method's owner: sesam's
-defaults alone are not. Each of its own takes what sesam calls it
-with, the positional arguments listed above and no required keyword
-(compared by the method's parameters, the hook never called). Any
-other method named `sesam_` that is neither a hook nor sesam's
-(`Sesam::Web::Api`) is refused: a hook misspelt (`sesam_send_invite`)
-would leave the default answering. Where the settings need one, the
-application defines it: `recovery` needs `sesam_reachable?` and
-`sesam_send_invitation` (`sesam_named` and `sesam_recovery_asked`
-stay optional), `code` in any list needs `sesam_send_code`, and
-`code` in `second` needs `sesam_second_by` too, whose default never
+The Endpoint checks the hooks against the settings, at boot, raising
+`Sesam::Web::BindError` naming what it found; no hook is called
+there. A hook is the application's own wherever its object finds it
+below `Sesam::Web::Hooks` (its class, a module it includes, a class
+between them, the object's singleton), as told by the method's
+owner: sesam's defaults alone are not. Each hook is public, and each
+of the application's own takes what sesam calls it with, the
+Context then the positional arguments listed above, and no required
+keyword (compared by the method's parameters, the hook never
+called); its `notify` takes `**`. Any other public method of the
+hooks object's is refused: a hook misspelt (`send_invite`) would
+leave the default answering. Where the settings need one, the
+application defines it: `recovery` needs `reachable?` and
+`send_invitation` (`named` and `recovery_asked`
+stay optional), `code` in any list needs `send_code`, and
+`code` in `second` needs `second_by` too, whose default never
 asks a code, as does any `second` where `sign_in` names no password:
 the default asks nothing after a passkey, so that `second` would be
-asked of nobody. `sesam_confirm_by` is never needed: a page asks a code
-by `sesam_confirm!(body, by: %w[code])`. A hook its settings would
+asked of nobody. `confirm_by` is never needed: a page asks a code
+by `sesam.confirm!(body, by: %w[code])`. A hook its settings would
 never call is refused as well: the four recovery hooks without
-`recovery`, `sesam_send_code` with no `code` in any list, and
-`sesam_second_by` with `second` empty.
+`recovery`, `send_code` with no `code` in any list, and
+`second_by` with `second` empty.
 
 ## What sesam says
 
@@ -1765,7 +1808,7 @@ in English.
   write: the locking on PostgreSQL and MySQL is not exercised by it,
   only the statement asked for.
 
-- `sesam_same_origin!` takes the request's `Host` for the
+- `sesam.same_origin!` takes the request's `Host` for the
   application's own, which only Sinatra's host authorization vouches
   for, and outside
   development Sinatra permits every host unless told
@@ -1774,7 +1817,7 @@ in English.
   rebinding) passes as the application's own; nothing in the request
   can tell it apart, and such a page could read the answers anyway.
 - A browser that sends neither `Sec-Fetch-Site` nor `Origin` on a
-  write (none current does) passes `sesam_same_origin!` as a program
+  write (none current does) passes `sesam.same_origin!` as a program
   does.
   A server on the same host whose address is on the LAN needs no
   browser at all: it calls as a program, as any LAN address may.

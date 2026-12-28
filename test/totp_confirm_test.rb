@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# An authenticator app confirming a change (sesam_confirm!): each code
+# An authenticator app confirming a change (sesam.confirm!): each code
 # once, wrong ones counted where they lock no one out elsewhere, and
 # no proof spent on a change refused.
 class TotpConfirmTest < Minitest::Test
@@ -12,11 +12,11 @@ class TotpConfirmTest < Minitest::Test
     ELSEWHERE = "198.51.100.9"
 
     # The application asks for the app beside the password, which by
-    # default is asked alone (Hooks#sesam_confirm_by).
+    # default is asked alone (Hooks#confirm_by).
     def setup
         super
         @given = { second: %w[totp], totp: TOTP }
-        app.define_method(:sesam_confirm_by) do |_name, usable, _purpose|
+        hooks.define_method(:confirm_by) do |_ctx, _name, usable, _purpose|
             usable - %w[code fresh]
         end
     end

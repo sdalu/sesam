@@ -2,7 +2,7 @@
 
 # Passwords alone: alice, added at boot with a password, signs in by
 # POST /session/password {name, password}, reaches GET /secret, which
-# sesam_user! keeps for a user, and signs out by DELETE /session. Run
+# sesam.user! keeps for a user, and signs out by DELETE /session. Run
 # it from a bundle holding sesam, sinatra, sequel, sqlite3, rackup and
 # a server: `SESAM_EXAMPLE=1 bundle exec rackup
 # examples/minimal/config.ru` (SESAM_STORE=json for a JsonStore, an
@@ -37,13 +37,12 @@ end
 hosts = [URI(SesamExample.url("APP_URL")).host]
 MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 
-sesam = Sesam::Settings.new(
+settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
     invitation: { sessions: :end }, # an administrator's (Users#invite)
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
     fresh_for: 600 # how recent a sign-in confirms (seconds)
 )
-MinimalApp.set :sesam, sesam
 
-run Sesam::Web.bind(MinimalApp)
+run Sesam::Web::SinatraExtension.bind(MinimalApp, settings:)

@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# A change of a way in the application rolls back (sesam_changed
+# A change of a way in the application rolls back (changed
 # calling store.rollback!): refused, 409 change_refused, nothing kept,
 # no session given and the user not told.
 class ChangeRefusedTest < Minitest::Test
@@ -61,7 +61,7 @@ class ChangeRefusedTest < Minitest::Test
 
     # From now on the application rolls back every change it is told.
     def refusing
-        app.define_method(:sesam_changed) { |_name, store| store.rollback! }
+        hooks.define_method(:changed) { |_ctx, _name, store| store.rollback! }
         @told.clear
     end
 

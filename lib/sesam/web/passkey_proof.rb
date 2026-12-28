@@ -3,13 +3,13 @@
 module Sesam
     module Web
         # Passkeys as a proof besides a sign-in: an assertion of the
-        # caller's own confirming a change (sesam_confirm!) where a
+        # caller's own confirming a change (confirm!) where a
         # list names passkey (Settings#confirms), its user verified, or
         # completing a sign-in as its second proof (SecondRoutes,
         # Settings#second), the device enough. Part of
         # PasskeyRoutes, whose passkeys and Passkey it reads.
         module PasskeyProof
-            # The options to confirm the caller (sesam_confirm!) with
+            # The options to confirm the caller (confirm!) with
             # a passkey of their own, its user verified: offered the
             # ids of those that can confirm (discoverable, as
             # Proofs::Passkey#usable? counts them: a security key

@@ -18,7 +18,7 @@ class PasskeyAcceptedConfirmsTest < Minitest::Test
 
     def test_the_challenge_opens_where_passkeys_are_accepted
         signed_in_with_a_passkey
-        assert_empty app.settings.sesam.second
+        assert_empty app.test_settings.second
         assert_equal 200, call(:post, "/session/confirm/challenge"),
                      "no challenge where passkeys are only accepted"
     end

@@ -4,13 +4,13 @@ require "mustermann"
 
 module Sesam
     module Web
-        # What every answer of a sesam route says (Web.registered uses
+        # What every answer of a sesam route says (SinatraExtension uses
         # it): `Cache-Control: no-store`, so that no cache on the way,
         # nor the browser's, keeps what a sign-in, a session or a
         # refusal answers. Rack middleware around the application, so
         # that it is set on the final answer: a refusal the
         # application's own filters raise before the route runs, an
-        # answer a declared renderer (sesam_replies) gave its own
+        # answer a Replies of the application's gave its own
         # policy, an application's after filter. A route of the
         # application's own keeps the application's policy.
         class NoStore

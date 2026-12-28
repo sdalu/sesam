@@ -11,8 +11,8 @@ require "web_support"
 class IdentityTest < Minitest::Test
     include WebSupport
 
-    # A second proof the settings name, so that sesam_second_by is
-    # the application's to define (Sesam::Web.bind).
+    # A second proof the settings name, so that second_by is
+    # the application's to define (the Endpoint).
     def setup
         super
         @given = { second: %w[passkey] }
@@ -21,9 +21,9 @@ class IdentityTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             # Alice's sessions ended between her password's check and
-            # her session's issue (sesam_second_by runs between them).
-            built.define_method(:sesam_second_by) do |name, _first, _usable|
-                settings.sesam.with_users { it.end_sessions!(name) }
+            # her session's issue (second_by runs between them).
+            built.test_hooks.define_method(:second_by) do |ctx, name, *|
+                ctx.settings.with_users { it.end_sessions!(name) }
                 []
             end
             replaced(built)
@@ -34,12 +34,12 @@ class IdentityTest < Minitest::Test
     # gate admitted her session, then a confirmation asked.
     def replaced(built)
         built.post("/replaced/:block") do
-            settings.sesam.with_users do |users|
+            sesam.settings.with_users do |users|
                 users.remove("alice")
                 users.add("alice")
             end
             block = params["block"] == "yes" ? -> {} : nil
-            sesam_answer({ name: sesam_confirm!(sesam_body, &block) })
+            sesam.answer({ name: sesam.confirm!(sesam.body, &block) })
         end
     end
 

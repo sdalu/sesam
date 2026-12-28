@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# sesam_spend! given a block: the token's spend and the block, given
+# sesam.spend! given a block: the token's spend and the block, given
 # the store and the token found, in one transaction, so that a block
 # refusing (raising) leaves the token open; and a token bound to a
 # revision of the application's (its data) is refused by the block
@@ -11,15 +11,19 @@ class SpendBlockTest < Minitest::Test
     include WebSupport
 
     def app
-        @app ||= super.tap do |built|
-            seen = @seen = []
-            built.post("/email/apply") do
-                found = sesam_spend!("email", sesam_body["token"]) do |held, at|
-                    seen << [at.data, held.in_transaction?]
-                    sesam_refuse(409, :change_conflict) if at.data == "stale"
-                end
-                sesam_answer({ email: found.data })
+        @app ||= super.tap { applying(it, @seen = []) }
+    end
+
+    # POST /email/apply: the token spent, its block writing down into
+    # `seen` what it is given.
+    def applying(built, seen)
+        built.post("/email/apply") do
+            api = sesam
+            found = api.spend!("email", api.body["token"]) do |held, at|
+                seen << [at.data, held.in_transaction?]
+                api.refuse(409, :change_conflict) if at.data == "stale"
             end
+            api.answer({ email: found.data })
         end
     end
 

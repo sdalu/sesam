@@ -3,7 +3,7 @@
 module Sesam
     module Web
         # A second proof after the first, where the application asks for
-        # one (Hooks#sesam_second_by): the first answered 202 with what may
+        # one (Hooks#second_by): the first answered 202 with what may
         # follow and a pending token, no session; the second completes
         # it, giving the session its pair ("password+passkey"). The
         # pending state is a token (Pending: the purpose "second", lasting ten
@@ -74,18 +74,18 @@ module Sesam
                 sesam_request.refuse(403, :second_unavailable)
             end
 
-            # What sesam_second_by asks, an Array ([] for none) of kinds
+            # What second_by asks, an Array ([] for none) of kinds
             # Settings#second names: any other result is a programming
             # error (Sesam::Error, the request failing as any hook
             # raising does), never a sign-in with no second step, which
             # nil would read as, nor one whose stray kind is passed over.
             def second_by(name, first, usable)
-                asked = sesam_second_by(name, first, usable)
+                asked = hook(:second_by, name, first, usable)
                 unless asked.is_a?(Array)
-                    raise Sesam::Error, "sesam_second_by returned a " \
+                    raise Sesam::Error, "second_by returned a " \
                                         "#{asked.class}, not an Array"
                 end
-                named!(asked, sesam.second, "sesam_second_by",
+                named!(asked, sesam.second, "second_by",
                        "Settings#second")
             end
 

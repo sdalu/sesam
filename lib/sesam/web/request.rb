@@ -2,59 +2,52 @@
 
 module Sesam
     module Web
-        # One request as sesam sees it, kept in its env (KEY) by the
-        # application instance that made it, never in the application's
-        # instance variables, which are its own: the caller the gate
-        # admitted, the body read once, the Settings and the store.
-        # Another application seeing the same env (Rack::Cascade, a
-        # middleware) has its own, with its own Settings and gate.
-        # sesam's routes call it directly, so that a method of
-        # the application's named as one of Api's changes no route of
-        # sesam's. It reaches the application through request, settings,
-        # the Replies it declares and its Hooks; what it writes of the
-        # answer goes to its Output, which the application's front writes
-        # to the response (Web.applied!).
+        # One request as sesam sees it, made by its Endpoint
+        # (Endpoint#request) from its Rack request and kept by the front
+        # in its env (KEY), never in the application's instance
+        # variables, which are its own: the caller the gate admitted,
+        # the body read once, the Settings and the store. Another
+        # application seeing the same env (Rack::Cascade, a middleware)
+        # has its own, with its own Endpoint and gate. sesam's routes
+        # call it directly; the application calls its Api. It holds no
+        # framework's object: it reaches the application through its
+        # Endpoint's hooks and renderer alone, and what it writes of the
+        # answer goes to its Output, which the front writes to its
+        # response.
         class Request
             include CallerRules
             include Gone
             include Holding
             include Signing
 
-            # Where a request keeps its Requests, one an application
-            # instance.
+            # Where a front keeps a request's Requests in its env.
             KEY = "sesam.request"
-
-            # The Request of `app`'s current request where one was made
-            # (#of), nil else: none is made here.
-            def self.kept(app) = app.request.env[KEY]&.[](app)
-
-            # The Request of `app`'s current request, made at its first
-            # call: `app`'s own, the instance compared by identity, and
-            # served with the Settings its class is bound with (Bind's
-            # mark). BindError where `app`'s class is not bound with
-            # the Settings it holds (Web.bind): an application run
-            # without its checks serves no route nor helper of sesam's.
-            def self.of(app)
-                bound = Bind.bound!(app.settings)
-                kept = app.request.env[KEY] ||= {}.compare_by_identity
-                kept[app] ||= new(app, bound)
-            end
 
             # The caller whole (Access::Caller): nil before the gate.
             attr_reader :caller
 
-            # The application's Settings (`set :sesam`), as Web.bind
-            # checked them: read once, never again from the setting,
-            # which might answer otherwise.
-            attr_reader :settings
+            # The Endpoint serving it, and its Rack request
+            # (::Rack::Request).
+            attr_reader :endpoint, :http
 
             # What the request writes of its answer (Output).
             attr_reader :output
 
-            def initialize(app, settings)
-                @app = app
-                @settings = settings
+            def initialize(endpoint, http)
+                @endpoint = endpoint
+                @http = http
                 @output = Output.new
+            end
+
+            # The Endpoint's Settings, as it checked them.
+            def settings = @endpoint.settings
+
+            # What the application calls of the request (Api), one.
+            def api = @api ||= Api.new(self)
+
+            # What a hook and a renderer are handed first (Context).
+            def context
+                @context ||= Context.new(request: http, settings:, api:)
             end
 
             # The request's body (Body.of), read once a request and
@@ -125,7 +118,7 @@ module Sesam
                 part(LinkRoutes).token_spent!(purpose, token, kind:, &)
             end
 
-            # `name` told `kind` (sesam_notify) by the outbox's workers
+            # `name` told `kind` (the notify hook) by the outbox's workers
             # (Settings#outbox), once the change is kept
             # (Store#after_commit) and off the request's thread: a
             # notice failing (a mail) fails no answer. `kind` is one of
@@ -143,7 +136,7 @@ module Sesam
             # as keywords, by the outbox, now: for a change already
             # kept, or queued by its transaction (Store#after_commit).
             def notice!(name, kind, **data)
-                work = Detached.later(detached, :hook, :sesam_notify,
+                work = Detached.later(detached, :hook, :notify,
                                       name, kind, **data)
                 settings.outbox.deliver(Outbox::Event.new(kind: :notify, work:))
             end
@@ -159,9 +152,11 @@ module Sesam
 
             # A route of sesam's answered: the gate run (#same_origin!,
             # then #admit! unless the route is `open`), then `action` of
-            # the request's `set` (a Part's ROUTES, Web.draw), what it
+            # the request's `set` (a Part's ROUTES, drawn by the front),
+            # given the route's `params` (its path's captures), what it
             # answers the Output's body.
-            def run(set, action, open: false)
+            def run(set, action, open: false, params: {})
+                @params = params
                 same_origin!
                 admit! unless open
                 @output.body = part(set).public_send(action)
@@ -175,18 +170,22 @@ module Sesam
             def part(kind) = (@parts ||= {})[kind] ||= kind.new(self)
 
             # This request as a hook run by the outbox sees it
-            # (Detached): a fresh application, the env allowlisted.
-            def detached = Detached.of(@app)
+            # (Detached): the env allowlisted.
+            def detached = Detached.of(self)
 
             # What a Part reaches of the application: its answer and its
-            # refusal as it renders them (#render), the params, and its
-            # hooks (Hooks), its own where it has one; and what it writes
+            # refusal as the Endpoint's Replies render them (#render), the
+            # route's params, and its hooks (Hooks); and what it writes
             # of the answer, the status, headers and cookies, to the
             # Output.
             def answer(data) = render(:answer, data)
 
-            # The refusal `failed` rendered, the Output's body.
-            def refusal(failed) = @output.body = render(:refusal, failed)
+            # The refusal `failed` rendered, at its status, the Output's
+            # body.
+            def refusal(failed)
+                status(failed.status)
+                @output.body = render(:refusal, failed)
+            end
 
             def status(code) = @output.status(code)
 
@@ -194,41 +193,39 @@ module Sesam
 
             def cookie(name, value) = @output.cookie(name, value)
 
-            def params = @app.params
+            # The route's params (#run); none outside one of sesam's.
+            def params = @params || {}
 
-            # The application's own setting `name` (a Sinatra setting).
-            def setting(name) = @app.settings.public_send(name)
-
+            # Hook `name` of the Endpoint's, given the Context first,
+            # called as a Method: __send__ hands a splatted argument
+            # whole to a method defined from a block naming `it` (Ruby
+            # 3.4).
             def hook(name, ...)
-                unless Hooks.method_defined?(name)
+                unless Hooks::NAMES.include?(name)
                     raise ArgumentError, "sesam: #{name} is no hook"
                 end
-                reach(name, ...)
+                @endpoint.hooks.method(name).call(context, ...)
             end
-
-            # The application's Rack request, and its env.
-            def http = @app.request
 
             def env = http.env
 
             private
 
-            # A method of the application's (a helper, public or not),
-            # called as a Method: __send__ hands a splatted argument whole
-            # to a method defined from a block naming `it` (Ruby 3.4).
-            def reach(name, ...) = @app.method(name).call(...)
-
-            # `name` (answer, refusal) rendered by the application's
-            # declared module (Replies.declared: what it checks is what
-            # is found here, a public method, inherited or not), run as
-            # the application (its content_type, status), else by
-            # Replies: what the Output holds is written first, so that
-            # the renderer writes over it.
-            def render(name, ...)
-                Web.applied!(@app, @output)
-                replies = Replies.declared(@app.settings.sesam_replies)
-                replies = Replies unless replies.public_method_defined?(name)
-                replies.instance_method(name).bind_call(@app, ...)
+            # `name` (answer, refusal) rendered by the Endpoint's Replies,
+            # given the Context: its media type the Output's
+            # Content-Type, its body returned. Sesam::Error for a result
+            # that is not those two Strings.
+            def render(name, given)
+                rendered = @endpoint.replies.public_send(name, context, given)
+                type, body = rendered if rendered.is_a?(Array)
+                unless rendered.is_a?(Array) && rendered.size == 2 &&
+                       type.is_a?(String) && body.is_a?(String)
+                    raise Sesam::Error, "sesam: replies' #{name} returns " \
+                                        "[media_type, body], two Strings, " \
+                                        "not #{rendered.class}"
+                end
+                headers("content-type" => type)
+                body
             end
         end
     end

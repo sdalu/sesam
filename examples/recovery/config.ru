@@ -33,6 +33,7 @@ require "uri"
 
 require_relative "../support"
 require_relative "app"
+require_relative "hooks"
 
 store = SesamExample.store
 users = Sesam::Users.new(store)
@@ -40,16 +41,15 @@ unless users.named("alice") # a kept store keeps her as she is
     users.add("alice")
     users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
 end
-RecoveryApp.set :emails, { "alice" => "alice@example.org" }
+emails = { "alice" => "alice@example.org" }
 
 # The link's base and the one host served: Sinatra refuses (403) a
 # request naming another (Host, X-Forwarded-Host or Forwarded) before
 # any route runs (examples/lan-and-keys/app.rb says why).
 base = SesamExample.url("APP_URL")
-RecoveryApp.set :base_url, base
 RecoveryApp.set :host_authorization, { permitted_hosts: [URI(base).host] }
 
-RecoveryApp.set :sesam, Sesam::Settings.new(
+settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
@@ -62,4 +62,12 @@ RecoveryApp.set :sesam, Sesam::Settings.new(
     recovery: { lasts: 3600, sessions: :end }
 )
 
-run Sesam::Web.bind(RecoveryApp)
+# The mail, printed here, a deployment's mailer in its place: true once
+# it took the mail.
+mail = lambda do |to, text|
+    puts "mail to #{to}: #{text}"
+    true
+end
+
+hooks = RecoveryHooks.new(emails:, base_url: base, mail:)
+run Sesam::Web::SinatraExtension.bind(RecoveryApp, settings:, hooks:)

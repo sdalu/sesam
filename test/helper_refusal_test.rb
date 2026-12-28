@@ -4,7 +4,7 @@ require "web_support"
 
 # A helper's refusal of what the application gave it (ArgumentError, as
 # README says) reaches the application as itself inside the block of
-# a sesam_confirm! given kind: too, on either store: the change's
+# a sesam.confirm! given kind: too, on either store: the change's
 # transaction rolls back and re-raises it, never as the store's
 # database error.
 class HelperRefusalTest < Minitest::Test
@@ -19,10 +19,10 @@ class HelperRefusalTest < Minitest::Test
         @app ||= super.tap do |built|
             built.post("/own/refused/:what") do
                 what = params["what"]
-                sesam_confirm!(sesam_body, kind: :noted) do
+                sesam.confirm!(sesam.body, kind: :noted) do
                     HelperRefusalTest.refused(self, what)
                 end
-                sesam_answer({})
+                sesam.answer({})
             end
         end
     end
@@ -30,10 +30,10 @@ class HelperRefusalTest < Minitest::Test
     # The helper call `what` names, each given what it refuses.
     def self.refused(route, what)
         case what
-        when "spend" then route.sesam_spend!("email", "x",
+        when "spend" then route.sesam.spend!("email", "x",
                                              kind: :password_set)
-        when "token" then route.sesam_token("bad word", "alice")
-        when "link" then route.sesam_link("alice", by: "a b")
+        when "token" then route.sesam.token("bad word", "alice")
+        when "link" then route.sesam.link("alice", by: "a b")
         end
     end
 

@@ -2,7 +2,7 @@
 
 require "totp_held"
 
-# sesam_changed is told the proofs that confirmed a change of a way in
+# changed is told the proofs that confirmed a change of a way in
 # (Change#proofs), the two-call ones too: a passkey registered and an
 # app enrolled were confirmed at their first call, and the ceremony's
 # or the pending enrolment's token carries that confirmation to the
@@ -15,7 +15,9 @@ class WayInProvedTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             seen = @seen = []
-            built.define_method(:sesam_changed) { |change, _| seen << change }
+            built.test_hooks.define_method(:changed) do |_ctx, change, _|
+                seen << change
+            end
         end
     end
 

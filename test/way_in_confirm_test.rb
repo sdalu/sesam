@@ -4,7 +4,7 @@ require "totp_held"
 
 # Removing a second proof asks that proof: an app is removed by a code
 # of its own, not the password a guesser may hold, its device lost
-# being an administrator's invitation (sesam_confirm_by told the
+# being an administrator's invitation (confirm_by told the
 # change's kind). And a way in is changed by a session, never by a
 # key: a key left in a script must not move the account's way back in.
 class WayInConfirmTest < Minitest::Test
@@ -35,7 +35,7 @@ class WayInConfirmTest < Minitest::Test
 
     def test_the_hook_is_told_the_kind
         told = []
-        app.define_method(:sesam_confirm_by) do |_name, usable, kind|
+        hooks.define_method(:confirm_by) do |_ctx, _name, usable, kind|
             told << kind
             usable
         end
@@ -77,11 +77,11 @@ class WayInConfirmTest < Minitest::Test
 
     private
 
-    # The kinds sesam_confirm_by is told from here, the password
+    # The kinds confirm_by is told from here, the password
     # confirming each.
     def kinds_told
         told = []
-        app.define_method(:sesam_confirm_by) do |_name, usable, kind|
+        hooks.define_method(:confirm_by) do |_ctx, _name, usable, kind|
             told << kind
             usable & %w[password]
         end

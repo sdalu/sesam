@@ -20,7 +20,7 @@ class ConfirmCheapFirstTest < Minitest::Test
         call(:post, "/session/password", { name: "alice", password: PASSWORD })
         pending = reply.dig("data", "pending")
         call(:post, "/session/second", { pending:, totp: code })
-        app.define_method(:sesam_confirm_by) { |*| %w[totp] }
+        hooks.define_method(:confirm_by) { |*| %w[totp] }
         @scrypts = 0
     end
 

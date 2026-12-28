@@ -63,7 +63,10 @@ module ExampleRun
         last_response.status
     end
 
-    def drain = app.settings.sesam.outbox.drain
+    def drain = endpoint.settings.outbox.drain
+
+    # The Endpoint config.ru bound the example's application with.
+    def endpoint = Sesam::Web::SinatraExtension.endpoint(app.settings)
 
     def reply = JSON.parse(last_response.body)
 
@@ -90,7 +93,7 @@ module ExampleRun
 end
 
 # examples/minimal: alice, added at boot with a password, signs in,
-# reaches the route behind sesam_user!, and signs out.
+# reaches the route behind sesam.user!, and signs out.
 class MinimalExampleTest < Minitest::Test
     include ExampleRun
 
@@ -143,7 +146,7 @@ class PasskeysExampleTest < Minitest::Test
     def setup
         super
         boot("passkeys")
-        @client = WebAuthn::FakeClient.new(app.settings.sesam.passkey.origin)
+        @client = WebAuthn::FakeClient.new(endpoint.settings.passkey.origin)
         signed_in_as_alice
     end
 
@@ -250,7 +253,7 @@ class TotpExampleTest < Minitest::Test
 
     # The app's code `ahead` steps from now.
     def code(secret, ahead = 0)
-        totp = app.settings.sesam.totp
+        totp = endpoint.settings.totp
         totp.code(secret, totp.step + ahead)
     end
 end
@@ -469,7 +472,7 @@ class LanAndKeysProductionTest < Minitest::Test
         # builds its own once a process, at the first request.
         @was = @class.environment
         @class.set :environment, :production
-        @class.set :profiles, (@profiles = Profiles.new([]))
+        profiled(@profiles = Profiles.new([]))
         @app = @class.new
     end
 
@@ -517,6 +520,15 @@ class LanAndKeysProductionTest < Minitest::Test
     end
 
     private
+
+    # The application bound again as config.ru binds it, its hooks
+    # given `profiles`.
+    def profiled(profiles)
+        Sesam::Web::SinatraExtension.bind(
+            @class, settings: endpoint.settings,
+                    hooks: LanAndKeysHooks.new(profiles)
+        )
+    end
 
     # A call `peer` makes through the proxy (Forwarded), to the host
     # the example names unless told (`host:`).
@@ -831,7 +843,7 @@ class ReadmeExamplesTest < Minitest::Test
     # README's administrator routes (sign in as someone, a one-shot link
     # for someone): each gives a way into another's account, so its
     # guard asks the administrator's own proof, given just now
-    # (sesam_fresh!), not any session or key of theirs; the name the
+    # (sesam.fresh!), not any session or key of theirs; the name the
     # caller wrote goes into the audit line quoted, so that no line
     # break in it writes a line of its own.
     ADMIN = README.split("```ruby\n")
@@ -841,7 +853,7 @@ class ReadmeExamplesTest < Minitest::Test
     def test_the_administrator_samples_ask_a_fresh_proof
         assert_equal 2, ADMIN.size, "an administrator sample not found"
         ADMIN.each do |sample|
-            assert_match(/halt 403 unless admin\?\(sesam_fresh!\)/, sample,
+            assert_match(/halt 403 unless admin\?\(sesam\.fresh!\)/, sample,
                          "an administrator sample guarded by any session")
         end
     end

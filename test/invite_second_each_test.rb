@@ -17,7 +17,9 @@ class InviteSecondEachTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             seen = @seen = []
-            built.define_method(:sesam_changed) { |change, _| seen << change }
+            built.test_hooks.define_method(:changed) do |_ctx, change, _|
+                seen << change
+            end
         end
     end
 

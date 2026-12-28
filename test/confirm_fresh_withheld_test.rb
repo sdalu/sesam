@@ -5,7 +5,7 @@ require "web_support"
 # A recent sign-in confirms only a user who can give nothing a body
 # carries: where a password, a passkey, an app or a mailed code can be
 # given, "fresh" is no kind they may confirm by, whatever `by:` or
-# sesam_confirm_by names; asked for nothing they may confirm by, they
+# confirm_by names; asked for nothing they may confirm by, they
 # are told so (confirmation_unavailable), not to sign in again.
 class ConfirmFreshWithheldTest < Minitest::Test
     include WebSupport
@@ -13,9 +13,9 @@ class ConfirmFreshWithheldTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             built.post("/own/by") do
-                body = sesam_body
-                sesam_confirm!(body, by: body["by"], within: 60)
-                sesam_answer({})
+                body = sesam.body
+                sesam.confirm!(body, by: body["by"], within: 60)
+                sesam.answer({})
             end
         end
     end
@@ -29,7 +29,7 @@ class ConfirmFreshWithheldTest < Minitest::Test
 
     def test_a_hook_naming_fresh_beside_a_password_is_unavailable
         signed_in_as_alice
-        app.define_method(:sesam_confirm_by) { |*| %w[fresh] }
+        hooks.define_method(:confirm_by) { |*| %w[fresh] }
         assert_equal 403, call(:post, "/confirm", {})
         assert_equal "confirmation_unavailable", reply["code"]
     end

@@ -186,8 +186,8 @@ module Sesam
 
         # How recent a proof must be where there is no password to
         # give (fresh_for, in seconds): setting a first password, a
-        # sensitive change (sesam_confirm!), or what an application
-        # asks sesam_fresh! for. The application's to say wherever
+        # sensitive change (Api#confirm!), or what an application
+        # asks Api#fresh! for. The application's to say wherever
         # there is a session, no default standing in for it; refused
         # without one, there being no moment for it to bound (nil
         # then). One past the session's lifetime is refused: no proof

@@ -31,6 +31,7 @@
 
 require_relative "../support"
 require_relative "app"
+require_relative "hooks"
 
 store = SesamExample.store
 users = Sesam::Users.new(store)
@@ -39,9 +40,9 @@ unless users.named("alice") # a kept store keeps her and her keys
     users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
     puts "key for alice: #{users.key("alice", label: "script")}"
 end
-LanAndKeysApp.set :profiles, { "alice" => { team: "home" } }
+profiles = { "alice" => { team: "home" } }
 
-LanAndKeysApp.set :sesam, Sesam::Settings.new(
+settings = Sesam::Settings.new(
     store:, api_keys: true, sign_in: %w[password], app: "home",
     lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
     # An administrator's invitation (Users#invite) ends the other
@@ -52,4 +53,6 @@ LanAndKeysApp.set :sesam, Sesam::Settings.new(
     fresh_for: 600 # how recent a sign-in confirms (seconds)
 )
 
-run Sesam::Web.bind(LanAndKeysApp)
+run Sesam::Web::SinatraExtension.bind(
+    LanAndKeysApp, settings:, hooks: LanAndKeysHooks.new(profiles)
+)

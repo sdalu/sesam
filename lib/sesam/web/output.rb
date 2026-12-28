@@ -8,8 +8,8 @@ module Sesam
         # earlier of the same name), a cookie (its own Set-Cookie line,
         # a cookie set twice sent twice), and the body answered. The
         # front the request runs under writes what is pending to its own
-        # response (Web.applied!), taking it once (#taken!), so that no
-        # write reaches it twice.
+        # response (SinatraExtension.applied!), taking it once
+        # (#taken!), so that no write reaches it twice.
         class Output
             # The body answered (Request#run, Request#refusal); nil before.
             attr_accessor :body

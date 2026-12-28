@@ -12,8 +12,8 @@ class RecoveryNameCaseTest < Minitest::Test
     def setup
         super
         @given = { recovery: {} }
-        app.define_method(:sesam_named) { |_text| "ALICE" }
-        app.define_method(:sesam_reachable?) { |_name| true }
+        hooks.define_method(:named) { |_ctx, _text| "ALICE" }
+        hooks.define_method(:reachable?) { |_ctx, _name| true }
     end
 
     def test_a_name_is_counted_whatever_its_case

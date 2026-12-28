@@ -29,7 +29,7 @@ class SettingsLimitsTest < Minitest::Test
         assert_refusal 429, "too_many_tries",
                        sign_in(PASSWORD),
                        "the limit given was not counted"
-        assert_equal 5, app.settings.sesam.limits.second_by_name
+        assert_equal 5, app.test_settings.limits.second_by_name
     end
 
     def test_a_limit_no_gate_could_count_is_refused

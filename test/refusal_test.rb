@@ -4,7 +4,8 @@ require "web_support"
 
 # A refusal as a page meets it: the English, the field, and the code and
 # values it translates by; and an application's own `refusal` handed
-# sesam's Refused, carrying its Message, never a sentence to match.
+# sesam's Refused, carrying its Message, never a sentence to match,
+# answered at the refusal's status, whatever it renders.
 class RefusalTest < Minitest::Test
     include WebSupport
 
@@ -42,7 +43,8 @@ class RefusalTest < Minitest::Test
     def test_an_application_s_refusal_is_handed_the_message
         heard = []
         @app = listening(heard)
-        assert_equal 401, call(:get, "/secret")
+        WebSupport.bind(@app)
+        assert_equal 401, get("https://#{HOST}/secret", nil, from(WAN)).status
         assert_equal "sign_in_required", last_response.body
         failed = heard.first
         assert_equal [401, :sign_in_required, nil],
@@ -53,6 +55,16 @@ class RefusalTest < Minitest::Test
     def test_the_default_refuse_takes_a_message_only
         assert_raises(TypeError) do
             Sesam::Web::Refused.new(403, "a sentence")
+        end
+    end
+
+    # A renderer whose refusal writes down what it is handed.
+    def self.own_refusal(heard)
+        Class.new(Sesam::Web::Replies) do
+            define_method(:refusal) do |_ctx, failed|
+                heard << failed
+                ["text/plain", failed.code.to_s]
+            end
         end
     end
 
@@ -69,25 +81,10 @@ class RefusalTest < Minitest::Test
     # An application whose declared refusal writes down what it is
     # handed.
     def listening(heard)
-        sesam = settings
-        own = own_refusal(heard)
-        Class.new(Sinatra::Base) do
-            register Sesam::Web
-            set :sesam, sesam
-            set :sesam_replies, own
-            TestApp.settings(self)
-            before { sesam_admit! }
+        TestApp.plain(settings, @told, @profiles) do
+            set :test_replies, RefusalTest.own_refusal(heard)
+            before { sesam.admit! }
             get("/secret") { "secret" }
-        end
-    end
-
-    def own_refusal(heard)
-        Module.new do
-            define_method(:refusal) do |failed|
-                heard << failed
-                status failed.status
-                failed.code.to_s
-            end
         end
     end
 end

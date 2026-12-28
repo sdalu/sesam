@@ -41,7 +41,7 @@ end
 hosts = [URI(SesamExample.url("APP_URL")).host]
 PasskeysApp.set :host_authorization, { permitted_hosts: hosts }
 
-PasskeysApp.set :sesam, Sesam::Settings.new(
+settings = Sesam::Settings.new(
     store:, sign_in: %w[password passkey], second: %w[passkey],
     # An administrator's invitation (Users#invite) ends the other
     # sessions and drops the passkeys, a thief's among them, and the
@@ -57,4 +57,4 @@ PasskeysApp.set :sesam, Sesam::Settings.new(
     )
 )
 
-run Sesam::Web.bind(PasskeysApp)
+run Sesam::Web::SinatraExtension.bind(PasskeysApp, settings:)

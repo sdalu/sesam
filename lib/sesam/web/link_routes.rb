@@ -17,7 +17,7 @@ module Sesam
         #
         # A one-shot link, spent at POST /session/link (open to all),
         # gives a session marked "link" and by whom (Session::MARKED),
-        # which changes no way in; the user is told (sesam_notify,
+        # which changes no way in; the user is told (notify,
         # :link_spent).
         class LinkRoutes < Part
             ROUTES = [Route.open_to_all(:post, "/session/link",
@@ -29,7 +29,7 @@ module Sesam
                 end
                 token_closed! unless found
                 sesam_request.signed_in(identity, by: found.data)
-                sesam_notify(found.user, :link_spent)
+                notify(found.user, :link_spent)
                 answer({ name: found.user })
             end
 
@@ -62,7 +62,7 @@ module Sesam
             # Change.applications! takes it), both run as a Change of it
             # for the token's user (#changed_spent).
             def token_spent!(purpose, token, kind: nil, &)
-                marked = Change.applications!(kind, by: "sesam_spend!")
+                marked = Change.applications!(kind, by: "spend!")
                 found = part(InviteRoutes).lookup_counted do
                     if marked then changed_spent(own(purpose), token, marked, &)
                     else spent(own(purpose), token, &)
@@ -117,8 +117,8 @@ module Sesam
 
             # The token for `purpose`, spent if open, and the block, in
             # a Change of `kind` for its user (Change#commit): what the
-            # change does with its kind (sesam_changed, the recovery
-            # links withdrawn, sesam_notify once kept) is kept only with
+            # change does with its kind (changed, the recovery
+            # links withdrawn, notify once kept) is kept only with
             # the spend. The token read first names the user, and nil
             # where it opens nothing; one spent meanwhile is closed, the
             # change refused with nothing kept. A change refused as a

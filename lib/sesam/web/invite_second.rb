@@ -47,7 +47,7 @@ module Sesam
             end
 
             # What a spend not `kept` leaves (a wrong proof refused, a
-            # refusal after #held!, a rollback in sesam_changed), kept
+            # refusal after #held!, a rollback in changed), kept
             # outside the transaction that rolled back: what each proof
             # the body gave spends alone (Proof#refused_invitation: a
             # passkey's challenge, a right one's too), so that none is

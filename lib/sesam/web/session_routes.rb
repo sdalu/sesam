@@ -46,7 +46,7 @@ module Sesam
                     .signed_in_or_second!(identity, refused: :sign_in_refused)
             end
 
-            # Its own password, the change confirmed as sesam_confirm!
+            # Its own password, the change confirmed as confirm!
             # says (Confirm#changed!: the current password, a passkey's
             # assertion, ...): a session left open somewhere must not be
             # enough to take the account. Its other sessions end; this browser's
@@ -100,10 +100,10 @@ module Sesam
             # (a display name as `name`) would speak for sesam: an
             # error, never an answer.
             def profiled(name, ours)
-                profile = sesam_profile(name).to_h
+                profile = hook(:profile, name).to_h
                 clash = profile.keys.map(&:to_sym) & ours.keys
                 return ours.merge(profile) if clash.empty?
-                raise Sesam::Error, "sesam_profile: #{clash.join(", ")} " \
+                raise Sesam::Error, "profile: #{clash.join(", ")} " \
                                     "is sesam's own key"
             end
 

@@ -2,10 +2,10 @@
 
 require "web_support"
 
-# An application's own change confirmed by sesam_confirm! with a
-# `kind` runs as sesam's own changes do: sesam_confirm_by is told the
-# kind, and in the block form sesam_changed sees it, the user's
-# recovery links are withdrawn with the change, and sesam_notify is told
+# An application's own change confirmed by sesam.confirm! with a
+# `kind` runs as sesam's own changes do: confirm_by is told the
+# kind, and in the block form changed sees it, the user's
+# recovery links are withdrawn with the change, and notify is told
 # it once the change is kept; a proof refused or a change rolled back
 # tells and withdraws nothing. Without one, the application's change is
 # told nothing and withdraws nothing. A kind of sesam's own is refused
@@ -14,8 +14,7 @@ require "web_support"
 class ConfirmKindTest < Minitest::Test
     include WebSupport
 
-    # Recovery on, as where a recovery link is mailed: an application
-    # bound without it withdraws them all (Sesam::Web.bind).
+    # Recovery on, as where a recovery link is mailed.
     def setup
         super
         @given = { recovery: {} }
@@ -26,13 +25,13 @@ class ConfirmKindTest < Minitest::Test
     def test_confirm_by_is_told_the_kind
         assert_equal 200, confirmed(:email_changed)
         assert_includes @told, %i[confirm_by email_changed],
-                        "sesam_confirm_by not told the kind"
+                        "confirm_by not told the kind"
     end
 
     def test_the_change_s_kind_is_handed_to_sesam_changed
         assert_equal 200, changed(:email_changed)
         assert_includes @told, %i[kind email_changed],
-                        "sesam_changed does not see the kind"
+                        "changed does not see the kind"
     end
 
     def test_a_change_with_a_kind_is_told_once
@@ -68,7 +67,7 @@ class ConfirmKindTest < Minitest::Test
         refute_nil users.invitation(@link), "the recovery link withdrawn"
     end
 
-    # No block, no change: sesam_confirm_by alone is told.
+    # No block, no change: confirm_by alone is told.
     def test_a_confirmation_with_a_kind_tells_no_notice
         assert_equal 200, confirmed(:email_changed)
         assert_empty notices(:email_changed), "a confirmation was told"
@@ -99,14 +98,14 @@ class ConfirmKindTest < Minitest::Test
 
     private
 
-    # sesam_confirm_by and sesam_changed writing down the kind they
+    # confirm_by and changed writing down the kind they
     # were told.
     def telling(built, told)
-        built.define_method(:sesam_confirm_by) do |name, usable, kind|
+        built.test_hooks.define_method(:confirm_by) do |ctx, name, usable, kind|
             told << [:confirm_by, kind]
-            super(name, usable, kind)
+            super(ctx, name, usable, kind)
         end
-        built.define_method(:sesam_changed) do |change, _|
+        built.test_hooks.define_method(:changed) do |_ctx, change, _|
             told << [:kind, change.kind]
         end
     end
@@ -115,11 +114,11 @@ class ConfirmKindTest < Minitest::Test
     # asked (`asked`), with a change, rolled back where the body says.
     def change_route(built, asked)
         built.post("/own/change") do
-            body = sesam_body
-            sesam_confirm!(body, kind: asked.last) do |_, store|
+            body = sesam.body
+            sesam.confirm!(body, kind: asked.last) do |_, store|
                 store.rollback! if body["rollback"]
             end
-            sesam_answer({})
+            sesam.answer({})
         end
     end
 
@@ -127,7 +126,7 @@ class ConfirmKindTest < Minitest::Test
     # asked, with no change.
     def confirm_route(built, asked)
         built.post("/own/confirm") do
-            sesam_answer({ name: sesam_confirm!(sesam_body,
+            sesam.answer({ name: sesam.confirm!(sesam.body,
                                                 kind: asked.last) })
         end
     end

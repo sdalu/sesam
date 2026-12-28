@@ -2,21 +2,17 @@
 
 require "web_support"
 
-# What an application calls of sesam (Web::Api), each a delegator to
-# the request's Web::Request, which sesam's own routes call directly:
-# the application's methods are its own, and never change a route of
-# sesam's.
+# What an application calls of sesam (Web::Api, `sesam` in a Sinatra
+# route), each a delegator to the request's Web::Request, which sesam's
+# own routes call directly: the application's methods are its own, and
+# never change a route of sesam's.
 class WebApiTest < Minitest::Test
     include WebSupport
 
     # An application of the suite's settings, its routes added by the
     # block, the gate run as TestApp runs it.
     def build(&)
-        sesam = settings
-        Class.new(Sinatra::Base) do
-            register Sesam::Web
-            set :sesam, sesam
-            TestApp.settings(self)
+        TestApp.plain(settings, @told, @profiles) do
             TestApp.gate(self)
             class_eval(&)
         end
@@ -25,13 +21,13 @@ class WebApiTest < Minitest::Test
     def test_sesam_body_is_the_body_read_once
         @app = build do
             post("/body") do
-                sesam_answer({ same: sesam_body.equal?(sesam_body),
-                               body: sesam_body })
+                sesam.answer({ same: sesam.body.equal?(sesam.body),
+                               body: sesam.body })
             end
         end
         assert_equal 200, call(:post, "/body", { a: 1 }, peer: LAN)
         assert_equal({ "same" => true, "body" => { "a" => 1 } },
-                     reply["data"], "sesam_body is the body parsed once")
+                     reply["data"], "sesam.body is the body parsed once")
     end
 
     # The request is kept in the env, not in the application's own
@@ -39,7 +35,7 @@ class WebApiTest < Minitest::Test
     def test_the_request_lives_in_the_env
         @app = build do
             get("/ivars") do
-                sesam_answer(instance_variables.grep(/sesam|caller/))
+                sesam.answer(instance_variables.grep(/sesam|caller/))
             end
         end
         assert_equal 200, call(:get, "/ivars", peer: LAN)
@@ -55,61 +51,24 @@ class WebApiTest < Minitest::Test
                        "the request is kept in env"
     end
 
-    # An application's `sesam_who` of its own, defined after registering,
-    # where register could not see it: refused when it is bound.
-    def test_an_application_s_who_defined_later_is_refused_at_bind
-        later = build { define_method(:sesam_who) { "someone else" } }
-        failed = assert_raises(Sesam::Web::BindError) do
-            Sesam::Web.bind(later)
-        end
-        assert_match(/sesam_who/, failed.message, "bind names the clash")
-    end
-
-    # One defined before registering: refused at once, naming it.
-    def test_registering_over_an_application_s_own_raises
-        failed = assert_raises(Sesam::Error) do
-            Class.new(Sinatra::Base) do
-                helpers(Module.new { def sesam_who = "mine" })
-                register Sesam::Web
-            end
-        end
-        assert_match(/sesam_who/, failed.message, "register names the clash")
-    end
-
-    # A private one too: sesam's own private name (sesam_request) would
-    # be the application's in its own routes.
-    def test_registering_over_an_application_s_private_one_raises
-        own = Module.new { def sesam_request = :mine }
-        own.send(:private, :sesam_request)
-        failed = assert_raises(Sesam::Error) do
-            Class.new(Sinatra::Base) do
-                helpers own
-                register Sesam::Web
-            end
-        end
-        assert_match(/sesam_request/, failed.message,
-                     "register names a private clash")
-    end
-
     # What registering adds to the application's instances, public or
-    # private: Api's and Hooks', and nothing else (Replies is declared).
+    # private: the helper `sesam`, and nothing else (the hooks and the
+    # renderer are objects of their own, Hooks and Replies).
+    def test_register_adds_exactly_sesam
+        bare = Class.new(Sinatra::Base)
+        app = Class.new(Sinatra::Base) { register Sesam::Web::SinatraExtension }
+        assert_equal %i[sesam], methods_of(app) - methods_of(bare)
+    end
+
+    # What the Api answers, and nothing else.
     SURFACE = %i[
-        sesam_admit! sesam_same_origin! sesam_open? sesam_who sesam_caller
-        sesam_sign_in
-        sesam_user! sesam_fresh! sesam_confirm! sesam_link sesam_token
-        sesam_spend! sesam_tell sesam_refuse sesam_body sesam_answer
-        sesam_request
-        sesam_changed sesam_notify sesam_second_by sesam_confirm_by
-        sesam_send_code sesam_profile sesam_named sesam_reachable?
-        sesam_send_invitation sesam_recovery_asked
+        settings admit! same_origin! open? who caller sign_in user! fresh!
+        confirm! link token spend! tell refuse body answer
     ].freeze
 
-    def test_register_adds_exactly_sesam_s_methods
-        bare = Class.new(Sinatra::Base)
-        app = Class.new(Sinatra::Base) { register Sesam::Web }
-        added = methods_of(app) - methods_of(bare)
-        assert_equal SURFACE.sort, added.sort,
-                     "register adds exactly Api and Hooks"
+    def test_the_api_is_exactly_sesam_s_operations
+        assert_equal SURFACE.sort,
+                     Sesam::Web::Api.public_instance_methods(false).sort
     end
 
     private

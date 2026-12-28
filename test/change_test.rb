@@ -5,23 +5,10 @@ require "web_support"
 # A change of a user's (Web::Change) is one transaction guarded by their
 # ways generation as it was read: the guard renews it, so of two
 # changes read at once only the first is kept, the other 409
-# change_conflict with nothing of it kept. sesam_confirm! given a block
+# change_conflict with nothing of it kept. sesam.confirm! given a block
 # runs the application's change there, after the confirmation.
 class ChangeTest < Minitest::Test
     include WebSupport
-
-    # What a Web::Request reaches of an application, nothing more.
-    class Bare
-        include Sesam::Web::Replies
-        include Sesam::Web::Hooks
-
-        attr_reader :request, :settings
-
-        def initialize(sesam)
-            @request = Struct.new(:env).new({})
-            @settings = Struct.new(:sesam).new(sesam)
-        end
-    end
 
     def test_of_two_changes_read_at_once_the_second_conflicts
         first, second = Array.new(2) { change_of("alice") }
@@ -120,11 +107,11 @@ class ChangeTest < Minitest::Test
                      "a change read before another kept is not a conflict"
     end
 
-    # A Web::Request of a Bare application, served with its Settings
-    # as Request.of serves a bound one's.
+    # A Web::Request of an Endpoint of the suite's Settings, its Rack
+    # request an empty env: what a Request is made of, nothing more.
     def bare_request
-        bare = Bare.new(settings)
-        Sesam::Web::Request.new(bare, bare.settings.sesam)
+        endpoint = Sesam::Web::Endpoint.new(settings:)
+        endpoint.request(Rack::Request.new({}))
     end
 
     def change_of(name, kind = nil)
@@ -136,10 +123,10 @@ class ChangeTest < Minitest::Test
     def changing
         told = @told
         app.post("/confirm/change") do
-            name = sesam_confirm!(sesam_body, within: 60) do |user, store|
+            name = sesam.confirm!(sesam.body, within: 60) do |user, store|
                 told << [:block, user, store.in_transaction?]
             end
-            sesam_answer({ name: })
+            sesam.answer({ name: })
         end
     end
 end

@@ -19,7 +19,7 @@ class PasskeyOffFirstTest < Minitest::Test
         status = call(:post, "/passkeys/challenge", { current: "wrong" })
         assert_equal [404, "passkey_off"], [status, reply["code"]],
                      "the confirmation was checked first"
-        assert_equal 0, app.settings.sesam.throttle.size,
+        assert_equal 0, app.test_settings.throttle.size,
                      "a confirmation was counted"
     end
 

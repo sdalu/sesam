@@ -39,7 +39,7 @@ end
 hosts = [URI(SesamExample.url("APP_URL")).host]
 TotpApp.set :host_authorization, { permitted_hosts: hosts }
 
-TotpApp.set :sesam, Sesam::Settings.new(
+settings = Sesam::Settings.new(
     store:, sign_in: %w[password], second: %w[totp],
     # An administrator's invitation (Users#invite) ends the other
     # sessions and drops the app: a lost phone locks nobody out.
@@ -51,4 +51,4 @@ TotpApp.set :sesam, Sesam::Settings.new(
                           issuer: "Example")
 )
 
-run Sesam::Web.bind(TotpApp)
+run Sesam::Web::SinatraExtension.bind(TotpApp, settings:)

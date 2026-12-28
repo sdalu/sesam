@@ -2,11 +2,11 @@
 
 require "web_support"
 
-# sesam_spend! given `kind:` (a Symbol, the application's own, as
-# sesam_confirm!'s kind is): the spend and its block run as a
-# Change of that kind for the token's user, so that sesam_changed sees
+# sesam.spend! given `kind:` (a Symbol, the application's own, as
+# sesam.confirm!'s kind is): the spend and its block run as a
+# Change of that kind for the token's user, so that changed sees
 # it, the user's recovery links are withdrawn with it, and
-# sesam_notify is told once it is kept. A block refusing keeps none of
+# notify is told once it is kept. A block refusing keeps none of
 # it and tells nothing; a kind of sesam's own is refused.
 class SpendChangeTest < Minitest::Test
     include WebSupport
@@ -27,8 +27,7 @@ class SpendChangeTest < Minitest::Test
     end
     Sesam::Tokens.prepend(ReadThen)
 
-    # Recovery on, as where a recovery link is mailed: an application
-    # bound without it withdraws them all (Sesam::Web.bind).
+    # Recovery on, as where a recovery link is mailed.
     def setup
         super
         @given = { recovery: {} }
@@ -45,7 +44,7 @@ class SpendChangeTest < Minitest::Test
     def test_sesam_changed_sees_the_spend_s_kind
         assert_equal 200, spent("fresh")
         assert_includes @told, [:changed, "bruno", :email_changed],
-                        "sesam_changed does not see the spend"
+                        "changed does not see the spend"
     end
 
     def test_the_spend_withdraws_the_recovery_links
@@ -87,9 +86,9 @@ class SpendChangeTest < Minitest::Test
 
     private
 
-    # sesam_changed writing down whom and what it was handed.
+    # changed writing down whom and what it was handed.
     def telling(built, told)
-        built.define_method(:sesam_changed) do |change, _|
+        built.test_hooks.define_method(:changed) do |_ctx, change, _|
             told << [:changed, change.name, change.kind]
         end
     end
@@ -98,12 +97,12 @@ class SpendChangeTest < Minitest::Test
     # kind, refused by its block for a stale revision.
     def change_route(built)
         built.post("/email/change") do
-            kind = sesam_body["kind"]&.to_sym
-            found = sesam_spend!("email", sesam_body["token"],
+            kind = sesam.body["kind"]&.to_sym
+            found = sesam.spend!("email", sesam.body["token"],
                                  kind:) do |_, at|
-                sesam_refuse(409, :change_conflict) if at.data == "stale"
+                sesam.refuse(409, :change_conflict) if at.data == "stale"
             end
-            sesam_answer({ email: found.data })
+            sesam.answer({ email: found.data })
         end
     end
 

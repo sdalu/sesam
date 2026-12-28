@@ -82,13 +82,13 @@ class SessionsEndedTest < Minitest::Test
 
     def test_the_confirmation_is_asked_for_its_kind
         told = []
-        app.define_method(:sesam_confirm_by) do |_name, usable, kind|
+        hooks.define_method(:confirm_by) do |_ctx, _name, usable, kind|
             told << kind
             usable
         end
         call(:delete, "/sessions", CURRENT)
         assert_equal [:sessions_ended], told.uniq,
-                     "sesam_confirm_by not told :sessions_ended"
+                     "confirm_by not told :sessions_ended"
     end
 
     private

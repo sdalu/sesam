@@ -1,0 +1,206 @@
+# frozen_string_literal: true
+
+module Sesam
+    module Web
+        # What an Endpoint refuses to be made of, and what a front raises
+        # for a request no Endpoint serves: an application sesam cannot
+        # serve as it is, said at boot rather than by the request that
+        # would find it.
+        class BindError < Sesam::Error; end
+
+        # sesam as one application serves it: its Settings, its hooks
+        # (Hooks) and its renderer (Replies), each checked here, once,
+        # then frozen with it. Its constructor is the whole check: an
+        # Endpoint cannot exist unchecked, and every Request is made by
+        # one (#request). It holds no framework's object: a front holds
+        # it and hands it each request's Rack request.
+        #
+        # Checked: the Settings a Settings; the hooks a Hooks, each hook
+        # public, none misspelt (a public method that is no hook), each
+        # of the application's own (#own?) able to take what sesam
+        # calls it with, its notify taking `**`, and those the settings
+        # need, and only those, its own (Uses); the renderer a Replies,
+        # rendering what sesam renders alone, each renderer able to take
+        # its two arguments. No hook nor renderer is called here.
+        class Endpoint
+            attr_reader :settings, :hooks, :replies
+
+            def initialize(settings:, hooks: Hooks.new, replies: Replies.new)
+                @settings = settings!(settings)
+                @hooks = hooks!(hooks)
+                @replies = replies!(replies)
+                Uses.new(self).check!
+                freeze
+            end
+
+            # The Request of the request `http` (a ::Rack::Request).
+            def request(http) = Request.new(self, http)
+
+            # Whether hook `name` is the application's own: its hooks
+            # object answers it by a method Hooks does not own.
+            def own?(name) = !@hooks.method(name).owner.equal?(Hooks)
+
+            private
+
+            def settings!(given)
+                return given if given.is_a?(Settings)
+                raise BindError, "sesam: settings: is a Sesam::Settings, " \
+                                 "not a #{given.class}"
+            end
+
+            # `given`, a Hooks, checked and frozen.
+            def hooks!(given)
+                unless given.is_a?(Hooks)
+                    raise BindError, "sesam: hooks: is a Sesam::Web::Hooks, " \
+                                     "not a #{given.class}"
+                end
+                public!(given, Hooks, "hook", "hooks")
+                @hooks = given
+                calls!
+                given.freeze
+            end
+
+            # `given`, a Replies, checked and frozen.
+            def replies!(given)
+                unless given.is_a?(Replies)
+                    raise BindError, "sesam: replies: is a " \
+                                     "Sesam::Web::Replies, not a #{given.class}"
+                end
+                public!(given, Replies, "renderer", "replies")
+                renders!(given)
+                given.freeze
+            end
+
+            # Each renderer of `given` taking the request's Context and
+            # what it renders (Web.takes?), never called to find out.
+            def renders!(given)
+                unable = Replies::NAMES.reject do |name|
+                    Web.takes?(given.method(name), 2)
+                end
+                return if unable.empty?
+                raise BindError, "sesam: replies' #{unable.join(", ")} " \
+                                 "cannot take the request's Context and " \
+                                 "what it renders"
+            end
+
+            # Each of `base`'s NAMES public on `given`, and no public
+            # method of `given`'s but those and Object's: one undefined
+            # or made private would fail the first request calling it,
+            # and one more is a name misspelt (send_invite), leaving the
+            # default answering.
+            def public!(given, base, what, by)
+                hidden!(given, base, what, by)
+                stray = given.public_methods - base.public_instance_methods
+                return if stray.empty?
+                raise BindError, "sesam: #{stray.sort.join(", ")} is no " \
+                                 "#{what} of sesam's (#{base}): a helper " \
+                                 "of its own is private"
+            end
+
+            def hidden!(given, base, what, by)
+                hidden = base::NAMES.reject { given.respond_to?(it) }
+                return if hidden.empty?
+                raise BindError, "sesam: #{by}' #{hidden.sort.join(", ")} " \
+                                 "is not public: a #{what} sesam calls"
+            end
+
+            # Each hook of the application's own taking the arguments
+            # sesam gives it (Web.takes?: as many positional arguments
+            # as the default requires, its Context first, and no
+            # required keyword), and its notify `**`, what a route told
+            # (Api#tell); never called to find out.
+            def calls!
+                wrong = Hooks::NAMES.select do |name|
+                    own?(name) && !takes?(name)
+                end
+                return if wrong.empty?
+                raise BindError, "sesam: #{wrong.sort.join(", ")} cannot " \
+                                 "take what sesam calls it with (Web::Hooks)"
+            end
+
+            def takes?(name)
+                method = @hooks.method(name)
+                given = Hooks.instance_method(name).parameters
+                             .count { it.first == :req }
+                return false unless Web.takes?(method, given)
+                name != :notify ||
+                    method.parameters.any? { it.first == :keyrest }
+            end
+        end
+
+        # The hooks an Endpoint's settings need the application's own
+        # of, and those they leave with nothing to answer: a hook a
+        # setting needs left at its default does nothing, and one no
+        # setting asks is never called.
+        class Uses
+            # The recovery hooks: what links asked for from the sign-in
+            # screen call (Settings#recovery).
+            RECOVERY = %i[reachable? send_invitation named
+                          recovery_asked].freeze
+
+            def initialize(endpoint)
+                @endpoint = endpoint
+                @settings = endpoint.settings
+            end
+
+            def check!
+                needed!
+                idle!
+            end
+
+            private
+
+            # Recovery hands no link without reachable? and
+            # send_invitation, and a code is sent by send_code alone.
+            def needed!
+                recovery = %i[reachable? send_invitation]
+                want(recovery, "recovery is on") if @settings.recovery
+                want(%i[send_code], "a list names code") if code?
+                second_needed!
+            end
+
+            # The default second_by never asks a code, and asks nothing
+            # after a first proof that asks no second
+            # (Proof#asks_second?): where no sign_in kind does, `second`
+            # is asked of nobody but by the application's own.
+            def second_needed!
+                second = @settings.second
+                if second.include?("code")
+                    want(%i[second_by], "second names code, which " \
+                                        "the default never asks")
+                elsif !second.empty? && !second_asked?
+                    want(%i[second_by],
+                         "second (#{second.join(", ")}) is asked of nobody " \
+                         "by default: no sign_in kind asks a second")
+                end
+            end
+
+            def second_asked?
+                @settings.sign_in.any? { Proofs[it]&.asks_second? }
+            end
+
+            def idle!
+                idle(RECOVERY, "recovery is off") unless @settings.recovery
+                idle(%i[send_code], "no list names code") unless code?
+                return unless @settings.second.empty?
+                idle(%i[second_by], "second is empty")
+            end
+
+            def code? = @settings.confirms.include?("code")
+
+            def want(names, why)
+                missing = names.reject { @endpoint.own?(it) }
+                return if missing.empty?
+                raise BindError, "sesam: #{why}: the hooks define " \
+                                 "no #{missing.join(", ")}"
+            end
+
+            def idle(names, why)
+                defined = names.select { @endpoint.own?(it) }
+                return if defined.empty?
+                raise BindError, "sesam: #{why}: the hooks' " \
+                                 "#{defined.join(", ")} would never be called"
+            end
+        end
+    end
+end

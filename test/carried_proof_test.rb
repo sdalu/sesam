@@ -36,7 +36,7 @@ class CarriedProofTest < Minitest::Test
 
     def test_a_pending_enrolment_carrying_no_proof_is_closed
         signed_in_as_alice
-        pending = app.settings.sesam.tokens.issue(
+        pending = app.test_settings.tokens.issue(
             "totp", "alice", store: @store, data: TOTP.seal("alice", "A" * 32)
         )
         assert_equal 404, call(:post, "/totp", { pending:, totp: "000000" }),

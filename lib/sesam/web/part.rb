@@ -20,20 +20,11 @@ module Sesam
         # that no name of sesam's is added to it. It reaches the
         # application through that Request alone: the answer, its
         # status, headers and cookies (the Request's Output), the
-        # params, and the hooks (Hooks), the application's own where it
-        # defines one.
+        # params, and the hooks (#hook, the Endpoint's Hooks).
         class Part
             def initialize(request)
                 @request = request
             end
-
-            # Each hook but sesam_notify, the application's; that one is
-            # delivered after the answer (Request#notify).
-            HOOKS = Hooks.instance_methods(false) - %i[sesam_notify]
-            HOOKS.each do |name|
-                define_method(name) { |*args| @request.hook(name, *args) }
-            end
-            private(*HOOKS)
 
             private
 
@@ -51,7 +42,11 @@ module Sesam
                                     "#{what}"
             end
 
-            def sesam_notify(name, kind) = @request.notify(name, kind)
+            # Hook `name` of the Endpoint's (Request#hook), but notify,
+            # delivered after the answer (#notify).
+            def hook(name, *) = @request.hook(name, *)
+
+            def notify(name, kind) = @request.notify(name, kind)
 
             def sesam = @request.settings
 

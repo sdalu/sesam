@@ -2,11 +2,11 @@
 
 require "web_support"
 
-# An application sesam did not bind with the Settings it holds serves
-# nothing of sesam's: its routes and its helpers fail (Sesam::Error,
-# a 500), so that one run without Sesam::Web.bind, or whose settings
-# changed after, is never served unchecked. Bound, it is the class
-# itself, and bound again it gains no route nor middleware.
+# An application no Endpoint is published on serves nothing of sesam's:
+# its routes and its helper fail (Sesam::Error, a 500), so that one run
+# without SinatraExtension.bind is never served unchecked. Bound, it is
+# the class itself, served by an Endpoint frozen with what it checked,
+# and bound again it gains no route nor middleware.
 class BindMarkTest < Minitest::Test
     include WebSupport
 
@@ -22,32 +22,39 @@ class BindMarkTest < Minitest::Test
         assert_match(/not bound/, failed.message)
     end
 
-    def test_settings_changed_after_binding_serve_nothing
-        @app = Sesam::Web.bind(built)
-        @app.set :sesam, settings
-        failed = assert_raises(Sesam::Web::BindError) { session_read }
-        assert_match(/not bound/, failed.message, "refused for another reason")
-        Sesam::Web.bind(@app)
-        assert_equal 200, session_read.status, "bound again, still refused"
+    # What a request is served with is what the Endpoint checked, never
+    # read again from a setting that might answer otherwise.
+    def test_the_endpoint_is_frozen_with_what_it_checked
+        endpoint = Sesam::Web::SinatraExtension.endpoint(bind(built))
+        assert_predicate endpoint, :frozen?
+        assert_predicate endpoint.hooks, :frozen?
+        assert_predicate endpoint.replies, :frozen?
+    end
+
+    def test_binding_again_publishes_the_new_endpoint
+        bound = bind(built)
+        first = Sesam::Web::SinatraExtension.endpoint(bound)
+        bind(bound)
+        refute_same first, Sesam::Web::SinatraExtension.endpoint(bound)
     end
 
     def test_a_subclass_of_a_bound_application_is_not_bound
-        @app = Class.new(Sesam::Web.bind(built))
+        @app = Class.new(bind(built))
         assert_raises(Sesam::Web::BindError) { session_read }
         assert_raises(Sesam::Web::BindError) { bare_read }
     end
 
     def test_binding_is_the_application_itself
         @app = built
-        assert_same @app, Sesam::Web.bind(@app)
+        assert_same @app, bind(@app)
         assert_equal 200, session_read.status
     end
 
     def test_binding_again_adds_nothing
-        bound = Sesam::Web.bind(built)
+        bound = bind(built)
         routes = bound.routes.transform_values(&:size)
         middleware = bound.middleware.size
-        assert_same bound, Sesam::Web.bind(bound)
+        assert_same bound, bind(bound)
         assert_equal routes, bound.routes.transform_values(&:size)
         assert_equal middleware, bound.middleware.size
     end
@@ -59,12 +66,17 @@ class BindMarkTest < Minitest::Test
     # else raises first.
     def built
         @built ||= Class.new(Sinatra::Base).tap do |app|
-            app.register Sesam::Web
-            app.set :sesam, settings
+            app.register Sesam::Web::SinatraExtension
             TestApp.settings(app)
-            TestApp.hooks(app, app.sesam, @told, @profiles)
-            app.get("/bare") { sesam_answer({ who: sesam_who }) }
+            app.get("/bare") { sesam.answer({ who: sesam.who }) }
         end
+    end
+
+    def bind(klass)
+        Sesam::Web::SinatraExtension.bind(
+            klass, settings:, hooks: TestApp.hooks(settings, @told,
+                                                   @profiles).new
+        )
     end
 
     def lan = from(LAN)

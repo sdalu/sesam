@@ -22,7 +22,7 @@ module RecoveryAsking
     # The hand-over doing `block` with what it is given, then handed
     # (true).
     def handing(&block)
-        app.define_method(:sesam_send_invitation) do |*given|
+        hooks.define_method(:send_invitation) do |_ctx, *given|
             block.call(*given)
             true
         end
@@ -96,7 +96,7 @@ class RecoveryTest < Minitest::Test
     # count by name: the next asks are counted from zero, three of
     # them mailed in the window.
     def test_an_ask_a_count_fails_on_keeps_no_count
-        daily = app.settings.sesam.recovery_daily
+        daily = app.test_settings.recovery_daily
         daily.stub(:attempt!, ->(*, **) { raise IOError, "no count" }) do
             capture_io { ask("alice") }
         end
@@ -135,7 +135,7 @@ class RecoveryTest < Minitest::Test
     end
 
     # The link is handed over once its invitation is kept: after the
-    # transaction that told sesam_recovery_asked, its row committed,
+    # transaction that told recovery_asked, its row committed,
     # which a read from another thread then sees at once rather than
     # waiting on a transaction still open.
     def test_the_link_is_handed_over_after_the_invitation_is_kept
@@ -154,12 +154,12 @@ class RecoveryTest < Minitest::Test
     # costs the same work whoever is named.
     def test_who_is_named_is_looked_up_off_the_request
         threads = []
-        app.define_method(:sesam_named) do |*|
+        hooks.define_method(:named) do |*|
             threads << Thread.current
             nil
         end
         ask("alice@example.org")
-        refute_empty threads, "sesam_named was not asked"
+        refute_empty threads, "named was not asked"
         refute_includes threads, Thread.current, "looked up on the request"
     end
 
@@ -172,7 +172,7 @@ class RecoveryTest < Minitest::Test
         assert_equal 202, unwaited("alice")
         assert_empty reached, "the answer waited for the link"
         mailed << true
-        app.settings.sesam.outbox.drain
+        app.test_settings.outbox.drain
         assert_equal [true], reached
     end
 
@@ -205,7 +205,7 @@ class RecoveryHandOverTest < Minitest::Test
     # invitation withdrawn: no open link stands for one never mailed,
     # which would hold back the next ask. The answer was given already.
     def test_a_hand_over_that_fails_is_said
-        app.define_method(:sesam_send_invitation) do |*|
+        hooks.define_method(:send_invitation) do |*|
             raise IOError, "no mail"
         end
         assert_output(nil, /no link for alice: IOError/) do
@@ -221,11 +221,11 @@ class RecoveryHandOverTest < Minitest::Test
     # again at once rather than wait out a link nobody received.
     def test_a_hand_over_not_returning_true_leaves_no_invitation
         sent = []
-        app.define_method(:sesam_send_invitation) do |_, token|
+        hooks.define_method(:send_invitation) do |_ctx, _, token|
             sent << token
             nil
         end
-        said = /alice: sesam_send_invitation returned NilClass/
+        said = /alice: send_invitation returned NilClass/
         assert_output(nil, said) { ask("alice") }
         assert_equal 0, @store.count(:invites), "a nil kept its link"
         capture_io { ask("alice") }
@@ -236,7 +236,7 @@ class RecoveryHandOverTest < Minitest::Test
     # so that hand-overs failing do not hold the user's recovery back
     # for the window, then for the day.
     def test_a_hand_over_not_returning_true_is_not_counted_by_name
-        app.define_method(:sesam_send_invitation) { |*| false }
+        hooks.define_method(:send_invitation) { |*| false }
         capture_io { 3.times { ask("alice") } }
         sent = []
         handing { |name, _| sent << name }
@@ -252,7 +252,7 @@ class RecoveryHandOverTest < Minitest::Test
     end
 
     # A link kept whose transaction then fails (an after_commit of
-    # sesam_recovery_asked's raising) is never handed over: withdrawn
+    # recovery_asked's raising) is never handed over: withdrawn
     # as a failed hand-over's is, the next ask mailing a new one.
     def test_a_link_failing_after_its_commit_leaves_no_invitation
         failing_after_commit_once
@@ -293,11 +293,11 @@ class RecoveryHandOverTest < Minitest::Test
         sent
     end
 
-    # The transaction telling sesam_recovery_asked failing after its
+    # The transaction telling recovery_asked failing after its
     # commit the first time, an after_commit of the hook's raising.
     def failing_after_commit_once
         raising = [true]
-        app.define_method(:sesam_recovery_asked) do |_, store|
+        hooks.define_method(:recovery_asked) do |_ctx, _, store|
             store.after_commit { raise IOError, "no audit" if raising.pop }
         end
     end

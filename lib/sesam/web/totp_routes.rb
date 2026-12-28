@@ -7,7 +7,7 @@ module Sesam
         # its own before anything is kept, removed, and checked as a
         # second proof or a confirmation (#holds?). Enrolling
         # and removing are changes of a way in: confirmed
-        # (sesam_confirm!).
+        # (confirm!).
         class TotpRoutes < Part
             ROUTES = [Route.new(:get, "/totp", :totp_read),
                       Route.new(:post, "/totp/secret", :totp_secret),

@@ -61,7 +61,7 @@ class InvitationSecondPasskeyTest < Minitest::Test
                  { token:, credential: {}, totp: wrong })
             assert_refusal 404, "passkey_off"
         end
-        assert_equal 0, app.settings.sesam.throttle.size,
+        assert_equal 0, app.test_settings.throttle.size,
                      "a wrong code was counted"
         refute_nil users.invitation(token), "the link was withdrawn"
     end

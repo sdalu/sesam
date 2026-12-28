@@ -17,6 +17,6 @@ class BindStoreUntouchedTest < Minitest::Test
     def test_binding_with_recovery_off_writes_nothing
         built = TestApp.build(settings, @told, @profiles)
         @store = UNTOUCHABLE.new
-        assert_same built, Sesam::Web.bind(built)
+        assert_same built, WebSupport.bind(built)
     end
 end

@@ -2,7 +2,7 @@
 
 require "sinatra/base"
 
-require "sesam/web"
+require "sesam/web/sinatra_extension"
 
 # An application whose users may set up an authenticator app, asked
 # after their password once they have. sesam's routes set it up (POST
@@ -10,12 +10,12 @@ require "sesam/web"
 # one is (GET /totp), and complete a sign-in with its code (POST
 # /session/second).
 class TotpApp < Sinatra::Base
-    register Sesam::Web
+    register Sesam::Web::SinatraExtension
 
     before do
-        sesam_same_origin!
-        sesam_admit! unless sesam_open?
+        sesam.same_origin!
+        sesam.admit! unless sesam.open?
     end
 
-    get("/secret") { sesam_answer({ user: sesam_user! }) }
+    get("/secret") { sesam.answer({ user: sesam.user! }) }
 end

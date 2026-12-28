@@ -3,8 +3,8 @@
 require "web_support"
 
 # What the application asks is bounded by the settings: a kind
-# sesam_second_by returns that `second` does not name, or one that
-# sesam_confirm_by returns or sesam_confirm!'s `by:` names that no list
+# second_by returns that `second` does not name, or one that
+# confirm_by returns or sesam.confirm!'s `by:` names that no list
 # names (and is no fresh sign-in), is a programming error
 # (Sesam::Error naming the hook and the kind), even beside kinds that
 # are named. A kind named that the user cannot give is dropped, and
@@ -18,9 +18,9 @@ class HookKindsBoundedTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             built.post("/own/by") do
-                body = sesam_body
-                sesam_confirm!(body, by: body["by"])
-                sesam_answer({})
+                body = sesam.body
+                sesam.confirm!(body, by: body["by"])
+                sesam.answer({})
             end
         end
     end
@@ -29,7 +29,7 @@ class HookKindsBoundedTest < Minitest::Test
         @given = { second: %w[code] }
         asked_second(%w[code totp])
         error = assert_raises(Sesam::Error) { password_given }
-        assert_match(/sesam_second_by.*totp/, error.message)
+        assert_match(/second_by.*totp/, error.message)
     end
 
     def test_a_second_kind_named_and_unusable_is_dropped
@@ -50,11 +50,11 @@ class HookKindsBoundedTest < Minitest::Test
 
     def test_a_confirming_kind_not_named_raises
         signed_in_as_alice
-        app.define_method(:sesam_confirm_by) { |*| %w[password totp] }
+        hooks.define_method(:confirm_by) { |*| %w[password totp] }
         error = assert_raises(Sesam::Error) do
             call(:post, "/confirm", { current: PASSWORD })
         end
-        assert_match(/sesam_confirm_by.*totp/, error.message)
+        assert_match(/confirm_by.*totp/, error.message)
     end
 
     def test_a_by_not_named_raises
@@ -69,7 +69,7 @@ class HookKindsBoundedTest < Minitest::Test
     def test_a_confirming_kind_named_and_unusable_is_dropped
         @given = { second: %w[totp], totp: TOTP }
         signed_in_as_alice
-        app.define_method(:sesam_confirm_by) { |*| %w[totp password] }
+        hooks.define_method(:confirm_by) { |*| %w[totp password] }
         assert_equal 200, call(:post, "/confirm", { current: PASSWORD })
         assert_equal 403, call(:post, "/own/by", { current: PASSWORD,
                                                    by: %w[totp] })
@@ -82,7 +82,7 @@ class HookKindsBoundedTest < Minitest::Test
 
     def asked_second(kinds)
         users.password!("alice", PASSWORD)
-        app.define_method(:sesam_second_by) { |*| kinds }
+        hooks.define_method(:second_by) { |*| kinds }
     end
 
     def password_given

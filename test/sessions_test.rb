@@ -36,7 +36,7 @@ class SessionsTest < Minitest::Test
         error = assert_raises(Sesam::Error) do
             call(:post, "/session/invite/check", { token: })
         end
-        assert_match(/sesam_profile.*name/, error.message)
+        assert_match(/profile.*name/, error.message)
     end
 
     def test_an_invitation_spent_with_a_password

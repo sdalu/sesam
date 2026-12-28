@@ -5,7 +5,7 @@ require "web_support"
 # A route's own freshness (`within:`) is bounded as fresh_for is: a
 # whole number of seconds above 0 up to the session's lifetime, past
 # which it would do nothing; anything else is a programming error
-# (ArgumentError), at sesam_fresh! and sesam_confirm! alike.
+# (ArgumentError), at sesam.fresh! and sesam.confirm! alike.
 class WithinBoundedTest < Minitest::Test
     include WebSupport
 
@@ -13,12 +13,18 @@ class WithinBoundedTest < Minitest::Test
         @app ||= super.tap do |built|
             built.post("/fresh/:within") do
                 within = JSON.parse(params["within"])
-                sesam_answer({ name: sesam_fresh!(within:) })
+                sesam.answer({ name: sesam.fresh!(within:) })
             end
-            built.post("/confirmed/:within") do
-                within = JSON.parse(params["within"])
-                sesam_answer({ name: sesam_confirm!(sesam_body, within:) })
-            end
+            confirming(built)
+        end
+    end
+
+    # POST /confirmed/WITHIN: the caller confirmed within WITHIN.
+    def confirming(built)
+        built.post("/confirmed/:within") do
+            within = JSON.parse(params["within"])
+            api = sesam
+            api.answer({ name: api.confirm!(api.body, within:) })
         end
     end
 

@@ -79,7 +79,7 @@ out a fresh proof, and with it the rest of the account.
 
 A change of a way in (a password, a passkey added or removed, a new
 mail address, which can reset a password) is confirmed by one rule,
-which sesam's routes and the application's (`sesam_confirm!`) all
+which sesam's routes and the application's (`sesam.confirm!`) all
 run: by default the current password where there is one, which
 proves the moment whatever the session's age, or a passkey of theirs,
 or another kind a list names that the user can give (below: their
@@ -467,7 +467,7 @@ holds open already to whoever asks again (a confirmation's checks,
 the proof given, the password change after it), so that a store
 which is a lock no request may take twice serves. The
 application's part of a change (an audit row) needs the request, so it
-is a helper (`sesam_changed`), not a callable in the settings, and it
+is a helper (`changed`), not a callable in the settings, and it
 runs inside the change's transaction so that one is kept only with the
 other; one it rolls back is refused, never answered as made.
 Every change of a way in is a `Web::Change`, one transaction that
@@ -496,9 +496,9 @@ owner's row, then the key again, so that a key outlives no removal
 of its owner: a user removed takes their keys with them.
 The proof confirming it is checked and spent in that transaction
 too, so a proof is spent only with the change it confirmed;
-`sesam_confirm!`'s block puts the application's own change there,
+`sesam.confirm!`'s block puts the application's own change there,
 given a kind of its own told and withdrawing as sesam's are, and
-`sesam_spend!` given `kind:` does the same for the token's user, so
+`sesam.spend!` given `kind:` does the same for the token's user, so
 that a change a mailed link completes is audited, closes the links
 mailed before and is told after its commit, like one confirmed by a
 password. One of sesam's kinds is refused either (ArgumentError):
@@ -519,7 +519,7 @@ are built guarded (`Settings#users_in(store, guarded: true)`, and a
 proof kind's reset, which runs in the Change of the invitation
 spent): the guard's write is then the one renewal, and the generations
 the Change holds stay the ones it compared. What follows a kept change
-(`sesam_notify`, a mail) runs off the request, in the Settings'
+(`notify`, a mail) runs off the request, in the Settings'
 `Sesam::Outbox`: a notice that
 fails after the change was kept must not answer it as failed, nor
 hold the answer while a mail goes out; its queues are bounded, so a
@@ -535,44 +535,59 @@ the standard library alone, and the core's Settings makes it (with
 its Services):
 `require "sesam"` loads nothing of the web layer.
 Since a notice may run after later changes are kept, what it tells
-beyond the name and kind is what its own change told (`sesam_tell`,
+beyond the name and kind is what its own change told (`sesam.tell`,
 in the change's block), plain values copied and frozen there, never
 read back from the store when it runs: two changes kept before the
 outbox runs the first would else tell the second's state twice.
-A profile (`sesam_profile`) is merged beside sesam's answer and
+A profile (`profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
 name answered as `name` would pass for the login.
 
-Every helper sesam adds to the application is named `sesam_`, and
-an application's own methods are its own: one named `answer` is
-not taken for sesam's renderer because of its name. An API with its
-own envelope declares it (`set :sesam_replies, Module`, its
-`answer` and `refusal`), and keeps it on sesam's routes; the hooks,
-each named `sesam_`, are filled only where the application lacks
-them, whichever is registered first. The route
-paths are fixed: a front and a schema describe them, and a prefix is
-where the application mounts its API.
+The web layer is shared, and knows no framework: `require
+"sesam/web"` loads Rack alone, and a front (Sinatra's,
+`Web::SinatraExtension`) draws the routes and writes each request's
+Output to its own response. What the application gives sesam is
+three objects, the same for every front: its Settings, its hooks (an
+instance of a subclass of `Web::Hooks`) and its renderer (a
+`Web::Replies`). Hooks are an object rather than methods of the
+application's, so that no front has a hook shape of its own, nor a
+checker, nor a way to rebuild an application on the outbox: a hook
+takes the request's Context (its Rack request, the Settings, its
+Api) and runs as the hooks object, which every request shares and
+the Endpoint freezes, so that it holds no request's state. The cost
+is that a hook no longer runs as the application: its settings and
+helpers are the hooks object's own data. An application's own methods
+are its own: one named `answer` is not taken for sesam's renderer
+because of its name. An API with its own envelope declares it (a
+Replies, its `answer` and `refusal` returning the media type and the
+body), and keeps it on sesam's routes; sesam sets the status and the
+other headers, so that no renderer can change what a refusal answers
+with. The route paths are fixed: a front and a schema describe them,
+and a prefix is where the application mounts its API.
 
-An application is checked whole once, at boot (`Sesam::Web.bind`,
-which config.ru runs): registering sees the class before its helpers
-are defined, and a check made by each request would find a hook
-misspelt or missing only on the route calling it, perhaps a recovery
-link asked for months later, off the request, on the outbox. Bound,
-the class holds the Settings it was checked with, in an instance
-variable of its own rather than a Sinatra setting, which a subclass
-would inherit unchecked; a request of a class holding none, or other
-Settings than it serves, fails, so that an application sesam never
-checked is never served. A hook is the application's own by the
-method's owner, not by its name: once registered every hook is
-defined (sesam's defaults fill the rest, in a module of their own
-class, `Web::Defaults`), so whether one is defined says nothing,
-while the owner tells a default apart from a helpers block, a
-module, a superclass or a top-level def alike, without calling the
-hook. What the settings need of the hooks is checked both ways: a
-hook a setting needs left at its default does nothing (no link
-handed, no code sent), and one no setting asks never runs; either
-is a configuration silently other than it reads, refused as an
-unknown setting is.
+The three are checked whole once, at boot, by the constructor of the
+`Web::Endpoint` they make, which config.ru builds last
+(`SinatraExtension.bind`): a check made by each request would find a
+hook misspelt or missing only on the route calling it, perhaps a
+recovery link asked for months later, off the request, on the
+outbox. An Endpoint cannot exist unchecked, it is frozen with what it
+checked, and every `Web::Request` is made by one, so that nothing is
+read again from a setting that might answer otherwise. A hook is the
+application's own by the method's owner, not by its name: every hook
+is defined (`Web::Hooks` holds the defaults), so whether one is
+defined says nothing, while the owner tells a default apart from a
+subclass, a module or a singleton alike, without calling the hook. A
+public method that is no hook is refused (a hook misspelt would leave
+the default answering), and a notify of the application's takes `**`,
+so that what a route tells never fails it on a worker. What the
+settings need of the hooks is checked both ways: a hook a setting
+needs left at its default does nothing (no link handed, no code sent),
+and one no setting asks never runs; either is a configuration
+silently other than it reads, refused as an unknown setting is.
+Bound, a Sinatra class holds its Endpoint in an instance variable of
+its own rather than a Sinatra setting, which a subclass would inherit
+unchecked; a request of a class holding none fails, so that an
+application sesam never checked is never served.
 
 What sesam keeps of a request (the caller the gate admitted, the
 body read once) is a `Web::Request` in its env, never an instance
@@ -580,14 +595,11 @@ variable of the application's, whose instance variables are its own.
 It is kept by the application instance that made it: two
 applications seeing one env (Rack::Cascade, one used as a
 middleware) each have their own, so the second runs its own gate
-with its own Settings rather than taking the first's admission.
-The application calls sesam through `Web::Api`, each method handed to
-that Request; sesam's routes call the Request directly, so that a
-method of the application's named as one of Api's changes no route
-of sesam's. One defined before registering, public or private, is
-refused at once (`Sesam::Error`), and one defined after when the
-application is bound: the name would mean two things in its own
-routes.
+with its own Endpoint rather than taking the first's admission.
+The application calls sesam through the request's `Web::Api` (in
+Sinatra, its one helper, `sesam`), each method handed to that
+Request; sesam's routes call the Request directly, so that a method
+of the application's changes no route of sesam's.
 
 sesam's routes run the gate themselves (`Request#run`): the check of
 the page's origin, then the caller admitted unless the route is open
@@ -610,11 +622,13 @@ invitation spent inside one would stay spent behind a 422. sesam
 raises its own and never calls the application to refuse: a method
 of the application's that returned instead of raising would let the
 refused caller through, so rendering (`refusal`) is all the
-application changes. It is a
-`Sinatra::Error`, the one kind whose `http_status` Sinatra answers
-with: any other exception is a server error to it, dumped on the
+application changes. It is no framework's error class, the shared
+layer knowing none: each front catches it before its framework
+handles an exception (to Sinatra a server error, dumped on the
 server's output and, in development, shown as an exception page in
-place of the refusal.
+place of the refusal), and answers it as sesam's refusal, at its own
+status. In Sinatra that is a narrow override of `handle_exception!`
+for a Refused alone, read against Sinatra 4.2, which a test pins.
 
 A browser posts `text/plain` to any site without asking, and can make
 it a JSON text: so a body is JSON only when it says so (415 else), the
@@ -667,7 +681,7 @@ dependency for a household's few sentences. The application's
 because both known applications render refusals their own way, and
 a check that lived only in sesam's default would never run for them;
 the routes make the Message first (`Web::Request#refuse`, which the
-application's `sesam_refuse` hands its calls to), which no
+application's `sesam.refuse` hands its calls to), which no
 application replaces.
 
 ## Recovery: an invitation, asked for or given
@@ -912,7 +926,7 @@ a passkey of theirs, not their app's code; the app confirms a user
 with no password, beside their passkey: the app gives way to a
 password alone (Proof#preferred?), a preference of the password's,
 not of every way in. Removing the app is the exception
-(`sesam_confirm_by` is told the change's kind): it asks the app's
+(`confirm_by` is told the change's kind): it asks the app's
 own code, since the password is the first proof, and whoever guessed
 it must not take off the second one it guards; a lost device is an
 administrator's invitation. And no way in is changed by a key, the

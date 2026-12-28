@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# Two changes of the caller's own in one request (sesam_confirm!'s
+# Two changes of the caller's own in one request (sesam.confirm!'s
 # block, twice): the first renews their ways generation, and the
 # request then holds the renewed one, so that the second is guarded
 # against what the first left rather than refused as a conflict with
@@ -57,13 +57,13 @@ class ConfirmTwiceTest < Minitest::Test
     # written down once kept.
     def twice_route(built, told)
         built.post("/own/twice") do
-            body = sesam_body
+            body = sesam.body
             %w[first second].each do |which|
-                sesam_confirm!(body) do |_, store|
+                sesam.confirm!(body) do |_, store|
                     store.after_commit { told << which }
                 end
             end
-            sesam_answer({})
+            sesam.answer({})
         end
     end
 
@@ -72,13 +72,13 @@ class ConfirmTwiceTest < Minitest::Test
     # a second confirmed by the new one.
     def password_twice_route(built, told)
         built.post("/own/password-twice") do
-            sesam_confirm!(sesam_body) do |user, store|
-                settings.sesam.users_in(store).password!(user, NEW_PASSWORD)
+            sesam.confirm!(sesam.body) do |user, store|
+                sesam.settings.users_in(store).password!(user, NEW_PASSWORD)
             end
-            sesam_confirm!({ "current" => NEW_PASSWORD }) do |_, store|
+            sesam.confirm!({ "current" => NEW_PASSWORD }) do |_, store|
                 store.after_commit { told << "second" }
             end
-            sesam_answer({})
+            sesam.answer({})
         end
     end
 
@@ -86,14 +86,14 @@ class ConfirmTwiceTest < Minitest::Test
     # sessions, then a second.
     def end_twice_route(built, told)
         built.post("/own/end-twice") do
-            body = sesam_body
-            sesam_confirm!(body) do |user, store|
-                settings.sesam.users_in(store).end_sessions!(user)
+            body = sesam.body
+            sesam.confirm!(body) do |user, store|
+                sesam.settings.users_in(store).end_sessions!(user)
             end
-            sesam_confirm!(body) do |_, store|
+            sesam.confirm!(body) do |_, store|
                 store.after_commit { told << "second" }
             end
-            sesam_answer({})
+            sesam.answer({})
         end
     end
 end

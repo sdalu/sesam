@@ -42,7 +42,7 @@ class PasskeyUnforeseenTest < Minitest::Test
         failing(:verify_authentication, RangeError) do
             call(:post, "/session", { credential: answered })
         end
-        throttle = app.settings.sesam.throttle
+        throttle = app.test_settings.throttle
         refute_nil throttle.retry_in(key, 1), "the refusal was not counted"
     end
 
@@ -61,7 +61,7 @@ class PasskeyUnforeseenTest < Minitest::Test
 
     # The block's value, the relying party's `method` raising `error`.
     def failing(method, error, &)
-        party = app.settings.sesam.passkey.instance_variable_get(:@party)
+        party = app.test_settings.passkey.instance_variable_get(:@party)
         party.stub(method, ->(*, **) { raise error, "out of range" }, &)
     end
 end

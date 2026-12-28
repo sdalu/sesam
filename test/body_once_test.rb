@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# A request's body is read once: the object sesam_body gives is the
+# A request's body is read once: the object sesam.body gives is the
 # one every later call returns, the application's first, sesam's after.
 # A body said to be nothing is taken only empty: a page elsewhere can
 # send a typeless one without a preflight.
@@ -12,10 +12,10 @@ class BodyOnceTest < Minitest::Test
     # The application reads the body before sesam's route does.
     def app
         @app ||= super.tap do |built|
-            built.before("/session/password") { sesam_body }
+            built.before("/session/password") { sesam.body }
             built.post("/twice") do
-                sesam_answer({ same: sesam_body.equal?(sesam_body),
-                               body: sesam_body })
+                sesam.answer({ same: sesam.body.equal?(sesam.body),
+                               body: sesam.body })
             end
         end
     end

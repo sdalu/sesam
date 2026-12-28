@@ -28,6 +28,7 @@ require "uri"
 
 require_relative "../support"
 require_relative "app"
+require_relative "hooks"
 
 store = SesamExample.sequel
 store.db.create_table?(:emails) do # kept with the database
@@ -49,7 +50,7 @@ end
 hosts = [URI(SesamExample.url("APP_URL")).host]
 EmailChangeApp.set :host_authorization, { permitted_hosts: hosts }
 
-EmailChangeApp.set :sesam, Sesam::Settings.new(
+settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
     invitation: { sessions: :end }, # an administrator's (Users#invite)
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
@@ -57,4 +58,6 @@ EmailChangeApp.set :sesam, Sesam::Settings.new(
     fresh_for: 600 # how recent a sign-in confirms (seconds)
 )
 
-run Sesam::Web.bind(EmailChangeApp)
+run Sesam::Web::SinatraExtension.bind(
+    EmailChangeApp, settings:, hooks: EmailChangeHooks.new
+)

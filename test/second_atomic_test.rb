@@ -48,7 +48,7 @@ class SecondAtomicTest < Minitest::Test
     end
 
     def spend(pending)
-        app.settings.sesam.session.tokens.spend!("second", pending,
-                                                 store: @store)
+        app.test_settings.session.tokens.spend!("second", pending,
+                                                store: @store)
     end
 end

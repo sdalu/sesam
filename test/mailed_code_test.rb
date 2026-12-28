@@ -2,7 +2,7 @@
 
 require "mailed_code_support"
 
-# A code the application sends (sesam_send_code), where it offers one
+# A code the application sends (send_code), where it offers one
 # and names it: given back with the token that names it, once, for its
 # own purpose, closed past its guesses; its token never carries it.
 class MailedCodeTest < Minitest::Test
@@ -64,15 +64,15 @@ class MailedCodeTest < Minitest::Test
     end
 
     def test_a_code_not_sent_is_said
-        app.remove_method(:sesam_send_code)
-        app.define_method(:sesam_send_code) { |*| nil }
+        hooks.remove_method(:send_code)
+        hooks.define_method(:send_code) { |*| nil }
         assert_equal 422, request_code(first_proof)
         assert_equal "code_not_sent", reply["code"]
     end
 
     private
 
-    def throttle = app.settings.sesam.throttle
+    def throttle = app.test_settings.throttle
 
     # A code asked for the pending sign-in: its token.
     def code_for(pending)

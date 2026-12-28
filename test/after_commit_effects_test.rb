@@ -13,10 +13,10 @@ class AfterCommitEffectsTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             within(built, "sign_in/:name") do
-                sesam_sign_in(params["name"], how: "as", by: "admin")
+                sesam.sign_in(params["name"], how: "as", by: "admin")
             end
             within(built, "spend") do
-                sesam_spend!("email", sesam_body["token"])
+                sesam.spend!("email", sesam.body["token"])
             end
         end
     end
@@ -25,13 +25,13 @@ class AfterCommitEffectsTest < Minitest::Test
     # application's, rolled back where ENDING says "rollback".
     def within(built, path, &)
         built.post("/within/#{path}/:ending") do
-            settings.sesam.store do |store|
+            sesam.settings.store do |store|
                 store.transaction do
                     instance_exec(&)
                     store.rollback! if params["ending"] == "rollback"
                 end
             end
-            sesam_answer({})
+            sesam.answer({})
         end
     end
 

@@ -2,17 +2,17 @@
 
 require "web_support"
 
-# A reset by invitation the application refuses, its sesam_changed
+# A reset by invitation the application refuses, its changed
 # rolling the transaction back (store.rollback!): 409
 # change_refused, the invitation still open, the application not told
-# of a change (no sesam_notify), and the failed sign-ins still counted.
+# of a change (no notify), and the failed sign-ins still counted.
 class InvitationRefusedChangeTest < Minitest::Test
     include WebSupport
 
     def setup
         super
         @token = users.invite("alice")
-        app.define_method(:sesam_changed) { |_, store| store.rollback! }
+        hooks.define_method(:changed) { |_ctx, _, store| store.rollback! }
     end
 
     def test_on_a_password

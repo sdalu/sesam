@@ -2,9 +2,9 @@
 
 require "web_support"
 
-# A Change delivers its own notice: sesam_notify is told its kind
+# A Change delivers its own notice: notify is told its kind
 # once the change is kept, by the Change and not by each route.
-# sesam_changed is handed the Change itself
+# changed is handed the Change itself
 # (name, kind, proofs, how, client), what an audit row records.
 class ChangeNoticeTest < Minitest::Test
     include WebSupport
@@ -14,7 +14,9 @@ class ChangeNoticeTest < Minitest::Test
     def app
         @app ||= super.tap do |built|
             seen = @seen = []
-            built.define_method(:sesam_changed) { |change, _| seen << change }
+            built.test_hooks.define_method(:changed) do |_ctx, change, _|
+                seen << change
+            end
         end
     end
 
@@ -24,7 +26,7 @@ class ChangeNoticeTest < Minitest::Test
         change = @seen.last
         assert_equal ["alice", :password_set, "password"],
                      [change.name, change.kind, change.how],
-                     "sesam_changed not handed the change"
+                     "changed not handed the change"
         assert_equal ["password"], change.proofs.map(&:kind)
         assert_equal "alice", change.client.name
     end

@@ -2,7 +2,7 @@
 
 require "web_support"
 
-# sesam_user!: the caller's user name by a credential of their own, a
+# sesam.user!: the caller's user name by a credential of their own, a
 # key or a session, for an application's rule of who may (an
 # administrator's routes). The LAN is refused (403 user_required), a
 # caller known at an address by a user's name too, having proved
@@ -13,7 +13,7 @@ class SesamUserTest < Minitest::Test
 
     def setup
         super
-        app.get("/user") { sesam_answer({ name: sesam_user! }) }
+        app.get("/user") { sesam.answer({ name: sesam.user! }) }
     end
 
     def test_a_key_names_its_user

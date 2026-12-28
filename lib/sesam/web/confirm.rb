@@ -28,7 +28,7 @@ module Sesam
             # The caller's name, confirmed for a sensitive change (a new
             # mail address, which can reset a password) as a password
             # change is, by one of the proofs `by` names (#confirmation:
-            # what the application asks, sesam_confirm_by unless said),
+            # what the application asks, confirm_by unless said),
             # read from `given` (the request's body, a Hash) under sesam's
             # names (Proof#field). The first of those it holds is
             # checked: a wrong password is current_password_refused,
@@ -44,8 +44,8 @@ module Sesam
             # caller nothing can confirm (proof_required); one asked for
             # nothing they may confirm by is 403
             # confirmation_unavailable. `kind` is
-            # what sesam_confirm_by is told: the change's, the
-            # application's own as sesam_confirm! is given it; with a `by`
+            # what confirm_by is told: the change's, the
+            # application's own as confirm! is given it; with a `by`
             # that is not false or nil too, ArgumentError, as nothing
             # would be told it.
             def caller!(given, by:, within:, kind: nil)
@@ -74,7 +74,7 @@ module Sesam
             # The caller's name, confirmed as #caller! does, by a session
             # of their own (Request#session_user!): for a way in about to
             # change, which a key changes none of, `kind` saying which
-            # (:passkey_added, :totp_added) to sesam_confirm_by.
+            # (:passkey_added, :totp_added) to confirm_by.
             def way_in_caller!(given, kind)
                 sesam_request.session_user!
                 caller!(given, by: nil, within: sesam.fresh_for, kind:)
@@ -106,7 +106,7 @@ module Sesam
                 refused_spent
             end
 
-            # What `name` gives to be confirmed (#sesam_confirm!),
+            # What `name` gives to be confirmed (#confirm!),
             # checked before any transaction (Proof#checked: writing
             # nothing for a costly one), among what the caller can give
             # as `by` and `kind` say (#confirmation): what
@@ -159,16 +159,16 @@ module Sesam
 
             def body!(given)
                 return if given.is_a?(Hash)
-                raise TypeError, "sesam_confirm!: the request's body, " \
+                raise TypeError, "confirm!: the request's body, " \
                                  "a Hash, not #{given.class}"
             end
 
             # A kind given with `by` and no block (no change) reaches
-            # nothing: sesam_confirm_by, the one it would be told, is not
+            # nothing: confirm_by, the one it would be told, is not
             # asked where `by` holds anything (#confirmation's test).
             def untold!(by, kind)
                 return if !by || kind.nil?
-                raise ArgumentError, "sesam_confirm!: kind: with by: " \
+                raise ArgumentError, "confirm!: kind: with by: " \
                                      "and no block is told to nobody"
             end
 

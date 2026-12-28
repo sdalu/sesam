@@ -6,7 +6,7 @@ require "sesam/outbox/lane"
 
 module Sesam
     # What follows a request's answer, off its thread (Settings#outbox):
-    # a notice after a kept change (sesam_notify), and a recovery ask
+    # a notice after a kept change (the notify hook), and a recovery ask
     # (kind :recover), each kind of APART in a lane of its own and every
     # other kind in the main one (Lane), so that a burst of recovery
     # asks neither fills the notices' bound nor holds their workers.

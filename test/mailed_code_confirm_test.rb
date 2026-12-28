@@ -20,7 +20,7 @@ class MailedCodeConfirmTest < Minitest::Test
     end
 
     def test_a_mailed_code_confirms_where_named
-        app.define_method(:sesam_confirm_by) { |*| %w[code] }
+        hooks.define_method(:confirm_by) { |*| %w[code] }
         signed_in_without_a_second
         assert_equal 202, call(:post, "/session/confirm/code")
         body = { sent: reply.dig("data", "sent"), code: @sent.last[1] }
