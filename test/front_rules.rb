@@ -46,10 +46,13 @@ module FrontSteps
         end
     end
 
-    # How many writes the Requests a front keeps in `env` hold pending,
-    # nil where it keeps none there (bare Rack's).
+    # How many writes the Outputs of `env`'s request hold pending, those
+    # waiting for a commit among them (Output#pending): every Output
+    # joined to its dispatch's record (Dispatched#joined), on every
+    # front; nil where no front took the request in.
     def self.pending(env)
-        env[Sesam::Web::Request::KEY]&.each_value&.sum { it.output.pending }
+        record = env[Sesam::Web::Dispatched::KEY] or return
+        record.instance_variable_get(:@outputs).sum(&:pending)
     end
 
     # /retried/...: the application called again on the same env,
@@ -560,14 +563,16 @@ module FrontTransacted
     private
 
     # The application inside a transaction of its store's, the writes
-    # its requests hold pending once the answer is made noted.
+    # its request holds pending once the transaction committed noted
+    # (FrontSteps.pending): a write the commit made past the answer is
+    # one no answer carries.
     def transacted
         inner = built(settings, @reached)
         store = @store
         @pending = pending = []
         @app = lambda do |env|
             answer = store.transaction { inner.call(env) }
-            pending << FrontSteps.pending(env).to_i
+            pending << FrontSteps.pending(env)
             answer
         end
     end
