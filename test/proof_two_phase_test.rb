@@ -30,11 +30,7 @@ class ProofTwoPhaseTest < Minitest::Test
     end
 
     def test_a_passkey_whose_counter_moved_before_the_change_is_refused
-        @given = { second: %w[passkey] }
-        @client = WebAuthn::FakeClient.new(ORIGIN)
-        signed_in_as_alice
-        register
-        assertion = asserted
+        assertion = asserted_by_a_second_passkey
         moved = ->(*) { @store.update(:passkeys, { sign_count: 99 }) }
         stubbed(app.settings.sesam.passkey, :verified, moved) do
             assert_equal 403, call(:post, "/change", { credential: assertion }),
@@ -73,6 +69,16 @@ class ProofTwoPhaseTest < Minitest::Test
         object.stub(name, lambda { |*args, **kw|
             original.call(*args, **kw).tap { after.call }
         }, &)
+    end
+
+    # alice signed in, a passkey of hers registered and offered as a
+    # second proof: an assertion of it.
+    def asserted_by_a_second_passkey
+        @given = { second: %w[passkey] }
+        @client = WebAuthn::FakeClient.new(ORIGIN)
+        signed_in_as_alice
+        register
+        asserted
     end
 
     def register

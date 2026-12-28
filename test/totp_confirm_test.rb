@@ -38,10 +38,7 @@ class TotpConfirmTest < Minitest::Test
         secret = enrolled
         5.times { call(:post, "/confirm", { totp: "000000" }) }
         assert_equal 429, call(:post, "/confirm", { totp: "000000" })
-        clear_cookies
-        call(:post, "/session/password",
-             { name: "alice", password: PASSWORD }, peer: ELSEWHERE)
-        pending = reply.dig("data", "pending")
+        pending = first_proof_elsewhere
         assert_equal 200, call(:post, "/session/second",
                                { pending:, totp: code(secret, 1) },
                                peer: ELSEWHERE)
@@ -58,6 +55,15 @@ class TotpConfirmTest < Minitest::Test
     private
 
     def code(secret, ahead = 0) = TOTP.code(secret, TOTP.step + ahead)
+
+    # alice's password given from ELSEWHERE, signed out here: the
+    # pending sign-in.
+    def first_proof_elsewhere
+        clear_cookies
+        call(:post, "/session/password",
+             { name: "alice", password: PASSWORD }, peer: ELSEWHERE)
+        reply.dig("data", "pending")
+    end
 
     # alice signed in and enrolled, this step spent: her secret.
     def enrolled
