@@ -265,7 +265,8 @@ default): the kinds a browser signs in with, among `password` and
 `passkey`, in the order a sign-in screen offers them. `second`
 (none): the kinds that may be asked after a first proof, among
 `passkey`, `totp` and `code`, in the order given, where the
-application says (`second_by`, below). `confirm_only` (none):
+application says (`second_by`, in
+[hooks.md](hooks.md#replies-and-hooks)). `confirm_only` (none):
 kinds among `passkey`, `totp` and `code` that confirm a change and
 neither sign in nor are asked second. Whatever any of the three
 lists names confirms a change, and nothing takes a kind out of that
@@ -284,7 +285,8 @@ invitation does to an app is its policy's `totp` (above).
 app set up, confirmed, and asked at sign-in.
 
 A sign-in can ask a second proof after the first, where the
-application says (`second_by`, below): by default, after a
+application says (`second_by`, in
+[hooks.md](hooks.md#replies-and-hooks)): by default, after a
 password, any kind in `second` that the user can give (a passkey
 they registered). The first then answers 202, `{ name, second,
 pending }`,

@@ -9,8 +9,9 @@ one of three fronts, each a require of its own over the shared layer
 (`sesam/web/rack_middleware`, `Sesam::Web::RackMiddleware`) and
 Roda's (`sesam/web/roda_plugin`, `Sesam::Web::RodaPlugin`). Each is
 given the same three objects, `settings:`, `hooks:` and `replies:`
-(below), makes of them one `Sesam::Web::Endpoint`, checked at boot,
-and hands the application the request's `Sesam::Web::Api`: `sesam`
+([hooks.md](hooks.md#replies-and-hooks)), makes of them one
+`Sesam::Web::Endpoint`, checked at boot, and hands the application
+the request's `Sesam::Web::Api`: `sesam`
 in a Sinatra route, `env["sesam.api"]` in a Rack application,
 `r.sesam` in a Roda tree. examples/minimal, examples/rack and
 examples/roda run the same sign-in on each, the other examples on
@@ -22,12 +23,14 @@ all three.
 `sinatra` itself. config.ru runs the application through
 `Sesam::Web::SinatraExtension.bind(App, settings:, hooks:,
 replies:)`, its last line: `settings:` the `Sesam::Settings`,
-`hooks:` the application's hooks (a `Sesam::Web::Hooks`, below;
-sesam's own by default), `replies:` how answers render (a
+`hooks:` the application's hooks (a `Sesam::Web::Hooks`,
+[hooks.md](hooks.md#replies-and-hooks); sesam's own by default),
+`replies:` how answers render (a
 `Sesam::Web::Replies`; sesam's JSON by default). It makes of them a
 `Sesam::Web::Endpoint`, whose constructor checks them all at boot
-(the hooks as said below) and freezes them, checks the class, and
-publishes the Endpoint on that class alone; it returns the
+(the hooks as said in
+[hooks.md](hooks.md#replies-and-hooks)) and freezes them, checks the
+class, and publishes the Endpoint on that class alone; it returns the
 application itself. Anything it refuses raises
 `Sesam::Web::BindError` there, a `Sesam::Error`, saying so, and
 leaves the class unbound: bound again, a class is checked anew, its

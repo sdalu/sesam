@@ -94,7 +94,8 @@ end
   open.
 - `notify(ctx, name, kind, **data)`: after it, or after a one-shot
   link spent (`:link_spent`), one of sesam's own kinds (the list is
-  `Sesam::Web::Change::KINDS`, as `sesam.confirm!` above gives it),
+  `Sesam::Web::Change::KINDS`, as `sesam.confirm!` in
+  [fronts.md](fronts.md#the-fronts) gives it),
   and the application's own kind given to `sesam.confirm!`'s block
   or `sesam.spend!` as `kind:` (none where it gives none); by
   default nothing. `data` is what that block told by

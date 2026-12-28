@@ -15,7 +15,7 @@ users.add("alice")
 token = users.invite("alice")          # shown once; its digest kept
 users.invitation(token).recovery       # => false: not a recovery link
 # `seconds:` defaults to a week; a recovery link (`recovery: true`)
-# lasts a day by default and at most a day (ArgumentError above).
+# lasts a day by default and at most a day (ArgumentError past it).
 users.accept_invitation(token) do |name|  # spent once, the block in it
     users.password!(name, "a long enough password")
 end
