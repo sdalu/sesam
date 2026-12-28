@@ -283,6 +283,19 @@ write (a LAN address, to be admitted as the LAN), and so are its
 `proto` and `host`, which say the scheme and the host the request
 came by.
 
+X-Forwarded-For alone never admits: it is read only to check
+Forwarded, and only the LAN verdict hangs on it, a key or a session
+admitting as anywhere and failures counted by Forwarded's caller.
+
+- From a trusted proxy, X-Forwarded-For with no Forwarded admits no
+  one on the LAN.
+- From a trusted proxy with both, X-Forwarded-For is walked as
+  Forwarded is, from the right past each proxy. Where its caller is
+  another, or either walk finds no address, no one is admitted on the
+  LAN; the same caller in both keeps the verdict.
+- From a LAN peer that is no proxy, either header admits no one on
+  the LAN: the peer is an undeclared proxy, or a client writing them.
+
 ## Counting failures
 
 ```ruby
@@ -748,8 +761,10 @@ known at that address if any (a name, not a proof); a request carrying
 refused. Behind `proxies` the caller is the rightmost Forwarded hop
 that is no proxy, each proxy listed writing Forwarded itself, never
 passing the client's on ([The caller behind
-proxies](#the-caller-behind-proxies)); X-Forwarded-For is never
-read. An IPv4 address a
+proxies](#the-caller-behind-proxies)); X-Forwarded-For alone never
+admits, and is read only to check Forwarded: from a trusted proxy,
+naming another caller or none it withholds the LAN, and from a LAN
+peer no proxy either header does. An IPv4 address a
 dual-stack socket reports as `::ffff:a.b.c.d` is that IPv4 address,
 for the networks, the throttle and a user's LAN addresses alike
 (`Users#address!` keeps it as the IPv4), and so is an entry of
