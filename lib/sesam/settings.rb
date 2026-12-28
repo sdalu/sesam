@@ -140,12 +140,24 @@ module Sesam
         # left out would pass every caller it forwards as itself, a
         # LAN caller.
         def network!(set, proxies_given)
-            @lan     = Networks.of(set[:lan], "lan")
-            @proxies = Networks.of(set[:proxies], "proxies")
+            @lan     = networks_of(set, :lan)
+            @proxies = networks_of(set, :proxies)
             @app     = app_of(set[:app])
             @reserved = reserved_of(set[:reserved])
             return if @lan.to_a.empty? || proxies_given
             raise Error, "proxies: given with a lan, [] for none"
+        end
+
+        # set[key] as Networks: a list of networks or Networks, [] for
+        # none; nil would read as none where a LAN wants its proxies
+        # said.
+        def networks_of(set, key)
+            given = set[key]
+            unless given.is_a?(Array) || given.is_a?(Networks)
+                raise Error, "#{key}: a list of networks, [] for none, " \
+                             "not #{given.inspect}"
+            end
+            Networks.of(given, key.to_s)
         end
 
         # The ways in, and what keeps a browser's.

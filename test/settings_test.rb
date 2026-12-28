@@ -48,6 +48,29 @@ class SettingsTest < Minitest::Test
         refute settings(lan: []).lan?("192.0.2.9")
     end
 
+    # nil is no list: `proxies: nil` would pass for "given" beside a
+    # LAN, and `lan: nil` for none.
+    NO_LIST = [[{ lan: nil, proxies: [] }, "lan"],
+               [{ lan: ["192.0.2.0/24"], proxies: nil }, "proxies"],
+               [{ lan: [], proxies: nil }, "proxies"],
+               [{ lan: "192.0.2.0/24", proxies: [] }, "lan"],
+               [{ lan: [], proxies: "127.0.0.1" }, "proxies"]].freeze
+
+    def test_a_lan_or_proxies_that_is_no_list_is_refused
+        NO_LIST.each do |given, key|
+            error = assert_raises(Sesam::Settings::Error, given.inspect) do
+                settings(**given)
+            end
+            assert_match(/\A#{key}: /, error.message)
+        end
+    end
+
+    def test_networks_given_as_a_list_object_are_kept
+        lan = Sesam::Networks.new(["192.0.2.0/24"])
+        assert settings(lan:, proxies: Sesam::Networks.new([]))
+            .lan?("192.0.2.9")
+    end
+
     # An IPAddr given keeps its mask (its to_s would not).
     def test_networks_given_as_addresses_keep_their_mask
         lan = Sesam::Networks.new([IPAddr.new("192.0.2.0/24")])
