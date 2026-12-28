@@ -221,6 +221,7 @@ module Sesam
                 def self.dispatch(app, &)
                     outer = slot(app, DISPATCHING)
                     return yield if outer[app]
+                    Once.again!(app, outer)
                     outer[app] = true
                     outermost(app, &)
                 end
@@ -235,10 +236,11 @@ module Sesam
                 # earlier dispatch made (a middleware dispatching twice) is
                 # not its answer.
                 def self.outermost(app, &)
-                    Admitted.held(app.env, app.class)&.output&.refusal
-                    answer = whole(app, answered(app, &))
+                    Refused.unfronted!(app.env)
+                    answer = whole(app, Once.raised!(app, answered(app, &)))
                 ensure
                     dropped!(app, nil) unless answer
+                    RodaPlugin.held(app)&.output&.ended!
                 end
 
                 # What `app`'s dispatch (the block) answers, a Refused
@@ -320,16 +322,18 @@ module Sesam
                         return kept
                     end
                     request = RodaPlugin.held(app) or return answer
-                    return within(app, request, answer) if
-                        Refused.answer?(app.env, answer)
+                    inner = Refused.fronted(app.env, request)
+                    return within(app, request, answer, inner) if inner
                     applied(answer, request.output)
                 end
 
-                # `answer`, a refusal a front within made, as #whole
-                # answers it.
-                def self.within(app, request, answer)
+                # `inner`, a refusal a front within made (Refused.fronted:
+                # as it made it, whatever a wrapper between made of
+                # `answer`, whose body is closed), as #whole answers it.
+                def self.within(app, request, answer, inner)
                     unwritten!(app)
-                    Refused.answered(app.env, request.output.refusal!(answer))
+                    request.output.closed!(answer[2])
+                    Refused.answered(app.env, request.output.refusal!(inner))
                 end
 
                 # The answer thrown to `app`'s after hooks (#thrown!) not
@@ -407,6 +411,35 @@ module Sesam
                 BARE = ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
             end
 
+            # A request dispatched once by a class (Answers.dispatch).
+            module Once
+                # Nothing, where no instance of `app`'s class was
+                # dispatched on its request before (`outer`, the
+                # instances Answers.dispatch ran); AnswerError else, the
+                # request's writes taken back: a class called from its
+                # own route, or by a middleware again once it answered or
+                # refused, would make a second answer of a request already
+                # answered (Output#again!).
+                def self.again!(app, outer)
+                    return unless outer.each_key.any?(app.class)
+                    output = Admitted.held(app.env, app.class)&.output
+                    output&.dropped!
+                    output&.refusal
+                    raise outer[Once] = AnswerError.again(app.class)
+                end
+
+                # The AnswerError #again! raised for a dispatch within
+                # `app`'s (a class call from its route, whose middleware
+                # may have answered it), raised past the outer one too,
+                # so that no answer of the request carries its writes;
+                # `answer` (its own) else.
+                def self.raised!(app, answer)
+                    error = app.env[Answers::DISPATCHING][Once] or
+                        return answer
+                    raise error
+                end
+            end
+
             # The rack app of a class mounting middleware (`use`), which
             # Roda builds around the instance dispatch Gated wraps, so
             # that no middleware runs ungated: a request for one of
@@ -437,6 +470,7 @@ module Sesam
 
                 def call(env)
                     return @base.call(env) if sesams?(env)
+                    Refused.unfronted!(env)
                     Refused.answers!(env)
                     request = RodaPlugin.endpoint(@klass)
                                         .request(::Rack::Request.new(env))

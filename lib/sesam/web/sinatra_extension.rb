@@ -193,7 +193,7 @@ module Sesam
                 def self.dispatched(app, env, &)
                     request = kept(env, app) or return yield
                     request.reached(env) do
-                        request.output.dispatched do |outermost|
+                        request.output.dispatched(app.class) do |outermost|
                             ended(app, request, outermost, &)
                         end
                     end
@@ -254,19 +254,25 @@ module Sesam
                         return refused(request, failed, outermost)
                     end
                     return answer unless outermost
-                    return within(app, request, answer) if
-                        Refused.answer?(app.env, answer)
-                    applied(answer, request.output)
+                    within(app, request, answer) ||
+                        applied(answer, request.output)
                 end
 
-                # `answer`, a refusal a front within made (a Sinatra
-                # dispatch nested in this one, an application mounted
-                # behind a sesam of its own: Refused.answer?), answered as
-                # it is, kept for Mounted (Output#refusal!), none of the
-                # dispatch's writes on it (Output#replaced!).
+                # A refusal a front within made (an application mounted
+                # behind a sesam of its own: Refused.fronted, as it made
+                # it; a Sinatra dispatch nested in this one:
+                # Refused.answer?, `answer` itself), answered in place of
+                # `answer`, whose body is closed, kept for Mounted
+                # (Output#refusal!), none of the dispatch's writes on it
+                # (Output#replaced!); nil for none.
                 def self.within(app, request, answer)
-                    request.output.replaced!
-                    Refused.answered(app.env, request.output.refusal!(answer))
+                    inner = Refused.fronted(app.env, request)
+                    inner ||= answer if Refused.answer?(app.env, answer)
+                    return unless inner
+                    output = request.output
+                    output.replaced!
+                    output.closed!(answer[2]) unless inner.equal?(answer)
+                    Refused.answered(app.env, output.refusal!(inner))
                 end
 
                 # `failed` answered as sesam's refusal (Request#refused),
@@ -336,11 +342,9 @@ module Sesam
 
                 # Whether `method` (Refusing#route_missing) reaches
                 # Sinatra's own past every Refusing.
-                def self.sinatra_s?(method)
-                    owner = method.owner
-                    return owner.equal?(::Sinatra::Base) unless
-                        owner.equal?(Refusing)
-                    sinatra_s?(method.super_method)
+                def self.sinatra_s?(meth)
+                    meth = meth.super_method while meth.owner.equal?(Refusing)
+                    meth.owner.equal?(::Sinatra::Base)
                 end
 
                 # The block's value (a filter's, Refusing#filter!), what
@@ -406,6 +410,7 @@ module Sesam
                 # so that no middleware's write (a cache policy over
                 # no-store) changes it.
                 def passed(env)
+                    Refused.unfronted!(env)
                     request = kept(env)
                     request.same_origin!
                     request.admit!

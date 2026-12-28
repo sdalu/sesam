@@ -105,6 +105,18 @@ module FrontSteps
         end
     end
 
+    # GET /kept: the Api the route kept in the env (API) called once
+    # the application answered, as a middleware keeping it would.
+    class Keeping < Step
+        API = "test.kept"
+
+        def call(env)
+            answer = @app.call(env)
+            env[API]&.user! if env["PATH_INFO"] == "/kept"
+            answer
+        end
+    end
+
     # A copy of `env` its body `body` (JSON).
     def self.input(env, body)
         text = JSON.generate(body)
@@ -112,12 +124,12 @@ module FrontSteps
                   "CONTENT_LENGTH" => text.bytesize.to_s)
     end
 
-    # GET /published: Cache-Control: public set on whatever answers it,
-    # noted (:published, FrontRules#call).
+    # GET /published...: Cache-Control: public set on whatever answers
+    # it, noted (:published, FrontRules#call).
     class Publishing < Step
         def call(env)
             status, headers, body = @app.call(env)
-            if env["PATH_INFO"] == "/published"
+            if env["PATH_INFO"].start_with?("/published")
                 headers["cache-control"] = "public"
                 env[FrontRules::REACHED]&.push(:published)
             end
@@ -156,6 +168,12 @@ end
 #   POST /fronted          signed in, then answered by an application
 #                          behind a RackMiddleware of its own, which
 #                          refuses (FrontRules.fronted)
+#   POST /fronted/wrapped  the same, its answer's body wrapped
+#                          (Rack::Lint, Rack::CommonLogger)
+#   HEAD /fronted/head     the same, the inner front behind Rack::Head
+#   GET  /after/fronted    the same, then an after step setting
+#                          Cache-Control: public and signing in
+#   GET  /published/fronted  the same as POST /fronted, behind Publishing
 module FrontRules
     include FrontCalls
 
@@ -186,10 +204,17 @@ module FrontRules
     end
 
     # The answer to `env` of an application behind a RackMiddleware of
-    # its own, given `settings`, which refuses (api.user!).
+    # its own, given `settings`, which refuses (api.user!), wrapped as
+    # `path` says (POST /fronted/...).
     def self.fronted(env, settings)
         inner = ->(given) { given.fetch(Sesam::Web::RackMiddleware::API).user! }
-        Sesam::Web::RackMiddleware.new(inner, settings:).call(env)
+        front = Sesam::Web::RackMiddleware.new(inner, settings:)
+        case env["PATH_INFO"]
+        when "/fronted/wrapped"
+            front = Rack::Lint.new(Rack::CommonLogger.new(front, StringIO.new))
+        when "/fronted/head" then front = Rack::Head.new(front)
+        end
+        front.call(env)
     end
 
     # The same, the 429 rescued, then another refusal, which owns no
@@ -246,8 +271,7 @@ module FrontRules
     # A refusal a front within made is answered as it is: no write of
     # the outer application's (its sign-in) reaches it.
     def test_a_refusal_a_front_within_made_carries_no_outer_write
-        got = call("POST", "/fronted", {}, peer: LAN)
-        assert_equal [403, "user_required", nil], [*said(got), cookie(got)]
+        assert_refused_alone call("POST", "/fronted", {}, peer: LAN)
     end
 
     # A refusal raised in the application's own route carries the
@@ -295,6 +319,37 @@ module FrontRules
     end
 end
 
+# A refusal a front within made (FrontRules' POST /fronted...) is
+# answered as that front made it, on every front around it; included
+# beside FrontRules, whose assertions it uses.
+module FrontWithin
+    include FrontCalls
+
+    # Marked in the env, not by its body: a wrapper between the two
+    # fronts, or a HEAD's empty body, loses none of it.
+    def test_a_refusal_a_front_within_made_is_sesam_s_whatever_wraps_it
+        assert_refused_alone call("POST", "/fronted/wrapped", {}, peer: LAN)
+    end
+
+    def test_a_refusal_a_front_within_made_to_a_head_is_sesam_s
+        got = call("HEAD", "/fronted/head", peer: LAN)
+        assert_equal [403, "", { **JSON_TYPE, **NO_STORE }],
+                     [got.status, got.body, shown(got)]
+    end
+
+    # Kept as it was made: an after step of the outer application's
+    # (a cache policy, a sign-in) changes nothing of it.
+    def test_a_refusal_a_front_within_made_stands_past_an_after_step
+        assert_refused_alone call("GET", "/after/fronted", peer: LAN)
+    end
+
+    # So does a middleware the outer front uses.
+    def test_a_refusal_a_front_within_made_keeps_no_store_under_a_policy
+        assert_refused_alone call("GET", "/published/fronted", peer: LAN)
+        assert_equal [:published], @reached
+    end
+end
+
 # What a middleware the class uses makes of a refusal on a front that
 # dispatches an instance of it behind its middleware (Sinatra, Roda),
 # where the refusal reaches it as an answer: GET /published, refused
@@ -320,6 +375,7 @@ end
 #   POST /copied/after     the same
 #   POST /copied/again     refused (api.user!) for the first body
 #                          (FrontCopies.again), the same else
+#   GET  /kept             answered, its Api kept for Keeping
 #   POST /retried/raising  signed in, then Broken raised; answered once
 #                          Retrying called it again (FrontSteps.retried)
 #   POST /retried/refused  signed in, then refused; the same
@@ -338,43 +394,47 @@ module FrontCopies
                      [got.status, JSON.parse(got.body)["data"]]
     end
 
-    # Dispatched twice, each time with a body of its own: the second
-    # reads its own, not the first's.
-    def test_a_second_dispatch_reads_its_own_body
-        got = call("POST", "/copied/twice", {}, peer: LAN)
-        assert_equal [200, { "call" => 2 }],
-                     [got.status, JSON.parse(got.body)["data"]]
+    # A request is dispatched once: a middleware dispatching it again
+    # once it answered (twice, each time with a body of its own; as it
+    # came, then with another body) is an AnswerError, which leaves
+    # the front, no write of the request with it.
+    def test_a_second_dispatch_is_an_answer_error
+        assert_again call("POST", "/copied/twice", {}, peer: LAN)
     end
 
-    # A middleware calling the application again on the same request
-    # past an exception gets the second dispatch's answer, none of the
-    # first's writes with it.
-    def test_a_dispatch_again_past_an_exception_carries_none_of_its_writes
-        got = call("POST", "/retried/raising", {}, peer: LAN)
-        assert_equal [200, nil], [got.status, got.headers["set-cookie"]]
+    def test_a_dispatch_of_another_input_is_an_answer_error
+        assert_again call("POST", "/copied/after", { call: 1 }, peer: LAN)
     end
 
-    # So does one past a refusal.
-    def test_a_dispatch_again_past_a_refusal_carries_none_of_its_writes
-        got = call("POST", "/retried/refused", {}, peer: LAN)
-        assert_equal [200, nil], [got.status, got.headers["set-cookie"]]
+    # So is one past an exception the front answered, or past a
+    # refusal, whose sign-in reaches no answer.
+    def test_a_dispatch_again_past_an_exception_is_an_answer_error
+        assert_again call("POST", "/retried/raising", {}, peer: LAN)
     end
 
-    # Dispatched as it came, its body read, then with a body of its
-    # own: the second reads its own, the body kept with the input it
-    # was read from.
-    def test_a_dispatch_of_another_input_reads_its_own_body
-        got = call("POST", "/copied/after", { call: 1 }, peer: LAN)
-        assert_equal [200, { "call" => 2 }],
-                     [got.status, JSON.parse(got.body)["data"]]
+    def test_a_dispatch_again_past_a_refusal_is_an_answer_error
+        assert_again call("POST", "/retried/refused", {}, peer: LAN)
     end
 
-    # A refusal belongs to the dispatch that made it: the first
-    # refused, the second's answer is the one answered.
-    def test_a_first_dispatch_s_refusal_is_not_the_second_s_answer
-        got = call("POST", "/copied/again", {}, peer: LAN)
-        assert_equal [200, { "call" => 2 }],
-                     [got.status, JSON.parse(got.body)["data"]]
+    # And one keeping either answer: the first refused, the second
+    # answered.
+    def test_a_dispatch_again_past_its_refusal_is_an_answer_error
+        assert_again call("POST", "/copied/again", {}, peer: LAN)
+    end
+
+    # An Api used once its request was answered (a middleware calling
+    # the one the route kept) is an AnswerError, not a refusal.
+    def test_an_api_used_past_its_request_is_an_answer_error
+        assert_again call("GET", "/kept", peer: LAN)
+    end
+
+    private
+
+    # `got` Rescuing's 500 for an AnswerError, no cookie on it.
+    def assert_again(got)
+        assert_equal [500, "Sesam::Web::AnswerError", nil],
+                     [got.status, got.headers["x-rescued"],
+                      got.headers["set-cookie"]]
     end
 end
 
@@ -395,6 +455,13 @@ module FrontRoutes
         [["GET", path], ->(api, *) { api.user! }]
     end
 
+    # POST /fronted...'s route: signed in, then a front within
+    # refusing (FrontRules.fronted).
+    FRONTED = lambda do |api, env, _|
+        FrontRules.signed!(api)
+        FrontRules.fronted(env, api.settings)
+    end
+
     TABLE = {
         **REFUSING,
         %w[POST /limited] => ->(api, *) { FrontRules.limited!(api) },
@@ -407,10 +474,16 @@ module FrontRoutes
         %w[POST /retried/refused] => lambda do |api, env, _|
             FrontSteps.retried(api, env) { api.user! }
         end,
-        %w[POST /fronted] => lambda do |api, env, _|
-            FrontRules.signed!(api)
-            FrontRules.fronted(env, api.settings)
+        %w[POST /fronted] => FRONTED,
+        %w[POST /fronted/wrapped] => FRONTED,
+        %w[HEAD /fronted/head] => FRONTED,
+        %w[GET /after/fronted] => FRONTED,
+        %w[GET /published/fronted] => FRONTED,
+        %w[GET /kept] => lambda do |api, env, _|
+            env[FrontSteps::Keeping::API] = api
+            api.answer({})
         end,
+        %w[POST /nested/session] => nested("/session"),
         %w[POST /nested/inner] => ->(api, *) { api.answer(api.body) },
         %w[POST /nested/inner/refused] => ->(api, *) { api.user! },
         %w[POST /nested/outer] => nested("/nested/inner"),

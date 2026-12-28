@@ -75,6 +75,20 @@ module Sesam
             # `data` answered as sesam's routes answer it (Request#answer:
             # the Endpoint's Replies).
             def answer(data) = @request.answer(data)
+
+            # Each operation of Api's asking its request live first
+            # (Request#live!): an Api kept past its request's dispatch
+            # (by a middleware, once the application answered) reads no
+            # caller and writes no answer of a request already answered.
+            module Live
+                Api.public_instance_methods(false).each do |name|
+                    define_method(name) do |*args, **given, &block|
+                        @request.live!(name)
+                        super(*args, **given, &block)
+                    end
+                end
+            end
+            prepend Live
         end
 
         # What a hook the outbox runs finds as `ctx.api` (Detached):

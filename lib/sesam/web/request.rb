@@ -143,6 +143,16 @@ module Sesam
                                   owned: @output.owned!)
             end
 
+            # Nothing, while the request's outermost dispatch runs or is
+            # to run; AnswerError naming api.`name` once it ended
+            # (Output#ended?).
+            def live!(name)
+                return unless @output.ended?
+                raise AnswerError, "sesam: api.#{name} once its request " \
+                                   "was answered: an Api serves its own " \
+                                   "request's dispatch"
+            end
+
             # The block run past `failed` (the Refused raised, nil for
             # none), what it writes that a refusal owns (a ceremony's
             # cookie dropped) carried by `failed` too (Refused#owning!):

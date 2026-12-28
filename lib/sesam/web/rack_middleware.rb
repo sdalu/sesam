@@ -54,6 +54,7 @@ module Sesam
                 end
 
                 def call(env)
+                    Refused.unfronted!(env)
                     Refused.answers!(env)
                     request = @endpoint.request(::Rack::Request.new(env))
                     around = env.fetch(API, nil)
@@ -78,7 +79,7 @@ module Sesam
                     request.same_origin!
                     request.admit!
                     env[API] = request.api
-                    written(env, @app.call(env), request.output)
+                    own(env, request, @app.call(env))
                 rescue Refused => e
                     request.refused(e)
                 ensure
@@ -90,11 +91,8 @@ module Sesam
                 # status over the application's. At a status with no
                 # body, the body is disposed of first, closed as Rack
                 # would close it, so that what its close writes reaches
-                # the answer too (#disposed). A refusal a front behind
-                # made (Refused.answer?) is answered as it is.
-                def written(env, answer, output)
-                    return answer.tap { output.dropped! } if
-                        Refused.answer?(env, answer)
+                # the answer too (#disposed).
+                def written(answer, output)
                     status, headers, body = answer
                     code = output.status_written || status
                     body = disposed(body, output) if BARE.key?(code.to_i)
@@ -103,6 +101,17 @@ module Sesam
                     response.status = written if written
                     entityless!(response)
                     response.finish
+                end
+
+                # The application's `answer`, written (#written), but for
+                # a refusal a front behind made (Refused.fronted),
+                # answered as it made it, `answer`'s body closed, whatever
+                # wrapped it.
+                def own(env, request, answer)
+                    inner = Refused.fronted(env, request) or
+                        return written(answer, request.output)
+                    request.output.closed!(answer[2])
+                    inner
                 end
 
                 # `body`, closed (Output#closed!), as an answer with no

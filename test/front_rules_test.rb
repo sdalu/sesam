@@ -12,8 +12,9 @@ require "sesam/web/sinatra_extension"
 # blocks.
 module SinatraRules
     # FrontSteps, as the Sinatra and the Roda applications use them.
-    STEPS = [FrontSteps::Rescuing, FrontSteps::Retrying, FrontSteps::Raising,
-             FrontSteps::Copying, FrontSteps::Publishing].freeze
+    STEPS = [FrontSteps::Rescuing, FrontSteps::Keeping, FrontSteps::Retrying,
+             FrontSteps::Raising, FrontSteps::Copying,
+             FrontSteps::Publishing].freeze
 
     # The application, a body's close noted in `reached`
     # (GET /proxied/closed).
@@ -43,13 +44,19 @@ module SinatraRules
     end
 
     def self.afters(app)
-        app.after("/after/*") { FrontRules.signed!(sesam) }
+        app.after("/after/*") { SinatraRules.published(self) }
         app.after("/rescued/raised") { FrontRules.signed!(sesam) }
         %w[/handled/* /stood].each do |path|
             app.after(path) { FrontErrorRules.after(sesam, request.path_info) }
         end
         app.after("/proxied/*") { SinatraErrors.proxied(self) }
         app.after("/handled/redirected") { redirect "/" }
+    end
+
+    # The after filter of /after/...: a cache policy, then a sign-in.
+    def self.published(app)
+        app.headers "cache-control" => "public"
+        FrontRules.signed!(app.sesam)
     end
 
     def self.before(app)
@@ -171,6 +178,7 @@ end
 
 class SinatraRulesTest < Minitest::Test
     include FrontErrorRules
+    include FrontWithin
     include FrontCopies
     include FrontPublished
     include FrontNested
@@ -214,6 +222,7 @@ end
 #   GET  /bodiless         a 204 whose body's close signs in
 class RackRulesTest < Minitest::Test
     include FrontRules
+    include FrontWithin
 
     API = Sesam::Web::RackMiddleware::API
 
@@ -329,7 +338,9 @@ class RackRulesTest < Minitest::Test
         end
 
         def after(env)
-            @app.call(env)
+            answer = @app.call(env)
+            answer[1]["cache-control"] = "public"
+            answer
         ensure
             FrontRules.signed!(env.fetch(API))
         end
@@ -349,14 +360,51 @@ class RackRulesTest < Minitest::Test
     end
 end
 
+# The error_handler block of RodaRulesTest's application.
+module RodaErrors
+    # error_handler's block, by path; raising again else.
+    def self.handled(app, error)
+        api = app.request.sesam
+        case app.request.path
+        when "/handled/refused", "/handled/raising", "/handled/dropped" then nil
+        when "/handled/signed" then FrontRules.signed!(api)
+        when "/handled/refusing" then FrontRules.refusing!(api)
+        when "/handled/halted" then halted_handling(app, api)
+        when SinatraErrors::CLOSING then closing_handling(app, api)
+        else raise error
+        end
+        api.answer({})
+    end
+
+    def self.closing_handling(app, api)
+        app.request.halt([500, {}, FrontErrorRules.refusing(api, app.env)])
+    end
+
+    def self.halted_handling(app, api)
+        FrontRules.signed!(api)
+        app.request.halt([503, {}, [api.answer({})]])
+    end
+end
+
 # The rules (FrontErrorRules) on Roda: the steps its hooks, the error
 # blocks error_handler's and status_handler's, FrontSteps used by the
 # class.
 class RodaRulesTest < Minitest::Test
     include FrontErrorRules
+    include FrontWithin
     include FrontCopies
     include FrontPublished
-    include FrontNested
+
+    # A class called from its own route dispatches its request again:
+    # an AnswerError, no write of the request on any answer, the route
+    # calling it on the application's path or on one of sesam's.
+    def test_a_class_call_from_its_own_route_is_an_answer_error
+        assert_again call("POST", "/nested/outer", { call: "outer" }, peer: LAN)
+    end
+
+    def test_a_class_call_on_sesam_s_route_is_an_answer_error
+        assert_again call("POST", "/nested/session", { call: "o" }, peer: LAN)
+    end
 
     # The error an after hook raised past sesam's answer, which stands,
     # is written to rack.errors, for the server's log.
@@ -412,29 +460,6 @@ class RodaRulesTest < Minitest::Test
         nil
     end
 
-    # error_handler's block, by path; raising again else.
-    def self.handled(app, error)
-        api = app.request.sesam
-        case app.request.path
-        when "/handled/refused", "/handled/raising", "/handled/dropped" then nil
-        when "/handled/signed" then FrontRules.signed!(api)
-        when "/handled/refusing" then FrontRules.refusing!(api)
-        when "/handled/halted" then halted_handling(app, api)
-        when SinatraErrors::CLOSING then closing_handling(app, api)
-        else raise error
-        end
-        api.answer({})
-    end
-
-    def self.closing_handling(app, api)
-        app.request.halt([500, {}, FrontErrorRules.refusing(api, app.env)])
-    end
-
-    def self.halted_handling(app, api)
-        FrontRules.signed!(api)
-        app.request.halt([503, {}, [api.answer({})]])
-    end
-
     def self.before(app)
         path = app.request.path
         return unless path.start_with?("/before/")
@@ -449,9 +474,17 @@ class RodaRulesTest < Minitest::Test
     def self.after(app, answer)
         api = app.request.sesam
         path = app.request.path
-        signing = answer ? "/after/refused" : "/rescued/raised"
-        return FrontRules.signed!(api) if path == signing
-        answered(api, app.env, answer) if answer
+        return FrontRules.signed!(api) if !answer && path == "/rescued/raised"
+        return unless answer
+        return published(api, answer) if path.start_with?("/after/")
+        answered(api, app.env, answer)
+    end
+
+    # The after hook of /after/...: a cache policy over the tree's
+    # `answer`, then a sign-in.
+    def self.published(api, answer)
+        answer[1]["cache-control"] = "public"
+        FrontRules.signed!(api)
     end
 
     # The after hook on the tree's `answer` to `env`.
@@ -471,7 +504,7 @@ class RodaRulesTest < Minitest::Test
                 FrontErrorRules.status(request.sesam, request.path)
             end
         end
-        klass.plugin(:error_handler) { RodaRulesTest.handled(self, it) }
+        klass.plugin(:error_handler) { RodaErrors.handled(self, it) }
         steps(klass)
     end
 
