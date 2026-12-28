@@ -304,6 +304,30 @@ Rack and Roda forms are in the README and
   with recovery off and the outboxes have drained,
   `settings.with_users(&:revoke_recovery_links!)` revokes them
   ([Proxies](proxies.md#what-a-spent-invitation-does)).
+- Check what the store holds before deploying: an administrator's
+  invitation now deletes what its user holds of a kind the settings do
+  not declare, each time one is spent, whatever 0.8.1's `reset_*` said.
+  Their passkeys go where no `passkey:` is given (0.8.1's default,
+  `reset_passkeys: "keep"`, kept them), their API keys where
+  `api_keys` is false, their authenticator app where no list names
+  `totp`, and their password where `sign_in` names no `password`. A
+  kind survives only if declared, and a declared one follows its
+  policy ([What a spent
+  invitation does](proxies.md#what-a-spent-invitation-does)).
+- A recovery link drops nothing undeclared, and is refused instead
+  (403 `recovery_unavailable`, `by: "totp"`, at its check and at its
+  spend, the link still open) while its user holds an app no list
+  names: 0.8.1 spent it on the mailbox alone. An administrator's
+  invitation is the way back, and drops the app.
+- Three 0.8.1 policies have no 0.9.0 form. `reset_totp: "drop"` took
+  the app off at a recovery link too, which now never drops one: it
+  asks the app's code (`totp`) where a list names it, and a user who
+  lost the phone needs an administrator's invitation. `reset_passkeys: "drop"` cannot
+  be said for `recovery:` where `second` names `passkey` (above).
+  And a `"keep"` of `reset_passkeys`, `reset_keys`, `reset_totp` or
+  `reset_password` for an administrator's invitation holds only for a
+  kind declared, as said above. Every other value of every `reset_*`
+  is a field of `invitation:` or `recovery:`.
 - `fresh_for` and the `Session`'s `marked_for` are told, as the table
   above says: a Settings with a session and no `fresh_for` is refused,
   and a `Session` of a lifetime under an hour with no `marked_for` is
