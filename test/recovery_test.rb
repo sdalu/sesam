@@ -198,6 +198,18 @@ class RecoveryHandOverTest < Minitest::Test
         assert_equal 2, sent.size, "the next ask mailed no new link"
     end
 
+    # A link withdrawn mailed nothing: its ask is not counted by name,
+    # so that hand-overs failing do not hold the user's recovery back
+    # for the window, then for the day.
+    def test_a_hand_over_not_returning_true_is_not_counted_by_name
+        app.define_method(:sesam_send_invitation) { |*| false }
+        capture_io { 3.times { ask("alice") } }
+        sent = []
+        handing { |name, _| sent << name }
+        capture_io { ask("alice") }
+        assert_equal ["alice"], sent, "failed hand-overs spent the window"
+    end
+
     def test_a_hand_over_returning_true_keeps_its_invitation
         handing { nil }
         assert_output(nil, "") { ask("alice") }

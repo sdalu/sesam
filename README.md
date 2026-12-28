@@ -1444,8 +1444,9 @@ cut, or any other result, withdraws it, so that no link nobody
 holds stands in the next one's way. An address
 asks 20 times a window (429 after); a name is mailed 3 times a window
 and 10 times a day (silently after), counted only when a link is
-made: asks over an open link count nothing, so that however many
-ask, a link comes again once the one mailed lapses.
+mailed: asks over an open link, and links withdrawn, count nothing,
+so that however many ask, or however often the mail fails, a link
+comes again once the one mailed lapses.
 [examples/recovery](examples/recovery) runs it, its hooks printing
 the mail. A deployment mails it, never prints it: the server's output
 is a log, and a link printed there is a credential in it, a way into

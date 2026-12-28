@@ -696,7 +696,10 @@ counted by address and, silently, by name: a few a window, and ten a
 day (both counts sesam's own, the
 Settings'), so that waiting out each window still does not mail
 someone without end. The counts by name move only when a link is
-made, never for an ask over an open one: counted per ask, a stranger
+mailed (made and handed over), never for an ask over an open one nor
+for a link withdrawn, which mailed nothing: a mailer failing three
+times would otherwise hold the user's recovery back for the window,
+ten times for the day. Counted per ask, a stranger
 asking all day would spend the day's links and lock the user out of
 recovery, while counted per link the most they cause is one mail a
 link's life. The invitation is kept in a short transaction and

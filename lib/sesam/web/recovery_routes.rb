@@ -14,11 +14,11 @@ module Sesam
         # their mailbox holds already; for anyone else, nothing, and
         # their open invitation stays theirs. Open to all; counted by
         # address (429 past recover_by_peer) and, silently, by name
-        # where a link is made (recover_by_name the throttle's window,
-        # recover_by_day a day: Settings#recovery_daily,
+        # where a link is mailed (recover_by_name the throttle's
+        # window, recover_by_day a day: Settings#recovery_daily,
         # Settings#limits), so that nobody is mailed without end, not
         # even by someone waiting out each window, and asks over an
-        # open link spend none of the day's links.
+        # open link, or a link withdrawn, spend none of the day's links.
         #
         # The request does the same work whoever is named: the shape
         # checked, the address counted, a Recover event delivered to
@@ -76,8 +76,14 @@ module Sesam
             def recovered(who)
                 name = named(who)
                 return unless name && !recovering?(name)
-                token = name_counted(name) { made(name) } and
-                    handed_over(name, token)
+                name_counted(name) { mailed?(name) }
+            end
+
+            # Whether a link was made for `name`, the application
+            # reaching them, and handed over.
+            def mailed?(name)
+                token = made(name) or return false
+                handed_over(name, token)
             end
 
             # The link made for `name` where the application reaches
@@ -94,13 +100,14 @@ module Sesam
 
             def recovering?(name) = with_users { it.recovering?(name) }
 
-            # What the block makes (a link's token) where `name` may be
-            # mailed once more, by the window and by the day; nil where
-            # it may not. The ask is counted by both before the block,
-            # so that asks at once are let through the limits at most,
-            # and given back where the block makes nothing (no one to
-            # reach, an invitation the application rolled back): the
-            # counts by name move only where a link is made.
+            # Whether the block mailed `name` a link (true), where they
+            # may be mailed once more, by the window and by the day; nil
+            # where they may not. The ask is counted by both before the
+            # block, so that asks at once are let through the limits at
+            # most, and given back where no link went out (no one to
+            # reach, an invitation the application rolled back, a
+            # hand-over failed, cut or not returning true): the counts
+            # by name move only where a link is mailed.
             def name_counted(name)
                 key = limits.recover_name_key(name)
                 now = Throttle.now
@@ -145,21 +152,22 @@ module Sesam
                 end
             end
 
-            # `token` handed to `name` once kept; a failure said on the
-            # server's output, the only one left to tell: by its class
-            # and a random id to find it by, never its message, which
-            # may hold an address or the link itself. The invitation
-            # withdrawn unless the hand-over returned true, a cut one
-            # too (outbox_timeout, whose exception is no StandardError):
-            # an open link nobody may hold would hold back the next ask
-            # (#recovered), and a link mailed before the cut then stops
-            # working, its user asking again. Any other result (the
-            # default's nil, a return forgotten) is said by its class,
-            # never its value, which may be the mail itself.
+            # Whether `token`, kept, was handed to `name` (true); a
+            # failure said on the server's output, the only one left to
+            # tell: by its class and a random id to find it by, never its
+            # message, which may hold an address or the link itself. The
+            # invitation withdrawn unless the hand-over returned true, a
+            # cut one too (outbox_timeout, whose exception is no
+            # StandardError): an open link nobody may hold would hold
+            # back the next ask (#recovered), and a link mailed before
+            # the cut then stops working, its user asking again. Any
+            # other result (the default's nil, a return forgotten) is
+            # said by its class, never its value, which may be the mail
+            # itself.
             def handed_over(name, token)
                 result = sesam_send_invitation(name, token)
                 handed = true.equal?(result)
-                return if handed
+                return true if handed
                 warn "sesam: no link for #{name}: sesam_send_invitation " \
                      "returned #{result.class}"
             rescue StandardError => e
