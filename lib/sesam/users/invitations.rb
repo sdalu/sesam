@@ -29,7 +29,9 @@ module Sesam
             Invite = Data.define(:id, :user, :created_at, :expires_at,
                                  :used_at, :recovery)
 
-            # A new invitation for `name`, lasting `seconds`, issued by
+            # A new invitation for `name`, lasting `seconds` (nil: a day,
+            # Tokens::LONGEST, for a recovery link, INVITE_FOR for an
+            # administrator's), issued by
             # recovery where said (Invite#recovery); the ones still
             # open withdrawn, so that only the newest link works. The token,
             # shown once: given to the block too, in the transaction, so
@@ -39,13 +41,14 @@ module Sesam
             # nil and no block run, while an invitation is open, an
             # administrator's or a recovery link another ask issued
             # meanwhile: checked in the transaction that would withdraw
-            # it. One per user, a key of the store:
+            # it, and lasting at most Tokens::LONGEST (ArgumentError).
+            # One per user, a key of the store:
             # another inserted between the withdrawal and the insert (a
             # Conflict, before the block runs) is met by issuing it
             # again, once; not inside a caller's transaction, which a
             # refused insert may have aborted (PostgreSQL). A Conflict
             # the block raises is raised at once, the block run once.
-            def invite(name, seconds: INVITE_FOR, recovery: false,
+            def invite(name, seconds: nil, recovery: false,
                        now: Time.now, &)
                 row = issuing(now, seconds, recovery)
                 again = !@store.in_transaction?
@@ -109,10 +112,13 @@ module Sesam
                 end
             end
 
-            # Withdraws every recovery link (Invite#recovery), whoever holds
-            # it, in one transaction: what an application served with
-            # recovery off calls (Web.bind), so that recovery turned on
-            # again opens no link mailed before. How many there were.
+            # Revokes every recovery link (Invite#recovery), whoever holds
+            # it and whichever application issued it, in one transaction,
+            # an administrator's invitation kept: what recovery turned
+            # off leaves to be called, once every process serves with it
+            # off and their outboxes have drained, so that recovery
+            # turned on again opens no link mailed before. How many
+            # there were.
             def recovery_closed!
                 @store.transaction { @store.delete(:invites, recovery: true) }
             end
@@ -131,9 +137,21 @@ module Sesam
 
             private
 
+            # `seconds` of a recovery link, at most Tokens::LONGEST: a
+            # link outliving a day would outlast what turning recovery
+            # off leaves open.
+            def bounded!(seconds)
+                return if seconds <= Tokens::LONGEST
+                raise ArgumentError, "a recovery link lasts at most " \
+                                     "#{Tokens::LONGEST} seconds, " \
+                                     "not #{seconds}"
+            end
+
             # What #issue is given: a token drawn once, kept through a
             # retry, and what the invitation is.
             def issuing(now, seconds, recovery)
+                seconds ||= recovery ? Tokens::LONGEST : INVITE_FOR
+                bounded!(seconds) if recovery
                 { token: SecureRandom.urlsafe_base64(32), now:, seconds:,
                   recovery: }
             end

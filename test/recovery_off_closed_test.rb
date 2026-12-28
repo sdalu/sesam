@@ -67,10 +67,22 @@ class RecoveryOffClosedTest < Minitest::Test
                                { token: users.invite("bruno") })
     end
 
-    # Served once without recovery, the link is withdrawn: recovery
-    # turned on again before it lapses opens it no more.
-    def test_recovery_on_again_leaves_it_closed
+    # Recovery off only refuses the link, at request time: recovery
+    # turned on again before it lapses opens it again, and while open
+    # it blocks a new ask.
+    def test_recovery_on_again_opens_it_again
         Sesam::Web.bind(app)
+        @app = nil
+        @given = { recovery: {} }
+        @off = false
+        with_session(:again) do
+            assert_equal 200, call(:post, "/session/invite/check",
+                                   { token: @token })
+        end
+    end
+
+    def test_revoking_the_recovery_links_closes_it
+        assert_equal 1, users.recovery_closed!
         @app = nil
         @given = { recovery: {} }
         @off = false
@@ -81,10 +93,18 @@ class RecoveryOffClosedTest < Minitest::Test
     end
 
     # An administrator's invitation is no recovery link: kept.
-    def test_an_administrator_s_invitation_is_kept
+    def test_revoking_keeps_an_administrator_s_invitation
         token = users.invite("bruno")
-        Sesam::Web.bind(app)
+        users.recovery_closed!
         refute_nil users.invitation(token)
+    end
+
+    def test_a_recovery_link_lasts_at_most_a_day
+        longest = Sesam::Tokens::LONGEST
+        refute_nil users.invite("bruno", recovery: true, seconds: longest)
+        assert_raises(ArgumentError) do
+            users.invite("bruno", recovery: true, seconds: longest + 1)
+        end
     end
 
     private

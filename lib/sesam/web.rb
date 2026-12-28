@@ -102,16 +102,10 @@ module Sesam
         # returns `app` itself, adding nothing to it; bound again, with
         # the same Settings or new ones, it checks it anew. A request of
         # an application not bound with the Settings it holds now fails
-        # (Request.of). Served with recovery off, it withdraws every
-        # recovery link mailed while it was on (Users#recovery_closed!):
-        # an application turning it off over a leak must not leave
-        # them to open again once it is turned back on.
-        def self.bind(app)
-            bound = Bind.new(app).bind!
-            settings = bound.sesam
-            settings.with_users(&:recovery_closed!) unless settings.recovery
-            bound
-        end
+        # (Request.of). It opens no store: recovery off refuses its
+        # links at each request (Settings#policy?), it deletes none
+        # (Users#recovery_closed!).
+        def self.bind(app) = Bind.new(app).bind!
 
         # Whether `verb` and `path` are one of sesam's routes open to all
         # (Route#open): signing in is what a browser with no session
