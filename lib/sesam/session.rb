@@ -215,9 +215,15 @@ module Sesam
             [how, by.to_s]
         end
 
+        # The cookie's attributes, its path refused unless a String from
+        # "/" (ArgumentError): an empty one made the root, which would
+        # scope a cookie wider than the application asked.
         def attributes(value, cookie_path, seconds)
-            { value:, max_age: seconds,
-              path: cookie_path.to_s.empty? ? "/" : cookie_path.to_s,
+            unless cookie_path.is_a?(String) && cookie_path.start_with?("/")
+                raise ArgumentError,
+                      "cookie_path: a path from /, not #{cookie_path.inspect}"
+            end
+            { value:, max_age: seconds, path: cookie_path,
               secure: true, httponly: true, same_site: :lax }
         end
 

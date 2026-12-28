@@ -113,8 +113,6 @@ class SessionTest < Minitest::Test
         assert cookie[:secure]
         assert cookie[:httponly]
         assert_equal :lax, cookie[:same_site]
-        root = session.cookie_for("alice", "", how: "password", gens: GENS)
-        assert_equal "/", root[:path]
     end
 
     # A ceremony's cookie lasts as long as the token it carries, and is
