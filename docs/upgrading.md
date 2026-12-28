@@ -223,6 +223,12 @@ so renaming a hook is not enough:
 the application did: each returns `[media type, body]`, two Strings,
 and sesam sets the status (a refusal's own) and every other header.
 
+The `failed` a refusal is given is a `Sesam::Web::Refused`, and its
+status is `failed.status`. 0.8.1's was a `Sinatra::Error`, which
+also answered `http_status`; 0.9.0's is a plain `StandardError`, so
+a renderer reading `failed.http_status` raises `NoMethodError` on
+every refusal.
+
 ### What boot refuses
 
 Each is a `Sesam::Web::BindError`: a public method of the hooks
@@ -242,6 +248,7 @@ config.ru in 0.8.1:
 require_relative "app"
 
 store = Sesam::JsonStore.new("users.json")
+hosts = ["app.example.org"] # the hosts it answers
 MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 
 MinimalApp.set :sesam, Sesam::Settings.new(
@@ -259,6 +266,7 @@ and in 0.9.0:
 require_relative "app"
 
 store = Sesam::JsonStore.new("users.json")
+hosts = ["app.example.org"] # the hosts it answers
 MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 
 settings = Sesam::Settings.new(
