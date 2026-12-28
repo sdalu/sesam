@@ -435,12 +435,14 @@ an application calling Passkey itself gets the person proved unless
 it names possession, so the weaker check is never the one a missing
 argument gives.
 
-## The gate in the core, the routes in Sinatra
+## The gate in the core, the routes in front of any framework
 
 Who is calling (Access, Credential, Settings) needs a Rack env
 and nothing more, so it is in the core, for any Rack application; the
-routes need a framework, and are a Sinatra extension, loaded on its
-own like passkeys. One Settings object carries everything the gate
+routes need Rack alone (`sesam/web`), and reach an application
+through a front of its framework's, each loaded on its own like
+passkeys: Sinatra's, bare Rack's and Roda's. One Settings object
+carries everything the gate
 and the routes read, built once; an unknown key in it is refused
 rather than ignored, a typo being a setting silently left at its
 default. It is frozen once made, and what changes while the
@@ -546,9 +548,11 @@ name answered as `name` would pass for the login.
 The web layer is shared, and knows no framework: `require
 "sesam/web"` loads Rack alone, and its Endpoint answers sesam's own
 routes from a Rack env (`Endpoint#call`), matched by one table
-(`Web::TABLE`); a front (Sinatra's, `Web::SinatraExtension`) mounts
-it in front of the application (`Web::Middleware`) and writes what
-the application's own routes wrote of their Output to its response.
+(`Web::TABLE`); a front (`Web::SinatraExtension`,
+`Web::RackMiddleware`, `Web::RodaPlugin`) puts it in front of the
+application and writes what the application's own routes wrote of
+their Output to its answer, by one method (`Output#applied!`), so
+that no front writes an Output its own way.
 What the application gives sesam is
 three objects, the same for every front: its Settings, its hooks (an
 instance of a subclass of `Web::Hooks`) and its renderer (a
@@ -569,8 +573,10 @@ with. The route paths are fixed: a front and a schema describe them,
 and a prefix is where the application mounts its API.
 
 The three are checked whole once, at boot, by the constructor of the
-`Web::Endpoint` they make, which config.ru builds last
-(`SinatraExtension.bind`): a check made by each request would find a
+`Web::Endpoint` they make, which config.ru builds as it wires the
+front (`SinatraExtension.bind` last, `use(Web::RackMiddleware,
+settings:)` as the stack is built, `plugin Web::RodaPlugin` before
+the class is frozen): a check made by each request would find a
 hook misspelt or missing only on the route calling it, perhaps a
 recovery link asked for months later, off the request, on the
 outbox. An Endpoint cannot exist unchecked, it is frozen with what it
@@ -589,8 +595,23 @@ and one no setting asks never runs; either is a configuration
 silently other than it reads, refused as an unknown setting is.
 Bound, a Sinatra class holds its Endpoint in an instance variable of
 its own rather than a Sinatra setting, which a subclass would inherit
-unchecked; a request of a class holding none fails, so that an
-application sesam never checked is never served.
+unchecked, and a Roda class alike rather than in its opts; a request
+of a class holding none fails, so that an application sesam never
+checked is never served. A RackMiddleware holds its own, made with
+it.
+
+A refusal is sesam's answer whole in every front, on the
+application's own routes too (the gate's 401 and 403, a Refused its
+route raises): its status, headers and `Cache-Control: no-store`
+are Output#answer's, in place of whatever the route had written, so
+that what a refusal says and what a cache may keep of it never
+depends on the framework. One contract suite builds the same small
+application on each front and asks the same answers of all three
+(test/front_contract.rb). An exception that is no Refused is not
+sesam's to answer, and goes where the front stands: out of the
+middleware on Sinatra and bare Rack, to the server or what wraps
+it; to the application's error_handler on Roda, whose plugin runs
+inside Roda's main route rather than in front of the application.
 
 What sesam keeps of a request (the caller the gate admitted, the
 body read once) is a `Web::Request` in its env, never an instance
@@ -999,7 +1020,9 @@ that recovers by mail.
 examples/ holds small runnable applications, one for each thing an
 application sets up: passwords alone, passkeys, an authenticator app,
 recovery links, a LAN and keys behind a proxy, a confirmed change of
-a mail address. The suite boots each from its config.ru, as rackup
+a mail address, and the minimal one again on bare Rack and on Roda
+(examples/rack, examples/roda). The suite boots each from its
+config.ru, as rackup
 would, and walks its main path (test/examples_test.rb): an example
 that drifts from sesam is a red gate, where a sample in a README only
 rots. README keeps its short samples and points to the examples, and
@@ -1019,5 +1042,9 @@ database at SESAM_DATABASE_URL or a JsonStore at SESAM_STORE_PATH,
 and one emptied at each boot only under SESAM_EXAMPLE=1, since a
 deployment on it would forget at a restart every password and key
 its users set. Every example names the hosts it answers
-(host_authorization, APP_URL's host or the deployment's own): a copy
-reaches production, where Sinatra permits every host unless told.
+(host_authorization, APP_URL's host or the deployment's own; on Rack
+and Roda, which check none, Rack::Protection's HostAuthorization in
+front): a copy reaches production, where Sinatra permits every host
+unless told. Every Sinatra example turns Sinatra's JsonCsrf off: it
+would answer sesam's own 403 `cross_origin`, which same_origin!
+already gives, as a text/plain Forbidden.

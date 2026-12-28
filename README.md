@@ -4,10 +4,11 @@ Who may use a small Rack application, and how they prove it.
 
 ## At a glance
 
-The host application requires `sesam/web/sinatra_extension` for the
-gate and the sign-in routes on Sinatra (the shared layer,
-`sesam/web`, needs Rack alone), and `sesam/passkey` beside the core
-for WebAuthn; both are optional.
+The host application requires a front for the gate and the sign-in
+routes, `sesam/web/sinatra_extension` on Sinatra,
+`sesam/web/rack_middleware` on bare Rack or `sesam/web/roda_plugin`
+on Roda (the shared layer, `sesam/web`, needs Rack alone), and
+`sesam/passkey` beside the core for WebAuthn; both are optional.
 
 ```text
 ┌──────────────────────────────────────────────┐
@@ -23,7 +24,7 @@ for WebAuthn; both are optional.
    │ sesam/web (optional require)           │
    │                                        │
    │ Endpoint · Api · the sign-in routes    │
-   │ SinatraExtension, its front            │
+   │ fronts: Sinatra · Rack · Roda          │
    └────────────────────┬───────────────────┘
                         │
                         ▼
@@ -106,13 +107,16 @@ for WebAuthn; both are optional.
 - `Sesam::Access`: who is calling: a user by key or session, the LAN,
   the application itself, or refused
 - `Sesam::Web`: the gate and the sign-in routes (`require
-  "sesam/web"`, with Rack alone), and their front for Sinatra
-  (`require "sesam/web/sinatra_extension"`, with the `sinatra` gem)
+  "sesam/web"`, with Rack alone), and their three fronts: Sinatra's
+  (`require "sesam/web/sinatra_extension"`, with the `sinatra` gem),
+  bare Rack's (`sesam/web/rack_middleware`) and Roda's
+  (`sesam/web/roda_plugin`, with the `roda` gem)
 
 Ruby ≥ 3.4; depends on `rack` (3.2.8 or later) and `base64`; a
 SequelStore also on `sequel` (5.100 or later, refused below:
-`Sesam::SEQUEL_LEAST`), passkeys on `webauthn`, the routes on
-`sinatra`, which the application adds to its own Gemfile.
+`Sesam::SEQUEL_LEAST`), passkeys on `webauthn`, a front on its
+framework (`sinatra`, `roda`; bare Rack needs none), which the
+application adds to its own Gemfile.
 
 ```ruby
 # Gemfile
@@ -890,14 +894,30 @@ is read whatever its case.
 
 ## The routes
 
-A password sign-in and a route for a user alone, run whole in
-[examples/minimal](examples/minimal):
+sesam's routes and its gate stand in front of an application through
+one of three fronts, each a require of its own over the shared layer
+(`sesam/web`, Rack alone): Sinatra's (`sesam/web/sinatra_extension`,
+`Sesam::Web::SinatraExtension`), bare Rack's
+(`sesam/web/rack_middleware`, `Sesam::Web::RackMiddleware`) and
+Roda's (`sesam/web/roda_plugin`, `Sesam::Web::RodaPlugin`). Each is
+given the same three objects, `settings:`, `hooks:` and `replies:`
+(below), makes of them one `Sesam::Web::Endpoint`, checked at boot,
+and hands the application the request's `Sesam::Web::Api`: `sesam`
+in a Sinatra route, `env["sesam.api"]` in a Rack application,
+`r.sesam` in a Roda tree. examples/minimal, examples/rack and
+examples/roda run the same sign-in on each, the other examples on
+Sinatra; one suite (test/front_contract.rb) asks the same answers of
+all three.
+
+On Sinatra, a password sign-in and a route for a user alone, run
+whole in [examples/minimal](examples/minimal):
 
 ```ruby
 require "sesam/web/sinatra_extension"
 
 class MinimalApp < Sinatra::Base
     register Sesam::Web::SinatraExtension
+    set :protection, except: :json_csrf
 
     before do
         sesam.same_origin!
@@ -933,9 +953,80 @@ answers under (examples/minimal takes APP_URL's), named as every
 deployment names them: outside development Sinatra permits every host
 unless told ([Who is calling](#who-is-calling)).
 
+Sinatra's own protections stay as Sinatra sets them, but one, which
+every example turns off (`set :protection, except: :json_csrf`):
+JsonCsrf answers a JSON reply to a cross-site request carrying no
+Origin with a text/plain `403 Forbidden`, in place of what sesam
+said, its own 403 `cross_origin` among them. `sesam.same_origin!`
+refuses a cross-site write already (below). sesam does not change
+Sinatra's defaults itself.
+
+On bare Rack, examples/rack runs the same sign-in in front of a Rack
+application of its own, from its config.ru:
+
+```ruby
+require "sesam/web/rack_middleware"
+
+use(Sesam::Web::RackMiddleware, settings:)
+run RackExampleApp.new
+```
+
+`use(Sesam::Web::RackMiddleware, settings:, hooks:, replies:)` makes
+the Endpoint as the stack is built, so that a configuration sesam
+cannot serve stops the boot (`Sesam::Web::BindError`). The
+parentheses are needed: Ruby reads a `settings:` ending a line
+without them as taking the next line for its value, so `use
+Sesam::Web::RackMiddleware, settings:` above `run App` would pass
+what `run App` returns as the settings. A request for one of sesam's
+routes is the Endpoint's; every other is gated before the
+application, always (`same_origin!`, then `admit!`), then the
+application called with the request's Api in `env["sesam.api"]`
+(`Sesam::Web::RackMiddleware::API`), what that Api wrote added to the
+application's answer. Nothing behind the middleware is open to all:
+a part that must answer a caller not signed in is mounted outside it
+(`map`, or a middleware before it). Rack checks no host:
+examples/rack puts `Rack::Protection::HostAuthorization` in front of
+sesam.
+
+On Roda, examples/roda loads the plugin from its config.ru, on a
+class of its own, before that class is frozen:
+
+```ruby
+require "sesam/web/roda_plugin"
+
+app = Class.new(RodaExampleApp)
+app.plugin(Sesam::Web::RodaPlugin, settings:)
+run app.freeze
+```
+
+`plugin Sesam::Web::RodaPlugin, settings:, hooks:, replies:` is
+loaded before the class is frozen (a frozen class takes no plugin,
+and freezing one never configured raises `Sesam::Web::BindError`),
+and makes the Endpoint then, published on that class alone: a
+subclass serves nothing until configured anew. The plugin wraps the
+main route: a request for one of sesam's routes is answered before
+the routing tree or any before hook runs, and every other is
+admitted first, so that the whole tree is gated and no route of it
+can forget the gate. The tree reaches the request's Api as
+`r.sesam`, which a method of the application's of that name may not
+shadow (`Sesam::Web::BindError`). A route that must answer a caller
+not signed in (a recovery link's landing page) is another
+application, mounted beside it in config.ru with `map`, which sesam
+does not gate:
+
+```ruby
+map("/welcome") { run WelcomePage }
+run App.freeze
+```
+
+Roda checks no host either: examples/roda puts
+`Rack::Protection::HostAuthorization` in front of it.
+
 What the application calls of sesam is the request's
 `Sesam::Web::Api`, which a Sinatra route reaches as `sesam`, the one
-helper registering adds: `sesam.admit!`, `sesam.same_origin!`,
+helper registering adds, a Rack application as `env["sesam.api"]`
+and a Roda tree as `r.sesam` (named `sesam` below): `sesam.admit!`,
+`sesam.same_origin!`,
 `sesam.open?`, `sesam.who`, `sesam.caller`, `sesam.sign_in`,
 `sesam.user!`, `sesam.fresh!`, `sesam.confirm!`, `sesam.link`,
 `sesam.token`, `sesam.spend!`, `sesam.tell`, `sesam.refuse` (a
@@ -948,11 +1039,21 @@ are objects of sesam's own, and a method of the application's named
 `answer` or `refusal` is its own.
 
 A refusal is sesam's own `Sesam::Web::Refused`, raised, so that it
-rolls back the transaction it crosses, and no Sinatra error class:
-the extension answers it before Sinatra handles it as an exception
-(a 500, its exception page in development), as the Endpoint's
-renderer says, at the refusal's own status. No error block of the
-application's runs over it.
+rolls back the transaction it crosses, and no framework's error
+class: every front answers it as the Endpoint's renderer says, at
+the refusal's own status, the answer sesam's whole
+(`Cache-Control: no-store` with it), whether the gate raised it or
+the application's own route did. On Sinatra it is answered before
+Sinatra handles it as an exception (a 500, its exception page in
+development), and no error block of the application's runs over it;
+on Roda, before `error_handler` sees it. Any other exception raised
+in one of sesam's routes is not sesam's to answer. On Sinatra and
+bare Rack it leaves sesam's middleware, past every error block of
+the application's, to what stands outside it: the server's 500, or
+Sinatra's exception page in development. On Roda, whose plugin wraps
+`_roda_run_main_route` inside `error_handler`'s
+`_roda_handle_main_route`, the application's `error_handler` sees
+it.
 
 sesam's own routes are mounted in front of the application, Rack
 middleware registering adds with Sinatra's `use`
@@ -1528,7 +1629,7 @@ route, the listing and the deletion among them, answers 404
 registration's confirmation is then neither checked nor counted.
 
 How sesam's answers and refusals render is declared, never taken
-from a method's name: bind's `replies:`, an instance of a subclass of
+from a method's name: a front's `replies:`, an instance of a subclass of
 `Sesam::Web::Replies` defining either or both of these, each given
 the request's Context first (`ctx`, as a hook is: below) and
 returning the media type and the body, two Strings; what it leaves
@@ -1557,8 +1658,11 @@ refusals (401, 403, 404, 409, 413, 415, 422, 429) included: what a
 sign-in, a session or a secret answers is kept by no cache on the
 way, nor the browser's. The Endpoint sets it last on its own answer,
 which no filter of the application's sees, so a renderer of the
-application's cannot drop it. The application's own routes keep its
-own cache policy, a refusal its own gate raises among them.
+application's cannot drop it. A refusal of the application's own
+route, by the gate (401, 403 `cross_origin`) or raised in it (403
+`user_required`), is sesam's answer whole in every front, no-store
+included; what the application's own routes answer keeps its own
+cache policy.
 
 The body is sesam's to read (`sesam.body`): the JSON object, parsed
 once and kept in `request.env["sesam.body"]`, so that every later
@@ -1572,7 +1676,7 @@ string in it, key or value at any depth, is valid UTF-8 free of NUL,
 else 422 `body_not_text`: what a route hands a regex or the store is
 text.
 
-The hooks are an object of the application's, given bind as
+The hooks are an object of the application's, given its front as
 `hooks:`: an instance of a subclass of `Sesam::Web::Hooks`, built
 with the application's own data (`MailHooks.new(emails:)`), shared by
 every request and frozen by the Endpoint, so that it holds no
@@ -1627,8 +1731,9 @@ end
   only (String, Integer, Symbol, nil, true, false; `TypeError` else),
   kept as a frozen copy; called anywhere else it raises
   `Sesam::Error`. sesam's own kinds tell no data; one of the
-  application's own takes `**data` (bind refuses a notify taking no
-  `**`), so that what a route tells never fails it on a worker. Told
+  application's own takes `**data` (the Endpoint refuses a notify
+  taking no `**`), so that what a route tells never fails it on a
+  worker. Told
   once the change is kept, off the request's thread, by the outbox
   (`settings.outbox`, a
   `Sesam::Outbox`). Recovery asks wait
