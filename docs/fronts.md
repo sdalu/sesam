@@ -187,6 +187,11 @@ a Roda tree as `r.sesam` (named `sesam` below):
 - `sesam.answer` (an answer rendered as sesam's are);
 - `sesam.settings` (the Endpoint's Settings).
 
+`sesam.refuse(429, :too_many_tries, seconds: 7)` answers sesam's refusal
+whole, with none of the application's headers: a `Retry-After` it sets
+is not sent, as one of sesam's own limits is. The page reads the wait in
+the body (`values.seconds`).
+
 `sesam.body` rewinds `rack.input` before its read and after it, so
 that the application reading the body (`request.body.read`) before
 sesam, or after, reads it whole. An input that cannot rewind (no
