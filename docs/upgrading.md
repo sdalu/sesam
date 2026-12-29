@@ -49,11 +49,45 @@ Every setting, its default and where it is described:
 | --- | --- |
 | `mount: ""` | `cookie_path: "/"`, the default; `""` is refused |
 | `fresh_for` unset (600) | `fresh_for: 600`, given wherever a session is, at most its `lifetime` |
-| `lan: [...]` alone | `lan: [...], proxies: []`, or the proxies; `[]` says none |
+| `proxies:` left out | `proxies: [...]`, the proxies clients come through, given wherever a `session:` or a `lan:` is; `[]` says they connect directly. An application of API keys alone still leaves it out |
+| `lan: ["fe80::/64"]`, or a `proxies` entry so | `lan: ["fe80::%em0/64"]`, one for each interface |
+| cookies named `sesam_session` and `sesam_ceremony` unless given | `__Host-sesam_session` and `__Host-sesam_ceremony` unless given |
+| `mount: "/app"`, the cookies' names left out | `cookie_path: "/app"`, and `Session.new` given both `cookie:` and `ceremony:`, neither beginning with `__Host-` |
 | `Session.new(secret, lifetime: 1800)` | `marked_for:` given too where `lifetime` is under an hour: it is an hour unless given, never above `lifetime` |
+
+### Limits
+
+| 0.8.1 | 0.9.0 |
+| --- | --- |
+| `limits: { recover_by_name: 3 }`, links mailed a name a window | `recover_by_try: 3`, the same for one address asking |
+| `limits: { recover_by_day: 10 }`, links mailed a name a day | `recover_by_try_day: 10`, the same for one address asking, and `recover_by_name_day: 30`, for all of them |
 
 ### What follows from the tables
 
+- `proxies:` left out beside a session is refused at boot
+  (`proxies: wanted with a session or a lan: ...`). Behind a proxy it
+  did not name, an application counted every client as that proxy, and
+  a stranger's wrong passwords refused them all. List it, the one on
+  the same host (`127.0.0.1`, `::1`) included, and have it write
+  Forwarded: one that writes X-Forwarded-For alone is a conflict once
+  listed ([What changes without an
+  error](#what-changes-without-an-error);
+  [Listing the proxies](proxies.md#listing-the-proxies)).
+- The names `recover_by_name` and `recover_by_day` are refused
+  (`limits: not a limit: recover_by_name`). A name is counted with the
+  address asking first, so that a stranger's asks spend their own share
+  and not its owner's
+  ([How often](routes.md#how-often)).
+- An entry of `lan` or `proxies` inside `fe80::/10` naming no interface
+  is refused (`Sesam::Networks::Error`), and one naming it matches the
+  peers of that interface alone, where 0.8.1 matched a neighbour on any
+  ([Link-local IPv6 addresses](proxies.md#link-local-ipv6-addresses)).
+- A `__Host-` cookie, as both are by default, is dropped by the browser
+  under any path but `/`, so one beside another `cookie_path` is
+  refused at boot. The names given then are the application's own, and
+  a sibling subdomain can set a cookie under them. Two applications of
+  sesam on one host at `/` name their own, as they had to
+  ([The cookies' names](sessions.md#the-cookies-names)).
 - `drop_unless_recovery` of `reset_keys`, `reset_passkeys`,
   `reset_totp` and `reset_password` is two fields, `:drop` in
   `invitation:` and `:keep` in `recovery:` (`reset_totp` has none in
@@ -118,6 +152,13 @@ Every setting, its default and where it is described:
 - `throttle` and `recovery_daily` are two counters: one object given
   as both is refused (`recovery_daily: the day's count needs its own
   counter, not the throttle`), its two limits being one otherwise.
+- `Throttle.new` raises an `ArgumentError` unless its `window:` is a
+  real, finite number above 0, where 0.8.1 took any: 0 or less turned
+  every limit off, `nil` or a String raised at the second try.
+- `store:` given as a callable yields its store to its block
+  (`->(&block) { block.call(store) }`): one that returns without
+  yielding is a `Sesam::Error` at each use, not at boot, and what it
+  returns is not read.
 - The cookies' names are checked where 0.8.1 took any String:
   `Session.new`'s `cookie:` and `ceremony:` are each an RFC 6265
   cookie name (a token: no space, no control, none of
@@ -176,6 +217,16 @@ refuses of it:
   and take off one kept without it with `unaddress!`. Its code,
   `address_link_local`, is one more for an application translating
   `Sesam::MESSAGES`.
+- `Users#address!` refuses bytes that are no text as it does any other
+  text that is no address: a `Users::Error` (`address_malformed`), where
+  0.8.1 let Ruby's own `ArgumentError` through. A key's label
+  (`Users#key`) loses them, and its control characters.
+- `SequelStore#rollback!` raises `Sequel::Rollback`, which Sequel's own
+  transaction catches, where it raised `Sesam::Rollback`: inside a
+  transaction the application opened on its database it undoes that one,
+  which answers nil, and `rescue Sesam::Rollback` around it catches
+  nothing. `JsonStore#rollback!` raises `Sesam::Rollback` still, caught
+  by its own transaction.
 - `Password::BOUNDS` stops at N = 2^20 (1 GiB at r 8), and N is below
   2^(16r). A hash an application had made at 2^21 or 2^22 matches
   nothing: its user is sent an invitation.
@@ -266,6 +317,24 @@ the defaults standing, which mailed no link and sent no code.
 What the hooks are given and answer is checked where 0.8.1 coerced it,
 so renaming a hook is not enough:
 
+- A hook left by a `throw` (a framework's `halt` or redirect) is a
+  `Sesam::Error`, and so is a block of `sesam.confirm!` or
+  `sesam.spend!` left by one, by a `return` or by a `break`: its
+  transaction is rolled back, where 0.8.1 kept it and skipped what
+  followed (the recovery links withdrawn, `changed`, the notice).
+  `sesam.refuse` in a block and `ctx.api.refuse` in a hook refuse;
+  a redirect goes after the call
+  ([Changing in the
+  confirmation](fronts.md#changing-in-the-confirmation)).
+- `profile` names none of sesam's keys on either of its routes, `GET
+  /session` and an invitation's check: `name`, `via`, `how`, `by`,
+  `password`, `confirm`, `origin`, `sign_in`, `expires_at` and `second`
+  raise `Sesam::Error` on both, where 0.8.1 refused on each those it
+  answered itself. A subscription's end is another name than
+  `expires_at`.
+- `profile` and `confirm_by` are called for a user alone: `profile` no
+  more with `nil` for a LAN address no user has, `confirm_by` no more
+  where its user can give nothing.
 - `usable`, handed to `second_by` and to `confirm_by`, is a frozen
   copy: appending to it or deleting from it raises `FrozenError`;
   answer a new Array.
@@ -349,6 +418,7 @@ MinimalApp.set :host_authorization, { permitted_hosts: hosts }
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
+    proxies: [], # those clients come through: here, none
     invitation: { sessions: :end },
     session: Sesam::Session.new(ENV.fetch("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
@@ -447,9 +517,22 @@ run Rack::Cascade.new([Pages, Api])
   hook, sets no cookie on it
   ([Refusals and exceptions](fronts.md#refusals-and-exceptions)).
 - Every session ends once at the upgrade: a session's cookie is signed
-  for its path, and one 0.8.1 gave opens nothing. Everyone signs in
-  again, then, and at each later change of `cookie_path`
-  ([The cookie](sessions.md#the-cookie)).
+  for its path, and one 0.8.1 gave opens nothing, whatever its name.
+  Everyone signs in again, then, and at each later change of
+  `cookie_path` ([The cookie](sessions.md#the-cookie)). What reads the
+  cookies by name beside sesam (a proxy's rule, a test) reads the new
+  ones, `Session#cookie` and `#ceremony`.
+- A request with a non-empty `Upgrade` is checked as a write: a
+  WebSocket opened by a page of another origin is 403 `cross_origin`,
+  where any GET passed. A proxy that sets `Upgrade` on every request
+  (`proxy_set_header Upgrade websocket;`) has a link followed from
+  another site refused so: it forwards the client's own
+  (`$http_upgrade`), and none where there is none
+  ([Upgrades](proxies.md#upgrades)).
+- An invitation created more than five minutes ahead of the clock is
+  not open, as a session or a token issued so is not: one made while the
+  server's clock ran ahead opens nothing once it is set right (404
+  `invitation_closed`) until its moment comes. Issue another.
 - A user renamed by hand as 0.8.1's README said, their `passkeys` and
   `totps` rows moved to the new name, can use neither: delete those
   rows, and they register and enrol again
