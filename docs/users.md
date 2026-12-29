@@ -72,7 +72,8 @@ its block's value.
   there.
 
 What waits for the end of a transaction of the store's
-(`store.transaction`, every change of sesam's) runs once it has ended
+(`store.transaction`, every change of sesam's), asked of the same store
+object, runs once it has ended
 and the store is let go of, a database's connection given back:
 
 - one may wait for another thread that calls the store, though the pool
@@ -80,10 +81,14 @@ and the store is let go of, a database's connection given back:
 - all of them run, whatever one raises, and the first failure
   (a `StandardError` or a `ScriptError`) is raised once they have: the
   transaction is kept, or is not, all the same, and a hook of the
-  application's failing takes no cookie nor notice with it.
+  application's failing takes no notice with it. That failure is the
+  request's all the same: where nothing rescues it, its answer carries
+  no cookie, and a user whose password was changed there signs in again,
+  with the new one.
 
 Inside a transaction the application opened on its own Sequel
-(`DB.transaction`), and for a block given to Sequel itself
+(`DB.transaction`) or on another `SequelStore` of the same database (use
+the one the Settings hold), and for a block given to Sequel itself
 (`DB.after_commit`), they are Sequel's to run: in their order, the
 connection still held, none after one that raises. Such a block waits
 for no other thread that needs a connection: it hands the work over (a

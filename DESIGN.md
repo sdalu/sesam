@@ -477,10 +477,11 @@ it), and SequelStore runs them once its own outermost transaction has
 ended and given its connection back, as JsonStore does with its lock.
 A block may then wait for another thread that calls the store; and all
 of them run though one raises, since the change is kept by then, and a
-hook of the application's failing would otherwise take the session's
-cookie or a notice with it. The first failure is raised after them,
-never swallowed. In a transaction the application opened itself there
-is no end the store sees, and Sequel's own rules hold.
+hook of the application's failing would otherwise take its notice with
+it. The first failure is raised after them, never swallowed: a request
+it leaves answers without its cookies, as with any exception. In a
+transaction the application opened itself, or on another store object,
+there is no end the store sees, and Sequel's own rules hold.
 
 A fork copies a transaction another thread has open, and shares its
 lock: a flock belongs to the open file, not to a process. The child's

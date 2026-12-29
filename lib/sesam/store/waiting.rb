@@ -7,7 +7,7 @@ module Sesam
         # is let go of: each in its turn, whatever one before it raised,
         # the first failure raised once all have. The transaction is
         # kept, or is not, already; a block of the application's failing
-        # must not take the cookie or the notice of a change with it. A
+        # must not take the notice of a change with it. A
         # block left by a throw, or an exception that is no error (an
         # exit), ends them.
         class Waiting
