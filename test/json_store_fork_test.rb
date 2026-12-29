@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "io/wait"
+
 require "fork_support"
 
 # A process forked while another thread is inside a JsonStore
@@ -46,7 +48,26 @@ class JsonStoreForkTest < Minitest::Test
         assert_equal %w[parent], names
     end
 
+    # Process.daemon forks too, its first process gone at once.
+    def test_a_daemon_s_write_is_kept
+        read, write = IO.pipe
+        first = forked { inside { daemon_writes(write) } }
+        write.close
+        reaped(first)
+        assert read.wait_readable(WITHIN), "the daemon's write never ended"
+        assert_equal ["true", %w[child]], [read.read, names]
+    ensure
+        read.close
+    end
+
     private
+
+    def daemon_writes(said)
+        Process.daemon(true, true)
+        said << Timeout.timeout(WITHIN) { committed? }
+    ensure
+        exit!
+    end
 
     def committed?
         ran = false

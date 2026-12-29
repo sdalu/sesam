@@ -14,9 +14,12 @@ module Sesam
 
             def self.told = @stores.each_key(&:forked!)
 
-            # What Kernel#fork, Process.fork and IO.popen("-") call.
+            # What Kernel#fork, Process.fork and IO.popen("-") call; and
+            # Process.daemon, which forks without it and returns in the
+            # child alone.
             module Hook
                 def _fork = super.tap { Forks.told if it.zero? }
+                def daemon(...) = super.tap { Forks.told }
             end
 
             Process.singleton_class.prepend(Hook)

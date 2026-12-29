@@ -458,11 +458,12 @@ A fork copies a transaction another thread has open, and shares its
 lock: a flock belongs to the open file, not to a process. The child's
 copy could only lose what it writes, and hold the lock for as long as
 the child lives, so it is dropped at the fork itself (`Process._fork`,
-which `fork` and `IO.popen("-")` call): waiting for the child's next
-call would leave an idle one holding the others. The child closes
-its copy and never unlocks it, which would unlock the parent's in mid
-transaction; the parent unlocks before it closes, so that a copy not
-closed yet holds nobody.
+which `fork` and `IO.popen("-")` call; and `Process.daemon`, which
+forks without it): waiting for the child's next call would leave an
+idle one holding the others. The child closes its copy and never
+unlocks it, which would unlock the parent's in mid transaction; the
+parent unlocks before it closes, so that a copy not closed yet holds
+nobody.
 
 ## Sequel: an optional require
 
