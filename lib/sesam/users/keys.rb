@@ -12,7 +12,7 @@ module Sesam
             def key(name, label: nil, now: Time.now)
                 secret = SecureRandom.urlsafe_base64(36)
                 @store.transaction do
-                    name = found!(name)
+                    name = locked!(name)
                     @store.insert(:user_keys,
                                   { user: name, digest: digest(secret), label:,
                                     created_at: Stamp.ms(now) })
@@ -30,12 +30,14 @@ module Sesam
             # `name`'s key `id` gone; Error for an id that is no number
             # (nil too) or none of theirs.
             def unkey(name, id)
-                name = found!(name)
-                number = Integer(id, exception: false) or
-                    raise Error.new(:key_id_malformed, id: id.to_s)
-                gone = @store.delete(:user_keys, user: name, id: number)
-                return unless gone.zero?
-                raise Error.new(:key_unknown, name:, id: id.to_s)
+                @store.transaction do
+                    user = locked!(name)
+                    number = Integer(id, exception: false) or
+                        raise Error.new(:key_id_malformed, id: id.to_s)
+                    gone = @store.delete(:user_keys, user:, id: number)
+                    next unless gone.zero?
+                    raise Error.new(:key_unknown, name: user, id: id.to_s)
+                end
             end
 
             # Whose key `secret` is, or nil.

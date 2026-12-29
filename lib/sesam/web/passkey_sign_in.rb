@@ -47,13 +47,22 @@ module Sesam
                 end
             end
 
-            # The identity `credential` verifies as, in `store`.
+            # The identity `credential` verifies as, in `store`. Only the
+            # passkey names its user: it is read and verified first,
+            # nothing written; their row is locked (Users#identity)
+            # before the ceremony and the counter are spent, as wherever
+            # it is written with theirs; and the counter is written where
+            # the record is still the one verified (Passkey#kept!).
             def verified(passkey, credential, store)
-                challenge = ceremony.recalled!("sign_in")
-                name = passkey.authenticate!(credential, challenge,
-                                             sesam.passkeys_in(store),
-                                             stored: true)
-                name && sesam.users_in(store).identity(name, how: "passkey")
+                token, challenge = ceremony.recalled("sign_in", "")
+                keys = sesam.passkeys_in(store)
+                found = passkey.verified(credential, challenge, keys,
+                                         user_verification: true, stored: true)
+                identity = found && sesam.users_in(store)
+                                         .identity(found.user, how: "passkey")
+                ceremony.ceremony_closed! unless
+                    ceremony.spent_now!("sign_in", token)
+                identity if identity && passkey.kept!(found, keys)
             end
         end
     end

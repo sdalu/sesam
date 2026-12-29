@@ -50,6 +50,10 @@ class UserLockedFirstTest < Minitest::Test
         invite: ->(users, _) { users.invite("alice") },
         uninvite: ->(users, _) { users.uninvite("alice") },
         recovery_withdrawn: ->(users, _) { users.recovery_withdrawn!("alice") },
+        key: ->(users, _) { users.key("alice") },
+        unkey: ->(users, _) { users.unkey("alice", 1) },
+        address: ->(users, _) { users.address!("alice", "192.0.2.8") },
+        unaddress: ->(users, _) { users.unaddress!("alice", "192.0.2.7") },
         remove: ->(users, _) { users.remove("alice") }
     }.freeze
 
@@ -78,6 +82,8 @@ class UserLockedFirstTest < Minitest::Test
         @store = Spy.new(TestStore.fresh)
         @users = Sesam::Users.new(@store)
         @users.add("alice")
+        @users.key("alice")
+        @users.address!("alice", "192.0.2.7")
         @token = @users.invite("alice")
         @store.calls.clear
     end

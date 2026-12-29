@@ -118,12 +118,17 @@ module Sesam
 
             # The second proof and the pending token spent in one
             # transaction (#second_held), and the identity read there,
-            # its how the pair; nil where the proof does not hold.
+            # its how the pair; nil where the proof does not hold. The
+            # user's row is locked before the proof writes theirs, as
+            # wherever both are written; one gone closes the sign-in
+            # (Gone).
             def completed(identity, proof)
                 store do |store|
                     store.transaction do
+                        users = sesam.users_in(store)
+                        users.locked!(identity.name)
                         held = second_held(identity.name, proof, store)
-                        held && sesam.users_in(store).identity(
+                        held && users.identity(
                             identity.name, how: "#{identity.how}+#{held}"
                         )
                     end

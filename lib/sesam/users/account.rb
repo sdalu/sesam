@@ -16,7 +16,7 @@ module Sesam
             def address!(name, address, now: Time.now)
                 ip = person_ip(address)
                 @store.transaction do
-                    name = found!(name)
+                    name = locked!(name)
                     @store.delete(:user_addresses, address: ip.to_s)
                     @store.insert(:user_addresses,
                                   { address: ip.to_s, user: name,
@@ -25,11 +25,12 @@ module Sesam
             end
 
             def unaddress!(name, address)
-                name = found!(name)
-                ip = ip_of(address).to_s
-                gone = @store.delete(:user_addresses, user: name, address: ip)
-                return unless gone.zero?
-                raise Error.new(:address_unknown, name:, address: address.to_s)
+                @store.transaction do
+                    mine = { user: locked!(name), address: ip_of(address).to_s }
+                    next unless @store.delete(:user_addresses, **mine).zero?
+                    raise Error.new(:address_unknown, name: mine[:user],
+                                                      address: address.to_s)
+                end
             end
 
             def addresses_of(name)
