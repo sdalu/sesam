@@ -31,6 +31,19 @@ class JsonStoreRollbackSwallowedTest < Minitest::Test
         assert_nil nested
     end
 
+    # The block goes on, and reads what it would have.
+    def test_what_is_read_after_it_is_what_is_there
+        @store.insert(:users, { name: "alice" })
+        got = nil
+        @store.transaction do
+            undone
+            got = [@store.first(:users, name: "alice")&.fetch(:name),
+                   @store.locked(:users, name: "bob"),
+                   @store.count(:users), @store.all(:users).size]
+        end
+        assert_equal ["alice", nil, 1, 1], got
+    end
+
     # The next transaction is its own, a hook's of this one too, whose
     # rollback is not this one's.
     def test_the_next_is_kept

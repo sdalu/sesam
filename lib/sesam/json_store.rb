@@ -34,15 +34,15 @@ module Sesam
         end
 
         def all(table, order: [], **equal)
-            rows = transaction { match(table, equal).map { copy(it) } }
+            rows = read { match(table, equal).map { copy(it) } }
             rows.sort_by { |row| order.map { sort_key(row[it]) } }
         end
 
         def first(table, **equal)
-            transaction { copy(match(table, equal).first) }
+            read { copy(match(table, equal).first) }
         end
 
-        def count(table, **equal) = transaction { match(table, equal).size }
+        def count(table, **equal) = read { match(table, equal).size }
 
         # #first: a transaction holds the document's lock whole already.
         def locked(table, **) = first(table, **)

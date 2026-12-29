@@ -81,6 +81,11 @@ module Sesam
                              "which is its parent's: leave its block first"
             end
 
+            # The block's value, read in the transaction open, or in one of
+            # its own: what is there, after a rollback swallowed inside
+            # too (#transaction answers nil then).
+            def read(&) = joined(false, &)
+
             # One write of the store's own: a transaction where none is
             # open. Called by a thread being killed already, it is kept,
             # being whole, as the one statement it is on Sequel: what an
