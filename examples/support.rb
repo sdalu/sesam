@@ -42,9 +42,12 @@ module SesamExample
         Sequel.sqlite
     end
 
+    # The directory is removed by the process that made it alone: a
+    # server's worker, forked from it, runs its at_exit too.
     def self.scratch
         dir = Dir.mktmpdir("sesam-example")
-        at_exit { FileUtils.remove_entry(dir) }
+        maker = Process.pid
+        at_exit { FileUtils.remove_entry(dir) if Process.pid == maker }
         Sesam::JsonStore.new(File.join(dir, "users.json"))
     end
 
