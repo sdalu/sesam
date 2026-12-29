@@ -123,13 +123,19 @@ module Sesam
             # IPv4 (Networks.native), as the peer a dual-stack socket
             # reports is compared; Error for a network or no address.
             def ip_of(address)
-                ip = IPAddr.new(address.to_s)
+                ip = Networks.parsed(address)
                 unless Networks.one?(ip)
                     raise Error.new(:address_network, address: address.to_s)
                 end
                 Networks.native(ip)
             rescue IPAddr::Error
-                raise Error.new(:address_malformed, address: address.to_s)
+                raise Error.new(:address_malformed, address: shown(address))
+            end
+
+            # `text` as a message can hold it: UTF-8, what is no text of
+            # its encoding replaced.
+            def shown(text)
+                text.to_s.encode("UTF-8", invalid: :replace, undef: :replace)
             end
         end
     end

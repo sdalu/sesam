@@ -38,16 +38,29 @@ module Sesam
         # obfuscated name, which a proxy keeps for one client, together
         # for every "unknown".
         def fors(header)
-            scanner = StringScanner.new(header.to_s)
-            hops = []
-            hops << element(scanner)&.fetch("for", nil) until scanner.eos?
-            hops.map { it ? node(it) : "" }
+            hops_of(header) do |bytes|
+                scanner = StringScanner.new(bytes)
+                hops = []
+                hops << element(scanner)&.fetch("for", nil) until scanner.eos?
+                hops
+            end
         end
 
         # The hops of an X-Forwarded-For, left to right, each read as a
         # Forwarded `for` is, its brackets and port taken off: an empty
         # one kept, naming no address.
-        def x_fors(header) = header.to_s.split(",", -1).map { node(it) }
+        def x_fors(header) = hops_of(header) { it.split(",", -1) }
+
+        # The node of each hop the block reads off `header`, "" for a nil
+        # one. Read as bytes, every delimiter being ASCII: bytes that are
+        # no text spoil the hop holding them alone, not those the proxies
+        # add after it.
+        def hops_of(header)
+            text = header.to_s
+            yield(text.b).map do |hop|
+                (hop ? node(hop) : "").dup.force_encoding(text.encoding)
+            end
+        end
 
         # The next element's parameters (names downcased), its comma
         # taken; nil for one malformed, skipped whole.

@@ -36,7 +36,7 @@ module Sesam
         # `net` as a new IPAddr: one given stays the caller's, who could
         # change its prefix once the list is frozen.
         def self.copy(net)
-            return IPAddr.new(net.to_s) unless net.is_a?(IPAddr)
+            return parsed(net) unless net.is_a?(IPAddr)
             IPAddr.new("#{net}/#{net.prefix}")
         end
 
@@ -90,6 +90,15 @@ module Sesam
 
         def to_a = @list
 
+        # `text` as an IPAddr; IPAddr::Error for one it is not. No
+        # address is written past ASCII, and IPAddr raises another error
+        # on text of another encoding, or valid in none.
+        def self.parsed(text)
+            text = text.to_s
+            return IPAddr.new(text) if text.ascii_only?
+            raise IPAddr::InvalidAddressError, "invalid address"
+        end
+
         # An IPv4 address a dual-stack socket reports as ::ffff:a.b.c.d,
         # as itself.
         def self.native(ip) = ip.ipv4_mapped? ? ip.native : ip
@@ -98,7 +107,7 @@ module Sesam
         # nil: a network is none, since IPAddr would read 10.0.0.0/8 as
         # 10.0.0.0 once written out.
         def self.address(text)
-            ip = IPAddr.new(text.to_s)
+            ip = parsed(text)
             native(ip) if one?(ip)
         rescue IPAddr::Error
             nil

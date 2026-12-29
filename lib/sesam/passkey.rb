@@ -260,13 +260,16 @@ module Sesam
                 label.empty? ? nil : label
             end
 
-            # `given`'s graphemes, control characters out, and those that
-            # are blank (spaces, invisible marks alone) gone at either end:
+            # `given`'s graphemes, control characters and what is no text
+            # (bytes not valid in its encoding) out, and those that are
+            # blank (spaces, invisible marks alone) gone at either end:
             # judged by grapheme, so the tags that make a flag, invisible on
             # their own, stay with it.
             def self.trimmed(given)
-                graphemes = given.to_s.gsub(/[[:cntrl:]]/, "")
-                                 .each_grapheme_cluster.to_a
+                text = given.to_s.encode("UTF-8", invalid: :replace,
+                                                  undef: :replace, replace: "")
+                graphemes = text.gsub(/[[:cntrl:]]/, "")
+                                .each_grapheme_cluster.to_a
                 graphemes.shift while graphemes.first&.match?(BLANK)
                 graphemes.pop while graphemes.last&.match?(BLANK)
                 graphemes

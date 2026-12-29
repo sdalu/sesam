@@ -15,7 +15,8 @@ A comma or a semicolon inside a quoted value splits nothing, and a hop
 whose element is malformed (an unterminated quote, a parameter twice),
 or whose address is followed by anything but a port (digits, or an
 obfuscated `_name`), names no address (`""`), as one without a `for`
-does.
+does. A hop holding bytes that are no text names none either, and the
+hops after it are read all the same.
 
 Through two trusted proxies, the header grows left to right as each
 one forwards; the application walks it from the right:

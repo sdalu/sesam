@@ -124,7 +124,8 @@ answers) and `possessed!(credential, challenge, keys)` for the check.
 ### Labels
 
 A label is text, cut at 60 graphemes and 255 code points (one grapheme
-may be many), never inside a grapheme, spaces and invisible marks at
-either end dropped; none given, or nothing left, is none (nil), for
-the page to name in its own language.
+may be many), never inside a grapheme; control characters and bytes
+that are no text are taken out, spaces and invisible marks at either
+end dropped. None given, or nothing left, is none (nil), for the page
+to name in its own language.
 

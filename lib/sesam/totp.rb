@@ -90,7 +90,8 @@ module Sesam
         # compared in constant time, each step tried.
         def step_of(base32, code, now: Time.now)
             given = code.to_s
-            return nil unless given.match?(/\A\d{#{@digits}}\z/)
+            return nil unless given.ascii_only? &&
+                              given.match?(/\A\d{#{@digits}}\z/)
             current = step(now)
             ((current - DRIFT)..(current + DRIFT)).reverse_each.find do |at|
                 OpenSSL.fixed_length_secure_compare(code(base32, at), given)
