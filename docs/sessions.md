@@ -20,10 +20,10 @@ still checks. A right password whose hash is weaker than
 `Password::COST` (less work, N*r*p, or less memory, N) is kept again
 at it; one as strong or stronger is kept as it is. Anything not an
 scrypt hash as `digest` writes it (six fields, the cost in plain
-decimal) matches nothing, and so does one
-whose cost is out of bounds (`Password::BOUNDS`: N a power of two
-from 2^10 to 2^22, r and p from 1 to 16; `digest` refuses the same)
-or the KDF refuses: `match?` never raises over what is kept.
+decimal) matches nothing, and so does one whose cost is out of bounds
+(`Password::BOUNDS`: N a power of two from 2^10 to 2^20 and below
+2^(16r), r and p from 1 to 16; `digest` refuses the same) or the KDF
+refuses: `match?` never raises over what is kept.
 
 ## Sessions
 
