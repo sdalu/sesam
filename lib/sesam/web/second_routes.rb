@@ -134,17 +134,38 @@ module Sesam
             # token; nil where it does not, the token left open. Of two
             # completions, the one finding the token spent by the other
             # is 404 pending_closed, a proof refused as spent by the
-            # other among them, no failure counted. Nothing is rolled
-            # back for a wrong proof: a transaction the application
-            # opened around the request would leave with it, unanswered.
+            # other among them (a code, a passkey's ceremony), no
+            # failure counted. Nothing is rolled back for a wrong proof:
+            # a transaction the application opened around the request
+            # would leave with it, unanswered.
             # The token's spend comes last, so that the 404 alone follows
             # a proof spent: undone with sesam's own transaction, kept in
             # the application's.
             def second_held(name, proof, store)
                 pending = part(Pending)
-                held = second_proved(name, proof)
+                held = still_pending(pending, store) do
+                    second_proved(name, proof)
+                end
                 held ? pending.spent!(store) : pending.open!(store)
                 held
+            end
+
+            # The block, a proof's check: a refusal it raises stands only
+            # where the pending token is open still, 404 pending_closed
+            # else, carrying what the first owned (a ceremony's cookie
+            # dropped). The token is read after the check, not before:
+            # where transactions overlap, the check waits for the other
+            # completion, and a read before it would find the token open.
+            def still_pending(pending, store)
+                yield
+            rescue Refused => e
+                begin
+                    pending.open!(store)
+                rescue Refused => closed
+                    closed.owning!(e.owned)
+                    raise
+                end
+                raise
             end
 
             def second_refused!(name, proof, bound)
