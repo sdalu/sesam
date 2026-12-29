@@ -15,7 +15,8 @@ module Sesam
     # can act on ("which of these is the phone I lost").
     #
     # A passkey added, cleared or removed is a change of its user's way
-    # in (Users#ways_changed!), in the write's transaction.
+    # in (Users#ways_changed!), in the write's transaction, which locks
+    # the user's row before it writes theirs (Users#locked!).
     class Passkeys
         # A passkey for no user, or a credential id registered already.
         class Error < Sesam::Error; end
@@ -105,19 +106,21 @@ module Sesam
         # where any.
         def changed(name)
             @store.transaction do
-                name = found!(name)
+                name = users.locked!(name)
                 yield(name).tap do |gone|
                     users.ways_changed!(name) if gone.positive?
                 end
             end
         end
 
-        # `name` as Users keeps it, whatever its case (Users#named), so
-        # that the passkey is the user's and not a second spelling's;
+        # `name` as Users keeps it, whatever its case, its row locked
+        # (Users#row_locked), so that the passkey is the user's and not
+        # a second spelling's;
         # Error for a name no user has, whose passkey a user added later
         # under it would inherit (a store need not hold a foreign key).
         def user!(name)
-            users.named(name) or raise Error, "no user #{name}"
+            users.row_locked(name)&.[](:name) or
+                raise Error, "no user #{name}"
         end
 
         # The row of `name`'s passkey `id`, registered now.

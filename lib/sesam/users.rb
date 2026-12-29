@@ -197,6 +197,21 @@ module Sesam
             end
         end
 
+        # #found!, the user's row locked (Store#locked) for a write of
+        # the transaction that depends on what was read, or that writes
+        # what is theirs (Passkeys and Totps too): the user's row first,
+        # one order for all.
+        def locked!(name)
+            row_locked(name)&.[](:name) or
+                raise Error.new(:user_unknown, name: name.to_s)
+        end
+
+        # #row_named, the row locked.
+        def row_locked(name)
+            key = Users.name_key(name) or return nil
+            @store.locked(:users, name_key: key)
+        end
+
         private
 
         # The row of `name`, added `now`: the key of its name, and a
@@ -213,18 +228,6 @@ module Sesam
         # (PostgreSQL): no read there.
         def taken(name)
             (@store.in_transaction? ? nil : named(name)) || name
-        end
-
-        # #found!, the user's row locked (Store#locked) for a write of
-        # the transaction that depends on what was read.
-        def locked!(name)
-            row_locked(name)&.[](:name) or
-                raise Error.new(:user_unknown, name: name.to_s)
-        end
-
-        def row_locked(name)
-            key = Users.name_key(name) or return nil
-            @store.locked(:users, name_key: key)
         end
 
         def digest(secret) = OpenSSL::Digest.hexdigest("SHA256", secret.to_s)

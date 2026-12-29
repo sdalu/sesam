@@ -22,7 +22,7 @@ class UserLockedFirstTest < Minitest::Test
             @calls = []
         end
 
-        %i[all first locked insert update delete].each do |call|
+        %i[all first locked insert claim update delete].each do |call|
             define_method(call) do |table, *args, **equal|
                 @calls << [call, table]
                 raced if call == :locked
@@ -39,7 +39,7 @@ class UserLockedFirstTest < Minitest::Test
         end
     end
 
-    WRITES = %i[locked insert update delete].freeze
+    WRITES = %i[locked insert claim update delete].freeze
     LOCK = %i[locked users].freeze
     PASSWORD = "a long enough password"
 
@@ -52,6 +52,27 @@ class UserLockedFirstTest < Minitest::Test
         recovery_withdrawn: ->(users, _) { users.recovery_withdrawn!("alice") },
         remove: ->(users, _) { users.remove("alice") }
     }.freeze
+
+    # The same of what a passkey and an app are written by, given the
+    # store.
+    OWNED = {
+        passkey_added: ->(store) { UserLockedFirstTest.passkey(store, "new") },
+        passkey_removed: lambda do |store|
+            Sesam::Passkeys.new(store).remove("alice", "held")
+        end,
+        passkeys_cleared: lambda do |store|
+            Sesam::Passkeys.new(store).clear("alice")
+        end,
+        app_enrolled: lambda do |store|
+            Sesam::Totps.new(store).enrol("alice", "sealed")
+        end,
+        app_removed: ->(store) { Sesam::Totps.new(store).remove("alice") }
+    }.freeze
+
+    def self.passkey(store, id)
+        Sesam::Passkeys.new(store).add("alice", id:, public_key: "pk",
+                                                sign_count: 0, label: nil)
+    end
 
     def setup
         @store = Spy.new(TestStore.fresh)
@@ -66,6 +87,16 @@ class UserLockedFirstTest < Minitest::Test
             call.call(@users, @token)
             first = @store.calls.find { WRITES.include?(it[0]) }
             assert_equal LOCK, first, "written before the user was locked"
+        end
+    end
+
+    OWNED.each do |name, call|
+        define_method(:"test_#{name}_locks_the_user_first") do
+            held(app: name != :app_enrolled)
+            call.call(@store)
+            writes = @store.calls.select { WRITES.include?(it[0]) }
+            assert_equal LOCK, writes.first, "written before the lock"
+            assert_operator writes.size, :>, 1, "nothing of theirs was written"
         end
     end
 
@@ -85,6 +116,13 @@ class UserLockedFirstTest < Minitest::Test
     end
 
     private
+
+    # alice holding a passkey, and an app where said.
+    def held(app:)
+        UserLockedFirstTest.passkey(@store, "held")
+        Sesam::Totps.new(@store).enrol("alice", "sealed") if app
+        @store.calls.clear
+    end
 
     def assert_closed_by(&race)
         @store.race = race

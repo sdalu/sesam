@@ -534,9 +534,9 @@ row referencing the user free to be inserted, `FOR UPDATE` where
 another database has it), so a reset on another connection waits
 rather than landing between the two. Where a transaction writes both
 the user's row and rows of theirs (an invitation spent, withdrawn or
-issued, the user removed), it locks the user's first, one order for
-all: two taking them in opposite orders would each wait for the
-other. The gate's reads write nothing
+issued, a passkey or an app added or removed, the user removed), it
+locks the user's first, one order for all: two taking them in opposite
+orders would each wait for the other. The gate's reads write nothing
 after them, and take no lock: every request passes the gate, and on
 SQLite a transaction takes the write lock as it begins, so a locking
 gate would make every request a writer. A key is read, then its
