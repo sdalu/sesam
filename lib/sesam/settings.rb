@@ -95,8 +95,20 @@ module Sesam
         # own); nil where there is no session.
         def tokens = @session&.tokens
 
-        # The store, given to the block.
-        def store(&) = @store.call(&)
+        # The store, given to the block: the block's value, whatever the
+        # callable `store:` was given returns. Error where the callable
+        # returned without yielding: the block ran nothing, and what the
+        # callable returned (its store, say) would pass for its value.
+        def store
+            yielded = value = nil
+            @store.call do |held|
+                yielded = true
+                value = yield held
+            end
+            yielded or raise Error, "store: the callable returned without " \
+                                    "yielding its store to its block"
+            value
+        end
 
         # Users, Passkeys and Totps in `store`; guarded: inside a
         # Web::Change, which renews the ways itself (Users#new).

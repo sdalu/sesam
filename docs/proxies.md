@@ -414,7 +414,10 @@ These are refused:
 - a `store` that is neither a store nor a callable yielding one (a
   database given bare among them; a callable is entered once at a
   time by a confirmation, which reads everything it checks in the one
-  store it yields);
+  store it yields). A callable is not tried at boot, which would open
+  the store: one that returns without yielding (`-> { store }`, where
+  `->(&block) { block.call(store) }` is meant) is a `Sesam::Error` at
+  each use, and what it returns is never read;
 - an `app` that is not ASCII letters, digits and `-` from a letter
   (it names a header, a realm and an env key);
 - `api_keys` neither true nor false;
