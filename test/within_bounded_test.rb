@@ -64,6 +64,6 @@ class WithinBoundedTest < Minitest::Test
         value = session.cookie_for("bruno", "/", how: "passkey",
                                                  gens: gens_of("bruno"),
                                                  now: Time.now - 60)[:value]
-        { "HTTP_COOKIE" => "sesam_session=#{value}" }
+        { "HTTP_COOKIE" => "__Host-sesam_session=#{value}" }
     end
 end

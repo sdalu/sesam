@@ -68,7 +68,7 @@ class EndpointCallTest < Minitest::Test
     def test_an_open_route_admits_no_one_first
         got = call("DELETE", "/session")
         assert_equal 200, got.status
-        assert_match(/\Asesam_session=;.*max-age=0/, got.headers["set-cookie"])
+        assert_match(/\A__Host-sesam_session=;.*max-age=0/, got["set-cookie"])
     end
 
     def test_too_many_tries_say_when_to_come_back
@@ -84,12 +84,12 @@ class EndpointCallTest < Minitest::Test
     end
 
     def test_a_ceremony_s_cookie_is_dropped_on_its_refusal
-        challenge = call("POST", "/session/challenge", {})
-        cookie = challenge.headers["set-cookie"][/\Asesam_ceremony=[^;]*/]
+        begun = call("POST", "/session/challenge", {}).headers["set-cookie"]
+        cookie = begun[/\A__Host-sesam_ceremony=[^;]*/]
         got = call("POST", "/session", { credential: {} },
                    "HTTP_COOKIE" => cookie)
         assert_equal [403, "passkey_refused"], said(got)
-        assert_match(/\Asesam_ceremony=;.*max-age=0/,
+        assert_match(/\A__Host-sesam_ceremony=;.*max-age=0/,
                      got.headers["set-cookie"])
     end
 

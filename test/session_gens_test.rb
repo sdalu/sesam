@@ -12,7 +12,7 @@ class SessionGensTest < Minitest::Test
 
     def session = Sesam::Session.new(SECRET, lifetime: 3600)
 
-    def env(value) = { "HTTP_COOKIE" => "sesam_session=#{value}" }
+    def env(value) = { "HTTP_COOKIE" => "__Host-sesam_session=#{value}" }
 
     # A session reads back whole: whose, when, how, by whom, and the
     # generations of its user's it was given under.

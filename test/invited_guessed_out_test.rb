@@ -24,7 +24,7 @@ class InvitedGuessedOutTest < Minitest::Test
     # cookie was dropped, and how many tokens are spent.
     def last(token)
         [users.invitation(token),
-         /\Asesam_ceremony=;.*max-age=0/.match?(
+         /\A__Host-sesam_ceremony=;.*max-age=0/.match?(
              last_response.headers["set-cookie"].to_s
          ),
          @store.count(:spent)]

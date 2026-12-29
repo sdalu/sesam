@@ -108,7 +108,7 @@ class RodaWritesTest < Minitest::Test
     # whether a session's is among them.
     def cookies(got)
         lines = Array(got.headers["set-cookie"]).flat_map { it.split("\n") }
-        [lines.find { !it.start_with?("sesam_") },
-         lines.any? { it.start_with?("sesam_session=") }]
+        [lines.find { !it.start_with?("__Host-sesam_") },
+         lines.any? { it.start_with?("__Host-sesam_session=") }]
     end
 end

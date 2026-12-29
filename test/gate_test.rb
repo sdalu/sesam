@@ -49,10 +49,13 @@ class GateTest < Minitest::Test
     # The session is set for the cookie path, Secure and HttpOnly, and holds
     # the name, never the password.
     def test_a_password_signs_in_for_the_cookie_path
-        @given = { cookie_path: "/app" }
+        named = Sesam::Session.new(SECRET, lifetime: 3600,
+                                           cookie: "app_session",
+                                           ceremony: "app_ceremony")
+        @given = { cookie_path: "/app", session: named }
         assert_equal 200, signed_in_as_alice
         cookie = last_response.headers["Set-Cookie"]
-        assert_match(%r{\Asesam_session=.*path=/app;.*secure.*httponly}i,
+        assert_match(%r{\Aapp_session=.*path=/app;.*secure.*httponly}i,
                      cookie)
         refute_includes cookie, "long"
     end

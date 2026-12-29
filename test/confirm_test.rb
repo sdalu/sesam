@@ -145,6 +145,6 @@ class ConfirmTest < Minitest::Test
         clear_cookies
         value = session.cookie_for(name, "/", how:, gens: gens_of(name),
                                               now: Time.now - ago)[:value]
-        { "HTTP_COOKIE" => "sesam_session=#{value}" }
+        { "HTTP_COOKIE" => "__Host-sesam_session=#{value}" }
     end
 end

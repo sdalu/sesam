@@ -20,7 +20,7 @@ class SessionTest < Minitest::Test
         Session.new(SECRET, lifetime:, **)
     end
 
-    def env(value, name = "sesam_session")
+    def env(value, name = "__Host-sesam_session")
         { "HTTP_COOKIE" => "#{name}=#{value}" }
     end
 
@@ -78,7 +78,7 @@ class SessionTest < Minitest::Test
     end
 
     def test_the_cookie_names_are_the_application_s
-        named = session(cookie: "app_session", ceremony: "app_ceremony")
+        named = own_names
         value = named.cookie_for("alice", "/", how: "password",
                                                gens: GENS)[:value]
         assert_equal "alice", named.name_from(env(value, "app_session"), "/")
@@ -108,7 +108,8 @@ class SessionTest < Minitest::Test
     end
 
     def test_the_cookie_is_confined_to_the_cookie_path
-        cookie = session.cookie_for("alice", "/a", how: "password", gens: GENS)
+        cookie = own_names.cookie_for("alice", "/a", how: "password",
+                                                     gens: GENS)
         assert_equal "/a", cookie[:path]
         assert cookie[:secure]
         assert cookie[:httponly]
@@ -118,7 +119,7 @@ class SessionTest < Minitest::Test
     # A ceremony's cookie lasts as long as the token it carries, and is
     # confined to the cookie path as a session's is.
     def test_a_ceremony_cookie_lasts_its_token_s_seconds
-        cookie = session.ceremony_for("abc", "/a", 300)
+        cookie = own_names.ceremony_for("abc", "/a", 300)
         assert_equal ["abc", 300, "/a"],
                      cookie.values_at(:value, :max_age, :path)
         assert cookie[:secure]
@@ -126,11 +127,14 @@ class SessionTest < Minitest::Test
     end
 
     def test_forgetting_keeps_the_path
-        gone = session.forget("/a")
+        gone = own_names.forget("/a")
         assert_equal ["", 0, "/a"], gone.values_at(:value, :max_age, :path)
     end
 
     private
+
+    # Names of the application's own, which go under any path.
+    def own_names = session(cookie: "app_session", ceremony: "app_ceremony")
 
     def named(value) = session.name_from(env(value), "/")
 

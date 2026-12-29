@@ -117,7 +117,7 @@ whose failures are counted.
 SESAM = Sesam::Settings.new(
     store: Sesam::SequelStore.new(db),  # or a callable yielding a store
     lan: ["192.0.2.0/24"], proxies: ["127.0.0.1"],
-    api_keys: true, sign_in: %w[password passkey], cookie_path: "/app",
+    api_keys: true, sign_in: %w[password passkey],
     session:, fresh_for: 600, passkey:, reserved: %w[root], app: "app",
     invitation: { sessions: :end, keys: :drop, passkeys: :drop,
                   password_on_passkey: :drop }
@@ -439,6 +439,10 @@ These are refused:
   `;` and `,` (Rack writes it into Set-Cookie as given), or holding a
   `.` or `..` segment (which no browser asks for: `Session`'s cookies
   refuse the same path, an ArgumentError);
+- a `cookie_path` other than `/` with a session whose cookie or
+  ceremony is named `__Host-`, as both are unless the application names
+  them: a browser would drop them
+  ([The cookies' names](sessions.md#the-cookies-names));
 - a passkey given that no list names or that is not a
   `Sesam::Passkey`;
 - a `session` not a `Sesam::Session`;

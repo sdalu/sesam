@@ -182,7 +182,7 @@ module Sesam
         # The ways in, and what keeps a browser's.
         def ways!(set)
             @session = session_of(set[:session])
-            @cookie_path = cookie_path_of(set[:cookie_path])
+            @cookie_path = cookie_path_of(set[:cookie_path], @session)
             lists!(set)
             proofs!(set)
         end

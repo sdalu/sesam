@@ -226,7 +226,7 @@ module FrontRuleAsserts
     end
 
     # The Cookie of alice's session.
-    def alice = { "HTTP_COOKIE" => signed_in[/\Asesam_session=[^;]*/] }
+    def alice = { "HTTP_COOKIE" => signed_in[/\A__Host-sesam_session=[^;]*/] }
 
     # `got` the limit's 429, its Retry-After with it, no other header
     # but its media type and no-store.
@@ -698,7 +698,7 @@ module FrontTransacted
 
     def test_a_sign_in_in_a_transaction_around_it_sets_its_session
         transacted
-        assert_match(/\Asesam_session=[^;]/, signed_in)
+        assert_match(/\A__Host-sesam_session=[^;]/, signed_in)
     end
 
     def test_a_route_s_sign_in_in_a_transaction_around_it_sets_it
@@ -715,7 +715,7 @@ module FrontTransacted
     # admitting no one past it: GET /session unadmitted.
     def assert_no_session(got)
         refute_empty FrontRules.signing, "no sign-in was tried"
-        sent = got["set-cookie"].to_s[/\Asesam_session=[^;]*/]
+        sent = got["set-cookie"].to_s[/\A__Host-sesam_session=[^;]*/]
         cookie = sent ? { "HTTP_COOKIE" => sent } : {}
         after = call("GET", "/session", **cookie)
         assert_equal [nil, 401], [got["set-cookie"], after.status]

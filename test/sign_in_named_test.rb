@@ -20,6 +20,6 @@ class SignInNamedTest < Minitest::Test
             call(:post, "/as/carol", peer: LAN)
         end
         assert_equal :user_unknown, failed.said.code
-        assert_nil rack_mock_session.cookie_jar["sesam_session"]
+        assert_nil rack_mock_session.cookie_jar["__Host-sesam_session"]
     end
 end

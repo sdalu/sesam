@@ -77,6 +77,6 @@ class SignInHowTest < Minitest::Test
                 else
                     session.cookie_for("alice", "/", how:, gens:)[:value]
                 end
-        { "HTTP_COOKIE" => "sesam_session=#{value}" }
+        { "HTTP_COOKIE" => "__Host-sesam_session=#{value}" }
     end
 end

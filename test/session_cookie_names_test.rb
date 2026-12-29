@@ -18,7 +18,7 @@ class SessionCookieNamesTest < Minitest::Test
             session(cookie: "app", ceremony: "app")
         end
         assert_match(/cookie and ceremony: two names/, error.message)
-        assert_raises(ArgumentError) { session(ceremony: "sesam_session") }
+        assert_raises(ArgumentError) { session(ceremony: session.cookie) }
     end
 
     def test_a_name_that_is_no_token_is_refused
@@ -31,7 +31,7 @@ class SessionCookieNamesTest < Minitest::Test
     end
 
     def test_the_defaults_and_tokens_pass
-        assert_equal %w[sesam_session sesam_ceremony],
+        assert_equal %w[__Host-sesam_session __Host-sesam_ceremony],
                      [session.cookie, session.ceremony]
         named = session(cookie: "app_session.v1", ceremony: "app-ceremony~!")
         assert_equal "app-ceremony~!", named.ceremony

@@ -212,12 +212,12 @@ class RackExampleTest < Minitest::Test
     # answered with no body: Rack::Lint passes it.
     def test_a_head_is_answered_with_no_body
         signed_in_as_alice
-        session = rack_mock_session.cookie_jar["sesam_session"]
+        held = last_response["set-cookie"][/[^;]*/]
         linted = Rack::MockRequest.new(Rack::Lint.new(app))
         answers = %w[/secret /nowhere].map do |path|
             got = linted.request("HEAD", "https://#{HOST}#{path}",
                                  "HTTP_HOST" => HOST,
-                                 "HTTP_COOKIE" => "sesam_session=#{session}")
+                                 "HTTP_COOKIE" => held)
             [got.status, got.body]
         end
         assert_equal [[200, ""], [404, ""]], answers

@@ -130,7 +130,7 @@ class PasskeyConfirmTest < Minitest::Test
         value = session.cookie_for(name, "/", how: "passkey",
                                               gens: gens_of(name),
                                               now: Time.now - ago)[:value]
-        set_cookie("sesam_session=#{value}; domain=#{HOST}; path=/; secure",
+        set_cookie("__Host-sesam_session=#{value}; path=/; secure",
                    URI("https://#{HOST}/"))
     end
 end

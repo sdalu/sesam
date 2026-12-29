@@ -27,6 +27,19 @@ refuses: `match?` never raises over what is kept.
 
 ## Sessions
 
+Under the path `/`, with the cookies' own names:
+
+```ruby
+session = Sesam::Session.new(secret, lifetime: 30 * 86_400)
+attributes = session.cookie_for("alice", "/", how: "password",
+                                gens: users.gens("alice"))
+# set it as the response's `session.cookie` (Rack's set_cookie)
+session.forget("/")  # the attributes that drop it
+```
+
+Under another, with names of the application's
+([The cookies' names](#the-cookies-names)):
+
 ```ruby
 session = Sesam::Session.new(secret, lifetime: 30 * 86_400,
                              cookie: "app_session",
@@ -46,11 +59,7 @@ The secret (32 bytes or more of randomness: a String any shorter is
 an ArgumentError, from `Session.new` as from `Tokens.new`) must
 outlive the process. The token service is the session's, made from
 that secret under a key of its own (`Settings#tokens`, nil where no
-session is given). The two cookie names (`sesam_session` and
-`sesam_ceremony` unless told) are apart and each a cookie name as
-RFC 6265 has it, no space nor any of `()<>@,;:\"/[]?={}`, or
-`Session.new` raises an ArgumentError: one name for both would have
-every passkey ceremony overwrite the session.
+session is given).
 
 ### Rotating the secret
 
@@ -171,11 +180,7 @@ address recovery mails to.
 
 A cookie is Secure, HttpOnly, SameSite=Lax, its path `cookie_path`
 (`/` unless given; it scopes the cookies and routes nothing). A
-forged, tampered or expired cookie reads as nil. The cookies' names
-default to `sesam_session` and `sesam_ceremony`. Changing the
-session's signs everybody out; changing only the ceremony's leaves
-every session valid and closes the passkey ceremonies begun, whose
-answers are 422 `ceremony_closed` (their users start again).
+forged, tampered or expired cookie reads as nil.
 
 A session cookie opens only under the path it was given for: changing
 `cookie_path` signs everybody out, a longer or a shorter path alike.
@@ -193,6 +198,36 @@ spent once.
 One limit: a path taken up again within a session's `lifetime` revives
 the cookies given under it before and never signed out there, which
 browsers still hold. Change the cookie's name with the path then.
+
+### The cookies' names
+
+`Session.new` takes them, `cookie:` the session's and `ceremony:` a
+passkey ceremony's: `__Host-sesam_session` and
+`__Host-sesam_ceremony` unless given. A browser keeps a cookie named
+`__Host-` (in any case) only where it is Secure, its path `/`, and it
+names no Domain, as sesam's are: a sibling subdomain, which may set a
+cookie for the whole domain, can plant none under such a name, so that
+no one is signed in to another's account by a page beside the
+application. Browsers take `http://localhost` and `http://127.0.0.1`
+for secure, so the names serve in development too.
+
+- Under a `cookie_path` other than `/` a browser drops a `__Host-`
+  cookie, and a sign-in would sign no one in: refused, a
+  `Sesam::Settings::Error` at boot and an ArgumentError from
+  `cookie_for`, `ceremony_for`, `forget` and `held_from`. Name both
+  cookies then, without the prefix: a sibling host can set one under
+  those names. `__Secure-` may begin them, and wants no path.
+- Two applications of sesam on one host, each at `/`, name their own,
+  both cookies each (`__Host-shop_session`, `__Host-shop_ceremony`):
+  under the same names each sign-in overwrites the other's.
+- Each is a cookie name as RFC 6265 has it, no space nor any of
+  `()<>@,;:\"/[]?={}`, and the two are apart, or `Session.new` raises
+  an ArgumentError: one name for both would have every passkey ceremony
+  overwrite the session.
+- Changing the session's signs everybody out; changing only the
+  ceremony's leaves every session valid and closes the passkey
+  ceremonies begun, whose answers are 422 `ceremony_closed` (their
+  users start again).
 
 ### What the server holds
 

@@ -58,7 +58,7 @@ class TokenTest < Minitest::Test
         old = session.cookie_for("alice", "/", how: "passkey",
                                                gens: gens_of("alice"),
                                                now: Time.now - 900)
-        stale = { "HTTP_COOKIE" => "sesam_session=#{old[:value]}" }
+        stale = { "HTTP_COOKIE" => "__Host-sesam_session=#{old[:value]}" }
         assert_equal 403, call(:put, "/session/password",
                                { password: "q" * 12 }, **stale)
         assert_equal "proof_required", reply["code"]
@@ -73,7 +73,8 @@ class TokenTest < Minitest::Test
         old = session.cookie_for("alice", "/", how: "password",
                                                gens: gens_of("alice"),
                                                now: Time.now - 120)
-        assert_equal 403, proof("HTTP_COOKIE" => "sesam_session=#{old[:value]}")
+        stale = "__Host-sesam_session=#{old[:value]}"
+        assert_equal 403, proof("HTTP_COOKIE" => stale)
         assert_equal "proof_required", reply["code"]
         assert_refusal 403, "proof_required",
                        proof("HTTP_AUTHORIZATION" => "Bearer #{ALICE}")

@@ -32,7 +32,7 @@ class PasskeyConfirmRefusedTest < Minitest::Test
     def test_a_malformed_assertion_s_refusal_drops_the_ceremony_s_cookie
         call(:post, "/session/confirm/challenge")
         assert_equal 403, call(:post, "/confirm", { credential: "garbled" })
-        assert_match(/\Asesam_ceremony=;.*max-age=0/,
+        assert_match(/\A__Host-sesam_ceremony=;.*max-age=0/,
                      last_response.headers["set-cookie"])
     end
 

@@ -53,6 +53,6 @@ class NoChangeNoProofTest < Minitest::Test
         clear_cookies
         value = session.cookie_for(name, "/", how: "passkey",
                                               gens: gens_of(name))[:value]
-        { "HTTP_COOKIE" => "sesam_session=#{value}" }
+        { "HTTP_COOKIE" => "__Host-sesam_session=#{value}" }
     end
 end

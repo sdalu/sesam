@@ -144,7 +144,7 @@ class RecoveryKeyAskedTest < Minitest::Test
 
     # The ceremony's cookie the last response set.
     def ceremony_cookie
-        last_response.headers["set-cookie"][/sesam_ceremony=[^;]+/]
+        last_response.headers["set-cookie"][/__Host-sesam_ceremony=[^;]+/]
     end
 
     # `cookie`, saved, sent again.

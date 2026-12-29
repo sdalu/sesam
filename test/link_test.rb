@@ -48,7 +48,7 @@ class LinkTest < Minitest::Test
         token = minted("alice")
         assert_refusal 401, "sign_in_required",
                        call(:get, "/secret",
-                            "HTTP_COOKIE" => "sesam_session=#{token}")
+                            "HTTP_COOKIE" => "__Host-sesam_session=#{token}")
     end
 
     def test_a_link_names_a_user

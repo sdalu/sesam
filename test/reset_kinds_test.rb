@@ -123,8 +123,8 @@ class ResetKindsTest < Minitest::Test
     end
 
     def held_sessions
-        signed = rack_mock_session.cookie_jar["sesam_session"]
-        session.held_from({ "HTTP_COOKIE" => "sesam_session=#{signed}" }, "/")
-               .sessions
+        signed = rack_mock_session.cookie_jar["__Host-sesam_session"]
+        env = { "HTTP_COOKIE" => "__Host-sesam_session=#{signed}" }
+        session.held_from(env, "/").sessions
     end
 end

@@ -276,8 +276,17 @@ application had moved. The path is bound into the key, not written in
 the cookie, which needs no field to compare. A dead cookie of the
 name may then come before the live one, so every one of the name is
 read. Before 1.0 sesam reads no legacy format: a change of the key or
-of the format signs everybody out once. The cookies' names are
-parameters, the application's own.
+of the format signs everybody out once.
+
+The cookies' names are parameters, the application's own, and begin
+with `__Host-` unless given. A subdomain may set a cookie for the whole
+domain, and a request does not say who set one: a sibling planting its
+own session's cookie would have its account used for the visitor's.
+The signature cannot tell, the cookie being genuine; the prefix has the
+browser refuse it. It asks for the path `/`, so a session of another
+path wants names given: no name is worked out from the path, since the
+protection would then go without a word, and the application that gives
+it up says so by naming the cookies.
 
 ## Tables of its own, migrated apart
 

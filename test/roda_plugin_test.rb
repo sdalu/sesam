@@ -33,7 +33,7 @@ class RodaPluginTest < Minitest::Test
     def test_what_the_tree_writes_is_answered_through_a_halt
         got = call(app, "POST", "/as", peer: LAN)
         assert_equal [302, "/"], [got.status, got.headers["location"]]
-        assert_match(/\Asesam_session=[^;]+;/, got.headers["set-cookie"])
+        assert_match(/\A__Host-sesam_session=[^;]+;/, got.headers["set-cookie"])
     end
 
     def test_a_refusal_in_the_tree_is_sesam_s_after_error_handler
@@ -97,7 +97,7 @@ class RodaPluginTest < Minitest::Test
     def test_a_cookie_array_of_the_tree_s_is_not_changed
         got = call(cookied(["theme=dark"].freeze), "POST", "/as", peer: LAN)
         assert_equal 302, got.status
-        assert_match(/\Atheme=dark\nsesam_session=/,
+        assert_match(/\Atheme=dark\n__Host-sesam_session=/,
                      Array(got.headers["set-cookie"]).join("\n"))
     end
 

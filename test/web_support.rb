@@ -78,7 +78,7 @@ module WebSupport
     def cookie_env(name, now: Time.now)
         value = session.cookie_for(name, "/", how: "password",
                                               gens: gens_of(name), now:)[:value]
-        { "HTTP_COOKIE" => "sesam_session=#{value}" }
+        { "HTTP_COOKIE" => "__Host-sesam_session=#{value}" }
     end
 
     def gens_of(name)

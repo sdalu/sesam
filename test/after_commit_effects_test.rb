@@ -38,13 +38,13 @@ class AfterCommitEffectsTest < Minitest::Test
     def test_a_session_given_in_a_transaction_rolled_back_is_not_set
         call(:post, "/within/sign_in/bruno/rollback", {}, peer: LAN)
         assert_equal 200, last_response.status
-        refute_match(/sesam_session=[^;]/, set_cookie,
+        refute_match(/__Host-sesam_session=[^;]/, set_cookie,
                      "a session set by a transaction that kept nothing")
     end
 
     def test_a_session_given_in_a_transaction_kept_is_set
         call(:post, "/within/sign_in/bruno/commit", {}, peer: LAN)
-        assert_match(/sesam_session=[^;]/, set_cookie,
+        assert_match(/__Host-sesam_session=[^;]/, set_cookie,
                      "no session set once the transaction was kept")
     end
 

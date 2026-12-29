@@ -58,7 +58,7 @@ class RackMiddlewareTest < Minitest::Test
     def test_what_the_api_writes_reaches_the_application_s_answer
         got = call("POST", "/as/alice", {}, peer: LAN)
         assert_equal 200, got.status
-        assert_match(/\Asesam_session=/, got.headers["set-cookie"])
+        assert_match(/\A__Host-sesam_session=/, got.headers["set-cookie"])
     end
 
     # The application's answer holding a Set-Cookie list it keeps (one
@@ -73,7 +73,7 @@ class RackMiddlewareTest < Minitest::Test
             end)
             got = call("POST", "/as/alice", {}, peer: LAN)
             assert_equal [200, %w[app=1]], [got.status, kept]
-            assert_match(/\Asesam_session=/, got.headers["set-cookie"].last)
+            assert_match(/\A__Host-sesam_session=/, got["set-cookie"].last)
         end
     end
 

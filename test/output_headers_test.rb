@@ -25,8 +25,8 @@ class OutputHeadersTest < Minitest::Test
     NOSNIFF = %w[x-content-type-options nosniff].freeze
     SESAM = [JSON_TYPE, LENGTH, NO_STORE, NOSNIFF].freeze
     COOKIE = "=<v>; path=<v>; max-age=<v>; secure; httponly; samesite=<v>"
-    SESSION = ["set-cookie", "sesam_session#{COOKIE}"].freeze
-    CEREMONY = ["set-cookie", "sesam_ceremony#{COOKIE}"].freeze
+    SESSION = ["set-cookie", "__Host-sesam_session#{COOKIE}"].freeze
+    CEREMONY = ["set-cookie", "__Host-sesam_ceremony#{COOKIE}"].freeze
 
     def test_a_refusal_by_sesam_s_route_is_not_stored
         assert_equal 401, call(:get, "/session")
@@ -96,7 +96,7 @@ class OutputHeadersTest < Minitest::Test
         assert_equal [CEREMONY, *SESAM], shown
         assert_equal 403, call(:post, "/session", { credential: {} })
         assert_equal [CEREMONY, *SESAM], shown
-        assert_match(/\Asesam_ceremony=;.*max-age=0/,
+        assert_match(/\A__Host-sesam_ceremony=;.*max-age=0/,
                      last_response.headers["set-cookie"],
                      "the ceremony's cookie not dropped on its refusal")
     end

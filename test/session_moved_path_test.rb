@@ -29,12 +29,18 @@ class SessionMovedPathTest < Minitest::Test
 
     private
 
+    # Names of the application's own, which go under any path.
+    def session
+        Sesam::Session.new(SECRET, lifetime: 3600, cookie: "app_session",
+                                   ceremony: "app_ceremony")
+    end
+
     # alice signed in by password, the application served under
     # `cookie_path`: her session's cookie.
     def signed_in_under(cookie_path)
         app.set :test_settings, settings(cookie_path:)
         signed_in_as_alice
         clear_cookies
-        last_response.headers["set-cookie"][/\Asesam_session=[^;]*/]
+        last_response.headers["set-cookie"][/\Aapp_session=[^;]*/]
     end
 end

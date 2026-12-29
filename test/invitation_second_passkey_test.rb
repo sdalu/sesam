@@ -45,7 +45,7 @@ class InvitationSecondPasskeyTest < Minitest::Test
     def test_a_wrong_code_s_refusal_drops_the_ceremony_s_cookie
         token = recovery_ceremony
         assert_equal 403, invited_passkey(token, totp: wrong)
-        assert_match(/\Asesam_ceremony=;.*max-age=0/,
+        assert_match(/\A__Host-sesam_ceremony=;.*max-age=0/,
                      last_response.headers["set-cookie"])
     end
 
@@ -97,7 +97,7 @@ class InvitationSecondPasskeyTest < Minitest::Test
         token = @told.reverse.find { it[0] == :invited }.last
         @client = WebAuthn::FakeClient.new(ORIGIN)
         call(:post, "/session/invite/challenge", { token: })
-        @held = last_response.headers["set-cookie"][/sesam_ceremony=[^;]+/]
+        @held = last_response["set-cookie"][/__Host-sesam_ceremony=[^;]+/]
         @made = @client.create(challenge: reply.dig("data", "challenge"),
                                user_verified: true)
         token

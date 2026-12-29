@@ -49,6 +49,6 @@ class GivenTest < Minitest::Test
 
     def secret(value)
         clear_cookies
-        call(:get, "/secret", "HTTP_COOKIE" => "sesam_session=#{value}")
+        call(:get, "/secret", "HTTP_COOKIE" => "__Host-sesam_session=#{value}")
     end
 end

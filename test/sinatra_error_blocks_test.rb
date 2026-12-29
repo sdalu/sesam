@@ -37,7 +37,7 @@ class SinatraErrorBlocksTest < Minitest::Test
             sesam.answer({})
         end
         assert_equal 404, call(:get, "/nowhere", peer: LAN)
-        assert_match(/\Asesam_session=/, last_response.headers["set-cookie"])
+        assert_match(/\A__Host-sesam_session=/, last_response["set-cookie"])
     end
 
     # The route's sign-in, made before it raised, is not the error

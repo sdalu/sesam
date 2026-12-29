@@ -29,7 +29,7 @@ class OutputRolledBackTest < Minitest::Test
     # transaction.
     def signed_in
         @output.committed(@store) do
-            @output.cookie("sesam_session", { value: "signed" })
+            @output.cookie("__Host-sesam_session", { value: "signed" })
         end
     end
 end

@@ -51,6 +51,25 @@ module Sesam
             # one under, and each read costs a signature's check.
             COOKIES_READ = 16
 
+            # A name a browser keeps for the host that set it alone
+            # (RFC 6265bis's prefix, read whatever its case): Secure, of
+            # the path / and of no Domain, or dropped. No sibling host
+            # can then set a cookie under it.
+            HOST_ONLY = /\A__Host-/i
+
+            # What is wrong with giving the cookies `names` under
+            # `cookie_path`, nil for nothing: a HOST_ONLY name under any
+            # path but / is a cookie the browser drops, and no one would
+            # ever be signed in.
+            def self.unkept(names, cookie_path)
+                held = names.grep(HOST_ONLY)
+                return if held.empty? || cookie_path == "/"
+                "cookie_path: / for a cookie named #{held.join(" or ")}, " \
+                    "which a browser drops under #{cookie_path}: name both " \
+                    "cookies (Session.new's cookie: and ceremony:) " \
+                    "without __Host-, and a sibling host can then set one"
+            end
+
             private
 
             # `cookie` and `ceremony`, each a frozen copy, unless one is no
@@ -89,11 +108,15 @@ module Sesam
             # `cookie_path` refused unless one CookiePath.taken?
             # (ArgumentError): an empty one made the root, which would scope
             # a cookie wider than the application asked, and one no browser
-            # asks for a cookie never sent back.
+            # asks for a cookie never sent back; or one the cookies' names
+            # do not go under (Cookies.unkept).
             def path!(cookie_path)
-                return if CookiePath.taken?(cookie_path)
-                raise ArgumentError,
-                      "cookie_path: a path from /, not #{cookie_path.inspect}"
+                unless CookiePath.taken?(cookie_path)
+                    raise ArgumentError, "cookie_path: a path from /, not " \
+                                         "#{cookie_path.inspect}"
+                end
+                said = Cookies.unkept([@cookie, @ceremony], cookie_path)
+                raise ArgumentError, said if said
             end
 
             # The value of each cookie `name` the request holds, in the order
@@ -173,14 +196,16 @@ module Sesam
         # marked session outliving any other is a mistake, and one
         # worked out from the lifetime would be a choice nobody made).
         # cookie, ceremony:
-        # the cookies' names, the application's own (a name changed signs
-        # everyone out), each a frozen copy: the caller's String changed
+        # the cookies' names, __Host- ones unless given, which want the
+        # path / (Cookies.unkept); the application's own (a name changed
+        # signs everyone out), each a frozen copy: the caller's String changed
         # after changes nothing here; each a cookie name (COOKIE_NAME),
         # the two apart (ArgumentError else: a name Rack refuses would
         # raise at the first sign-in, and one for both would have every
         # ceremony overwrite the session).
         def initialize(secret, lifetime:, marked_for: nil,
-                       cookie: "sesam_session", ceremony: "sesam_ceremony")
+                       cookie: "__Host-sesam_session",
+                       ceremony: "__Host-sesam_ceremony")
             @keys = Signed.secrets(secret)
                           .map { OpenSSL::HMAC.digest("SHA256", it, COOKIE_KEY) }
             @tokens   = Tokens.new(secret)

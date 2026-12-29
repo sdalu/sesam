@@ -8,7 +8,11 @@ class SessionPathTest < Minitest::Test
     GENS = Sesam::Users::Gens.new(sessions: "S" * 16, given: "G" * 16,
                                   ways: "W" * 16)
 
-    def session = Sesam::Session.new("s" * 40, lifetime: 3600)
+    # Names of the application's own, which go under any path.
+    def session
+        Sesam::Session.new("s" * 40, lifetime: 3600, cookie: "app_session",
+                                     ceremony: "app_ceremony")
+    end
 
     # A path that is not a String from "/" is refused by every method that
     # makes a cookie, not turned into the root.
@@ -69,7 +73,7 @@ class SessionPathTest < Minitest::Test
     # A request holding a session cookie of each of `values`, in order,
     # after another cookie.
     def sent(*values)
-        held = values.map { "sesam_session=#{it}" }
+        held = values.map { "app_session=#{it}" }
         { "HTTP_COOKIE" => ["a=1", *held].join("; ") }
     end
 

@@ -88,13 +88,20 @@ module Sesam
             # The cookies' path, which scopes them and routes nothing:
             # a path from "/" (CookiePath), "/" for the whole site; any
             # other would be a cookie no browser sends back, or one
-            # whose Set-Cookie it ends. A frozen copy, as every String
-            # taken here.
-            def cookie_path_of(given)
+            # whose Set-Cookie it ends; and one the session's cookies
+            # may be given under (Session::Cookies.unkept), or a
+            # sign-in would answer 200 and sign no one in. A frozen copy,
+            # as every String taken here.
+            def cookie_path_of(given, session)
                 path = -given.to_s
-                return path if CookiePath.taken?(path)
-                raise Error,
-                      "cookie_path: a path from /, not #{path.inspect}"
+                unless CookiePath.taken?(path)
+                    raise Error,
+                          "cookie_path: a path from /, not #{path.inspect}"
+                end
+                names = [session&.cookie, session&.ceremony]
+                said = Session::Cookies.unkept(names, path)
+                raise Error, said if said
+                path
             end
 
             # The application's name, which names a header, a realm and an

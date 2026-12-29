@@ -22,7 +22,7 @@ class SinatraAfterFiltersTest < Minitest::Test
             sesam.sign_in("alice", how: "as", by: sesam.who)
         end
         assert_equal 200, call(:post, "/late", {}, peer: LAN)
-        assert_match(/\Asesam_session=/, last_response.headers["set-cookie"])
+        assert_match(/\A__Host-sesam_session=/, last_response["set-cookie"])
     end
 
     # An after filter's halt is a normal end: what it wrote before it
@@ -34,7 +34,7 @@ class SinatraAfterFiltersTest < Minitest::Test
             halt 200
         end
         assert_equal 200, call(:post, "/late", {}, peer: LAN)
-        assert_match(/\Asesam_session=/, last_response.headers["set-cookie"])
+        assert_match(/\A__Host-sesam_session=/, last_response["set-cookie"])
     end
 
     # A 304 an after filter halts (last_modified) carries no

@@ -88,7 +88,7 @@ module RackSupport
         got = call("POST", "/session/password",
                    { name: "alice", password: PASSWORD })
         assert_equal 200, got.status, "alice's sign-in refused"
-        got.headers["set-cookie"][/\Asesam_session=[^;]*/]
+        got.headers["set-cookie"][/\A__Host-sesam_session=[^;]*/]
     end
 
     # A refusal's status and code.

@@ -83,7 +83,7 @@ module RodaSupport
         got = call(klass, "POST", "/session/password",
                    { name: "alice", password: PASSWORD })
         assert_equal 200, got.status, "alice's sign-in refused"
-        got.headers["set-cookie"][/\Asesam_session=[^;]*/]
+        got.headers["set-cookie"][/\A__Host-sesam_session=[^;]*/]
     end
 
     # `klass`'s answer to `verb` `path` over https from `peer:` (off

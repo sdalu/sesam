@@ -17,7 +17,9 @@ class SessionLifetimeTest < Minitest::Test
         Sesam::Session.new(SECRET, lifetime:, **)
     end
 
-    def env(cookie) = { "HTTP_COOKIE" => "sesam_session=#{cookie[:value]}" }
+    def env(cookie)
+        { "HTTP_COOKIE" => "__Host-sesam_session=#{cookie[:value]}" }
+    end
 
     def test_a_lifetime_lowered_refuses_a_longer_session
         cookie = session(7200).cookie_for("alice", "/", how: "password",

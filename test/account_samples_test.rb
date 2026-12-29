@@ -65,7 +65,7 @@ class AccountSamplesTest < Minitest::Test
         by = "bruno" if how == "link"
         value = session.cookie_for("alice", "/", how:, by:,
                                                  gens: gens_of("alice"))[:value]
-        from(WAN, "HTTP_COOKIE" => "sesam_session=#{value}")
+        from(WAN, "HTTP_COOKIE" => "__Host-sesam_session=#{value}")
     end
 
     # Whether each of alice's two sessions is still open.

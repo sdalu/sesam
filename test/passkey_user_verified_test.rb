@@ -26,7 +26,7 @@ class PasskeyUserVerifiedTest < Minitest::Test
         assert_equal 403, sign_in(user_verified: false),
                      "a passkey signed in without user verification"
         assert_equal "passkey_refused", reply["code"]
-        refute_match(/sesam_session=[^;]/,
+        refute_match(/__Host-sesam_session=[^;]/,
                      last_response.headers["Set-Cookie"].to_s)
     end
 

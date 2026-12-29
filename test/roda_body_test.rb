@@ -24,7 +24,7 @@ class RodaBodyTest < Minitest::Test
         end
         got = call(klass, "GET", "/session", peer: LAN)
         assert_equal got.body.bytesize.to_s, got.headers["content-length"]
-        assert_match(/\Asesam_session=/, signed_in(klass))
+        assert_match(/\A__Host-sesam_session=/, signed_in(klass))
     end
 
     def test_a_body_an_after_hook_swaps_in_is_closed

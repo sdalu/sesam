@@ -8,7 +8,8 @@ require "test_helper"
 class SettingsStringsCopiedTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
     SECRET = "s" * 40
-    SESSION = Sesam::Session.new(SECRET, lifetime: 60, marked_for: 60)
+    SESSION = Sesam::Session.new(SECRET, lifetime: 60, marked_for: 60,
+                                         cookie: "s", ceremony: "c")
 
     def settings(**)
         Sesam::Settings.new(store: STORE, session: SESSION, fresh_for: 60,

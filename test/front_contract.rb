@@ -56,7 +56,7 @@ module FrontCalls
     NO_STORE  = { "cache-control" => "no-store" }.freeze
     UNADMITTED = { "www-authenticate" => 'Bearer realm="app"',
                    "x-app-sign-in" => "password passkey" }.freeze
-    SESSION = "sesam_session=<v>; path=<v>; max-age=<v>; secure; " \
+    SESSION = "__Host-sesam_session=<v>; path=<v>; max-age=<v>; secure; " \
               "httponly; samesite=<v>"
 
     # alice, with her password; no route reached yet.
@@ -106,7 +106,18 @@ module FrontCalls
     def ceremony
         got = call("POST", "/session/challenge", {})
         assert_equal 200, got.status, "the ceremony's challenge refused"
-        got.headers["set-cookie"][/\Asesam_ceremony=[^;]*/]
+        got.headers["set-cookie"][/\A__Host-sesam_ceremony=[^;]*/]
+    end
+
+    # The Set-Cookie of a ceremony begun, of its refusal dropping it,
+    # and of a sign-out.
+    def cookies_of_a_ceremony_and_a_sign_out
+        begun = call("POST", "/session/challenge", {})
+        refused = call("POST", "/session", { credential: {} },
+                       "HTTP_COOKIE" => begun["set-cookie"][/[^;]*/])
+        left = call("DELETE", "/session", nil,
+                    "HTTP_COOKIE" => signed_in[/[^;]*/])
+        [begun, refused, left].map { it["set-cookie"] }
     end
 
     def wrong
@@ -134,7 +145,7 @@ module FrontCalls
     # of sesam's cookies masked.
     def masked(value)
         return value.map { masked(it) } if value.is_a?(Array)
-        return value unless value.start_with?("sesam_")
+        return value unless value.start_with?("__Host-sesam_")
         value.gsub(/=[^;]*/) { "=<v>" }
     end
 
@@ -266,6 +277,17 @@ module FrontContract
         assert_equal ["pref=1", SESSION], masked(got.headers["set-cookie"])
     end
 
+    # Each cookie sesam sets or drops is one a browser keeps under a
+    # __Host- name: Secure, its path /, no Domain.
+    def test_every_cookie_is_one_a_host_name_takes
+        lines = [signed_in, *cookies_of_a_ceremony_and_a_sign_out]
+        lines.each do |line|
+            assert_match(%r{\A__Host-sesam_\w+=[^;]*; path=/;.* secure;}, line)
+            refute_match(/domain/i, line)
+        end
+        assert_equal 4, lines.size
+    end
+
     def test_a_refusal_at_the_gate
         got = call("GET", "/secret")
         assert_equal [401, "sign_in_required"], said(got)
@@ -285,7 +307,7 @@ module FrontContract
         got = call("POST", "/session", { credential: {} },
                    "HTTP_COOKIE" => ceremony)
         assert_equal 403, got.status
-        assert_match(/\Asesam_ceremony=;.*max-age=0/,
+        assert_match(/\A__Host-sesam_ceremony=;.*max-age=0/,
                      got.headers["set-cookie"])
         assert_equal({ "set-cookie" => masked(got.headers["set-cookie"]),
                        **JSON_TYPE, **NO_STORE }, shown(got))

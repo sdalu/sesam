@@ -41,7 +41,7 @@ class SessionsEndedTest < Minitest::Test
 
     def test_this_browser_s_cookie_is_cleared
         call(:delete, "/sessions", CURRENT)
-        assert_match(/\Asesam_session=;/,
+        assert_match(/\A__Host-sesam_session=;/,
                      last_response.headers["set-cookie"].to_s,
                      "the browser's cookie left set")
         assert_refusal 401, "sign_in_required", call(:get, "/secret")
@@ -95,7 +95,7 @@ class SessionsEndedTest < Minitest::Test
 
     # This browser's session, as its cookie jar holds it.
     def own_cookie
-        value = rack_mock_session.cookie_jar["sesam_session"]
-        { "HTTP_COOKIE" => "sesam_session=#{value}" }
+        value = rack_mock_session.cookie_jar["__Host-sesam_session"]
+        { "HTTP_COOKIE" => "__Host-sesam_session=#{value}" }
     end
 end
