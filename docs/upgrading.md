@@ -448,7 +448,7 @@ run Rack::Cascade.new([Pages, Api])
   for its path, and one 0.8.1 gave opens nothing. Everyone signs in
   again, then, and at each later change of `cookie_path`
   ([The cookie](sessions.md#the-cookie)).
-- A user renamed by hand as 0.8.1's guide said, their `passkeys` and
+- A user renamed by hand as 0.8.1's README said, their `passkeys` and
   `totps` rows moved to the new name, can use neither: delete those
   rows, and they register and enrol again
   ([Renaming a user](users.md#renaming-a-user)).
