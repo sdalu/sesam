@@ -57,10 +57,19 @@ module Sesam
             # one asking an upgrade (a WebSocket's handshake), which a page
             # elsewhere may open with the browser's cookie and then write
             # through. Told by Upgrade alone, never by Connection beside
-            # it, which a proxy rewrites. HTTP/2's handshake is a CONNECT.
+            # it, which a proxy rewrites; HTTP/2's handshake is a CONNECT,
+            # unless its server gives it as a GET (#upgrade?).
             def read?
-                return false unless env["HTTP_UPGRADE"].to_s.empty?
+                return false if upgrade?
                 http.get? || http.head? || http.options?
+            end
+
+            # Whether the request asks an upgrade: by its Upgrade header,
+            # or by the protocols a Rack 3 server read of it (or of
+            # HTTP/2's :protocol), which may be all it hands over.
+            def upgrade?
+                [env["HTTP_UPGRADE"], *env["rack.protocol"]]
+                    .any? { !it.to_s.empty? }
             end
 
             # Whether the page asking is this application's: by

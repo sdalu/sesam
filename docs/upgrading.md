@@ -522,9 +522,10 @@ run Rack::Cascade.new([Pages, Api])
   `cookie_path` ([The cookie](sessions.md#the-cookie)). What reads the
   cookies by name beside sesam (a proxy's rule, a test) reads the new
   ones, `Session#cookie` and `#ceremony`.
-- A request with a non-empty `Upgrade` is checked as a write: a
-  WebSocket opened by a page of another origin is 403 `cross_origin`,
-  where any GET passed. A proxy that sets `Upgrade` on every request
+- A request with a non-empty `Upgrade` (or a protocol in Rack 3's
+  `rack.protocol`) is checked as a write: a WebSocket opened by a page
+  of another origin is 403 `cross_origin`, where any GET passed. A
+  proxy that sets `Upgrade` on every request
   (`proxy_set_header Upgrade websocket;`) has a link followed from
   another site refused so: it forwards the client's own
   (`$http_upgrade`), and none where there is none

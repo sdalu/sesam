@@ -516,8 +516,9 @@ not drive a LAN browser into acting, nor sign it in as someone else.
 - A GET carrying a non-empty `Upgrade` is checked as a write is: a
   WebSocket's handshake is one, which a page elsewhere can open with
   the user's cookie, or from the LAN with nothing, and then write
-  through. Over HTTP/2 the handshake is a `CONNECT`, checked as every
-  method but GET, HEAD and OPTIONS is. A program's (no `Origin`, no
+  through. So is one whose server tells the upgrade in Rack 3's
+  `rack.protocol` alone. Over HTTP/2 the handshake is a `CONNECT`,
+  checked as every method but GET, HEAD and OPTIONS is. A program's (no `Origin`, no
   `Sec-Fetch-Site`), one asking `h2c` among them, passes. A proxy
   forwards `Upgrade` only where the client sent it
   ([Upgrades](proxies.md#upgrades)).
