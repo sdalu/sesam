@@ -364,6 +364,12 @@ at once the one that meets the other is issued again, once, over it
 (not inside a transaction of the caller's: a `Sesam::Conflict`
 there).
 
+One created more than five minutes ahead of the server's clock
+(`Sesam::Spent::SKEW`) is not open, as a session or a token so issued
+is none: a clock that ran ahead and was set right would otherwise
+leave its links open for as long as it was off. The next one issued
+withdraws it.
+
 ### Issuing one
 
 `invite` gives its block the token in the transaction that issues it,

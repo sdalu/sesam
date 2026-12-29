@@ -3,6 +3,8 @@
 require "openssl"
 require "securerandom"
 
+require "sesam/users/invite"
+
 module Sesam
     class Users
         # Invitations (Users): a single-use token, only its digest kept,
@@ -22,12 +24,6 @@ module Sesam
             # the caller's.
             class Taken < Conflict; end
             private_constant :Taken
-
-            # An invitation: whose, when, and whether recovery issued
-            # it (a link asked for from the sign-in screen) rather than
-            # an administrator, which a reset reads (Settings).
-            Invite = Data.define(:id, :user, :created_at, :expires_at,
-                                 :used_at, :recovery)
 
             # A new invitation for `name`, lasting `seconds` (nil: a day,
             # Tokens::LONGEST, for a recovery link, INVITE_FOR for an
@@ -62,15 +58,13 @@ module Sesam
                 row[:token] if kept
             end
 
-            # The open invitation `token` is, or nil: unknown, used and
-            # lapsed alike.
+            # The open invitation `token` is, or nil: unknown, used,
+            # lapsed and created ahead of the clock (Invite.open?) alike.
             def invitation(token, now: Time.now)
                 return nil if token.to_s.empty?
                 row = @store.all(:invites, digest: digest(token), used_at: nil)
-                            .find { open?(it, now) }
-                row && Invite.new(**Stamp.times(row.slice(*Invite.members),
-                                                :created_at, :expires_at,
-                                                :used_at))
+                            .find { Invite.open?(it, now) }
+                row && Invite.of(row)
             end
 
             # Spends `token`, once: its row deleted, and the block, given
@@ -190,10 +184,8 @@ module Sesam
 
             def open_invites(name, now)
                 @store.all(:invites, user: name, used_at: nil)
-                      .select { open?(it, now) }
+                      .select { Invite.open?(it, now) }
             end
-
-            def open?(row, now) = row[:expires_at] > Stamp.ms(now)
 
             # The row of `name`'s invitation by `token`, issued `now`,
             # lasting `seconds`, by recovery or not.
