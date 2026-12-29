@@ -336,6 +336,11 @@ No front leaves an entity header of sesam's (the Content-Type of a
 204, 304): a 304 the application's route halts to an `If-None-Match`
 carries none.
 
+An answer the application keeps and answers to every caller (a
+constant it halts with, or an application `r.run` calls) stays as it
+was, frozen or not: what a request writes goes over a copy of its
+headers, so that one caller's cookie never reaches the next.
+
 What the application's code makes sesam unable to answer is a
 programming error, `Sesam::Web::AnswerError`, never handled case by
 case, and these are its limits:

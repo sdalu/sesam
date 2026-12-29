@@ -5,9 +5,31 @@ module Sesam
         # What an Output keeps of its request's one dispatch (Output's):
         # whether it ended (#ended!); the refusal it answered, for the
         # front's outermost layer to answer as made (#refusal!,
-        # #restored); and the bodies sesam discards, each closed once
-        # (#closed!).
+        # #restored); the bodies sesam discards, each closed once
+        # (#closed!); and the answer an application's dispatch ends
+        # with (#over).
         module Dispatching
+            # The statuses Rack allows no entity header on, and those
+            # headers.
+            BARE = ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
+            ENTITY = [::Rack::CONTENT_TYPE, ::Rack::CONTENT_LENGTH].freeze
+
+            # The application's `answer` (a Rack triplet) with the
+            # request's writes over it (Output#applied!), a status over
+            # its own. Its headers are copied before anything is
+            # written: a Hash the application keeps and answers again,
+            # or froze, stays as it was, no caller's cookie in it. At a
+            # status Rack allows no entity header on (1xx, 204, 304) it
+            # is left none: a Content-Type written over a 304 would
+            # make it invalid.
+            def over(answer)
+                status, headers, body = answer
+                headers = headers.dup
+                status = applied!(headers) || status
+                ENTITY.each { headers.delete(it) } if BARE.key?(status.to_i)
+                [status, headers, body]
+            end
+
             # `body`, a Rack body sesam discards, closed, as Rack asks of
             # whoever drops one, and once: a body closed already is not
             # again. A Refused its close raises is AnswerError: a refusal
