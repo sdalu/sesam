@@ -104,15 +104,19 @@ module Sesam
         # database's quote_identifiers says.
         def self.quoted(name) = "\"#{name.gsub("\"", "\"\"")}\""
 
+        # Refuses the version `current` of a newer sesam's tables.
+        def self.known!(current)
+            return unless current > latest
+            raise TooNew, "sesam's tables are at #{current}, this sesam " \
+                          "knows up to #{latest}: update it"
+        end
+
         # `db` brought to this sesam's newest, what it refuses refused
         # before any step. Run under the lock (.alone), so that the
         # version read is the one the steps start from.
         def self.upgrade(db)
             current = version(db)
-            if current > latest
-                raise TooNew, "sesam's tables are at #{current}, this " \
-                              "sesam knows up to #{latest}: update it"
-            end
+            known!(current)
             names_checked!(db, current)
             ::Sequel::Migrator.run(db, DIRECTORY, target: latest, table: TABLE)
         end
@@ -143,8 +147,10 @@ module Sesam
     # again.
     def self.migrate(db)
         Schema.inside!(db)
-        # Read again under the lock before anything else is decided.
-        return Schema.latest if Schema.version(db) == Schema.latest
+        # Read again under the lock before any step is.
+        current = Schema.version(db)
+        return current if current == Schema.latest
+        Schema.known!(current)
         Schema.sharded!(db)
         Schema.alone(db) { Schema.upgrade(db) }
     end

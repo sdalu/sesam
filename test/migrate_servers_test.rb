@@ -36,6 +36,17 @@ class MigrateServersTest < Minitest::Test
         assert_equal was, held(connect("primary"))
     end
 
+    # A newer sesam's: there is no step to do, whatever its servers.
+    def test_a_database_past_this_sesam_is_too_new
+        db = file("primary", Sesam::Schema.latest)
+        db[Sesam::Schema::TABLE].update(version: Sesam::Schema.latest + 1)
+        [{}, { read_only: {} }].each do |servers|
+            assert_raises(Sesam::TooNew) do
+                Sesam.migrate(connect("primary", servers:))
+            end
+        end
+    end
+
     def test_shards_with_a_step_to_do_are_refused
         db = Sequel.sqlite(servers: { other: {} })
         error = assert_raises(Sesam::Error) { Sesam.migrate(db) }
