@@ -315,7 +315,10 @@ before anything is decided. PostgreSQL and MySQL have an advisory lock
 for it, sesam's own id, as an application's migrations run by Sequel
 may hold Sequel's. SQLite has its write lock, which one transaction
 around every step holds from the start, and which makes the whole run
-one thing kept or not. That transaction has to be sesam's: SQLite
+one thing kept or not. Threads of one process take turns before it: one
+waiting for the write lock waits inside SQLite, holding Ruby's own
+lock, and the thread it waits for could not go on. That transaction
+has to be sesam's: SQLite
 turns foreign keys off only outside one, and a table made anew under
 them, its old one dropped, could take with it the application's rows
 that cascade on it. So a call inside a caller's transaction is

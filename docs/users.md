@@ -138,6 +138,11 @@ migrates and the others wait for it, then find nothing left to do.
   (naming columns no key or unique index holds) is a
   `Sequel::DatabaseError` there, "foreign key mismatch", nothing
   changed: mend that table, then migrate again.
+- On SQLite, threads of one process calling it wait for each other, for
+  as long as it takes. Another thread writing to the same file
+  meanwhile is not waited for: it waits in SQLite's busy timeout, which
+  holds Ruby's lock and so stops the migration too, and may be refused
+  after it (`database is locked`). Migrate before serving.
 - On PostgreSQL and MySQL it holds an advisory lock of sesam's own,
   waited for as long as it takes. Each step is a transaction on
   PostgreSQL, the ones done kept when a later one fails; on MySQL,

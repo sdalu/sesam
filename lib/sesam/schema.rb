@@ -2,6 +2,8 @@
 
 require "sequel"
 
+require "sesam/schema/sqlite"
+
 module Sesam
     # sesam's tables in the application's database, migrated by
     # Sesam.migrate with a version of their own (`sesam_schema`), apart
@@ -103,46 +105,6 @@ module Sesam
             Users.misnamed!(names)
         end
         private_class_method :names_checked!
-
-        # A migration on SQLite: one transaction, holding the write lock
-        # from its start, so that it is kept whole or not at all.
-        module Sqlite
-            # The block run in it on one connection, its foreign keys off
-            # meanwhile, a table made anew being dropped under the rows
-            # naming it: set outside the transaction, SQLite ignoring the
-            # PRAGMA inside one, and set back once it has ended.
-            def self.alone(db, &)
-                db.synchronize do
-                    keys = db.fetch("PRAGMA foreign_keys").single_value!
-                    db.run("PRAGMA foreign_keys = 0")
-                    db.transaction(mode: :immediate) do
-                        keys == 1 ? unbroken(db, &) : yield
-                    end
-                ensure
-                    db.run("PRAGMA foreign_keys = #{keys}") if keys
-                end
-            end
-
-            # The block's value; Error, which rolls it back, where it left
-            # a row naming none that was not there before.
-            def self.unbroken(db)
-                before = orphans(db)
-                value = yield
-                broken = orphans(db).select { |k, n| n > before.fetch(k, 0) }
-                return value if broken.empty?
-                raise Error, "Sesam.migrate: rows left naming none, nothing " \
-                             "changed: #{broken.keys.map { it.join(" to ") }
-                                              .join(", ")}"
-            end
-
-            # How many rows of each table name none of each other. Counted,
-            # a table made anew numbering its rows anew.
-            def self.orphans(db)
-                db.fetch("PRAGMA foreign_key_check")
-                  .map { it.values_at(:table, :parent) }.tally
-            end
-            private_class_method :unbroken, :orphans
-        end
         private_constant :Sqlite
     end
 
@@ -150,7 +112,8 @@ module Sesam
     # already has its version read and nothing more, so that a start
     # with no step to do takes no lock. With one, it runs alone: another
     # process doing so is waited for (on SQLite for the connection's
-    # busy timeout, then a Sequel::DatabaseError, nothing changed).
+    # busy timeout, then a Sequel::DatabaseError, nothing changed), as
+    # another thread is (on SQLite for as long as it takes).
     # TooNew for a database past it, never migrated down nor read as if
     # older; Error for users whose names must change first, before any
     # step; Error too inside a transaction, or, with a step to do, on a
