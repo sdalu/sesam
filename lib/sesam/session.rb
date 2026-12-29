@@ -23,7 +23,10 @@ module Sesam
     # Signed with a key derived from a secret the application keeps,
     # which outlives the process: a secret made per boot would sign
     # everybody out at every restart; derived for session cookies, so
-    # that no token (Tokens, under keys of their own) passes for one.
+    # that no token (Tokens, under keys of their own) passes for one,
+    # and for the path the cookie is given for, so that a cookie of
+    # another path, which a sign-out here cannot reach, is none
+    # (#keys_for).
     # Nothing on the server holds a session to revoke: its holder asks
     # whether the name still exists, and whether the generations the
     # session was given under are still the user's (Users#gens).
@@ -34,6 +37,81 @@ module Sesam
     # holding a token of the ceremony's (Tokens, ceremony.KIND).
     class Session
         include Opaque
+
+        # The two cookies (a session's, a ceremony's) as they go to the
+        # browser, each under its name and scoped to its path, and as a
+        # session's comes back.
+        module Cookies
+            # A cookie's name as RFC 6265 has it (a token: no space, no
+            # control, none of ()<>@,;:\"/[]?={}), the only one Rack sets.
+            COOKIE_NAME = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
+
+            # How many cookies of the session's name a request may hold
+            # (#cookies_in): a browser sends one for each path it was given
+            # one under, and each read costs a signature's check.
+            COOKIES_READ = 16
+
+            private
+
+            # `cookie` and `ceremony`, each a frozen copy, unless one is no
+            # cookie name or both are the same (ArgumentError).
+            def cookie_names(cookie, ceremony)
+                { cookie:, ceremony: }.each do |key, name|
+                    next if COOKIE_NAME.match?(name)
+                    raise ArgumentError, "#{key}: a cookie name (an RFC 6265 " \
+                                         "token), not #{name.inspect}"
+                end
+                if cookie == ceremony
+                    raise ArgumentError, "cookie and ceremony: two names, " \
+                                         "not #{cookie.inspect} for both"
+                end
+                [-cookie, -ceremony]
+            end
+
+            # The keys of the cookies given for `cookie_path`, the current
+            # secret's first, each the secret's own (COOKIE_KEY) keying an
+            # HMAC of the path: a key and a text apart, so that no two of a
+            # secret and a path give one key. Each spelling of a path is a
+            # path (/app and /app/ too), as it is to a browser, which keeps
+            # a cookie for each.
+            def keys_for(cookie_path)
+                path!(cookie_path)
+                @keys.map { OpenSSL::HMAC.digest("SHA256", it, cookie_path) }
+            end
+
+            # The cookie's attributes, its path checked (#path!).
+            def attributes(value, cookie_path, seconds)
+                path!(cookie_path)
+                { value:, max_age: seconds, path: cookie_path,
+                  secure: true, httponly: true, same_site: :lax }
+            end
+
+            # `cookie_path` refused unless one CookiePath.taken?
+            # (ArgumentError): an empty one made the root, which would scope
+            # a cookie wider than the application asked, and one no browser
+            # asks for a cookie never sent back.
+            def path!(cookie_path)
+                return if CookiePath.taken?(cookie_path)
+                raise ArgumentError,
+                      "cookie_path: a path from /, not #{cookie_path.inspect}"
+            end
+
+            # The value of each cookie `name` the request holds, in the order
+            # sent, COOKIES_READ of them at most, unescaped as Rack does,
+            # which keeps the first alone.
+            def cookies_in(env, name)
+                env["HTTP_COOKIE"].to_s.b.split(/; */n)
+                                  .filter_map { it.delete_prefix!("#{name}=") }
+                                  .first(COOKIES_READ).map { unescaped(it) }
+            end
+
+            def unescaped(value)
+                Rack::Utils.unescape(value)
+            rescue ArgumentError
+                value
+            end
+        end
+        include Cookies
 
         # How a session was given: by its user's own proof (Proofs.hows: a
         # first one, followed by a second where the application asks for
@@ -54,12 +132,9 @@ module Sesam
         # A generation as a cookie carries it (Store.random_id's).
         GEN = /\A[\w-]+\z/
 
-        # What a session cookie's key is derived with, from the secret.
+        # What a session cookie's key is derived with, from the secret,
+        # then again with the cookie's path (#keys_for).
         COOKIE_KEY = "sesam cookie session"
-
-        # A cookie's name as RFC 6265 has it (a token: no space, no
-        # control, none of ()<>@,;:\"/[]?={}), the only one Rack sets.
-        COOKIE_NAME = /\A[!#$%&'*+\-.^_`|~0-9A-Za-z]+\z/
 
         # A session as the cookie holds it: whose, when it was given, in
         # milliseconds (what fresh_for reads), how (Session.how?), by whom, for
@@ -128,27 +203,34 @@ module Sesam
             how, by = marked.values_at(:how, :by)
             held = [name, Stamp.ms(now), *generations(gens), *mark(how, by)]
             seconds = MARKED.include?(how) ? @marked_for : @lifetime
-            attributes(stamp(held.join(":"), now + seconds), cookie_path,
-                       seconds)
+            value = stamp(held.join(":"), now + seconds, cookie_path)
+            attributes(value, cookie_path, seconds)
         end
 
         # The name the request's session says, or nil: forged,
-        # tampered with or expired alike, which the holder of a bad
-        # cookie need not be told apart.
-        def name_from(env, now: Time.now) = held_from(env, now:)&.name
+        # tampered with, expired or of another path alike, which the
+        # holder of a bad cookie need not be told apart.
+        def name_from(env, cookie_path, now: Time.now)
+            held_from(env, cookie_path, now:)&.name
+        end
 
-        # The session the request holds (Held), or nil. Its fields are
+        # The session the request holds (Held) under `cookie_path`, the
+        # path its cookie was given for (#cookie_for), or nil: the first
+        # of its cookies (#cookies_in) that opens and is timely, a
+        # browser holding one of another path beside it. Its fields are
         # NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY, by the last, which may
         # hold colons (lan:192.0.2.7), empty for none. One issued more
         # than Spent::SKEW ahead of `now` is none: a clock set back
         # would keep it fresh for as long. So is one whose expiry lies
         # past its issue plus the lifetime now (marked_for, for a
         # marked one): lowering either shortens the sessions given.
-        def held_from(env, now: Time.now)
-            value, expires = Signed.opened(cookie_in(env, @cookie), now, @keys)
-            fields = value&.split(":", 6)
-            held = held_of(fields) if fields&.size == 6
-            held if held && timely?(held, expires, now)
+        def held_from(env, cookie_path, now: Time.now)
+            keys = keys_for(cookie_path)
+            cookies_in(env, @cookie).each do |offered|
+                held = held_in(offered, keys, now)
+                return held if held
+            end
+            nil
         end
 
         # The cookie carrying a ceremony's `token` (Tokens, ceremony.KIND),
@@ -158,7 +240,9 @@ module Sesam
         end
 
         # The ceremony's token the request carries, "" for none.
-        def ceremony_in(env) = cookie_in(env, @ceremony)
+        def ceremony_in(env)
+            Rack::Request.new(env).cookies[@ceremony].to_s
+        end
 
         # What replaces a cookie to drop it: every attribute as it was
         # set, the path above all, or the browser keeps the old one
@@ -167,6 +251,15 @@ module Sesam
 
         private
 
+        # The session (Held) the cookie `offered` holds under `keys`,
+        # nil for none.
+        def held_in(offered, keys, now)
+            value, expires = Signed.opened(offered, now, keys)
+            fields = value&.split(":", 6)
+            held = held_of(fields) if fields&.size == 6
+            held if held && timely?(held, expires, now)
+        end
+
         # Whether `held`, expiring at `expires`, was issued by `now`
         # (give or take Spent::SKEW) and lasts no longer than its kind
         # lasts now.
@@ -174,21 +267,6 @@ module Sesam
             seconds = held.marked? ? @marked_for : @lifetime
             held.issued <= Stamp.ms(now + Spent::SKEW) &&
                 Stamp.ms(expires) <= held.issued + Stamp.ms(seconds)
-        end
-
-        # `cookie` and `ceremony`, each a frozen copy, unless one is no
-        # cookie name or both are the same (ArgumentError).
-        def cookie_names(cookie, ceremony)
-            { cookie:, ceremony: }.each do |key, name|
-                next if COOKIE_NAME.match?(name)
-                raise ArgumentError, "#{key}: a cookie name (an RFC 6265 " \
-                                     "token), not #{name.inspect}"
-            end
-            if cookie == ceremony
-                raise ArgumentError, "cookie and ceremony: two names, not " \
-                                     "#{cookie.inspect} for both"
-            end
-            [-cookie, -ceremony]
         end
 
         def marked_for_of(given, lifetime)
@@ -237,22 +315,8 @@ module Sesam
             [how, by.to_s]
         end
 
-        # The cookie's attributes, its path refused unless one
-        # CookiePath.taken? (ArgumentError): an empty one made
-        # the root, which would scope a cookie wider than the
-        # application asked, and one no browser asks for a cookie never
-        # sent back.
-        def attributes(value, cookie_path, seconds)
-            unless CookiePath.taken?(cookie_path)
-                raise ArgumentError,
-                      "cookie_path: a path from /, not #{cookie_path.inspect}"
-            end
-            { value:, max_age: seconds, path: cookie_path,
-              secure: true, httponly: true, same_site: :lax }
+        def stamp(value, expiry, cookie_path)
+            Signed.stamp(value, expiry, keys_for(cookie_path).first)
         end
-
-        def cookie_in(env, name) = Rack::Request.new(env).cookies[name].to_s
-
-        def stamp(value, expiry) = Signed.stamp(value, expiry, @keys.first)
     end
 end

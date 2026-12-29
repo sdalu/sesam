@@ -27,8 +27,8 @@ class KeyMaterialKeptTest < Minitest::Test
         value = session.cookie_for("ann", "/", how: "as", by: "bob",
                                                gens: GENS, now: NOW)[:value]
         secret.replace("t" * 40)
-        held = session.held_from({ "HTTP_COOKIE" => "sesam_session=#{value}" },
-                                 now: NOW)
+        env = { "HTTP_COOKIE" => "sesam_session=#{value}" }
+        held = session.held_from(env, "/", now: NOW)
         assert_equal "ann", held&.name,
                      "the caller's buffer changed the session's secret"
     end

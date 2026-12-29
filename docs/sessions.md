@@ -34,9 +34,9 @@ session = Sesam::Session.new(secret, lifetime: 30 * 86_400,
 attributes = session.cookie_for("alice", "/app", how: "password",
                                 gens: users.gens("alice"))
 # set it as the response's `app_session` cookie (Rack's set_cookie)
-session.held_from(env)  # => Held(name: "alice", issued: MILLISECONDS,
-                        #         how: "password", by: nil,
-                        #         sessions: GEN, given: GEN)
+session.held_from(env, "/app")
+# => Held(name: "alice", issued: MILLISECONDS, how: "password", by: nil,
+#         sessions: GEN, given: GEN)
 session.forget("/app")  # the attributes that drop it
 ```
 
@@ -104,9 +104,10 @@ A session is given under its user's generations (`Users#gens`: 16
 random base64url characters each, `sessions`, `given` and `ways`),
 and its cookie carries the first two, as
 `NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY`, signed under a key derived
-from the secret for session cookies, so that no token passes for one.
-The format before generations (`NAME:ISSUED_MS`, under the secret
-itself) is not read: upgrading to it signs everybody out once.
+from the secret for session cookies, then from the path the cookie is
+given for ([The cookie](#the-cookie)), so that no token passes for
+one, nor a cookie of another path. No other format, nor a cookie
+signed under any other key, is read.
 
 ### Ending sessions
 
@@ -154,6 +155,23 @@ default to `sesam_session` and `sesam_ceremony`. Changing the
 session's signs everybody out; changing only the ceremony's leaves
 every session valid and closes the passkey ceremonies begun, whose
 answers are 422 `ceremony_closed` (their users start again).
+
+A session cookie opens only under the path it was given for: changing
+`cookie_path` signs everybody out, a longer or a shorter path alike.
+A browser keeps the cookie of the old path beside the new one's until
+it lapses, and may go on sending it, first where its path is the
+longer; no sign-out reaches it, since a cookie is dropped under its
+own path alone. Read under the new path it is nobody's, and hides
+nothing: every cookie of the session's name is read, in the order
+sent (sixteen at most), and the first that opens and has not lapsed
+is the session. Each spelling is a path of its own, `/app` and `/app/`
+as well, as they are to a browser, which holds a cookie for each. The
+ceremony's cookie is not bound to its path: it lasts minutes and is
+spent once.
+
+One limit: a path taken up again within a session's `lifetime` revives
+the cookies given under it before and never signed out there, which
+browsers still hold. Change the cookie's name with the path then.
 
 ### What the server holds
 

@@ -69,20 +69,20 @@ class SessionTest < Minitest::Test
 
     def test_a_cookie_saying_some_other_way_is_nobody
         value = "alice:1:#{GENS.sessions}:#{GENS.given}:x:"
-        stamped = session.send(:stamp, value, Time.now + 60)
-        assert_nil session.held_from(env(stamped))
+        stamped = session.send(:stamp, value, Time.now + 60, "/")
+        assert_nil session.held_from(env(stamped), "/")
     end
 
     def test_a_session_says_its_name
-        assert_equal "alice", session.name_from(env(cookie("alice")))
+        assert_equal "alice", session.name_from(env(cookie("alice")), "/")
     end
 
     def test_the_cookie_names_are_the_application_s
         named = session(cookie: "app_session", ceremony: "app_ceremony")
         value = named.cookie_for("alice", "/", how: "password",
                                                gens: GENS)[:value]
-        assert_equal "alice", named.name_from(env(value, "app_session"))
-        assert_nil named.name_from(env(value))
+        assert_equal "alice", named.name_from(env(value, "app_session"), "/")
+        assert_nil named.name_from(env(value), "/")
         ceremony = named.ceremony_for("abc", "/", 300)[:value]
         assert_equal "abc", named.ceremony_in(env(ceremony, "app_ceremony"))
     end
@@ -97,14 +97,14 @@ class SessionTest < Minitest::Test
 
     def test_another_secret_s_session_is_nobody
         other = Session.new("t" * 40, lifetime: 3600)
-        assert_nil other.name_from(env(cookie("alice")))
+        assert_nil other.name_from(env(cookie("alice")), "/")
     end
 
     def test_an_expired_session_is_nobody
         value = session(60, marked_for: 60).cookie_for("alice", "/",
                                                        how: "password",
                                                        gens: GENS)[:value]
-        assert_nil session.name_from(env(value), now: Time.now + 61)
+        assert_nil session.name_from(env(value), "/", now: Time.now + 61)
     end
 
     def test_the_cookie_is_confined_to_the_cookie_path
@@ -132,7 +132,7 @@ class SessionTest < Minitest::Test
 
     private
 
-    def named(value) = session.name_from(env(value))
+    def named(value) = session.name_from(env(value), "/")
 
     # A session's cookie value, given by password unless said.
     def cookie(name, how: "password", **)
@@ -141,8 +141,8 @@ class SessionTest < Minitest::Test
 
     # How and by whom a session made so reads back.
     def given(**mark)
-        session.held_from(env(cookie("alice", **mark))).to_h.values_at(:how,
-                                                                       :by)
+        held = session.held_from(env(cookie("alice", **mark)), "/")
+        [held&.how, held&.by]
     end
 
     def forged(name)

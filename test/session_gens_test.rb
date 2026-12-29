@@ -19,7 +19,7 @@ class SessionGensTest < Minitest::Test
     def test_a_session_reads_back_with_its_generations
         value = session.cookie_for("alice", "/", how: "password", gens: GENS,
                                                  now: AT)[:value]
-        held = session.held_from(env(value), now: AT + 60)
+        held = session.held_from(env(value), "/", now: AT + 60)
         assert_equal ["alice", 1_800_000_000_000, "password", nil,
                       GENS.sessions, GENS.given], held.to_h.values
     end
@@ -34,14 +34,27 @@ class SessionGensTest < Minitest::Test
         end
     end
 
-    # The format before generations (NAME:ISSUED_MS, under the secret
-    # itself) is read no more: every such session signs out once.
-    def test_an_old_format_cookie_is_nobody
-        old = Sesam::Signed.stamp("alice:1800000000000", Time.now + 60,
-                                  SECRET)
-        assert_nil session.held_from(env(old)), "an old cookie was read"
-        marked = Sesam::Signed.stamp("alice:1800000000000:as:root",
-                                     Time.now + 60, SECRET)
-        assert_nil session.held_from(env(marked)), "an old cookie was read"
+    # A value of a format carrying no generations (NAME:ISSUED_MS, a
+    # marked one's how and by after it) is nobody's, signed under the
+    # key a session's cookie is read under.
+    def test_a_cookie_with_no_generations_is_nobody
+        now = Sesam::Stamp.ms(AT)
+        ["alice:#{now}", "alice:#{now}:as:root"].each do |value|
+            stamped = session.send(:stamp, value, AT + 60, "/")
+            assert_nil session.held_from(env(stamped), "/", now: AT), value
+        end
+    end
+
+    # Nor is a whole one signed under the secret itself, or under the
+    # key derived from it for no path.
+    def test_a_cookie_under_no_path_s_key_is_nobody
+        value = "alice:#{Sesam::Stamp.ms(AT)}:#{GENS.sessions}:" \
+                "#{GENS.given}:password:"
+        key = OpenSSL::HMAC.digest("SHA256", SECRET,
+                                   Sesam::Session::COOKIE_KEY)
+        [SECRET, key].each do |under|
+            stamped = Sesam::Signed.stamp(value, AT + 60, under)
+            assert_nil session.held_from(env(stamped), "/", now: AT)
+        end
     end
 end

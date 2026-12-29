@@ -19,7 +19,7 @@ class KeyRotationTest < Minitest::Test
     end
 
     def held(session, value)
-        session.held_from({ "HTTP_COOKIE" => "sesam_session=#{value}" },
+        session.held_from({ "HTTP_COOKIE" => "sesam_session=#{value}" }, "/",
                           now: NOW)&.name
     end
 

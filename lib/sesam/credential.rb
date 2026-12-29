@@ -32,7 +32,7 @@ module Sesam
         # way in (Settings#api_keys?).
         def found_for(env)
             key = key_in(env)
-            held = @settings.session&.held_from(env)
+            held = @settings.session&.held_from(env, @settings.cookie_path)
             return nil unless key || held
             @settings.with_users { found(it, key, held) }
         end

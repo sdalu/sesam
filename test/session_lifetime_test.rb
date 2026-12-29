@@ -23,8 +23,9 @@ class SessionLifetimeTest < Minitest::Test
         cookie = session(7200).cookie_for("alice", "/", how: "password",
                                                         gens: GENS, now: AT)
         later = AT + 60
-        assert_equal "alice", session(7200).name_from(env(cookie), now: later)
-        assert_nil session(600, marked_for: 600).name_from(env(cookie),
+        assert_equal "alice",
+                     session(7200).name_from(env(cookie), "/", now: later)
+        assert_nil session(600, marked_for: 600).name_from(env(cookie), "/",
                                                            now: later),
                    "a session longer than the lifetime now admitted"
     end
@@ -33,9 +34,10 @@ class SessionLifetimeTest < Minitest::Test
         cookie = session(7200).cookie_for("alice", "/", how: "as", by: "x",
                                                         gens: GENS, now: AT)
         later = AT + 60
-        assert_equal "alice", session(7200).name_from(env(cookie), now: later)
+        assert_equal "alice",
+                     session(7200).name_from(env(cookie), "/", now: later)
         shorter = session(7200, marked_for: 600)
-        assert_nil shorter.name_from(env(cookie), now: later),
+        assert_nil shorter.name_from(env(cookie), "/", now: later),
                    "a marked session longer than marked_for now admitted"
     end
 
@@ -71,7 +73,7 @@ class SessionLifetimeTest < Minitest::Test
         short = session(600, marked_for: 600)
         cookie = short.cookie_for("alice", "/", how: "password", gens: GENS,
                                                 now: AT)
-        assert_equal "alice", short.name_from(env(cookie), now: AT + 599),
+        assert_equal "alice", short.name_from(env(cookie), "/", now: AT + 599),
                      "a session of exactly the lifetime refused"
     end
 end
