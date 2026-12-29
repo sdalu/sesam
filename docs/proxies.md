@@ -468,3 +468,11 @@ entry of `lan` or `proxies` written so (`::ffff:192.0.2.0/120` is
 `192.0.2.0/24`). An IPv6 network holding every such address (`::/0`)
 is refused: it would match no IPv4 peer.
 
+### Link-local IPv6 addresses
+
+A peer at a link-local address (`fe80::/10`) is reported with the
+interface it is on, `fe80::aa%em0`, and a user's address is matched
+whole: `Users#address!` refuses one given without its interface, a
+`Users::Error` (`address_link_local`) saying to write
+`fe80::aa%IFACE`.
+

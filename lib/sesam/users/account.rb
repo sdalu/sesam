@@ -11,7 +11,8 @@ module Sesam
             # A LAN address `name` is known at: a caller from it on a
             # trusted network is named for them (a name, not a proof). Not
             # loopback, which is every caller through a socket or a
-            # proxy on this machine.
+            # proxy on this machine; an IPv6 link-local one with its
+            # interface (fe80::aa%em0).
             def address!(name, address, now: Time.now)
                 ip = person_ip(address)
                 @store.transaction do
@@ -102,13 +103,20 @@ module Sesam
             private
 
             # `address` as one person's: Error for loopback, which is
-            # every caller through a socket or a proxy here.
+            # every caller through a socket or a proxy here, and for a
+            # link-local IPv6 address without its interface, which a
+            # peer is always reported with: it would match no caller.
             def person_ip(address)
                 ip_of(address).tap do |ip|
                     raise Error.new(:address_loopback, address: ip.to_s) if
                         ip.loopback?
+                    raise Error.new(:address_link_local, address: ip.to_s) if
+                        unzoned?(ip)
                 end
             end
+
+            # Whether `ip` is link-local (fe80::/10), no interface named.
+            def unzoned?(ip) = ip.ipv6? && ip.link_local? && ip.zone_id.nil?
 
             # `address` as one IPAddr, an IPv4 mapped into IPv6 as its
             # IPv4 (Networks.native), as the peer a dual-stack socket

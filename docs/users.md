@@ -31,6 +31,7 @@ key = users.key("alice", label: "script")                 # shown once
 users.key_owner(key)                                      # => "alice"
 users.key_identity(key)  # her Identity: key, row, key again, unlocked
 users.address!("alice", "192.0.2.7")   # a LAN caller named, not proved
+users.address!("alice", "fe80::aa%em0")  # link-local: its interface too
 users.gens("alice")                    # => Gens(sessions, given, ways)
 users.end_sessions!("alice")           # her sessions and tokens end
 users.end_given!("alice")              # what others hold for her ends
