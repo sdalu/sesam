@@ -59,6 +59,17 @@ class InvitationSecondPasskeyTest < Minitest::Test
                      "a wrong code left the ceremony open"
     end
 
+    # The ceremony spent already (a wrong code sent twice) or lapsed,
+    # the wrong code is what is said, as it is what was counted.
+    def test_a_wrong_code_with_no_ceremony_open_is_the_code_s_refusal
+        token = recovery_ceremony
+        [@held, @held, nil].each do |held|
+            held ? set_cookie(held, URI("https://#{HOST}/")) : clear_cookies
+            assert_refusal 403, "second_refused",
+                           invited_passkey(token, totp: wrong)
+        end
+    end
+
     # With passkeys off, the spend on one is a route that is not
     # there: 404 passkey_off before the code beside it is checked, a
     # wrong one counted nowhere and never withdrawing the link.
