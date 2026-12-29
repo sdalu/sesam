@@ -251,13 +251,14 @@ module Sesam
             # invisible marks at either end go (a zero-width space alone is
             # no label); those inside stay, a joiner being part of an emoji.
             # Cut at LABEL graphemes and LABEL_CODES code points, never
-            # inside a grapheme.
+            # inside a grapheme, a blank the cut leaves last gone too.
             def self.of(given)
                 kept = 0
                 label = trimmed(given).first(LABEL).take_while do |grapheme|
                     (kept += grapheme.length) <= LABEL_CODES
-                end.join
-                label.empty? ? nil : label
+                end
+                ended(label)
+                label.empty? ? nil : label.join
             end
 
             # `given`'s graphemes, control characters and what is no text
@@ -271,6 +272,11 @@ module Sesam
                 graphemes = text.gsub(/[[:cntrl:]]/, "")
                                 .each_grapheme_cluster.to_a
                 graphemes.shift while graphemes.first&.match?(BLANK)
+                ended(graphemes)
+            end
+
+            # `graphemes`, those blank at its end taken off.
+            def self.ended(graphemes)
                 graphemes.pop while graphemes.last&.match?(BLANK)
                 graphemes
             end

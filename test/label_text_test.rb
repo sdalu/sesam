@@ -28,4 +28,13 @@ class LabelTextTest < Minitest::Test
         labels = %w[a b c].map { @passkeys.find("alice", it).label }
         assert_equal ["public_key", "phone", nil], labels
     end
+
+    # Cut at a space, by its graphemes or its code points, it ends
+    # before it.
+    def test_a_passkey_s_label_cut_ends_in_no_space
+        label = Sesam::Passkey.method(:label)
+        assert_equal "a" * 59, label.call("#{"a" * 59} bcd")
+        wide = "a#{"́" * 252}"
+        assert_equal "#{wide}b", label.call("#{wide}b cd")
+    end
 end
