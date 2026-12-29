@@ -116,8 +116,15 @@ more: an application's start then takes no lock. With a step to do, it
 runs alone: several processes calling it at their start is fine, one
 migrates and the others wait for it, then find nothing left to do.
 
-- It is never called inside a transaction, nor on a sharded database:
-  an `Error`, nothing changed, with a step to do or none.
+- It is never called inside a transaction: an `Error`, nothing
+  changed, with a step to do or none.
+- With a step to do, a database made with `servers:` (shards, or a
+  primary and its read replicas) is an `Error`, nothing changed:
+  migrate through a connection made without `servers:`, to the primary,
+  each shard on its own. At this sesam's version already it passes, so
+  an application on a primary and replicas calls it at its start all
+  the same; the version is read from the primary (the `:default`
+  server), a replica being possibly behind.
 - Users whose names must change first (below) are refused before any
   step.
 - On SQLite it is one transaction, kept whole or not at all, holding

@@ -21,11 +21,24 @@ module Sesam
             end.max
         end
 
-        # The version `db` is at, 0 before any migration.
+        # The version `db` is at, 0 before any migration: its primary's
+        # (the :default server), a read replica being possibly behind.
         def self.version(db)
-            return 0 unless db.table_exists?(TABLE)
-            db[TABLE].get(:version).to_i
+            rows = db[TABLE].server(:default)
+            there?(db, rows) ? rows.get(:version).to_i : 0
         end
+
+        # Whether the table of `rows` is there, as Sequel's table_exists?
+        # asks it, which would ask a replica.
+        def self.there?(db, rows)
+            db.transaction(savepoint: :only) do
+                rows.get(::Sequel.as(nil, :there))
+            end
+            true
+        rescue ::Sequel::DatabaseError
+            false
+        end
+        private_class_method :there?
 
         # sesam's own advisory lock ("sesam" in ASCII), apart from the one
         # Sequel's migrator takes for an application's migrations.
@@ -37,19 +50,26 @@ module Sesam
         MISNAMED = 15
         private_constant :DOUBLED, :MISNAMED
 
-        # Refuses what no lock here covers: a transaction of the caller's
-        # (SQLite turns no foreign key off inside one, so a table made
-        # anew would take the application's rows with it, and nothing
-        # here could undo a step alone), and shards, the lock being one
-        # connection's.
-        def self.refused!(db)
-            if db.sharded?
-                raise Error, "Sesam.migrate: a sharded database, whose " \
-                             "shards no one lock covers"
-            end
+        # Refuses a transaction of the caller's: SQLite turns no foreign
+        # key off inside one, so a table made anew would take the
+        # application's rows with it, and nothing here could undo a step
+        # alone.
+        def self.inside!(db)
             return unless db.in_transaction?
             raise Error, "Sesam.migrate inside a caller's transaction: " \
                          "run it before one"
+        end
+
+        # Refuses to migrate a database with servers (shards, a read
+        # replica: Sequel tells neither from the other): the lock is one
+        # connection's, and what a step reads would come from another
+        # server than the one it writes.
+        def self.sharded!(db)
+            return unless db.sharded?
+            raise Error, "Sesam.migrate: a step to do on a sharded " \
+                         "database (shards or replicas, `servers:`), " \
+                         "which no one lock covers: migrate through a " \
+                         "connection made without servers:, to the primary"
         end
 
         # The block run while no other process migrates `db`.
@@ -133,14 +153,16 @@ module Sesam
     # busy timeout, then a Sequel::DatabaseError, nothing changed).
     # TooNew for a database past it, never migrated down nor read as if
     # older; Error for users whose names must change first, before any
-    # step; Error too inside a transaction, or on a sharded database.
+    # step; Error too inside a transaction, or, with a step to do, on a
+    # database with servers (shards, a read replica).
     # On SQLite all the steps are kept or none; elsewhere each step is,
     # or, where no transaction undoes DDL (MySQL), completed by a run
     # again.
     def self.migrate(db)
-        Schema.refused!(db)
+        Schema.inside!(db)
         # Read again under the lock before anything else is decided.
         return Schema.latest if Schema.version(db) == Schema.latest
+        Schema.sharded!(db)
         Schema.alone(db) { Schema.upgrade(db) }
     end
 end

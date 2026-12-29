@@ -149,10 +149,12 @@ stores, `SequelStore` and `JsonStore`, answer it.
 What an application calls below the web layer, and what 0.9.0 now
 refuses of it:
 
-- `Sesam.migrate` raises `Sesam::Error` inside a transaction, on a
-  sharded database, and, with a step to do, on a database of a type
-  it has no lock for (it has one for SQLite, PostgreSQL and MySQL):
-  call it before opening a transaction. Users whose names must
+- `Sesam.migrate` raises `Sesam::Error` inside a transaction, and,
+  with a step to do, on a database made with `servers:` (shards, or a
+  primary and its read replicas) and on one of a type it has no lock
+  for (it has one for SQLite, PostgreSQL and MySQL): call it before
+  opening a transaction, and migrate through a connection made without
+  `servers:`, to the primary. Users whose names must
   change are refused before any step, the database left as it was, and
   after a run that failed it is called again on a new database object
   ([Sequel and its migrations](users.md#sequel-and-its-migrations)).

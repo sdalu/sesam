@@ -321,8 +321,13 @@ them, its old one dropped, could take with it the application's rows
 that cascade on it. So a call inside a caller's transaction is
 refused, and what no longer runs under the constraint is checked
 before it is kept (`PRAGMA foreign_key_check`), against what was
-broken before, which is the application's. Shards are refused: the
-lock is one connection's. The names a step would refuse (two alike but
+broken before, which is the application's. A database with `servers:`
+is refused where there is a step to do, and only there: the lock is one
+connection's, but a primary and its replica at the newest have nothing
+to lock, and an application on them calls the migration at each start.
+The version is the primary's, since a replica may lag: read behind, it
+would refuse a start, and read ahead, on a primary put back from a
+backup, it would pass one. The names a step would refuse (two alike but
 for case, one no user could be given) are looked at before the first,
 not at that step, so that a refusal leaves the older sesam its
 database, on PostgreSQL and MySQL too.

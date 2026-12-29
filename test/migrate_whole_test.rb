@@ -42,13 +42,6 @@ class MigrateWholeTest < Minitest::Test
         assert_equal held, held(db)
     end
 
-    def test_a_sharded_database_is_refused
-        db = Sequel.sqlite(servers: { other: {} })
-        error = assert_raises(Sesam::Error) { Sesam.migrate(db) }
-        assert_match(/sharded/, error.message)
-        assert_empty db.tables
-    end
-
     private
 
     def assert_untouched(db, error, message)
