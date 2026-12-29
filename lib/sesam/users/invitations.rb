@@ -25,7 +25,9 @@ module Sesam
             class Taken < Conflict; end
             private_constant :Taken
 
-            # A new invitation for `name`, lasting `seconds` (nil: a day,
+            # A new invitation for `name`, lasting `seconds`, more than 0
+            # (ArgumentError: it would open nothing, and withdraw the one
+            # that does; nil: a day,
             # Tokens::LONGEST, for a recovery link, INVITE_FOR for an
             # administrator's), issued by
             # recovery where said (Invite#recovery); the ones still
@@ -149,6 +151,7 @@ module Sesam
             # retry, and what the invitation is.
             def issuing(now, seconds, recovery)
                 seconds ||= recovery ? Tokens::LONGEST : INVITE_FOR
+                Invite.lasting!(seconds)
                 bounded!(seconds) if recovery
                 { token: SecureRandom.urlsafe_base64(32), now:, seconds:,
                   recovery: }

@@ -14,6 +14,15 @@ module Sesam
                                       :expires_at, :used_at))
                 end
 
+                # ArgumentError unless `seconds` is a time one may last: a
+                # finite number above 0.
+                def self.lasting!(seconds)
+                    return if seconds.is_a?(Numeric) && seconds.real? &&
+                              seconds.finite? && seconds.positive?
+                    raise ArgumentError, "seconds: a finite number above " \
+                                         "0, not #{seconds.inspect}"
+                end
+
                 # Whether an invitation not used, as its row, is open: not
                 # lapsed, nor created more than Spent::SKEW ahead of
                 # `now`, on a clock set right since, which would keep it

@@ -30,11 +30,11 @@ module Sesam
             end
 
             # `name`'s key `id` gone; Error for an id that is no number
-            # (nil too) or none of theirs.
+            # in decimal (nil too) or none of theirs.
             def unkey(name, id)
                 @store.transaction do
                     user = locked!(name)
-                    number = Integer(id, exception: false) or
+                    number = number_of(id) or
                         raise Error.new(:key_id_malformed, id: id.to_s)
                     gone = @store.delete(:user_keys, user:, id: number)
                     next unless gone.zero?
@@ -63,6 +63,13 @@ module Sesam
             end
 
             private
+
+            # `id` as the number it writes in decimal, nil for none: read
+            # as Ruby reads a number, "010" would be another key, 8.
+            def number_of(id)
+                return id if id.is_a?(Integer)
+                Integer(id, 10) if id.to_s.b.match?(/\A\d+\z/)
+            end
 
             # `label` in UTF-8, bytes not valid in its encoding and
             # control characters taken out, as from a passkey's
