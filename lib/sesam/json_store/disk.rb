@@ -70,9 +70,19 @@ module Sesam
                 tmp = "#{path}.#{Process.pid}.#{rand(1 << 32)}.tmp"
                 save(tmp, text, File.exist?(path) ? File.stat(path) : nil)
                 File.rename(tmp, path)
-                File.open(File.dirname(path), &:fsync)
+                synced(File.dirname(path))
             ensure
                 File.unlink(tmp) if tmp && File.exist?(tmp)
+            end
+
+            # The directory's fsync is a durability hint, asked once the
+            # rename has landed: the new document is already the one
+            # read, so a directory refusing it (opened, or synced) must
+            # not report the write lost.
+            def self.synced(dir)
+                File.open(dir, &:fsync)
+            rescue SystemCallError, IOError
+                nil
             end
 
             # The document as text; Error for what JSON cannot hold (text

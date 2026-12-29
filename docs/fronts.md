@@ -394,9 +394,6 @@ case, and these are its limits:
   the same request: the second is answered without the ceremony
   cookie's deletion, which went with the first (its token is spent in
   the store).
-- JsonStore reports a rollback (its exception raised, what waited for
-  the commit dropped) where the rename of the new document succeeded
-  and the fsync of its directory then failed: the writes are kept.
 - On Sinatra, a body a refusal displaced whose close raises stops the
   next displaced body being closed.
 
