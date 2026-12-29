@@ -20,7 +20,9 @@ is at its limit, counting nothing: tries made at once are let through
 the limit at most. sesam's routes count each try so, and take it back
 once it held. A moment (`now:`) is the monotonic clock's
 (`Sesam::Throttle.now`, the default), not the wall's: a clock stepped
-back or ahead neither stretches a count nor wipes it.
+back or ahead neither stretches a count nor wipes it. `window:` is
+seconds, a real, finite number above 0 (an `ArgumentError` else): one
+of 0 or less would count nothing, and no limit would hold.
 
 Every count sesam keeps is in memory, in two counters the settings
 hold: `throttle` (a quarter of an hour's window unless given) counts

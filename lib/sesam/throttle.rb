@@ -27,8 +27,11 @@ module Sesam
         # This process's monotonic moment, in seconds.
         def self.now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
 
+        # window: in seconds, a real, finite number above 0
+        # (ArgumentError else): one of 0 or less counts nothing, so that
+        # no limit would hold.
         def initialize(window:)
-            @window = window
+            @window = window!(window)
             @hits   = {}
             @lock   = Mutex.new
             @sweep  = SWEEP
@@ -90,6 +93,13 @@ module Sesam
         def size = @lock.synchronize { @hits.size }
 
         private
+
+        def window!(given)
+            return given if given.is_a?(Numeric) && given.real? &&
+                            given.finite? && given.positive?
+            raise ArgumentError, "window: seconds, a finite number above " \
+                                 "0, not #{given.inspect}"
+        end
 
         def wait(kept, limit, now)
             return if kept.size < limit
