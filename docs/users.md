@@ -110,6 +110,33 @@ On Sequel (`require "sesam/sequel"`), `Sesam.migrate` keeps its own
 version (`sesam_schema`), apart from the application's migrations,
 and refuses a database newer than this sesam.
 
+It runs alone: several processes calling it at their start is fine,
+one migrates and the others wait for it, then find nothing left to do.
+
+- It is never called inside a transaction, nor on a sharded database:
+  an `Error`, nothing changed.
+- Users whose names must change first (below) are refused before any
+  step.
+- On SQLite it is one transaction, kept whole or not at all, holding
+  the write lock from its start: another process waits for the
+  connection's busy timeout (`timeout:`, 5 seconds unless set), then
+  raises a `Sequel::DatabaseError`, nothing changed. Foreign keys are
+  off on its connection meanwhile and set back after as they were;
+  where they were on, a step leaving a row that names none is an
+  `Error`, nothing changed (a row that named none before does not
+  block).
+- On PostgreSQL and MySQL it holds an advisory lock of sesam's own,
+  waited for as long as it takes. Each step is a transaction on
+  PostgreSQL, the ones done kept when a later one fails; on MySQL,
+  whose DDL no transaction undoes, a step stopped half way is
+  completed by the next run. No test of sesam's runs on either: try a
+  migration on a copy first.
+- On another database it is an `Error`, unless its Sequel adapter has
+  `with_advisory_lock`.
+
+After a run that failed, migrate again on a new database object: the
+one it failed on may remember columns that were rolled back.
+
 #### The tables
 
 Its seven tables are `users` (`name`, `password`, `created_at`,
@@ -121,8 +148,8 @@ Its seven tables are `users` (`name`, `password`, `created_at`,
 are 16 random base64url characters each, filled for every user when
 migrated, as an enrolment's `id` is, where missing only: a run again
 draws none anew, and signs nobody out. Two users whose names differ by
-case alone are refused, an `Error` naming them, the database left as
-it was.
+case alone are refused, an `Error` naming them, before any step: the
+database is left as it was.
 
 An invitation is one per user (unique): when migrated, a user's
 several rows become the newest open one, else the newest.
@@ -141,8 +168,8 @@ several rows become the newest open one, else the newest.
 - A store holding a user whose name `Users#add` would refuse now (not
   ASCII, or outside `Users::NAME`: an older sesam took U+212A KELVIN
   SIGN for k) is refused (migration 15), an `Error` naming each such
-  name as `inspect` shows it, nothing changed: such a name is found
-  by no key, so rename those users, then migrate again.
+  name as `inspect` shows it, before any step, nothing changed: such a
+  name is found by no key, so rename those users, then migrate again.
 
 A JsonStore's document is upgraded alike, each of these steps, at its
 first read.

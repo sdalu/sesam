@@ -293,7 +293,28 @@ second where a unique key on `user` is one already (`invites`). The
 migration that made moments integers converts a column only while it
 still holds a time: on a database whose DDL no transaction undoes
 (MySQL), a run stopped part way keeps what it did, and the next run
-completes it, converting nothing twice.
+completes it, converting nothing twice. Every step is written so: it
+looks before it adds a column, a table or an index.
+
+An application migrates as it starts, and its processes start
+together, so a migration holds a lock from before it reads the
+version until its last step: the version read outside, a process
+would start from steps another has done, or an older sesam take a
+newer one's tables downwards. PostgreSQL and MySQL have an advisory
+lock for it, sesam's own id, as an application's migrations run by
+Sequel may hold Sequel's. SQLite has its write lock, which one
+transaction around every step holds from the start, and which makes
+the whole run one thing kept or not. That transaction has to be
+sesam's: SQLite turns foreign keys off only outside one, and a table
+made anew under them, its old one dropped, could take with it the
+application's rows that cascade on it. So a call inside a caller's
+transaction is refused, and what no longer runs under the constraint
+is checked before it is kept (`PRAGMA foreign_key_check`), against
+what was broken before, which is the application's. Shards are
+refused: the lock is one connection's. The names a step would refuse
+(two alike but for case, one no user could be given) are looked at
+before the first, not at that step, so that a refusal leaves the
+older sesam its database, on PostgreSQL and MySQL too.
 
 Every moment sesam keeps is an integer, milliseconds since the epoch,
 never a time column. A time column reads through the Sequel timezone

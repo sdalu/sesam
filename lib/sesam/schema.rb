@@ -26,18 +26,117 @@ module Sesam
             return 0 unless db.table_exists?(TABLE)
             db[TABLE].get(:version).to_i
         end
+
+        # sesam's own advisory lock ("sesam" in ASCII), apart from the one
+        # Sequel's migrator takes for an application's migrations.
+        LOCK = 0x736573616d
+
+        # The steps no store passes holding two names differing by case
+        # alone, and holding a name no user could be given.
+        DOUBLED = 9
+        MISNAMED = 15
+        private_constant :DOUBLED, :MISNAMED
+
+        # Refuses what no lock here covers: a transaction of the caller's
+        # (SQLite turns no foreign key off inside one, so a table made
+        # anew would take the application's rows with it, and nothing
+        # here could undo a step alone), and shards, the lock being one
+        # connection's.
+        def self.refused!(db)
+            if db.sharded?
+                raise Error, "Sesam.migrate: a sharded database, whose " \
+                             "shards no one lock covers"
+            end
+            return unless db.in_transaction?
+            raise Error, "Sesam.migrate inside a caller's transaction: " \
+                         "run it before one"
+        end
+
+        # The block run while no other process migrates `db`.
+        def self.alone(db, &)
+            return Sqlite.alone(db, &) if db.database_type == :sqlite
+            unless db.respond_to?(:with_advisory_lock)
+                raise Error, "Sesam.migrate: no lock known for a database " \
+                             "of type #{db.database_type}"
+            end
+            db.with_advisory_lock(LOCK, wait: true, &)
+        end
+
+        # `db` brought to this sesam's newest, what it refuses refused
+        # before any step. Run under the lock (.alone), so that the
+        # version read is the one the steps start from.
+        def self.upgrade(db)
+            current = version(db)
+            if current > latest
+                raise TooNew, "sesam's tables are at #{current}, this " \
+                              "sesam knows up to #{latest}: update it"
+            end
+            names_checked!(db, current)
+            ::Sequel::Migrator.run(db, DIRECTORY, target: latest, table: TABLE)
+        end
+
+        # The names steps 9 and 15 refuse, refused before the first step.
+        def self.names_checked!(db, current)
+            return unless current < MISNAMED && db.table_exists?(:users)
+            names = db[:users].select_map(:name)
+            Users.doubled!(names) if current < DOUBLED
+            Users.misnamed!(names)
+        end
+        private_class_method :names_checked!
+
+        # A migration on SQLite: one transaction, holding the write lock
+        # from its start, so that it is kept whole or not at all.
+        module Sqlite
+            # The block run in it on one connection, its foreign keys off
+            # meanwhile, a table made anew being dropped under the rows
+            # naming it: set outside the transaction, SQLite ignoring the
+            # PRAGMA inside one, and set back once it has ended.
+            def self.alone(db, &)
+                db.synchronize do
+                    keys = db.fetch("PRAGMA foreign_keys").single_value!
+                    db.run("PRAGMA foreign_keys = 0")
+                    db.transaction(mode: :immediate) do
+                        keys == 1 ? unbroken(db, &) : yield
+                    end
+                ensure
+                    db.run("PRAGMA foreign_keys = #{keys}") if keys
+                end
+            end
+
+            # The block's value; Error, which rolls it back, where it left
+            # a row naming none that was not there before.
+            def self.unbroken(db)
+                before = orphans(db)
+                value = yield
+                broken = orphans(db).select { |k, n| n > before.fetch(k, 0) }
+                return value if broken.empty?
+                raise Error, "Sesam.migrate: rows left naming none, nothing " \
+                             "changed: #{broken.keys.map { it.join(" to ") }
+                                              .join(", ")}"
+            end
+
+            # How many rows of each table name none of each other. Counted,
+            # a table made anew numbering its rows anew.
+            def self.orphans(db)
+                db.fetch("PRAGMA foreign_key_check")
+                  .map { it.values_at(:table, :parent) }.tally
+            end
+            private_class_method :unbroken, :orphans
+        end
+        private_constant :Sqlite
     end
 
-    # Migrates `db`'s sesam tables to this sesam's newest; TooNew for a
-    # database past it, never migrated down nor read as if older.
+    # Migrates `db`'s sesam tables to this sesam's newest, alone: another
+    # process doing so is waited for (on SQLite for the connection's
+    # busy timeout, then a Sequel::DatabaseError, nothing changed).
+    # TooNew for a database past it, never migrated down nor read as if
+    # older; Error for users whose names must change first, before any
+    # step; Error too inside a transaction, or on a sharded database.
+    # On SQLite all the steps are kept or none; elsewhere each step is,
+    # or, where no transaction undoes DDL (MySQL), completed by a run
+    # again.
     def self.migrate(db)
-        current = Schema.version(db)
-        latest = Schema.latest
-        if current > latest
-            raise TooNew, "sesam's tables are at #{current}, this " \
-                          "sesam knows up to #{latest}: update it"
-        end
-        ::Sequel::Migrator.run(db, Schema::DIRECTORY, target: latest,
-                                                      table: Schema::TABLE)
+        Schema.refused!(db)
+        Schema.alone(db) { Schema.upgrade(db) }
     end
 end

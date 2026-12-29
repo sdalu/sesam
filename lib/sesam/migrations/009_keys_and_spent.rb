@@ -20,12 +20,7 @@ require "securerandom"
 # end every session issued under the first.
 Sequel.migration do
     up do
-        doubled = self[:users].select_map(:name).group_by(&:downcase)
-                              .values.select { it.size > 1 }.flatten
-        unless doubled.empty?
-            raise Sesam::Error, "users whose names differ by case alone: " \
-                                "#{doubled.sort.join(", ")}; rename one"
-        end
+        Sesam::Users.doubled!(self[:users].select_map(:name))
 
         gen = -> { SecureRandom.urlsafe_base64(12) }
         create_table?(:spent) do

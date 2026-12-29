@@ -35,13 +35,7 @@ module Sesam
             end
 
             def self.users!(rows)
-                doubled = rows.map { it[:name].to_s }.group_by(&:downcase)
-                              .values.select { it.size > 1 }.flatten
-                unless doubled.empty?
-                    raise Error, "users whose names differ by case " \
-                                 "alone: #{doubled.sort.join(", ")}; " \
-                                 "rename one"
-                end
+                Users.doubled!(rows.map { it[:name] })
                 rows.each { generations!(it) }
             end
 

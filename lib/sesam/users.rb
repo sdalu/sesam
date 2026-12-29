@@ -72,6 +72,17 @@ module Sesam
                                 "#{RENAMING}"
         end
 
+        # Refuses a store holding two names among `names` that differ by
+        # case alone, which would share a key (.name_key): nothing here
+        # can choose between them.
+        def self.doubled!(names)
+            twice = names.map(&:to_s).group_by(&:downcase)
+                         .values.select { it.size > 1 }.flatten
+            return if twice.empty?
+            raise Sesam::Error, "users whose names differ by case alone: " \
+                                "#{twice.sort.join(", ")}; rename one"
+        end
+
         Key = Data.define(:id, :user, :label, :created_at)
 
         # A user's generations (#gens), each random (Store.random_id):
