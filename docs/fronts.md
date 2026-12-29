@@ -432,6 +432,18 @@ case, and these are its limits:
   the same request: the second is answered without the ceremony
   cookie's deletion, which went with the first (its token is spent in
   the store).
+- An application calling `Totps#spend!`, `Passkeys#seen!` or
+  `Users#withdraw_invitation` itself, in a transaction of its own,
+  then something that locks the user's row in the same one
+  (`Users#locked!`, `Users#remove`, a password set), takes the two rows
+  in the other order than sesam's routes do, the user's first: on
+  PostgreSQL or MySQL each may wait for the other, a deadlock the
+  database ends by failing one. It locks the user first
+  (`Users#locked!`).
+- An application's own route calling `sesam.confirm!` for a user
+  removed since the gate admitted them raises `Users::Error`
+  (`user_unknown`), a 500: only sesam's own routes answer it as the
+  gate's 401.
 - On Sinatra, a body a refusal displaced whose close raises stops the
   next displaced body being closed.
 
@@ -783,6 +795,16 @@ moment and a key as one: five wrong a window for each kind of proof,
 whatever addresses they come from. The credential then confirms no
 more by that kind until the window passes (by another kind it still
 may); the owner's other sessions go on.
+
+The guesses at a sign-in's second step count here too: five wrong ones
+for a name (`second_by_name`), whatever addresses they come from,
+refuse its confirmations by an app, a passkey or a mailed code, 429
+`too_many_tries`, from every session until the window passes. They are
+guesses at the same proofs, one count. Only who holds the user's first
+proof (their password, or a passkey where `second_by` asks more after
+it) can make them, a second step being reached by nobody else; a
+confirmation by the password goes on, but the app's removal, which
+asks the app alone, waits.
 
 None held: `fresh` where named, else 403 `confirmation_required`
 ([below](#the-refusals)).

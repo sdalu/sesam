@@ -179,12 +179,13 @@ mailed one) is checked before too, its guess counted, and only spent
 inside (its step, its token), so that a wrong one is refused before
 anything costly is made for the change. An open route
 runs no KDF before it has found and counted what the request spends:
-an invitation's new password is hashed once its token is found open,
-outside the spend's transaction, which finds it again. A changed
-password is hashed the same way, after its confirmation's proofs are
-checked and before the change's transaction (Confirm#changed!'s
-`prepare:`), so a wrong current password, a wrong code, or a caller
-the throttle refuses, costs no hash of the new one.
+an invitation's new password is hashed once its token is found open
+and the proofs its spend asks are given, outside the spend's
+transaction, which finds it again. A changed password is hashed the
+same way, after its confirmation's proofs are checked and before the
+change's transaction (Confirm#changed!'s `prepare:`), so a wrong
+current password, a wrong code, or a caller the throttle refuses,
+costs no hash of the new one.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user
@@ -1165,19 +1166,25 @@ one a stranger cannot lock out; and the password, which that holder
 has, must not reset the count of guesses at the second. At a
 confirmation it is not: a session left open or a key reaches one, so
 there its failures are counted by name and address only, and no holder
-of either locks the owner out elsewhere; under a count of their own,
-each kind apart, never the second step's of a sign-in, so that the
-owner's own slips at a confirmation do not hold up their next
-sign-in from that address. They are counted by the
+of either locks the owner out elsewhere. The count by name is looked
+at there all the same (Limits#bounded), since a confirmation by an app
+or a passkey is one more guess at the proofs a second step guesses at:
+whoever holds the password and spent the five would else go on at a
+confirmation. So they can hold up the owner's confirmations by either
+for the window, from every session, the app's removal among them,
+never those by the password. A confirmation's own failures are under a
+count of their own, each kind apart, never the second step's of a
+sign-in, so that the owner's own slips at a confirmation do not hold
+up their next sign-in from that address. They are counted by the
 credential that asks too, a session by its moment and a key as one,
 and by the kind of proof, never by name alone: whoever holds one
-session or key left somewhere gets five guesses a window at each
-kind, however many addresses they send them from, while the owner's
-other sessions are not held up. A right proof forgets its own kind's
-counts, by the credential and by name and address: only the owner
-gives one, so a slip before it locks them out of nothing. It forgets
-no other kind's: a right password proves nothing of the app's code,
-which guards what the password alone must not reach, nor a right code
+session or key left somewhere gets five guesses a window at each kind,
+however many addresses they send them from, while the owner's other
+sessions are not held up. A right proof forgets its own kind's counts,
+by the credential and by name and address: only the owner gives one,
+so a slip before it locks them out of nothing. It forgets no other
+kind's: a right password proves nothing of the app's code, which
+guards what the password alone must not reach, nor a right code
 anything of the password. Only a password forgets the name's failures
 from that address too, as a sign-in by it does.
 
