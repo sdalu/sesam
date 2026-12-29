@@ -67,12 +67,14 @@ class SinatraContractTest < Minitest::Test
         end
     end
 
-    # /unchanged, answered by the Api, then a 304 whose body streams.
+    # /unchanged, answered by the Api, then a 304 whose body streams;
+    # and /upgraded.
     def self.unchanged(app)
         app.get("/unchanged") do
             sesam.answer({})
             halt [304, {}, FrontCalls::STREAMED]
         end
+        app.get("/upgraded") { halt FrontCalls.upgraded(sesam) }
     end
 
     def self.routes(app)
@@ -111,6 +113,7 @@ class RackContractTest < Minitest::Test
         FrontCalls.broken!(api) if path == "/broken"
         return tagged(env, api) if path == "/tagged"
         return unchanged(api) if path == "/unchanged"
+        return FrontCalls.upgraded(api) if path == "/upgraded"
         status, headers, body = answered(api, verb, path)
         [status, headers, verb == "HEAD" ? [] : body]
     end
@@ -211,10 +214,14 @@ class RodaContractTest < Minitest::Test
         not_modified(routed)
     end
 
-    # /tagged (#tagged) and /unchanged (#unchanged), each a 304.
+    # /tagged (#tagged) and /unchanged (#unchanged), each a 304, and
+    # /upgraded, a 101.
     def self.not_modified(routed)
         routed.get("tagged") { tagged(routed) }
         routed.get("unchanged") { unchanged(routed) }
+        routed.get("upgraded") do
+            routed.halt(FrontCalls.upgraded(routed.sesam))
+        end
     end
 
     def self.plain(routed)

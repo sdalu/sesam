@@ -307,7 +307,9 @@ raises; the one Sinatra raises itself for a path no route matches,
 or a `pass` to no later route, is not, a class registering sesam over
 a parent that did included. On bare Rack the
 body of an answer with no body (a 204) is closed before the writes
-are applied, so that what its close writes reaches the answer.
+are applied, so that what its close writes reaches the answer. A
+101's body is kept on every front: it is the application's side of an
+upgraded connection (a WebSocket's), which the server hands it.
 
 An exception Sinatra or Roda handles inside the dispatch replaces the
 answer: what the request wrote before it is dropped, and what the

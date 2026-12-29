@@ -18,11 +18,19 @@ module FrontCalls
     PASSWORD = "a long enough password"
 
     # The streaming body (one answering call, not each) of GET
-    # /unchanged's 304, writing nothing.
+    # /unchanged's 304 and of GET /upgraded's 101, writing nothing.
     STREAMED = :close.to_proc
 
     # What the application's POST /broken raises.
     class Broken < StandardError; end
+
+    # What GET /upgraded answers, on every front: {} by `api`, its
+    # caller signed in as alice, then a 101 whose body streams.
+    def self.upgraded(api)
+        api.answer({})
+        api.sign_in("alice", how: "as", by: api.who)
+        [101, { "connection" => "upgrade", "upgrade" => "echo" }, STREAMED]
+    end
 
     # POST /broken, on every front: `api`'s caller signed in as alice,
     # then Broken raised, `api` noted (#broke).
@@ -176,6 +184,25 @@ module FrontWrites
                       got.headers["content-length"]]
     end
 
+    # A 101's body is the connection's, which the server hands it: the
+    # application's own, kept as it is (one answering call alone).
+    def test_an_upgrade_keeps_its_body
+        body = nil
+        front = app
+        @app = ->(env) { front.call(env).tap { body = it[2] } }
+        call("GET", "/upgraded", peer: LAN)
+        assert_same STREAMED, body
+    end
+
+    # So are its headers, what the request wrote beside them, but an
+    # entity's.
+    def test_an_upgrade_keeps_its_headers_and_the_request_s_writes
+        got = call("GET", "/upgraded", peer: LAN)
+        sent = got.headers.to_h.values_at("upgrade", "content-type")
+        assert_equal [101, "echo", nil], [got.status, *sent]
+        assert_equal SESSION, masked(got.headers["set-cookie"].to_s)
+    end
+
     # A route raising past a sign-in answers no session: none of what
     # it wrote reaches the 500, its framework's or the server's.
     def test_an_exception_after_sign_in_sets_no_session
@@ -219,6 +246,8 @@ end
 #                 application's to an If-None-Match of it
 #   GET /unchanged {} by api.answer, then a 304 of the application's
 #                 whose body streams (STREAMED)
+#   GET /upgraded  signed in, then a 101 whose body streams
+#                 (FrontCalls.upgraded)
 #
 # answering HEAD as its framework does, any other path a 404 its
 # not-found handler answers by api.answer ({ found: false }), an
