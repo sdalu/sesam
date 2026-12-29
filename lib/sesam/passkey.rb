@@ -182,15 +182,31 @@ module Sesam
         end
 
         # The gem's verified registration, its user verified where it
-        # is a passkey (`discoverable`); WebAuthn::Error for an answer
-        # it cannot read, or fails on otherwise (#unreadable!).
+        # is a passkey (`discoverable`), its id the one attested
+        # (#attested!); WebAuthn::Error for an answer it cannot read,
+        # or fails on otherwise (#unreadable!).
         def registration(credential, challenge, discoverable)
-            @party.verify_registration(credential, challenge,
-                                       user_verification: discoverable)
+            verified = @party.verify_registration(
+                credential, challenge, user_verification: discoverable
+            )
+            attested!(verified, credential)
+            verified
         rescue Carried
             raise
         rescue StandardError => e
             unreadable!(e)
+        end
+
+        # WebAuthn::Error unless the answer's `id` and `rawId` are both the
+        # credential id its authenticator attested, in base64url without
+        # padding: the gem compares the two with each other alone, and an
+        # id spelled otherwise, or made up, would be registered beside
+        # the one it is.
+        def attested!(verified, credential)
+            id = verified.response.authenticator_data.credential.id
+            written = Base64.urlsafe_encode64(id, padding: false)
+            return if credential.values_at("id", "rawId").all?(written)
+            raise WebAuthn::Error, "an id not the one attested"
         end
 
         # WebAuthn::Error for `error`, which the gem raised on an answer:

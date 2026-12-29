@@ -92,7 +92,9 @@ a cookie (Session#ceremony_for).
 - `register!` raises `WebAuthn::Error`, for a passkey whose
   authenticator did not verify its user too (the options
   `registration_for` gives require it; a security key,
-  `discoverable: false`, is registered without);
+  `discoverable: false`, is registered without), and for one whose
+  `id` or `rawId` is not exactly the credential id its authenticator
+  attested, in base64url without padding, as a browser writes it;
 - what the store raises (`Passkeys#add`, `#seen!`, the lookup), and
   what sesam's own code raises while the gem verifies, propagate from
   both as they were rather than as a refused passkey: only what the
