@@ -55,12 +55,10 @@ module Sesam
         # The otpauth URI an authenticator app reads (as a QR code the
         # page draws): the secret shown once, at enrolment.
         def uri(name, base32)
-            label = [@issuer, name].map do |part|
-                URI.encode_www_form_component(part.to_s).gsub("+", "%20")
-            end.join(":")
-            query = URI.encode_www_form(secret: base32, issuer: @issuer,
-                                        algorithm: "SHA1", digits: @digits,
-                                        period: @period)
+            label = [@issuer, name].map { escaped(it) }.join(":")
+            query = { secret: base32, issuer: @issuer, algorithm: "SHA1",
+                      digits: @digits, period: @period }
+                    .map { |key, value| "#{key}=#{escaped(value)}" }.join("&")
             "otpauth://totp/#{label}?#{query}"
         end
 
@@ -115,6 +113,12 @@ module Sesam
         end
 
         private
+
+        # `part` percent-encoded for a URI, a space as %20 (a form's + is
+        # read as a plus by an app that decodes no form).
+        def escaped(part)
+            URI.encode_www_form_component(part.to_s).gsub("+", "%20")
+        end
 
         # A period no step follows, or digits an app would not show,
         # refused at once rather than at a request.

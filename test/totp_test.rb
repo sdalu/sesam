@@ -86,11 +86,19 @@ class TotpTest < Minitest::Test
             end
     end
 
+    # A space is %20 throughout: an app reading the query as a URI's, not
+    # a form's, would show a + as it is.
     def test_the_uri_names_the_issuer_and_the_user
         assert_equal "otpauth://totp/my%20app:alice?secret=ABC&issuer=" \
-                     "my+app&algorithm=SHA1&digits=6&period=30",
+                     "my%20app&algorithm=SHA1&digits=6&period=30",
                      Sesam::Totp.new("k" * 32, issuer: "my app")
                                 .uri("alice", "ABC")
+    end
+
+    def test_a_plus_in_the_issuer_stays_one
+        assert_includes Sesam::Totp.new("k" * 32, issuer: "a+b c")
+                                   .uri("alice", "ABC"),
+                        "/a%2Bb%20c:alice?secret=ABC&issuer=a%2Bb%20c&"
     end
 
     # A step accepted, no code of it or before it counts again.
