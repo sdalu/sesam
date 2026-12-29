@@ -256,9 +256,9 @@ still holds the public key it was verified against.
 ### Spending an invitation
 
 The options `POST /session/invite/challenge` answers exclude the
-passkeys the user holds (`excludeCredentials`) only where the issuer's
-policy keeps them: dropped by the spend, the device they were on
-registers again.
+passkeys the user holds (`excludeCredentials`), their security keys
+left out, only where the issuer's policy keeps them: dropped by the
+spend, the device they were on registers again.
 
 There, none being excluded, registering replaces the old passkey on
 the device at once, before the server answers: an authenticator keeps

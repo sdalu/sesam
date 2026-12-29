@@ -208,6 +208,9 @@ refuses of it:
   plain decimal, an upper-case scheme or host, a host not in ASCII (its
   punycode is written)
   ([The origin and the names](passkeys.md#the-origin-and-the-names)).
+- `Passkey#registration_for` excludes the user's passkeys alone for a
+  passkey, so that a security key can become one; a security key's
+  registration excludes both, as before.
 - `Passkey#register!`, and `POST /passkeys` (422
   `passkey_not_registered`), refuse an `id` or `rawId` that is not the
   attested credential id in base64url without padding, as browsers

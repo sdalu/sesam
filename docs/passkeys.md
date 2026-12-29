@@ -88,7 +88,9 @@ a cookie (Session#ceremony_for), one for each kind
 ### A device registered already
 
 The options `registration_for` gives name the user's passkeys, so that
-a device holding one refuses to register twice. `excluding: false`
+a device holding one refuses to register twice. A security key's
+(`discoverable: false`) name their security keys too; a passkey's do
+not, so that a security key can become a passkey. `excluding: false`
 names none, for a registration that drops them: the device to register
 again is then one of theirs.
 
