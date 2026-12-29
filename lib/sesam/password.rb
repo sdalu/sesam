@@ -22,9 +22,10 @@ module Sesam
 
         # The costs sesam writes and reads: N a power of two, from a cost
         # no check should be cheaper than to one no small board can
-        # afford (1 GiB at r 8), r and p small. A stored cost outside
-        # them is no hash of sesam's, and costs no work to refuse.
-        BOUNDS = { N: ((2**10)..(2**22)), r: (1..16), p: (1..16) }.freeze
+        # afford (1 GiB at r 8), r and p small; N below 2^(16r) too
+        # (#bounded?). A stored cost outside them is no hash of sesam's,
+        # and costs no work to refuse.
+        BOUNDS = { N: ((2**10)..(2**20)), r: (1..16), p: (1..16) }.freeze
 
         module_function
 
@@ -32,7 +33,8 @@ module Sesam
         def digest(password, cost: COST)
             unless bounded?(cost)
                 raise ArgumentError, "cost: N a power of two in " \
-                                     "#{BOUNDS[:N]}, r and p in 1..16"
+                                     "#{BOUNDS[:N]} below 2**(16r), " \
+                                     "r and p in 1..16"
             end
             salt = SecureRandom.bytes(16)
             hash = derive(password, salt, cost)
@@ -74,11 +76,13 @@ module Sesam
             [salt, hash, cost] if bounded?(cost)
         end
 
-        # Whether `cost` is within BOUNDS, N a power of two.
+        # Whether `cost` is within BOUNDS, N a power of two and below
+        # 2^(16r), the most scrypt is defined for (RFC 7914) and the KDF
+        # takes.
         def bounded?(cost)
-            n = cost[:N].to_i
-            n.positive? && n.nobits?(n - 1) &&
-                BOUNDS.all? { |key, range| range.cover?(cost[key].to_i) }
+            n, r = cost.values_at(:N, :r).map(&:to_i)
+            BOUNDS.all? { |key, range| range.cover?(cost[key].to_i) } &&
+                n.nobits?(n - 1) && n < 2**(16 * r)
         end
 
         # What is wrong with `password` as a new one (a Message), or nil:

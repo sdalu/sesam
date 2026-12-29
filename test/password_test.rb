@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "minitest/mock"
+
 require "test_helper"
 
 # A password kept as an scrypt hash, its cost and salt beside it: checked
@@ -57,6 +59,33 @@ class PasswordTest < Minitest::Test
         assert Password.match?(GIVEN, kept)
     end
 
+    # Costs outside the bounds: scrypt takes N below 2^(16r) alone.
+    BEYOND = [{ N: 2**9, r: 8, p: 1 }, { N: 2**21, r: 8, p: 1 },
+              { N: 2**16, r: 1, p: 1 }, { N: 2**20, r: 1, p: 1 }].freeze
+
+    # Refused where it is configured, before the KDF runs.
+    def test_a_cost_out_of_bounds_is_refused
+        BEYOND.each do |cost|
+            without_kdf(cost) do
+                assert_raises(ArgumentError) { Password.digest(GIVEN, cost:) }
+            end
+        end
+    end
+
+    # Refused where a hash kept names it, costing no work.
+    def test_a_hash_kept_at_a_cost_out_of_bounds_matches_nothing
+        BEYOND.each do |cost|
+            kept = ["scrypt", *cost.values, *KEPT.split("$").last(2)].join("$")
+            without_kdf(cost) { refute Password.match?(GIVEN, kept) }
+            refute Password.weaker?(kept, than: { N: 2**20, r: 16, p: 1 })
+        end
+    end
+
+    def test_the_most_r_1_takes_is_a_cost
+        kept = Password.digest(GIVEN, cost: { N: 2**15, r: 1, p: 1 })
+        assert Password.match?(GIVEN, kept)
+    end
+
     def test_nothing_kept_or_garbage_matches_nothing
         [nil, "", "bcrypt$x", "scrypt$n$8$1$AA==$AA==",
          "scrypt$16384$8$1$!!$AA=="].each do |kept|
@@ -72,5 +101,11 @@ class PasswordTest < Minitest::Test
         assert_equal :password_control_characters,
                      Password.refusal("#{GIVEN}\n").code
         assert_nil Password.refusal(GIVEN)
+    end
+
+    private
+
+    def without_kdf(cost, &)
+        OpenSSL::KDF.stub(:scrypt, ->(*, **) { flunk cost.inspect }, &)
     end
 end
