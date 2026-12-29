@@ -399,39 +399,40 @@ built in.
 
 ## Two stores, one set of calls
 
-A tool for one household need not run a database to sign its users
-in, so the tables sit behind a store: the application's Sequel
-database (SequelStore) or a JSON file of their own (JsonStore), both
-answering the calls of lib/sesam/store.rb, and the suite runs once on
-each. The calls match by equality alone, anything else (a name's
-case, an invitation's expiry) filtered in Ruby: the tables hold a
-household's rows, and a richer query language is a second database
-engine to keep honest. A transaction inside another joins it, as
-Sequel's do, and a rollback undoes the whole: a change is kept whole
-or not at all, and savepoints would let half of one stand. A block
-left early (return, break, throw) keeps its writes on both, as
-Sequel's does: one rule for both stores, the refusals raising. The
-outermost transaction may be the application's own, opened on its
-Sequel, which the store's joins: `rollback!` undoes that one by
-Sequel's own means, marked to roll back at its exit, then left by
-Sequel's Rollback, so that a savepoint of the application's catching
-the exception keeps no half of a change written before it. In a thread
-being killed, whose ensures alone run, a transaction keeps nothing on
-either store, since its block may have been cut anywhere, while a lone
-write is whole and is kept: a recovery link whose mail the process's
-exit cuts is withdrawn by one, and would hold back the next ask after
-the restart otherwise. An
-ArgumentError the block raises, a refusal of what a caller gave,
-reaches the caller as itself on both, though Sequel's sqlite adapter
-counts ArgumentError among the driver's errors: a caller's mistake is
-not the database's, which SequelStore still raises wrapped. A
+A tool for one household need not run a database to sign its users in,
+so the tables sit behind a store: the application's Sequel database
+(SequelStore) or a JSON file of their own (JsonStore), both answering
+the calls of lib/sesam/store.rb, and the suite runs once on each. The
+calls match by equality alone, anything else (a name's case, an
+invitation's expiry) filtered in Ruby: the tables hold a household's
+rows, and a richer query language is a second database engine to keep
+honest. A transaction inside another joins it, as Sequel's do, and a
+rollback undoes the whole: a change is kept whole or not at all, and
+savepoints would let half of one stand. A block left early (return,
+break, throw) keeps its writes on both, as Sequel's does: one rule for
+both stores, the refusals raising. The outermost transaction may be the
+application's own, opened on its Sequel, which the store's joins:
+`rollback!` undoes that one by Sequel's own means, marked to roll back
+at its exit, then left by Sequel's Rollback, so that a savepoint of the
+application's catching the exception keeps no half of a change written
+before it. What catches it lets the block go on to its value, which
+would pass for a change kept: the store's transactions answer nil then,
+told by the `rollback_checker` Sequel gives each outermost transaction,
+while the application's own is Sequel's to answer. In a thread being
+killed, whose ensures alone run, a transaction keeps nothing on either
+store, since its block may have been cut anywhere, while a lone write is
+whole and is kept: a recovery link whose mail the process's exit cuts is
+withdrawn by one, and would hold back the next ask after the restart
+otherwise. An ArgumentError the block raises, a refusal of what a caller
+gave, reaches the caller as itself on both, though Sequel's sqlite
+adapter counts ArgumentError among the driver's errors: a caller's
+mistake is not the database's, which SequelStore still raises wrapped. A
 transaction or savepoint of the application's own Sequel, around the
 store's or inside its block, wraps the ArgumentError as it passes, and
 it stays wrapped: SequelStore unwraps only what its own transaction
-wrapped. A store
-does not cascade: Users and Passkeys check that a user exists in the
-transaction that writes, and Users removes what was a user's itself,
-the same on either.
+wrapped. A store does not cascade: Users and Passkeys check that a user
+exists in the transaction that writes, and Users removes what was a
+user's itself, the same on either.
 
 What two writers may race for is a key of the store's (Store::KEYS),
 held by JsonStore under its lock and by SequelStore's unique indexes,

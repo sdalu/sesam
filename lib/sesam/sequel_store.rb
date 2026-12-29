@@ -30,6 +30,7 @@ module Sesam
             # PostgreSQL's FOR NO KEY UPDATE leaves a row referencing it
             # (a key, a passkey of the user's) free to be inserted.
             @lock = db.database_type == :postgres ? :no_key_update : :update
+            @undone = ObjectSpace::WeakMap.new
         end
 
         # A nil sorts first, whichever database orders it.
@@ -87,10 +88,19 @@ module Sesam
         # driver raises opening or ending the transaction, outside the
         # block, stays wrapped, as does every other database error, and
         # one a transaction or savepoint of the application's own Sequel
-        # wrapped as it passed, around this one or inside the block.
+        # wrapped as it passed, around this one or inside the block. nil
+        # where the outermost transaction keeps nothing, however its block
+        # ended: a rollback! swallowed inside (#rollback!), told as the
+        # block ends, and one the application marked itself (Sequel's
+        # rollback_on_exit), told once the outermost has.
         def transaction(&)
             raised = []
-            @db.transaction(**@begin) { inside(raised, &) }
+            undone = nil
+            value = @db.transaction(**@begin) do
+                undone = @db.rollback_checker
+                inside(raised, &)
+            end
+            value unless @undone.key?(undone) || undone&.call
         rescue ::Sequel::DatabaseError => e
             refusal!(e, raised.first)
             raise
@@ -113,11 +123,14 @@ module Sesam
         # own, marked to roll back however it ends, then left by
         # Sequel's Rollback, which it catches and answers nil for. A
         # savepoint of the application's catches it first, and what
-        # follows it runs: the mark undoes that too.
+        # follows it runs: the mark undoes that too, and the store's
+        # transactions still to end answer nil, known by the one
+        # rollback_checker Sequel gives each outermost transaction.
         def rollback!
             raise Error, "rollback! outside a transaction" unless
                 in_transaction?
             @db.rollback_on_exit
+            @undone[@db.rollback_checker] = true
             raise ::Sequel::Rollback
         end
 

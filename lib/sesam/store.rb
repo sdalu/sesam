@@ -39,9 +39,14 @@ module Sesam
     #   another joins it
     # - rollback!: the outermost transaction keeps nothing and answers
     #   nil, one the application opened on its own Sequel too; an Error
-    #   outside one. A savepoint of the application's around it is left
-    #   first, and the block around the savepoint goes on: the outermost
-    #   keeps nothing all the same, and answers that block's value
+    #   outside one. On Sequel, where a savepoint of the application's
+    #   or a rescue of its catches it, the block around goes on, and
+    #   the outermost keeps nothing all the same: each of the store's
+    #   transactions ending after it answers nil, whatever its block's
+    #   value, while one the application opened on its own Sequel is
+    #   Sequel's to answer (that block's value). A mark the application
+    #   makes itself (Sequel's rollback_on_exit) is seen by the store's
+    #   transaction where it is the outermost, not by one joining it
     # - in_transaction?
     # - after_commit { }: the block run once the outermost transaction
     #   keeps its writes, never where it keeps none (a rollback!, an

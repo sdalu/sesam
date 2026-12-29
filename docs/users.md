@@ -54,9 +54,14 @@ refuse one lacking any with an `Error` naming those it lacks.
 A transaction opened inside another joins it, and a `rollback!`
 anywhere in it undoes the whole, which answers nil. So does one inside
 a transaction the application opened on its own Sequel database: that
-one is undone, and answers nil. Inside a savepoint of the
-application's, the savepoint is left and the block around it goes on,
-but the transaction keeps nothing all the same.
+one is undone, and answers nil.
+
+On Sequel, a savepoint of the application's around the `rollback!`, or
+a `rescue` of Sequel's error, catches it, and the block around goes on,
+but the transaction keeps nothing all the same: the store's own
+(`store.transaction`) answers nil, whatever its block's value, and one
+the application opened on its own database answers as Sequel has it,
+its block's value.
 
 `after_commit { }` runs its block:
 
