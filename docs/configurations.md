@@ -11,6 +11,7 @@ Every setting is described in [The settings](settings.md).
 | Configuration | Lost password | Lost passkey or phone | Lost both |
 | --- | --- | --- | --- |
 | [Password](#password) | a link | — | — |
+| [An address, no login](#an-address-no-login) | a link | — | — |
 | [Password or passkey](#password-or-passkey) | the passkey, or a link | the password, or a link | a link |
 | [Password, then passkey](#password-then-passkey) | a link and the passkey | an administrator | an administrator |
 | [Password, then an app's code](#password-then-an-apps-code) | a link and the code | an administrator | an administrator |
@@ -107,6 +108,51 @@ settings = Sesam::Settings.new(
 - A stolen password, or the mailbox, is enough to take the account.
 - [examples/recovery](https://github.com/sdalu/sesam/tree/v0.9.1/examples/recovery)
   runs it.
+
+## An address, no login
+
+Users type their email address and a password, and never see the name
+sesam keeps them by, which is drawn at random:
+
+```ruby
+settings = Sesam::Settings.new(
+    store:, session:, proxies:, fresh_for: 600,
+    sign_in: %w[password], sign_in_named: true,
+    invitation: { sessions: :end },
+    recovery: { lasts: 3600, sessions: :end }
+)
+```
+
+The name is drawn once, and the address kept beside it by the
+application, `emails` standing for its table (the address unique in it,
+whatever its case):
+
+```ruby
+name = SecureRandom.uuid
+users.add(name)
+emails[name] = "carol@example.org"
+token = users.invite(name)  # mailed to that address
+```
+
+- An address changes in that table alone: the user keeps their name, so
+  their sessions, their keys and the application's rows on them. Change
+  it once a link mailed to the new one is opened, and tell the old one:
+  [examples/email-change](https://github.com/sdalu/sesam/tree/v0.9.1/examples/email-change)
+  does both.
+- Why the address is not the name itself: a name changed is a user made
+  anew ([Renaming a user](users.md#renaming-a-user)), and an address
+  given up may be another person's later.
+- `named` signs users in here: read [Signing in by an
+  address](hooks.md#signing-in-by-an-address) first.
+- Show the address, not the name: the hook `profile` adds it to what
+  `GET /session` and the invitation's check answer
+  (`{ email: @emails[name] }`).
+- With passkeys or an authenticator app besides, a device lists the
+  account under the random name. The page may put the address in the
+  options' `user.name` and `user.displayName` before it calls
+  `credentials.create`: sesam checks neither. An app's entry is named in
+  the `uri` that `POST /totp/secret` answers.
+- A stolen password, or the mailbox, is enough to take the account.
 
 ## Password or passkey
 

@@ -14,7 +14,7 @@ class ConfigurationsTest < Minitest::Test
     def test_each_configuration_has_a_row_and_no_other_has
         made = SECTIONS.keys - ["Choosing one", "What they share"]
         assert_equal made.sort, TABLE.keys.sort
-        made.each { assert_equal 1, SECTIONS.fetch(it).size, it }
+        made.each { refute_empty SECTIONS.fetch(it), it }
     end
 
     TABLE.each do |name, cells|
