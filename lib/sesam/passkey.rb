@@ -14,6 +14,7 @@ end
 
 require "sesam"
 require "sesam/passkey/assertion"
+require "sesam/passkey/origin"
 
 module Sesam
     # The WebAuthn half of who is calling, beside a password and an
@@ -52,41 +53,12 @@ module Sesam
         # nothing an answer holds may make a 500.
         class Carried < StandardError; end
 
-        # An origin: https and a host, else http on localhost, which
-        # browsers count as secure; no path. Any case: #origin! refuses
-        # what is not in the form a browser writes.
-        ORIGIN = %r{\A(?:https://[^/\s:]+|http://localhost)(?::\d+)?\z}i
-
-        # The port a scheme's origin leaves unwritten.
-        DEFAULT_PORT = { "https" => ":443", "http" => ":80" }.freeze
-
-        # `given` as an origin, a trailing slash taken off; Error for
-        # one no browser would sign at, and for one written otherwise
-        # than a browser writes it (the gem compares exactly, so every
-        # ceremony would be refused). The application's configured
-        # one, never read from a request: WebAuthn binds a credential to
-        # the origin the browser sees, and behind a proxy the request
-        # says what the proxy wrote.
-        def self.origin!(given)
-            text = given.to_s.strip.chomp("/")
-            unless ORIGIN.match?(text)
-                raise Error, "origin: https://HOST[:PORT], no path, " \
-                             "not #{given.inspect}"
-            end
-            written = written(text)
-            return text if written == text
-            raise Error, "origin: #{written.inspect}, as a browser " \
-                         "writes it, not #{given.inspect}"
-        end
-
-        # An origin as a browser writes it: scheme and host in lower
-        # case, the scheme's default port left out.
-        def self.written(text)
-            origin = text.downcase
-            scheme = origin[/\A[a-z]+/]
-            origin.delete_suffix(DEFAULT_PORT.fetch(scheme))
-        end
-        private_class_method :written
+        # `given` as an origin (Origin.of), a trailing slash taken off;
+        # Error for one no browser would sign at, or writes otherwise. The
+        # application's configured one, never read from a request:
+        # WebAuthn binds a credential to the origin the browser sees, and
+        # behind a proxy the request says what the proxy wrote.
+        def self.origin!(given) = Origin.of(given)
 
         # The one passkeys are bound to.
         attr_reader :origin
@@ -106,24 +78,29 @@ module Sesam
             )
         end
 
-        # The options for navigator.credentials.create; keys: the
-        # store's Passkeys. `discoverable`: stored by the authenticator,
-        # so it can be offered later without being told whom we look for
-        # (a passkey); false for a security key kept as a second factor,
-        # offered by its id, which most keys cannot store. A passkey is
-        # a way in alone, so its authenticator must verify its user
-        # ("required", checked by #register!); a security key proves
-        # possession, verification only preferred.
-        def registration_for(name, keys, discoverable: true)
+        # The options for navigator.credentials.create, made of `name` as
+        # `keys` (the store's Passkeys) keeps it, whatever its case given
+        # (Passkeys#found!): the handle is checked against the owner's
+        # name as kept (#owned!). `discoverable`: stored by the
+        # authenticator, so it can be offered later without being told
+        # whom we look for (a passkey); false for a security key kept as
+        # a second factor, offered by its id, which most keys cannot
+        # store. A passkey is a way in alone, so its authenticator must
+        # verify its user ("required", checked by #register!); a security
+        # key proves possession, verification only preferred.
+        # `excluding`: the user's passkeys named, so that a device
+        # registered already says so rather than registering twice; false
+        # where registering drops them, the device to register again
+        # being one of theirs.
+        def registration_for(name, keys, discoverable: true, excluding: true)
+            name = keys.found!(name)
             @party.options_for_registration(
                 user: { id: handle_for(name), name:, display_name: name },
                 authenticator_selection: selection(discoverable),
                 # Asked for, or Firefox on Android never passes the
                 # resident key on and the passkey cannot sign in.
                 extensions: { credProps: true },
-                # A device registered already says so rather than
-                # registering twice.
-                exclude: keys.of(name).map(&:id)
+                exclude: excluding ? keys.of(name).map(&:id) : []
             )
         end
 
@@ -210,15 +187,31 @@ module Sesam
         end
 
         # The gem's verified registration, its user verified where it
-        # is a passkey (`discoverable`); WebAuthn::Error for an answer
-        # it cannot read, or fails on otherwise (#unreadable!).
+        # is a passkey (`discoverable`), its id the one attested
+        # (#attested!); WebAuthn::Error for an answer it cannot read,
+        # or fails on otherwise (#unreadable!).
         def registration(credential, challenge, discoverable)
-            @party.verify_registration(credential, challenge,
-                                       user_verification: discoverable)
+            verified = @party.verify_registration(
+                credential, challenge, user_verification: discoverable
+            )
+            attested!(verified, credential)
+            verified
         rescue Carried
             raise
         rescue StandardError => e
             unreadable!(e)
+        end
+
+        # WebAuthn::Error unless the answer's `id` and `rawId` are both the
+        # credential id its authenticator attested, in base64url without
+        # padding: the gem compares the two with each other alone, and an
+        # id spelled otherwise, or made up, would be registered beside
+        # the one it is.
+        def attested!(verified, credential)
+            id = verified.response.authenticator_data.credential.id
+            written = Base64.urlsafe_encode64(id, padding: false)
+            return if credential.values_at("id", "rawId").all?(written)
+            raise WebAuthn::Error, "an id not the one attested"
         end
 
         # WebAuthn::Error for `error`, which the gem raised on an answer:

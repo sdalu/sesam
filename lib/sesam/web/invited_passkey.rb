@@ -13,12 +13,8 @@ module Sesam
                 invite = invited!
                 part(InviteSecond).available!(invite)
                 store { passkey_unheld!(invite, it) }
-                name = invite.user
-                passkeys = part(PasskeyRoutes)
-                options = passkeys.passkey_keys do |keys|
-                    passkeys.passkey_sign_in!.registration_for(name, keys)
-                end
-                ceremony.remember(options.challenge, "invited", name)
+                options = registration_invited(invite)
+                ceremony.remember(options.challenge, "invited", invite.user)
                 answer(options.as_json)
             end
 
@@ -39,6 +35,17 @@ module Sesam
             end
 
             private
+
+            # The options for the user of `invite`, their passkeys
+            # excluded where its spend keeps them (Settings#drops?).
+            def registration_invited(invite)
+                excluding = !sesam.drops?(:passkeys, invite)
+                passkeys = part(PasskeyRoutes)
+                passkeys.passkey_keys do |keys|
+                    passkeys.passkey_sign_in!
+                            .registration_for(invite.user, keys, excluding:)
+                end
+            end
 
             # The invitation spent on the passkey the answer registers,
             # where passkeys sign in (404 passkey_off first, before the

@@ -2,11 +2,11 @@
 
 require "test_helper"
 
-# A passkey and an authenticator app are a user's under the name as
-# Users keeps it, whatever its case when given, as Users#named finds
-# it; one for no user is refused. And an invitation whose block rolls
-# it back (a mail that could not be sent) is no invitation: nil, not
-# a token that opens nothing.
+# A passkey is a user's under the name as Users keeps it, whatever its
+# case when given, as Users#named finds it (an authenticator app:
+# NameSpelledTest); either for no user is refused. And an
+# invitation whose block rolls it back (a mail that could not be sent)
+# is no invitation: nil, not a token that opens nothing.
 class NameKeptTest < Minitest::Test
     def setup
         @store = TestStore.fresh
@@ -27,12 +27,6 @@ class NameKeptTest < Minitest::Test
                                                      public_key: "pk",
                                                      sign_count: 0, label: nil)
         end
-    end
-
-    def test_an_app_is_kept_under_the_name_as_kept
-        Sesam::Totps.new(@store).enrol("Alice", "sealed")
-        assert_equal ["alice"], @store.all(:totps).map { it[:user] },
-                     "the app is kept under the name as given"
     end
 
     def test_an_app_for_no_user_is_refused

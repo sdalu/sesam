@@ -191,8 +191,8 @@ An invitation's life:
             │                                │
             └──────────────────┬─────────────┴──► refused: stays open,
                                │                  but the 5th wrong
-                               │                  second proof of the
-                               │                  spend withdraws it
+                               │                  second proof in a
+                               │                  window withdraws it
                                ▼
          ┌─────────────────────┴────────────────────┐
          │ their other sessions end, their passkeys │
@@ -243,11 +243,19 @@ still holds the public key it was verified against.
 
 ### Spending an invitation
 
+The options `POST /session/invite/challenge` answers exclude the
+passkeys the user holds (`excludeCredentials`) only where the issuer's
+policy keeps them: dropped by the spend, the device they were on
+registers again.
+
 Whatever refuses an invitation's password or passkey leaves the
 invitation open, but for the second proofs of its spend (an app's
 code `totp`, and a passkey's assertion `key` where a recovery link
 asks one): a wrong one is counted by the invitation, and the fifth
-(`second_by_try`) withdraws it, 404 `invitation_closed` after.
+within the throttle's window (`second_by_try`) withdraws it, 404
+`invitation_closed` after. The count lapses with the window: fewer
+wrong ones leave the invitation open, and five more may be tried once
+it has passed, as at a sign-in's second step.
 
 ## Links asked for
 

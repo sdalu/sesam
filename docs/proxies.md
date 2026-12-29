@@ -227,10 +227,12 @@ checked and spent as a second step's: none given, 403
 `confirmation_required` (`by: "totp"`); a wrong one, 403
 `second_refused`, the invitation still open. Wrong ones are counted
 by the invitation (`second_by_try`) and by address, not by the
-user's name: the fifth withdraws the invitation (404
-`invitation_closed` after), and the owner's own sign-in is not
-locked by them. The mailbox alone then sets no way in that signs in
-past the app. A mailed code is not asked (the mailbox again).
+user's name: the fifth within the throttle's window withdraws the
+invitation (404 `invitation_closed` after), while after fewer a window
+passing gives five more, as at a sign-in's second step; the owner's own
+sign-in is not locked by them. The mailbox alone then sets no way in
+that signs in past the app. A mailed code is not asked (the mailbox
+again).
 
 Where `second` names `passkey`, a recovery link asks a user holding a
 passkey (a security key included) an assertion of it too:
@@ -465,4 +467,12 @@ addresses alike (`Users#address!` keeps it as the IPv4), and so is an
 entry of `lan` or `proxies` written so (`::ffff:192.0.2.0/120` is
 `192.0.2.0/24`). An IPv6 network holding every such address (`::/0`)
 is refused: it would match no IPv4 peer.
+
+### Link-local IPv6 addresses
+
+A peer at a link-local address (`fe80::/10`) is reported with the
+interface it is on, `fe80::aa%em0`, and a user's address is matched
+whole: `Users#address!` refuses one given without its interface, a
+`Users::Error` (`address_link_local`) saying to write
+`fe80::aa%IFACE`.
 

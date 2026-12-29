@@ -67,6 +67,8 @@ class NamesCheckedMigrationTest < Minitest::Test
         ["name_key", *Sesam::Users::OWNED.map(&:to_s)].each do |field|
             assert_includes error.message, field, "how to rename unsaid"
         end
+        assert_includes error.message, "passkeys, totps are deleted",
+                        "rows bound to the old name said to be moved"
     end
 
     # The path of a document of format 9 holding users named `names`.

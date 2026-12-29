@@ -11,7 +11,8 @@ module Sesam
     # made or removed is a change of its user's way in
     # (Users#ways_changed!), in the write's transaction.
     class Totps
-        # An enrolment there already, or for no user.
+        # An enrolment there already, for no user, or for a name spelled
+        # otherwise than it is kept.
         class Error < Sesam::Error; end
 
         TABLE = :totps
@@ -34,12 +35,13 @@ module Sesam
                                        :created_at))
         end
 
-        # `name` enrolled with `sealed` (Totp#seal), under the name as
-        # Users keeps it, whatever its case (Users#named): the Enrolled.
-        # Error where they are already, or are no user.
+        # `name` enrolled with `sealed` (Totp#seal): the Enrolled. Error
+        # where they are already, are no user, or are kept under another
+        # spelling (Users#named), which the secret, sealed for the name
+        # given, would not open for.
         def enrol(name, sealed)
             @store.transaction do
-                user = users.named(name) or raise Error, "no user #{name}"
+                user = spelled!(name)
                 raise Error, "#{user} is enrolled already" if of(user)
                 @store.insert(TABLE, { user:, id: Store.random_id,
                                        secret: sealed, last_step: 0,
@@ -77,6 +79,14 @@ module Sesam
         end
 
         private
+
+        # `name`, spelled as Users keeps it; Error else.
+        def spelled!(name)
+            kept = users.named(name) or raise Error, "no user #{name}"
+            return kept if kept == name.to_s
+            raise Error, "seal and enrol for #{kept}, the name kept, " \
+                         "not #{name}"
+        end
 
         def users = Users.new(@store, guarded: @guarded)
     end

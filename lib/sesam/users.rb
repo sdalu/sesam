@@ -60,8 +60,8 @@ module Sesam
         # let in (NAME minding no case took U+212A for k) is found by
         # no key, and must be renamed before a migration goes on. A
         # Sesam::Error naming each as `inspect` shows it, and saying how
-        # to rename, which sesam does not (docs/users.md, Sequel and its
-        # migrations).
+        # to rename, which sesam does not (docs/users.md, Renaming a
+        # user).
         def self.misnamed!(names)
             bad = names.map(&:to_s)
                        .reject { it.ascii_only? && NAME.match?(it) }
@@ -100,13 +100,19 @@ module Sesam
         # What is a user's, gone with them (#remove).
         OWNED = (Store::TABLES - %i[users spent]).freeze
 
+        # What is bound to its user's name, and no use under another: a
+        # passkey answers with the handle of the name it was registered
+        # under, an app's secret is sealed under the name (Totp#seal).
+        BOUND = %i[passkeys totps].freeze
+
         # How a user is renamed by hand (#misnamed!), sesam having no
-        # rename: a passkey answers with the handle of its owner's name.
+        # rename (docs/users.md, Renaming a user).
         RENAMING = "users.name and users.name_key (its lower case), and " \
-                   "the user column of #{OWNED.join(", ")} and of the " \
-                   "application's own tables; their passkeys then " \
-                   "register again".freeze
-        private_constant :RENAMING
+                   "the user column of #{(OWNED - BOUND).join(", ")} and " \
+                   "of the application's own tables; their rows of " \
+                   "#{BOUND.join(", ")} are deleted, bound to the old " \
+                   "name: they register and enrol again".freeze
+        private_constant :BOUND, :RENAMING
 
         Row = Data.define(:name, :password, :created_at, :keys, :passkeys,
                           :invite, :addresses)

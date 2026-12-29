@@ -989,8 +989,11 @@ step asks it, else the mailbox alone would register a passkey that
 signs in past the app. Its wrong codes are counted by the invitation,
 not by the user's name as a sign-in's second step counts them:
 whoever holds a link would otherwise lock its owner's sign-in; and
-past a few the invitation is withdrawn, as a mailed code's token is
-spent, so that no window passing gives a guesser more. A kind says so
+past a few within a window the invitation is withdrawn, as a mailed
+code's token is spent. The count is the throttle's and lapses with its
+window, unlike a mailed code's: a guesser who stops short of the last
+gets as many again each window, for as long as the invitation lasts,
+which is the rate a sign-in's second step gives. A kind says so
 of itself (`Proof#guards_invitation?`): the app does; a passkey does
 at a recovery link where `second` names it, a security key included;
 a mailed code does not, being the mailbox again.
