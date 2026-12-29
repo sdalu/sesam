@@ -33,6 +33,21 @@ module Sesam
                 yield.tap { expressed.each { |row| db.run(row[:sql]) } }
             end
 
+            # Refuses a trigger, on any table, naming one of `columns`, which
+            # a step is about to drop: SQLite lets go a column a trigger
+            # writes, and every write firing it is refused from then on.
+            def self.unnamed!(db, columns)
+                word = /\b(?:#{columns.join("|")})\b/i
+                naming = db[:sqlite_master].where(type: "trigger").order(:name)
+                                           .select_map(%i[name sql])
+                                           .select { word.match?(it[1]) }
+                return if naming.empty?
+                raise Error, "Sesam.migrate: a trigger naming a column " \
+                             "dropped (#{columns.join(", ")}): " \
+                             "#{naming.map(&:first).join(", ")}; drop it, " \
+                             "migrate, then make it again without"
+            end
+
             # The triggers and indexes on `table`, whatever the case it is
             # named in, but those a constraint of its own makes, which
             # have no SQL.

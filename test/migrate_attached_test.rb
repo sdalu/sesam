@@ -77,8 +77,23 @@ class MigrateAttachedTest < Minitest::Test
                       "CREATE TRIGGER mine AFTER INSERT ON users BEGIN " \
                       "INSERT INTO log VALUES (NEW.sessions_since); END")
         was = held(db)
-        assert_raises(Sequel::DatabaseError) { Sesam.migrate(db) }
+        assert_raises(Sesam::Error) { Sesam.migrate(db) }
         assert_equal was, held(db)
+    end
+
+    # SQLite drops a column under a trigger that writes it, which would
+    # refuse every write firing it after: on sesam's tables or not.
+    def test_a_trigger_writing_a_moment_dropped_stops_it
+        ["AFTER UPDATE OF password ON users BEGIN UPDATE users " \
+         "SET sessions_since = 1 WHERE name = NEW.name; END",
+         "AFTER INSERT ON log BEGIN UPDATE users " \
+         "SET \"Given_Since\" = 1; END"].each do |body|
+            db = attached(9, "CREATE TRIGGER mine #{body}")
+            was = held(db)
+            error = assert_raises(Sesam::Error) { Sesam.migrate(db) }
+            assert_match(/trigger.*mine/, error.message)
+            assert_equal was, held(db)
+        end
     end
 
     private

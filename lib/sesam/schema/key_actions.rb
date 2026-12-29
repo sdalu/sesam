@@ -122,15 +122,28 @@ module Sesam
             end
 
             # The block with triggers firing inside themselves, as key
-            # actions do, set back after: asked only for a cycle, an
-            # application's trigger writing its own table firing itself
-            # too meanwhile.
+            # actions do, set back after: asked only for a cycle, and
+            # refused beside a trigger of the application's (#alone!).
             def recursively
+                alone!
                 was = @db.fetch("PRAGMA recursive_triggers").single_value!
                 @db.run("PRAGMA recursive_triggers = 1")
                 yield
             ensure
                 @db.run("PRAGMA recursive_triggers = #{was}") if was
+            end
+
+            # Refuses any trigger of the application's: fired inside
+            # itself, which it is not where SQLite's own keys act, it
+            # could go on to rows it would have left.
+            def alone!
+                theirs = @db[:sqlite_master].where(type: "trigger")
+                                            .order(:name).select_map(:name)
+                return if theirs.empty?
+                raise Error, "Sesam.migrate: tables cascading in a cycle " \
+                             "from sesam's, beside a trigger " \
+                             "(#{theirs.join(", ")}): drop it, migrate, " \
+                             "then make it again"
             end
 
             def pragma(name, table)

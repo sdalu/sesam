@@ -134,7 +134,9 @@ migrates and the others wait for it, then find nothing left to do.
   each shard on its own. At this sesam's version already it passes, so
   an application on a primary and replicas calls it at its start all
   the same; the version is read from the primary (the `:default`
-  server), a replica being possibly behind.
+  server), a replica being possibly behind, and so is everything a
+  SequelStore reads: a password just changed, a session just ended or
+  a key just withdrawn passes nowhere.
 - Users whose names must change first (below) are refused before any
   step.
 - On SQLite it is one transaction, kept whole or not at all, holding
@@ -155,12 +157,15 @@ migrates and the others wait for it, then find nothing left to do.
   changed: mend that table, then migrate again.
 - On SQLite, a table some steps make anew keeps what the application
   put on it: its triggers, and its indexes, partial or on an expression
-  too. A trigger, a view or a partial index naming a column a step drops
-  stops the migration, a `Sequel::DatabaseError`, nothing changed: the
+  too. A trigger, a view, or an index partial or on an expression, naming
+  a column a step drops stops the migration, a `Sequel::DatabaseError`
+  or a `Sesam::Error`, nothing changed: the
   moments below version 3 (`created_at`, `expires_at`, `used_at`, made
   anew under the same name) and `sessions_since` and `given_since`
   (migration 10). Drop it, migrate, then make it again. An index on
-  one of the last two goes with the column.
+  one of the last two themselves goes with the column. So does any
+  trigger stop it, a `Sesam::Error`, where a table of the application's
+  cascading from `invites` cascades back to itself.
 - On SQLite, threads of one process calling it wait for each other, for
   as long as it takes. Another thread writing to the same file
   meanwhile is not waited for: it waits in SQLite's busy timeout, which

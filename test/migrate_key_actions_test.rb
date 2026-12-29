@@ -42,6 +42,20 @@ class MigrateKeyActionsTest < Minitest::Test
         end
     end
 
+    # A cycle is deleted with triggers firing inside themselves, which
+    # SQLite's own cascade does not make an application's do: this one
+    # would go on from note 4 to 5, which quotes it.
+    def test_a_trigger_beside_a_cycle_stops_it
+        db = invited(13, KeyActionsTables::CYCLES)
+        db.run("CREATE TRIGGER mine AFTER DELETE ON notes BEGIN " \
+               "DELETE FROM notes WHERE id = OLD.id + 1; END")
+        was = held(db)
+        error = assert_raises(Sesam::Error) { Sesam.migrate(db) }
+        assert_match(/trigger.*mine/, error.message)
+        assert_equal was, held(db)
+        assert_nothing_left(db)
+    end
+
     def test_with_foreign_keys_off_the_application_s_rows_are_untouched
         VERSIONS.each do |version|
             db = invited(version, KeyActionsTables::CASCADE)

@@ -100,6 +100,14 @@ module Sesam
             Attached.kept(db, table, &)
         end
 
+        # Refuses what an application's trigger would keep of `columns`, a
+        # step about to drop them on SQLite (Attached.unnamed!). Another
+        # database's is its own to keep or refuse.
+        def self.unnamed!(db, columns)
+            return if db.database_type != :sqlite || columns.empty?
+            Attached.unnamed!(db, columns)
+        end
+
         # `name` as an identifier in SQLite's SQL, whatever the
         # database's quote_identifiers says.
         def self.quoted(name) = "\"#{name.gsub("\"", "\"\"")}\""

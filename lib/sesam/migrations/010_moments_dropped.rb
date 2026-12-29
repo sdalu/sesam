@@ -8,6 +8,7 @@
 Sequel.migration do
     up do
         gone = %i[sessions_since given_since] & self[:users].columns!
+        Sesam::Schema.unnamed!(self, gone)
         # An index on one goes with it, dropped first: on SQLite Sequel
         # would copy the table anew without the application's triggers.
         if database_type == :sqlite

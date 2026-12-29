@@ -333,14 +333,23 @@ where a delete written here would have to imitate both. SQLite changes
 no column's type in place: Sequel makes the table anew, and what the
 application put on the old one, a trigger, a partial index, would go
 with it unsaid, a unique one first missed by the rows it should have
-refused; it is made again from its own SQL, read before.
+refused; it is made again from its own SQL, read before. Two of an
+application's triggers are refused rather than guessed at. One naming a
+column a step drops: SQLite lets the column go where the trigger writes
+it, and every write firing it fails from then on. And any, where a
+cascade comes back to a table it went through: the keys' triggers must
+then fire inside themselves, a setting of the whole connection, under
+which the application's would too, on to rows SQLite leaves alone.
 
 A database with `servers:` is refused where there is a step to do, and
 only there: the lock is one connection's, but a primary and its replica
 at the newest have nothing to lock, and an application on them calls the
 migration at each start. The version is the primary's, since a replica
 may lag: read behind, it would refuse a start, and read ahead, on a
-primary put back from a backup, it would pass one.
+primary put back from a backup, it would pass one. A SequelStore reads
+from the primary for the like reason: a replica behind would let in a
+password changed, a session ended or a key withdrawn, and holds nothing
+a transaction has not committed.
 
 The names a step would refuse (two alike but for case, one no user could
 be given) are looked at before the first, not at that step, so that a
