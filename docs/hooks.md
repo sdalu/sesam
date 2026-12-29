@@ -195,6 +195,12 @@ end
       before_restart { settings.outbox.drain(within: 5) }
       ```
 
+      It waits five seconds at most: a mail taking longer is cut by the
+      `exec`, which runs no `ensure`, so that nothing is withdrawn and
+      a recovery link stays open until it lapses, as below. Give
+      `within:` the mailer's own time, or bound the mailer under it
+      (`outbox_timeout`), an event so ended withdrawing its link.
+
     - A process killed outright (`SIGKILL`, a crash) withdraws nothing:
       a recovery link it had made stays open until it lapses
       (`recovery[:lasts]`), mailed or not, and its user is mailed no
