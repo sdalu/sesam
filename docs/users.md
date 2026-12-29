@@ -146,13 +146,58 @@ first read.
 
 #### Renaming a user
 
-sesam renames no one: give the row a new `name` and its lower case as
-`name_key`, and the same name to the `user` column of `user_keys`,
-`user_addresses`, `invites`, `passkeys`, `totps` and of the
-application's own tables (where foreign keys are enforced, insert the
-renamed row, move the others to it, then delete the old one; in a
-JsonStore's document, edit the same fields). A renamed user's
-passkeys answer with their old name's handle, so they register again.
+sesam renames no one. On either store, through the store:
+
+```ruby
+def rename(store, from, to)
+    to = Sesam::Users.name!(to)
+    store.transaction do
+        row = store.first(:users, name: from)
+        store.insert(:users, row.merge(name: to, name_key: to.downcase))
+        %i[user_keys user_addresses invites].each do |table|
+            store.update(table, { user: to }, user: from)
+        end
+        %i[passkeys totps].each { store.delete(it, user: from) }
+        yield if block_given?     # the application's own tables, moved
+        store.delete(:users, name: from)
+    end
+end
+
+rename(store, "alice", "alix")
+```
+
+The new row goes in before the old one goes: where foreign keys are
+enforced, a row naming a user always finds one.
+
+The passkeys and the app are deleted, never moved: both are bound to
+the name they were set up under. A passkey answers with the old name's
+handle, and its row, moved, would have its device refuse to register
+again; an app's secret is sealed under the old name, and its row,
+moved, would ask a code that is never right. So the user:
+
+- signs in with their password, no app or passkey asked until they set
+  theirs up again: a second step is off for them meanwhile;
+- where a passkey was their only way in, has none left: send them an
+  invitation (`users.invite("alix")`), which registers one; their
+  device still offers the old passkey, which signs no one in, until
+  they remove it there;
+- keeps their API keys, their addresses and the invitation open.
+
+A rename by case alone (`alice` to `Alice`) cannot put the new row in
+beside the old: they share a `name_key`, which is unique, and the
+store refuses it, a `Sesam::Conflict`, nothing changed. Go through a
+third name:
+
+```ruby
+rename(store, "alice", "alice-renamed")
+rename(store, "alice-renamed", "Alice")
+```
+
+A JsonStore whose document is refused at its first read, for the names
+it holds ([The migrations](#the-migrations)), is edited by hand, the
+application stopped: the same fields changed and the same rows
+deleted, the user's row changed in place. A database refused so may
+have no `totps` yet: leave out the tables it lacks.
 
 Anything else the application knows of a person (names, an email
 address) goes in a table of its own keyed by `user`, a foreign key to
