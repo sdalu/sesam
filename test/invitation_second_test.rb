@@ -52,6 +52,17 @@ class InvitationSecondTest < Minitest::Test
         assert_equal "invitation_closed", reply["code"]
     end
 
+    # They are the address's failures too, before the invitation's own
+    # run out: another address still gives the right code.
+    def test_wrong_codes_are_counted_by_address
+        @given[:limits] = { sign_in_by_peer: 2 }
+        token = users.invite("alice", recovery: true)
+        2.times { assert_equal 403, invited_password(token, totp: wrong) }
+        assert_refusal 429, "too_many_tries",
+                       invited_password(token, totp: code)
+        assert_equal 200, invited_password(token, peer: LAN, totp: code)
+    end
+
     # Wrong codes at an invitation are not the sign-in's: its owner's
     # second step is not locked by them.
     def test_wrong_codes_lock_no_sign_in
@@ -89,8 +100,8 @@ class InvitationSecondTest < Minitest::Test
 
     private
 
-    def invited_password(token, **given)
+    def invited_password(token, peer: WAN, **given)
         call(:post, "/session/invite",
-             { token:, password: "z" * 12, **given })
+             { token:, password: "z" * 12, **given }, peer:)
     end
 end

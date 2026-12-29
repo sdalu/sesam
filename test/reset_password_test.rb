@@ -47,6 +47,14 @@ class ResetPasswordTest < Minitest::Test
         refute users.password?("alice"), "an administrator's kept it"
     end
 
+    # A password sign_in does not name is an administrator's to drop: a
+    # recovery link, a mailbox alone, leaves it.
+    def test_a_recovery_link_keeps_a_password_undeclared
+        @given = { sign_in: %w[passkey], recovery: {} }
+        passkey_spent(true)
+        assert users.password?("alice"), "a recovery link dropped it"
+    end
+
     def test_a_password_spend_sets_the_new_one
         @given = { invitation: { password_on_passkey: :drop } }
         token = users.invite("alice")
