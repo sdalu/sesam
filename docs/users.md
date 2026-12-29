@@ -71,6 +71,12 @@ savepoint, it was registered in keeps nothing (a `rollback!`, an
 exception); never on a commit, nor outside a transaction. What waited
 for a commit (a sign-in's cookie) is taken back there.
 
+A thread being killed (`Thread#kill`, or the process's exit for every
+thread but the main one) runs its `ensure` clauses. A transaction
+ending there keeps nothing, cut wherever it was; a write called outside
+a transaction, one `insert` or `delete`, is kept: what an `ensure`
+takes back is taken back.
+
 ### Keys and removal
 
 Each store holds the keys of `Sesam::Store::KEYS` (a user's key

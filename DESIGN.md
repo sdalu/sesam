@@ -399,7 +399,12 @@ outermost transaction may be the application's own, opened on its
 Sequel, which the store's joins: `rollback!` undoes that one by
 Sequel's own means, marked to roll back at its exit, then left by
 Sequel's Rollback, so that a savepoint of the application's catching
-the exception keeps no half of a change written before it. An
+the exception keeps no half of a change written before it. In a thread
+being killed, whose ensures alone run, a transaction keeps nothing on
+either store, since its block may have been cut anywhere, while a lone
+write is whole and is kept: a recovery link whose mail the process's
+exit cuts is withdrawn by one, and would hold back the next ask after
+the restart otherwise. An
 ArgumentError the block raises, a refusal of what a caller gave,
 reaches the caller as itself on both, though Sequel's sqlite adapter
 counts ArgumentError among the driver's errors: a caller's mistake is

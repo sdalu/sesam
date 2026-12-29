@@ -43,7 +43,7 @@ module Sesam
         def locked(table, **) = first(table, **)
 
         def insert(table, row)
-            transaction do
+            written do
                 stored = copy(row.transform_keys(&:to_sym))
                 Keys.check!(table, rows(table) + [stored])
                 id = next_id(table) if IDS.include?(table)
@@ -54,7 +54,7 @@ module Sesam
 
         # Checked under the lock, so of two claiming a key one wins.
         def claim(table, row)
-            transaction do
+            written do
                 insert(table, row)
                 true
             rescue Conflict
@@ -63,7 +63,7 @@ module Sesam
         end
 
         def update(table, changes, **equal)
-            transaction do
+            written do
                 changes = copy(changes.transform_keys(&:to_sym))
                 hit = match(table, equal)
                 Keys.check!(table, rows(table).map do |row|
@@ -74,12 +74,12 @@ module Sesam
         end
 
         def delete(table, **equal)
-            transaction { remove(table, match(table, equal)) }
+            written { remove(table, match(table, equal)) }
         end
 
         # A row whose `column` is nil is not below any bound, as in SQL.
         def delete_before(table, column, bound)
-            transaction do
+            written do
                 remove(table, rows(table).select do |row|
                     !row[column].nil? && row[column] < bound
                 end)

@@ -15,9 +15,7 @@ module Sesam
         module Transactions
             # A transaction inside another joins it: no savepoint, so a
             # rollback undoes the outermost one whole.
-            def transaction(&)
-                @monitor.synchronize { @doc ? yield : committed(&) }
-            end
+            def transaction(&) = joined(false, &)
 
             def in_transaction? = @monitor.mon_owned? && !@doc.nil?
 
@@ -47,12 +45,29 @@ module Sesam
 
             private
 
+            # One write of the store's own: a transaction where none is
+            # open. Called by a thread being killed already, it is kept,
+            # being whole, as the one statement it is on Sequel: what an
+            # ensure undoes (a link whose mail was cut) is undone.
+            def written(&) = joined(dying?, &)
+
+            # The block in the transaction open, or in one of its own,
+            # kept by a thread being killed where `dying`.
+            def joined(dying, &)
+                @monitor.synchronize { @doc ? yield : committed(dying, &) }
+            end
+
+            # Whether Thread#kill, or the process's exit, is ending this
+            # thread, which now runs its ensures.
+            def dying? = Thread.current.status == "aborting"
+
             # The outermost transaction, then what was queued for its commit
             # (#after_commit), run where it kept its writes, or for its
             # rollback (#after_rollback) where it kept none, once the lock is
             # let go: a block opening a transaction of its own takes the lock
             # afresh.
-            def committed(&)
+            def committed(dying, &)
+                @dying = dying
                 @after = []
                 @rolled = []
                 @kept = false
@@ -106,9 +121,10 @@ module Sesam
             # Out of the transaction before writing: a write that fails must
             # not leave the next call taking itself for a nested one.
             # A thread being killed (Thread#kill runs ensure, no rescue)
-            # keeps nothing, as Sequel rolls such a one back.
+            # keeps nothing, as Sequel rolls such a one back, its block cut
+            # anywhere; but a write begun by one already dying (#written).
             def settle(before)
-                doc = Thread.current.status == "aborting" ? nil : @doc
+                doc = dying? && !@dying ? nil : @doc
                 @doc = nil
                 Disk.write(@path, doc) unless doc.nil? || doc == before
                 @kept = !doc.nil?

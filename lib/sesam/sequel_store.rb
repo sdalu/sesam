@@ -54,11 +54,17 @@ module Sesam
         # A plain INSERT on every database, whose unique violation alone
         # answers false: any other error raises (a NOT NULL, a value too
         # long), where INSERT IGNORE (MySQL) would store a value cut or
-        # defaulted. Inside a savepoint, so that the violation, undone
-        # with it, leaves an enclosing transaction going on (PostgreSQL
-        # aborts the whole of one otherwise).
+        # defaulted. In a transaction, inside a savepoint, so that the
+        # violation, undone with it, leaves the transaction going on
+        # (PostgreSQL aborts the whole of it otherwise). Outside one, the
+        # statement alone, as any other write: a transaction would be
+        # dropped, and true answered, in a thread being killed.
         def claim(table, row)
-            @db.transaction(savepoint: true) { insert(table, row) }
+            if in_transaction?
+                @db.transaction(savepoint: true) { insert(table, row) }
+            else
+                insert(table, row)
+            end
             true
         rescue Conflict
             false

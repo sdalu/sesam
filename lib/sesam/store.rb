@@ -34,8 +34,9 @@ module Sesam
     #   below `bound` removed; how many
     # - transaction { }: the block's value, its changes kept together or
     #   not at all (kept when the block is left early, by return, break
-    #   or throw; none on an exception); one opened inside another joins
-    #   it
+    #   or throw; none on an exception, nor in a thread being killed,
+    #   where a lone write, outside any, is kept); one opened inside
+    #   another joins it
     # - rollback!: the outermost transaction keeps nothing and answers
     #   nil, one the application opened on its own Sequel too; an Error
     #   outside one. A savepoint of the application's around it is left
