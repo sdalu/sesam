@@ -109,6 +109,13 @@ Every setting, its default and where it is described:
   (`recovery: passkeys: given, and second names passkey`), whatever
   the 0.8.1 setting said, and `reset_passkeys: "drop"` cannot be said
   for a link. `invitation:` keeps its `passkeys`.
+- `passkeys: :keep` in `invitation:`, there, leaves a user who lost
+  their security key shut out: the invitation sets a password, and the
+  sign-in asks the lost key again, as under 0.8.1's
+  `reset_passkeys: "keep"`. `Passkeys#clear` before the invitation
+  brings them back, or `:drop`
+  ([What a spent
+  invitation does](proxies.md#what-a-spent-invitation-does)).
 - A recovery link then asks what 0.8.1's did not:
   - a user holding a passkey (a security key included) gives an
     assertion of it in `key`, over the challenge

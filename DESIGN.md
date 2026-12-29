@@ -1115,16 +1115,17 @@ a mailed code does not, being the mailbox again.
 
 A mailbox never stands in for a factor its user holds. Where a second
 step asks a passkey, signing in takes the password and the key; a
-recovery link that set a password on the mailbox alone, or registered
-a passkey, which signs in alone, would give whoever reads the mail an
+recovery link that set a password on the mailbox alone, or registered a
+passkey, which signs in alone, would give whoever reads the mail an
 account past the key. So a link spent on a password asks the key's
-assertion, and a link adds no passkey beside one held. The cost is
-that a lost key is not recovered by mail: as with a lost phone, an
-administrator's invitation is the way, its issuer able to tell the
-owner from a thief. Where no second step asks a passkey, a passkey is
-a way in as the password is, and a link still replaces a lost one.
-The assertion has a challenge and a field of its own, apart from the
-registration a passkey spend carries, so that neither is taken for
+assertion, and a link adds no passkey beside one held. The cost is that
+a lost key is not recovered by mail: as with a lost phone, an
+administrator's invitation is the way, where its policy drops the
+passkeys (one keeping them leaves the lost key asked), its issuer able
+to tell the owner from a thief. Where no second step asks a passkey, a
+passkey is a way in as the password is, and a link still replaces a lost
+one. The assertion has a challenge and a field of its own, apart from
+the registration a passkey spend carries, so that neither is taken for
 the other; a refused one spends its challenge, as a ceremony's answer
 does.
 

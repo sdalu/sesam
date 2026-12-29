@@ -232,7 +232,12 @@ recovery: { lasts: 3600, sessions: :end, keys: :drop,
   `passkey`: a passkey asked second is a second factor, which the
   mailbox must not take off. An administrator's invitation that
   keeps them keeps a thief's too, which would undo the reset: the
-  suggestion above drops them, every device registering again.
+  suggestion above drops them, every device registering again. Kept
+  where `second` names `passkey`, they are asked at the next sign-in
+  still: a user who lost their security key, the invitation spent on a
+  password, is asked the lost key again, and needs an administrator to
+  remove it (`Sesam::Passkeys#clear`, then the invitation), or a
+  policy that drops them.
 - `totp`, `:drop` or `:keep`: their authenticator app, said by
   `invitation` alone, where a list names `totp`. `recovery` has no
   such field: a recovery link never drops a second factor. Dropped,
@@ -293,8 +298,9 @@ Nor does a recovery link add a passkey beside one held:
 answer 403 `recovery_passkey_held`, the link still open for a
 password, since a passkey signs in alone, past the password and the
 key. A recovery link there never replaces a lost passkey: an
-administrator's invitation does. A user holding none is asked none,
-and may still spend the link on a passkey.
+administrator's invitation whose policy drops them (`passkeys: :drop`)
+does, and one that keeps them does not. A user holding none is asked
+none, and may still spend the link on a passkey.
 
 What a user holds of a kind the settings no longer declare (an app
 where no list names `totp`, passkeys with no `passkey:` given, API
