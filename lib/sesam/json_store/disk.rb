@@ -95,19 +95,26 @@ module Sesam
                 raise Error, "#{path}: not written, #{e.message}"
             end
 
-            # The old file's mode, and its owner where the writer may
-            # give it (root running a tool on the application's file,
-            # which would otherwise be left to root alone). The text's
-            # bytes, UTF-8, whatever encodings the process defaults to.
+            # `text` in a new file at `tmp`, with the access of the file
+            # it replaces. Its bytes, UTF-8, whatever encodings the
+            # process defaults to.
             def self.save(tmp, text, old)
-                mode = old ? old.mode & 0o7777 : 0o600
                 flags = File::WRONLY | File::CREAT | File::EXCL
-                File.open(tmp, flags, mode) do |file|
-                    file.chmod(mode)
-                    file.chown(old.uid, old.gid) if old && Process.euid.zero?
+                File.open(tmp, flags, 0o600) do |file|
+                    given(file, old)
                     file.binmode.write(text)
                     file.fsync
                 end
+            end
+
+            # `file` given the mode of `old` (a File::Stat), whatever the
+            # umask, and its owner and group where the writer may give
+            # them (root running a tool on the application's file, which
+            # would otherwise be left to root alone); 0600 for no `old`.
+            def self.given(file, old, least: 0)
+                return file.chmod(0o600) unless old
+                file.chmod((old.mode & 0o7777) | least)
+                file.chown(old.uid, old.gid) if Process.euid.zero?
             end
         end
     end

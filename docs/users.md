@@ -80,10 +80,13 @@ along in Users itself, as a file has no foreign keys.
 ### The JSON store
 
 `Sesam::JsonStore.new(path)` keeps the seven tables as one JSON
-document, made at the first write (mode 0600; a rewrite keeps the
-file's mode, and its owner when written by root), its lock file
-`PATH.lock` at the first use. A symlinked path is resolved once, so
-writes reach its target.
+document in UTF-8, whatever the process's locale, made at the first
+write (mode 0600; a rewrite keeps the file's mode, and its owner when
+written by root). Its lock file `PATH.lock` is made at the first use,
+with the document's mode (and its owner and group when made by root),
+0600 where there is no document yet, and is then left as it is: to
+share a document between two accounts, give both files the mode. A
+symlinked path is resolved once, so writes reach its target.
 
 Each transaction reads the document fresh under an exclusive lock on
 `PATH.lock`, and writes it whole only if something changed: to a

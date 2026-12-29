@@ -65,11 +65,26 @@ module Sesam
             end
 
             def outermost(&)
-                flags = File::RDWR | File::CREAT
-                File.open("#{@path}.lock", flags, 0o600) do |lock|
+                path = "#{@path}.lock"
+                lock_made(path) unless File.exist?(path)
+                File.open(path, File::RDWR) do |lock|
                     lock.flock(File::LOCK_EX)
                     run(&)
                 end
+            end
+
+            # The lock file made with the document's access (Disk.given),
+            # so that whoever the document is shared with locks it too,
+            # and its owner always; 0600 where there is no document. One
+            # another process made meanwhile is left as it is.
+            def lock_made(path)
+                old = File.exist?(@path) ? File.stat(@path) : nil
+                flags = File::RDWR | File::CREAT | File::EXCL
+                File.open(path, flags, 0o600) do |lock|
+                    Disk.given(lock, old, least: 0o600)
+                end
+            rescue Errno::EEXIST
+                nil
             end
 
             # Kept on every way out but an exception: a block left early
