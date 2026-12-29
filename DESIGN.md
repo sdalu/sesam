@@ -1082,6 +1082,13 @@ client's comma inside quotes must not make it a hop of its own, and
 an element that does not parse names no address, which stops a walk
 rather than guessing where its hops end.
 
+A trusted network is a set of addresses, but a link-local one
+(`fe80::/10`) is a set on each interface: `fe80::1` is one machine on
+`em0` and another on `em1`. So an entry of `lan` or `proxies` there
+names its interface and matches it alone, and one naming none is
+refused rather than read as every link: a proxy's address taken by a
+neighbour on another interface would let it name any caller it likes.
+
 ## Throttling: never by name alone
 
 Counting failures by name alone would let anyone knowing a name lock

@@ -477,3 +477,19 @@ whole: `Users#address!` refuses one given without its interface, a
 `Users::Error` (`address_link_local`) saying to write
 `fe80::aa%IFACE`.
 
+An entry of `lan` or `proxies` inside `fe80::/10` names its interface
+too, and matches the peers of that interface alone:
+
+```ruby
+lan: ["192.0.2.0/24", "fe80::%em0/64"], proxies: ["fe80::1%em0"]
+```
+
+- Without one (`fe80::/64`) it is refused (`Sesam::Networks::Error`):
+  every link has the same addresses, and it would admit the neighbours
+  on each. Write one for each interface.
+- An interface on any other network (`2001:db8::%em0/32`) is refused
+  too: a peer's is told for a link-local address alone, so the entry
+  would match no one.
+- A network wider than `fe80::/10` holding it is taken as written, and
+  matches a link-local peer of any interface.
+

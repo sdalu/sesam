@@ -117,7 +117,7 @@ module Sesam
             end
 
             # Whether `ip` is link-local (fe80::/10), no interface named.
-            def unzoned?(ip) = ip.ipv6? && ip.link_local? && ip.zone_id.nil?
+            def unzoned?(ip) = Networks.link_local?(ip) && ip.zone_id.nil?
 
             # `address` as one IPAddr, an IPv4 mapped into IPv6 as its
             # IPv4 (Networks.native), as the peer a dual-stack socket

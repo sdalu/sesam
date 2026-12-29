@@ -18,6 +18,11 @@ module Sesam
         # The IPv4 addresses as a dual-stack socket reports them.
         MAPPED = IPAddr.new("::ffff:0:0/96")
 
+        # One link's addresses, the same on every other link: whose they
+        # are is told by their zone, the interface (fe80::1%em0).
+        LINK_LOCAL = IPAddr.new("fe80::/10")
+        private_constant :LINK_LOCAL
+
         # name: what the list is called, in a refusal.
         def initialize(given, name = "networks")
             @list = Array(given).map do |net|
@@ -43,6 +48,7 @@ module Sesam
         # refused: it reads as every IPv4 address, and matches none.
         def self.entry(net, name)
             return net unless net.ipv6?
+            zoned!(net, name)
             return net.native if net.prefix >= 96 && MAPPED.include?(net)
             return net unless net.include?(MAPPED)
             raise Error, "#{name}: #{net}/#{net.prefix} holds every IPv4 " \
@@ -50,9 +56,36 @@ module Sesam
                          "IPv4 networks"
         end
 
+        # Refuses an IPv6 network whose zone is missing or for nothing: a
+        # link-local one without it would match every link's neighbours,
+        # and a peer's zone is told for a link-local address alone, so
+        # any other network with one would match no one.
+        def self.zoned!(net, name)
+            return if link_local?(net) == !net.zone_id.nil?
+            length = "/#{net.prefix}" unless one?(net)
+            if net.zone_id
+                raise Error, "#{name}: #{net}#{length} names an interface, " \
+                             "which only a link-local network has"
+            end
+            raise Error, "#{name}: #{net}#{length} is on every link; write " \
+                         "one for each interface, #{net}%IFACE#{length}"
+        end
+
+        # Whether every address of `net` is link-local.
+        def self.link_local?(net)
+            net.ipv6? && net.prefix >= 10 && LINK_LOCAL.include?(net)
+        end
+
         def include?(address)
             ip = Networks.address(address) or return false
-            @list.any? { it.include?(ip) }
+            @list.any? { Networks.holds?(it, ip) }
+        end
+
+        # Whether `ip` is in `net`, and in its zone where it names one:
+        # IPAddr compares the bits alone.
+        def self.holds?(net, ip)
+            net.include?(ip) &&
+                (net.ipv4? || net.zone_id.nil? || net.zone_id == ip.zone_id)
         end
 
         def to_a = @list

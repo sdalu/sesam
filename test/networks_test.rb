@@ -65,3 +65,62 @@ class NetworksMappedTest < Minitest::Test
         assert Sesam::Networks.new(["2001:db8::/32"]).include?("2001:db8::1")
     end
 end
+
+# A link-local network (fe80::/10) is one link's, named by its zone
+# (%em0): the same addresses are on every link, held by others there.
+class NetworksZoneTest < Minitest::Test
+    def test_an_entry_matches_its_own_zone_alone
+        ["fe80::%em0/64", "fe80::9%em0"].each do |net|
+            lan = Sesam::Networks.new([net])
+            assert lan.include?("fe80::9%em0"), net
+            refute lan.include?("fe80::9%em1"), "#{net} matched em1"
+            refute lan.include?("fe80::9"), "#{net} matched no interface"
+        end
+    end
+
+    def test_one_without_its_zone_is_refused
+        ["fe80::/10", "fe80::/64", "fe80::9", "febf::1"].each do |net|
+            error = refused(net)
+            assert_match(/\Alan: .*%IFACE/, error.message)
+        end
+        assert_includes refused("fe80::/64").message, "fe80::%IFACE/64"
+    end
+
+    # Named, it would match no one: a peer's zone is said for a
+    # link-local address alone.
+    def test_a_zone_on_another_network_is_refused
+        ["2001:db8::%em0/32", "fe00::%em0/7", "fe80::%em0/9",
+         "::ffff:192.0.2.0%em0/120", "::1%em0"].each do |net|
+            assert_match(/\Alan: .*link-local/, refused(net).message, net)
+        end
+    end
+
+    # Wider than the link-local range, it is written for more than one
+    # link's neighbours.
+    def test_a_wider_network_is_kept
+        lan = Sesam::Networks.new(["fe80::/9"])
+        assert lan.include?("fe80::9%em0")
+        assert lan.include?("fec0::1")
+    end
+
+    def test_an_entry_given_as_an_ipaddr_keeps_its_zone
+        lan = Sesam::Networks.new([IPAddr.new("fe80::%em0/64")])
+        written = lan.to_a.map { "#{it}/#{it.prefix}" }
+        assert_equal ["fe80::%em0/64"], written
+        assert lan.to_a.all?(&:frozen?)
+        refute lan.include?("fe80::9%em1")
+        assert_same lan, Sesam::Networks.of(lan, "lan")
+    end
+
+    def test_an_address_is_counted_with_its_zone
+        assert_equal "fe80::%em0/64", Sesam::Networks.counted("fe80::9%em0")
+    end
+
+    private
+
+    def refused(net)
+        assert_raises(Sesam::Networks::Error, net) do
+            Sesam::Networks.new([net], "lan")
+        end
+    end
+end
