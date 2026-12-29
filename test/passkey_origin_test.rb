@@ -23,7 +23,7 @@ class PasskeyOriginTest < Minitest::Test
                                 https://app.example.org:65536
                                 https://app.example.org:
                                 https://app.example.org:x],
-        "DNS name" => ["https://*.example.org", "https://app_x.example.org",
+        "DNS name" => ["https://*.example.org",
                        "https://%61pp.example.org", "https://a;b",
                        "https://app.example.org\\x", "https://-a.example.org",
                        "https://a..example.org", "https://a b.example.org",
@@ -45,6 +45,7 @@ class PasskeyOriginTest < Minitest::Test
         %w[https://app.example.org https://app.example.org:8443
            https://app.example.org:65535 https://xn--mnchen-3ya.example
            https://4u.example.org https://intranet https://localhost
+           https://app_x.example.org https://_a.example.org
            http://localhost http://localhost:4567].each do |origin|
             assert_equal origin, Passkey.new(origin).origin
         end

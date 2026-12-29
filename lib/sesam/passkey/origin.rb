@@ -21,8 +21,9 @@ module Sesam
             # last label that is a number, which makes the whole an IPv4.
             ADDRESS = /\A\[|(?:\A|\.)(?:\d+|0x\h*)\.?\z/i
 
-            # A DNS name: labels of letters, digits and inner hyphens.
-            LABEL = /[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?/i
+            # A DNS name: labels of letters, digits, underscores (no host
+            # name's, but browsers sign at one) and inner hyphens.
+            LABEL = /[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?/i
             NAME = /\A(?=.{1,254}\z)#{LABEL}(?:\.#{LABEL})*\.?\z/
 
             # A port in plain decimal, and the ones there are.
@@ -59,7 +60,7 @@ module Sesam
                 elsif !host.ascii_only?
                     "its host in punycode (xn--...), as a browser writes it"
                 elsif !NAME.match?(host)
-                    "a host that is a DNS name (letters, digits, - and .)"
+                    "a host that is a DNS name (letters, digits, - _ and .)"
                 end
             end
 
