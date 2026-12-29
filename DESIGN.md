@@ -303,44 +303,49 @@ still holds a time: on a database whose DDL no transaction undoes
 completes it, converting nothing twice. Every step is written so: it
 looks before it adds a column, a table or an index.
 
-An application migrates as it starts, and its processes start
-together, so a migration holds a lock from before it reads the version
-its steps start from until the last one: with the version read outside
-alone, a process would start from steps another has done, or an older
-sesam take a newer one's tables downwards. It is read once before the
-lock too, and at the newest nothing more is done: most starts have no
-step to do, and a start should neither wait for a writer nor scan the
-application's tables. Any other version is read again under the lock
-before anything is decided. PostgreSQL and MySQL have an advisory lock
-for it, sesam's own id, as an application's migrations run by Sequel
-may hold Sequel's. SQLite has its write lock, which one transaction
-around every step holds from the start, and which makes the whole run
-one thing kept or not. Threads of one process take turns before it: one
-waiting for the write lock waits inside SQLite, holding Ruby's own
-lock, and the thread it waits for could not go on. That transaction
-has to be sesam's: SQLite turns foreign keys off only outside one, and
-a table made anew under them, its old one dropped, could take with it
-the application's rows that cascade on it. So a call inside a caller's
-transaction is refused, and what no longer runs under the constraint is
-checked before it is kept (`PRAGMA foreign_key_check`), against what was
-broken before, which is the application's. A row a step does delete (an
-invitation) has its keys' `ON DELETE` applied by a temporary trigger
-each, which is how SQLite applies them: rows are matched and the
-application's triggers fire as they would, where a delete written here
-would have to imitate both. SQLite changes no column's type in place:
-Sequel makes the table anew, and what the application put on the old
-one, a trigger, a partial index, would go with it unsaid, a unique one
-first missed by the rows it should have refused; it is made again from
-its own SQL, read before. A database with `servers:`
-is refused where there is a step to do, and only there: the lock is one
-connection's, but a primary and its replica at the newest have nothing
-to lock, and an application on them calls the migration at each start.
-The version is the primary's, since a replica may lag: read behind, it
-would refuse a start, and read ahead, on a primary put back from a
-backup, it would pass one. The names a step would refuse (two alike but
-for case, one no user could be given) are looked at before the first,
-not at that step, so that a refusal leaves the older sesam its
-database, on PostgreSQL and MySQL too.
+An application migrates as it starts, and its processes start together,
+so a migration holds a lock from before it reads the version its steps
+start from until the last one: with the version read outside alone, a
+process would start from steps another has done, or an older sesam take
+a newer one's tables downwards. It is read once before the lock too, and
+at the newest nothing more is done: most starts have no step to do, and
+a start should neither wait for a writer nor scan the application's
+tables. Any other version is read again under the lock before anything
+is decided. PostgreSQL and MySQL have an advisory lock for it, sesam's
+own id, as an application's migrations run by Sequel may hold Sequel's.
+
+SQLite has its write lock, which one transaction around every step holds
+from the start, and which makes the whole run one thing kept or not.
+Threads of one process take turns before it: one waiting for the write
+lock waits inside SQLite, holding Ruby's own lock, and the thread it
+waits for could not go on. That transaction has to be sesam's: SQLite
+turns foreign keys off only outside one, and a table made anew under
+them, its old one dropped, could take with it the application's rows
+that cascade on it. So a call inside a caller's transaction is refused,
+and what no longer runs under the constraint is checked before it is
+kept (`PRAGMA foreign_key_check`), against what was broken before, which
+is the application's.
+
+A row a step does delete (an invitation) has its keys' `ON DELETE`
+applied by a temporary trigger each, which is how SQLite applies them:
+rows are matched and the application's triggers fire as they would,
+where a delete written here would have to imitate both. SQLite changes
+no column's type in place: Sequel makes the table anew, and what the
+application put on the old one, a trigger, a partial index, would go
+with it unsaid, a unique one first missed by the rows it should have
+refused; it is made again from its own SQL, read before.
+
+A database with `servers:` is refused where there is a step to do, and
+only there: the lock is one connection's, but a primary and its replica
+at the newest have nothing to lock, and an application on them calls the
+migration at each start. The version is the primary's, since a replica
+may lag: read behind, it would refuse a start, and read ahead, on a
+primary put back from a backup, it would pass one.
+
+The names a step would refuse (two alike but for case, one no user could
+be given) are looked at before the first, not at that step, so that a
+refusal leaves the older sesam its database, on PostgreSQL and MySQL
+too.
 
 Every moment sesam keeps is an integer, milliseconds since the epoch,
 never a time column. A time column reads through the Sequel timezone
