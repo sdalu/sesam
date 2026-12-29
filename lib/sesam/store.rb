@@ -39,8 +39,8 @@ module Sesam
     #   another joins it
     # - rollback!: the outermost transaction keeps nothing and answers
     #   nil, one the application opened on its own Sequel too; an Error
-    #   outside one. On Sequel, where a savepoint of the application's
-    #   or a rescue of its catches it, the block around goes on, and
+    #   outside one. Where a rescue of the application's catches it, or
+    #   on Sequel a savepoint of its, the block around goes on, and
     #   the outermost keeps nothing all the same: each of the store's
     #   transactions ending after it answers nil, whatever its block's
     #   value, while one the application opened on its own Sequel is

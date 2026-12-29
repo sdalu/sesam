@@ -6,6 +6,7 @@ require "sesam/store"
 require "sesam/json_store/disk"
 require "sesam/json_store/forks"
 require "sesam/json_store/keys"
+require "sesam/json_store/lock"
 require "sesam/json_store/transactions"
 
 module Sesam
@@ -16,6 +17,7 @@ module Sesam
     # by rename, so it cannot carry the lock), and writes it back only if
     # something changed.
     class JsonStore
+        include Lock
         include Transactions
 
         IDS = %i[user_keys invites].freeze
@@ -27,6 +29,7 @@ module Sesam
             @path = File.realdirpath(path.to_s)
             @monitor = Monitor.new
             @doc = nil
+            @undone = false
             Forks.known(self)
         end
 

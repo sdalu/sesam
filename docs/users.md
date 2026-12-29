@@ -56,8 +56,8 @@ anywhere in it undoes the whole, which answers nil. So does one inside
 a transaction the application opened on its own Sequel database: that
 one is undone, and answers nil.
 
-On Sequel, a savepoint of the application's around the `rollback!`, or
-a `rescue` of Sequel's error, catches it, and the block around goes on,
+A `rescue` of the application's around the `rollback!`, or on Sequel a
+savepoint of its own, catches it, and the block around goes on,
 but the transaction keeps nothing all the same: the store's own
 (`store.transaction`) answers nil, whatever its block's value, and one
 the application opened on its own database answers as Sequel has it,

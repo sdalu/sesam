@@ -14,8 +14,14 @@ module Sesam
         # transaction is open).
         module Transactions
             # A transaction inside another joins it: no savepoint, so a
-            # rollback undoes the outermost one whole.
-            def transaction(&) = joined(false, &)
+            # rollback undoes the outermost one whole; nil, whatever the
+            # block's value, where one was asked and swallowed inside.
+            def transaction(&)
+                @monitor.synchronize do
+                    value = joined(false, &)
+                    value unless @undone
+                end
+            end
 
             def in_transaction?
                 whole!
@@ -43,6 +49,8 @@ module Sesam
                 unless in_transaction?
                     raise Error, "rollback! outside a transaction"
                 end
+                # Kept in mind: an application rescuing it goes on.
+                @undone = true
                 raise Rollback
             end
 
@@ -56,6 +64,7 @@ module Sesam
             def forked!
                 @lock&.close
                 @lock = @doc = nil
+                @undone = false
                 unhooked
                 @monitor = Monitor.new
                 @severed = Thread.current.equal?(@holder)
@@ -93,59 +102,30 @@ module Sesam
             # (#after_commit), run where it kept its writes, or for its
             # rollback (#after_rollback) where it kept none, once the lock is
             # let go: a block opening a transaction of its own takes the lock
-            # afresh.
+            # afresh. The block's value, nil where it rolled back.
             def committed(dying, &)
-                @holder = Thread.current
-                @dying = dying
-                @kept = false
-                unhooked
-                outermost(&)
+                begun(dying)
+                value = alone { run(&) }
+                value unless @undone
             ensure
                 run = @kept ? @after : @rolled
                 @after = @rolled = @holder = nil
-                @severed = false
+                @severed = @undone = false
                 run.each(&:call)
+            end
+
+            # What the outermost transaction of this thread knows of itself.
+            def begun(dying)
+                @holder = Thread.current
+                @dying = dying
+                @kept = @undone = false
+                unhooked
             end
 
             # No block waiting for a commit or a rollback.
             def unhooked
                 @after = []
                 @rolled = []
-            end
-
-            def outermost(&)
-                path = "#{@path}.lock"
-                lock_made(path) unless File.exist?(path)
-                File.open(path, File::RDWR) do |lock|
-                    @lock = lock
-                    lock.flock(File::LOCK_EX)
-                    run(&)
-                ensure
-                    unlocked
-                end
-            end
-
-            # The lock let go of before its file is closed: closing alone
-            # would leave it to a process forked meanwhile until that one
-            # has closed its copy. None in the child, whose copy #forked!
-            # closed.
-            def unlocked
-                @lock&.flock(File::LOCK_UN)
-                @lock = nil
-            end
-
-            # The lock file made with the document's access (Disk.given),
-            # so that whoever the document is shared with locks it too,
-            # and its owner always; 0600 where there is no document. One
-            # another process made meanwhile is left as it is.
-            def lock_made(path)
-                old = File.exist?(@path) ? File.stat(@path) : nil
-                flags = File::RDWR | File::CREAT | File::EXCL
-                File.open(path, flags, 0o600) do |lock|
-                    Disk.given(lock, old, least: 0o600)
-                end
-            rescue Errno::EEXIST
-                nil
             end
 
             # Kept on every way out but an exception: a block left early
@@ -169,8 +149,10 @@ module Sesam
             # A thread being killed (Thread#kill runs ensure, no rescue)
             # keeps nothing, as Sequel rolls such a one back, its block cut
             # anywhere; but a write begun by one already dying (#written).
+            # Nor does one rolled back, whoever rescued the rollback.
             def settle(before)
-                doc = dying? && !@dying ? nil : @doc
+                cut = dying? && !@dying
+                doc = @doc unless @undone || cut
                 @doc = nil
                 Disk.write(@path, doc) unless doc.nil? || doc == before
                 @kept = !doc.nil?
