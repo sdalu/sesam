@@ -183,6 +183,11 @@ migrates and the others wait for it, then find nothing left to do.
   one of the last two themselves goes with the column. So does any
   trigger stop it, a `Sesam::Error`, where a table of the application's
   cascading from `invites` cascades back to itself.
+- On SQLite, such a table does not keep a `CHECK` or a `COLLATE` of a
+  column the application added to it, and a generated column becomes an
+  ordinary one: the column and what it holds stay, the rest is gone,
+  said by nothing. Put it back once migrated, or keep such a column in
+  a table of the application's own.
 - On SQLite, threads of one process calling it wait for each other, for
   as long as it takes. Another thread writing to the same file
   meanwhile is not waited for: it waits in SQLite's busy timeout, which
