@@ -45,14 +45,27 @@ class PasskeyAttestedIdTest < Minitest::Test
         end
     end
 
+    # WebAuthn's most for a credential id, in bytes.
+    def test_an_id_of_1023_bytes_is_kept
+        long = "i" * 1023
+        assert_equal 201, call(:post, "/passkeys", { credential: made(long) })
+        assert_equal [Base64.urlsafe_encode64(long, padding: false)], kept
+    end
+
+    def test_an_id_past_1023_bytes_is_refused
+        call(:post, "/passkeys", { credential: made("i" * 1024) })
+        assert_refusal 422, "passkey_not_registered"
+        assert_empty kept
+    end
+
     private
 
     def kept = @store.all(:passkeys).map { it[:id] }
 
-    # An authenticator's answer attesting ID, to a ceremony of its own.
-    def made
+    # An authenticator's answer attesting `id`, to a ceremony of its own.
+    def made(id = ID)
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        SecureRandom.stub(:random_bytes, ID) do
+        SecureRandom.stub(:random_bytes, id) do
             created(WebAuthn::FakeClient.new(ORIGIN))
         end
     end
