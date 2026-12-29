@@ -6,7 +6,7 @@ require "json_store_support"
 
 # JsonStore's lock file, PATH.lock, made with the document's access, so
 # that whoever the document is shared with can lock it too: its mode
-# whatever the umask, its owner and group where root makes it. One
+# whatever the umask, its group, its owner where root makes it. One
 # there already is left as it is.
 class JsonStoreLockTest < Minitest::Test
     include JsonStoreSupport

@@ -65,8 +65,8 @@ module Sesam
 
             # A temp file beside the document, fsynced and renamed over
             # it, then the directory fsynced: an interrupted write leaves
-            # the old document whole. A rewrite keeps the file's mode, a
-            # new one is 0600.
+            # the old document whole. A rewrite keeps the file's mode and
+            # group (.given), a new one is 0600.
             def self.write(path, doc)
                 text = generated(path, doc)
                 tmp = "#{path}.#{Process.pid}.#{rand(1 << 32)}.tmp"
@@ -107,14 +107,27 @@ module Sesam
                 end
             end
 
-            # `file` given the mode of `old` (a File::Stat), whatever the
-            # umask, and its owner and group where the writer may give
-            # them (root running a tool on the application's file, which
-            # would otherwise be left to root alone); 0600 for no `old`.
+            # `file`, made 0600, given the access of `old` (a File::Stat),
+            # whatever the umask: its owner where root writes (running a
+            # tool on the application's file, which would otherwise be
+            # left to root alone), its group, then its mode, so that no
+            # other group reads it meanwhile; 0600 for no `old`.
             def self.given(file, old, least: 0)
                 return file.chmod(0o600) unless old
-                file.chmod((old.mode & 0o7777) | least)
+                mode = (old.mode & 0o7777) | least
                 file.chown(old.uid, old.gid) if Process.euid.zero?
+                file.chmod(grouped?(file, old.gid) ? mode : mode & ~0o2070)
+            end
+
+            # Whether `file` is of the group `gid`, given it where it is
+            # not: a new file takes its directory's group, or the
+            # writer's. false where the writer, not a member of it, may
+            # not: its group's bits are then another's, who is given none.
+            def self.grouped?(file, gid)
+                file.chown(nil, gid) unless file.stat.gid == gid
+                true
+            rescue SystemCallError
+                false
             end
         end
     end

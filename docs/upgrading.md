@@ -457,8 +457,13 @@ run Rack::Cascade.new([Pages, Api])
 - A JsonStore's document is read as UTF-8 whatever the process's
   locale. A label 0.8.1 rewrote under a Latin-1 locale had its accents
   doubled, and stays so until it is corrected by hand. A new
-  `PATH.lock` takes the document's mode; one there already keeps its
-  own, so where two accounts share a document, `chmod` it once.
+  `PATH.lock` takes the document's mode and group; one there already
+  keeps its own, so where two accounts share a document, `chgrp` and
+  `chmod` it once.
+- A rewrite of the document keeps its group, where 0.8.1 gave it the
+  directory's or the writer's. Written by an account that is no member
+  of that group, it is left with no access for a group: put each account
+  that writes it in the group ([The JSON store](users.md#the-json-store)).
 - A SQL database that never completed step 5, 6 or 7 (`duplicate
   column name`, `table totps already exists`) completes when migrated.
   One past step 9 whose `spent` table has no index on `expires_at`, a

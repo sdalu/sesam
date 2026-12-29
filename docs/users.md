@@ -82,12 +82,22 @@ along in Users itself, as a file has no foreign keys.
 
 `Sesam::JsonStore.new(path)` keeps the seven tables as one JSON
 document in UTF-8, whatever the process's locale, made at the first
-write (mode 0600; a rewrite keeps the file's mode, and its owner when
-written by root). Its lock file `PATH.lock` is made at the first use,
-with the document's mode (and its owner and group when made by root),
-0600 where there is no document yet, and is then left as it is: to
-share a document between two accounts, give both files the mode. A
-symlinked path is resolved once, so writes reach its target.
+write (mode 0600; a rewrite keeps the file's mode and group, and its
+owner when written by root). Its lock file `PATH.lock` is made at the
+first use, with the document's mode and group (and its owner when made
+by root), 0600 where there is no document yet, and is then left as it
+is. A symlinked path is resolved once, so writes reach its target.
+
+Two accounts share a document through a group both are members of:
+
+- the document and `PATH.lock` are of that group, mode 0660: `chgrp`
+  and `chmod` each once;
+- the group may write the directory, where each write makes a new file.
+
+A rewrite by an account that is no member of the document's group
+cannot give it that group: the document is then left with no access for
+a group at all, the other account shut out rather than the hashes open
+to another group.
 
 Each transaction reads the document fresh under an exclusive lock on
 `PATH.lock`, and writes it whole only if something changed: to a

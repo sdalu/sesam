@@ -421,7 +421,11 @@ comment would be gone at the first. The lock is a file beside it,
 since the document is replaced by rename and a lock on it would stay
 with the old one; each transaction reads the document afresh under it,
 as another process may have written. The file holds password hashes
-and key digests, so it is made readable by its owner alone. The lock
+and key digests, so it is made readable by its owner alone. A rewrite,
+a new file, is given the old one's group before its mode, and no access
+for a group where that one cannot be given: a file takes its
+directory's group, or its writer's, and the hashes would be open to
+whoever is in it. The lock
 is made with the document's access: a narrower one would shut out of
 the document an account it is shared with, or the application where
 root's tool made the lock.
