@@ -44,7 +44,7 @@ module Sesam
                 fixed = @fixed[[verb, path]]
                 return Match.new(*fixed, {}) if fixed
                 @captured.each do |on, pattern, set, route|
-                    found = on == verb && pattern.match(path)
+                    found = on == verb && pattern.match(path.b)
                     params = found && captures(found)
                     return Match.new(set, route, params) if params
                 end

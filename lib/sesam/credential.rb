@@ -47,7 +47,7 @@ module Sesam
 
         def key_in(env)
             return nil unless @settings.api_keys?
-            env["HTTP_AUTHORIZATION"].to_s[BEARER, 1]
+            env["HTTP_AUTHORIZATION"].to_s.b[BEARER, 1]
         end
 
         # A key's user as Users#key_identity reads them: the key and

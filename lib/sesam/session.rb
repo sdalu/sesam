@@ -257,7 +257,8 @@ module Sesam
         # than Spent::SKEW ahead of `now` is none: a clock set back
         # would keep it fresh for as long. So is one whose expiry lies
         # past its issue plus the lifetime now (marked_for, for a
-        # marked one): lowering either shortens the sessions given.
+        # marked one): lowering either ends those given before, however
+        # young.
         def held_from(env, cookie_path, now: Time.now)
             keys = keys_for(cookie_path)
             cookies_in(env, @cookie).each do |offered|
@@ -280,10 +281,10 @@ module Sesam
             raise ArgumentError, "kind: #{kind.inspect} is no ceremony's"
         end
 
-        # The token of a ceremony of `kind` the request carries, "" for
-        # none.
+        # The token of a ceremony of `kind` the request carries, the first
+        # of its cookies, "" for none.
         def ceremony_in(env, kind)
-            Rack::Request.new(env).cookies[ceremony_name(kind)].to_s
+            cookies_in(env, ceremony_name(kind)).first.to_s
         end
 
         # What replaces a cookie to drop it: every attribute as it was
