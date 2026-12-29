@@ -1,0 +1,114 @@
+# frozen_string_literal: true
+
+module Sesam
+    class CLI
+        # How text is drawn: tables, titles, and what a word is (STYLES),
+        # in colour on a terminal unless NO_COLOR is set (no-color.org)
+        # or it is a dumb one. No meaning rests on colour alone. An
+        # application whose command draws otherwise answers a View of its
+        # own (CLI#view), overriding #paint, #table or #title: sesam's
+        # commands say what a word is, never a colour.
+        class View
+            # What a word may be, and how it shows here (SGR codes):
+            # a user's name, a title, yes, nothing there, an invitation
+            # waiting, a secret to copy, what went wrong.
+            STYLES = { name: "1", title: "1", yes: "32", none: "2",
+                       waiting: "33", secret: "36", error: "31" }.freeze
+
+            NONE = "-"
+
+            # `data` as JSON holds it: a moment in ISO 8601.
+            def self.json(data)
+                case data
+                when Hash then data.transform_values { json(it) }
+                when Array then data.map { json(it) }
+                when Time then data.getutc.iso8601(3)
+                else data
+                end
+            end
+
+            def initialize(out, color: View.color?(out))
+                @out = out
+                @color = color
+            end
+
+            def self.color?(out)
+                out.respond_to?(:tty?) && out.tty? &&
+                    ENV.fetch("NO_COLOR", "").empty? &&
+                    ENV.fetch("TERM", "") != "dumb"
+            end
+
+            def color? = @color
+
+            # `text` drawn as the `style` it is, one of STYLES.
+            def paint(text, style)
+                return text.to_s unless color?
+                "\e[#{STYLES.fetch(style)}m#{text}\e[0m"
+            end
+
+            def title(text) = paint(text, :title)
+
+            # What `program` refuses, and why.
+            def complaint(program, said)
+                "#{program}: #{plain(said)}"
+            end
+
+            # Lines of `rows` under `header`, each cell a text or [text,
+            # style], columns aligned.
+            def table(header, rows)
+                rows = rows.map { |row| row.map { cell(it) } }
+                all = [header.map { [it.to_s, :none] }, *rows]
+                wide = all.transpose.map do |cells|
+                    cells.map { |text, _| text.size }.max
+                end
+                all.map { |row| line(row, wide) }
+            end
+
+            # Lines of `pairs` ([title, value]...), a value a text or
+            # [text, style].
+            def pairs(pairs)
+                wide = pairs.map { |title, _| title.to_s.size }.max
+                pairs.map do |title, value|
+                    text, style = cell(value)
+                    "#{title.to_s.ljust(wide)}  #{styled(text, style)}"
+                end
+            end
+
+            # `text` with what a terminal would act on taken out: a label
+            # or a name comes from its user.
+            def plain(text) = Text.shown(text).gsub(/[[:cntrl:]]/, " ")
+
+            # Cells and words the commands are written with.
+            def yes(given) = given ? ["yes", :yes] : [NONE, :none]
+            def count(number) = number.zero? ? [NONE, :none] : number.to_s
+            def moment(time) = time&.strftime("%F %H:%M")
+            def day(time) = time&.strftime("%F")
+
+            private
+
+            # [text, style] of a cell: nothing there, "-"; a list the
+            # application holds, its members.
+            def cell(given)
+                given = [given.join(", ")] if given.is_a?(Array) &&
+                                              !worded?(given)
+                text, style = given
+                text = plain(text)
+                text.empty? ? [NONE, :none] : [text, style]
+            end
+
+            # Whether `given` is [text, style].
+            def worded?(given)
+                given.size == 2 && (given[1].nil? || STYLES.key?(given[1]))
+            end
+
+            def styled(text, style) = style ? paint(text, style) : text
+
+            def line(row, wide)
+                row.zip(wide).map.with_index(1) do |((text, style), size), at|
+                    pad = at == row.size ? "" : " " * (size - text.size)
+                    styled(text, style) + pad
+                end.join("  ")
+            end
+        end
+    end
+end

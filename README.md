@@ -56,6 +56,7 @@ on Roda (the shared layer, `sesam/web`, needs Rack alone), and
 - [Proxies and who is calling](docs/proxies.md): the caller behind proxies, the LAN, keys and the callers sesam tells
 - [Counting failures](docs/limits.md): the failures counted and their limits
 - [Users](docs/users.md): users, invitations, keys and generations
+- [The command](docs/command.md): users managed from the command line, in an application's own command
 - [Passkeys](docs/passkeys.md): WebAuthn registering and signing in
 - [The fronts](docs/fronts.md): mounting sesam on Sinatra, Rack or Roda, and what an application calls
 - [The routes](docs/routes.md): every route sesam answers, and its limits

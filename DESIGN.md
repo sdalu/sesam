@@ -1009,6 +1009,28 @@ price is one user tried by each text that names them, which the client's
 own count bounds, and an address still locked in one place once a link
 is spent, where the login is not.
 
+## The command is the application's
+
+Four applications had each written a command for their users, each
+missing some of it. sesam has it once, as a class (`Sesam::CLI`), not as
+a program: where the users are, what a link is, who mails it and what an
+audit keeps are the application's, and a program of sesam's would ask
+for them all in a file of its own. It is loaded only where asked for.
+
+The invitation is kept, then handed over, as a recovery link is: mailed
+within the transaction, it would hold the store's lock for as long as a
+mail server takes. One not handed over is withdrawn, and a user just
+added stays, being no one's mistake. A change is told inside its
+transaction (`changed`), so that an audit misses none and says none that
+was not kept.
+
+sesam's commands say what a word is (a name, a secret, nothing there)
+and answer their data apart from their text: colours, tables and JSON
+are then each decided in one place, which an application replaces. And a
+class below sesam's shares its names: one that hid a helper would have
+sesam's commands call the application's, so a name taken is refused as
+the command is made, but for the hooks and the commands themselves.
+
 ## Recovery: an invitation, asked for or given
 
 A forgotten password or a lost device is answered by an invitation,

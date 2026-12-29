@@ -23,6 +23,9 @@ module Sesam
 
         IDS = %i[user_keys invites].freeze
 
+        # The document's, links resolved.
+        attr_reader :path
+
         def initialize(path)
             # Resolved once: a write through a symlink renames over its
             # target, not the link, and every spelling of one file locks

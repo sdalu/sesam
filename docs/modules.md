@@ -17,6 +17,7 @@ framework. The rest is asked for, its gem in the application's Gemfile
 | `sesam` | the core, JsonStore included | none |
 | `sesam/sequel` | `SequelStore`, `Sesam.migrate` | `sequel`, 5.100 or later |
 | `sesam/passkey` | `Passkey`, the WebAuthn ceremonies | `webauthn` |
+| `sesam/cli` | `CLI`, users managed from the command line | none |
 | `sesam/web` | the gate and the routes, with no front | none |
 | `sesam/web/sinatra_extension` | the front for Sinatra | `sinatra` |
 | `sesam/web/rack_middleware` | the front for bare Rack | none |
@@ -48,6 +49,9 @@ Services.
 | `Spent` | the challenges and tokens spent, so that none serves twice | [Links](fronts.md#one-shot-links) |
 | `SequelStore` | all of these in the application's Sequel database | [Stores](users.md#sequel-and-its-migrations) |
 | `JsonStore` | all of these in a JSON file of their own | [Stores](users.md#the-json-store) |
+
+`Sesam::CLI` manages all of these from the command line, in a command of
+the application's ([The command](command.md)).
 
 - Both stores answer the same calls (`Sesam::STORE`).
 - Users keeps each user's generations (`Users#gens`), renewed to end

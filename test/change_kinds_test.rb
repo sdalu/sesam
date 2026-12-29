@@ -53,10 +53,11 @@ class ChangeKindsTest < Minitest::Test
 
     private
 
-    # The kinds README's entry for `hook` lists, the first run of them
-    # up to its "; for" that turns to the application's own.
+    # The kinds README's entry for `hook`, the web's (given a ctx),
+    # lists, the first run of them up to its "; for" that turns to the
+    # application's own.
     def hook_listed(hook)
-        entry = readme[/^- `#{hook}\(.*?(?=^- `)/m].to_s
+        entry = readme[/^- `#{hook}\(ctx,.*?(?=^- `)/m].to_s
         listed = entry[/\((`:[a-z_]+`.*?); for/m, 1]
         listed.to_s.scan(/`:([a-z_]+)`/).flatten.sort
     end

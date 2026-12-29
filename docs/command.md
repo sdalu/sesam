@@ -1,0 +1,201 @@
+# The command
+
+Back to the [README](../README.md).
+
+Users managed from the command line: added, invited, listed, removed,
+and each of their ways in. sesam has the commands, the application the
+rest (its store, its links, its mail), so it is a class the application
+writes a small one below, run by a script or a command of its own.
+
+## Setting it up
+
+`bin/users`, for an application whose settings are made in `config.rb`:
+
+```ruby
+require "sesam/cli"
+
+class AppUsers < Sesam::CLI
+    private
+
+    # The page that spends an invitation, the token after a "#".
+    def link(token, _options)
+        "https://app.example.org/welcome##{token}"
+    end
+end
+
+exit AppUsers.new(store:).run(ARGV)
+```
+
+`sesam/cli` is loaded only where it is asked for: the web application
+carries none of it. `store:` is a store, or a callable yielding one, as
+`Sesam::Settings` takes it, and `reserved:` the names no user may take,
+as given there. `program:` is what the usage calls the command (`app
+users`), the script's own name unless said.
+
+## The commands
+
+| Command | What it does |
+| --- | --- |
+| `add NAME` | a user, and their invitation |
+| `invite NAME` | a new invitation, the open one withdrawn |
+| `uninvite NAME` | their open invitation, withdrawn |
+| `list` | each user, how they sign in |
+| `show NAME` | one user whole |
+| `remove NAME` | the user, and all that is theirs |
+| `password NAME` | their password, typed; their sessions end |
+| `signout NAME` | every session of theirs ended |
+| `key add NAME` | a new API key, shown once |
+| `key list NAME` | their API keys |
+| `key remove NAME ID` | one of them, gone |
+| `passkey list NAME` | their passkeys and security keys |
+| `passkey remove NAME ID` | one of them, gone |
+| `app remove NAME` | their authenticator app, gone |
+| `address add NAME IP` | a LAN address they are known at |
+| `address remove NAME IP` | one of them, no longer |
+| `address list [NAME]` | the LAN addresses known, and whose |
+
+- `add` and `invite` take `--for 90m` (or `2h`, `3d`, `1w`, `1d12h`), a
+  week unless told, a day for a user who has a way in already; and
+  `--print`, the link printed and handed to no one.
+- `password` is typed twice, unseen, or read as a line of standard input
+  with `--stdin`; `--remove` leaves none. `signout --passkeys` removes
+  every passkey besides: for a device lost, before its user spends a new
+  invitation, or the passkey registered with it goes too.
+- `--json`, anywhere, prints what a command answers as JSON. What the
+  application adds of a user is under `details`, apart from sesam's.
+- `help`, and `help COMMAND` for its options.
+
+No command takes a secret as an argument, which a shell's history and
+`ps` keep. A link or a key that could not be printed (a pipe closed, a
+disk full) is taken back, and the command refused. The exit status is 0 once done, 1 where refused, 2 for a line
+not read, 130 where interrupted.
+
+### A lost password, passkey or phone
+
+| Lost | Commands |
+| --- | --- |
+| a password | `invite NAME` |
+| a device holding a passkey | `passkey remove NAME ID`, or `signout NAME --passkeys`, then `invite NAME` |
+| an authenticator app | `app remove NAME`, then `invite NAME` where they are locked out |
+| an API key | `key remove NAME ID`, then `key add NAME` |
+
+An invitation spent does what the settings' policy says besides
+([What a spent invitation
+does](proxies.md#what-a-spent-invitation-does)).
+
+## What the application says
+
+Private methods of its class, `link` alone wanted (by `add` and
+`invite`):
+
+- `link(token, options)`: the link an invitation is. `options` are the
+  command's.
+- `deliver(invitation, store)`: hand it over (mail it), `invitation`
+  saying its `name`, its `link` and when it `expires`; answer whom it
+  went to, or `nil` for a link to be printed. It runs once the
+  invitation is kept, no lock held while a mail server takes its time.
+  What it raises withdraws the invitation, a user just added staying.
+- `changed(change, store)`: called in the transaction of each change, so
+  that an audit's row is kept with it or not at all. `change` says the
+  `command` (`"key add"`), the `user` as kept, the `options` and `about`,
+  what it was made to (`{ id: "3" }`), never a secret. What it raises,
+  and `store.rollback!`, undo the change.
+- `details(name, store)`: a Hash of what else is known of a user, a
+  title each (a text, a number, a moment, a list): columns of `list`,
+  lines of `show`.
+- `refusals`: the exceptions of the application's said as one line, as
+  sesam's are; any other is raised.
+- `opened(command) { |store| }`: the store opened, where the application
+  makes it then: `command.reads` says that nothing should be created.
+- `view`: how text is drawn ([Colours and tables](#colours-and-tables)).
+
+## Commands and options of its own
+
+```ruby
+class HouseUsers < AppUsers
+    option "add", :email, "--email ADDRESS", "where they are mailed"
+    command "log", "[NAME]", does: "what was changed", reads: true
+    without "address"
+
+    private
+
+    # In the change's transaction: the address kept with its user.
+    def changed(change, store)
+        email = change.options[:email]
+        store.db[:emails].insert(user: change.user, address: email) if email
+        store.db[:audit].insert(who: change.user, what: change.command)
+    end
+
+    def details(name, store)
+        { email: store.db[:emails].where(user: name).get(:address) }
+    end
+
+    def log(call)
+        rows = call.store.db[:audit].all
+        rows = rows.select { it[:who] == call.name } if call.name
+        report(rows) { |view| view.table(%w[who what], rows.map(&:values)) }
+    end
+end
+```
+
+- `command(words, operands, does:, options:, reads:)` is performed by the
+  method of its name (`key_add` for `"key add"`), given a Call: its
+  `store`, `operands`, `options`, and `name`, the user's as kept where
+  the first operand is `NAME`. One of sesam's may be declared anew, or
+  its method written otherwise.
+- `option(words, key, *spec)` adds one to a command, `spec` being what
+  `OptionParser#on` takes; `without(*words)` leaves commands out.
+- `report(data) { |view| lines }` prints `data` as JSON with `--json`,
+  the block's lines else. `change(call) { |name| ... }` makes a change
+  and tells it, in one transaction.
+- Any other method of sesam's is its own: a class, or a module it
+  includes, defining one of that name is a `Sesam::CLI::Error` as the
+  command is made.
+
+## Colours and tables
+
+Text is coloured on a terminal, never in a pipe, nor where `NO_COLOR` is
+set or the terminal is a dumb one. sesam's commands say what a word is,
+never a colour: `name`, `title`, `yes`, `none`, `waiting`, `secret`,
+`error`. An application whose other commands draw otherwise answers a
+View of its own:
+
+```ruby
+class HouseView < Sesam::CLI::View
+    COLOURS = { name: 96, title: 1, yes: 32, none: 90, waiting: 33,
+                secret: 95, error: 31 }.freeze
+
+    def paint(text, style)
+        return text.to_s unless color?
+        "\e[#{COLOURS.fetch(style)}m#{text}\e[0m"
+    end
+end
+
+class PaintedUsers < AppUsers
+    private
+
+    def view = @view ||= HouseView.new(@out)
+end
+```
+
+- `table(header, rows)` answers the lines of a table, each cell a text or
+  `[text, style]`: overridden, `list` is drawn with the application's own
+  tables.
+- `HouseView.new(@out, color: true)` colours whatever the output, for a
+  command with an option saying so.
+- What users wrote (a label, an address) has its control characters
+  taken out before it is drawn, by sesam's `table` and `pairs`; an
+  application drawing its own takes them out itself.
+
+## A store in a file
+
+A `JsonStore`'s document is the application's: written by another
+account, it may be one the application can no longer open. The command is
+refused, before it reads anything, to an account that is neither its
+owner, nor root, nor of a group that may write the document, its owner's
+too; and to any but the directory's owner, root among them, where there
+is no document yet. A command that
+only reads makes none: `list` on a mistyped path is refused.
+
+An SQLite database has no such guard: run the command as the
+application's account.
