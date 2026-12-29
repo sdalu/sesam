@@ -156,7 +156,9 @@ run app.freeze
   commits, off the request (Settings#outbox): no writer waits for the
   mail, but a mail that fails leaves the user with no link (the one
   made is withdrawn), the failure said on the server's output alone.
-  It costs them no invitation: no link is made over one still open.
+  It costs them no invitation: no link is made over one still open. A
+  process killed outright while it mails withdraws nothing: the link,
+  mailed or not, holds back another until it lapses.
 - A JsonStore rewrites its whole file on each change and reads it
   whole in each transaction: made for a household's users, not
   thousands. Its lock holds between processes of one machine; a

@@ -177,7 +177,21 @@ end
     - `outbox.drain` waits for what was delivered (`drain(within: 5)`
       no longer than that): a test reads what it was told after it.
     - At exit the process waits for what is queued, 5 seconds at
-      most: what is still waiting then is lost, said by nothing.
+      most: what is still waiting then is lost, said by nothing. A
+      recovery link being mailed as the process exits is withdrawn.
+    - That wait is an `at_exit`'s, which a process replaced by `exec`
+      never runs: Puma's hot restart (`SIGUSR2`, `pumactl restart`)
+      drops what waits. Drain in the server's hook before it, in
+      `config/puma.rb` with the application's settings at hand:
+
+      ```ruby
+      before_restart { settings.outbox.drain(within: 5) }
+      ```
+
+    - A process killed outright (`SIGKILL`, a crash) withdraws nothing:
+      a recovery link it had made stays open until it lapses
+      (`recovery[:lasts]`), mailed or not, and its user is mailed no
+      other meanwhile.
 - `second_by(ctx, name, first, usable)`: what a sign-in by `first`
   (`password`, `passkey`) asks besides, among `usable` (the kinds in
   `second` the user can give, `first` left out); it returns an Array,
