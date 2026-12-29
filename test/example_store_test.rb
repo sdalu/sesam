@@ -28,6 +28,19 @@ class ExampleStoreTest < Minitest::Test
                      "connections left open by a boot"
     end
 
+    # One in memory is lost with its connection, however it is named.
+    def test_a_database_in_memory_is_not_let_go_of
+        held = ENV.fetch("SESAM_DATABASE_URL", nil)
+        ["sqlite:/", "sqlite::memory:"].each do |url|
+            ENV["SESAM_DATABASE_URL"] = url
+            store = SesamExample.sequel
+            SesamExample.let_go(store)
+            assert store.db.table_exists?(:users), "#{url}: lost"
+        end
+    ensure
+        ENV["SESAM_DATABASE_URL"] = held
+    end
+
     def test_a_store_disconnected_before_a_fork_serves_the_child
         db = Sequel.sqlite("#{@dir}/users.db")
         Sesam.migrate(db)

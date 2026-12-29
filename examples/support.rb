@@ -35,13 +35,21 @@ module SesamExample
     end
 
     # The connections `store`'s database holds closed, where it is one
-    # kept (SESAM_DATABASE_URL; one in memory would go with its own),
-    # as the boot ends: a server forking its workers after it (puma's,
-    # from two on) would hand each the same connection, closed on
-    # SQLite, shared elsewhere. Each process opens its own at its first
-    # call.
+    # kept (one in memory would go with its own), as the boot ends: a
+    # server forking its workers after it (puma's, from two on) would
+    # hand each the same connection, closed on SQLite, shared
+    # elsewhere. Each process opens its own at its first call.
     def self.let_go(store)
-        store.db.disconnect if ENV.key?("SESAM_DATABASE_URL")
+        return if store.is_a?(Sesam::JsonStore)
+
+        store.db.disconnect unless in_memory?(store.db)
+    end
+
+    # Whether `db` is an SQLite one in memory: no name, or :memory:
+    # (sqlite:/, sqlite::memory:).
+    def self.in_memory?(db)
+        db.database_type == :sqlite &&
+            ["", ":memory:"].include?(db.opts[:database].to_s)
     end
 
     # alice added to `store` with ALICE_PASSWORD where it holds none,
