@@ -4,6 +4,7 @@ require "monitor"
 
 require "sesam/store"
 require "sesam/json_store/disk"
+require "sesam/json_store/forks"
 require "sesam/json_store/keys"
 require "sesam/json_store/transactions"
 
@@ -26,6 +27,7 @@ module Sesam
             @path = File.realdirpath(path.to_s)
             @monitor = Monitor.new
             @doc = nil
+            Forks.known(self)
         end
 
         def all(table, order: [], **equal)

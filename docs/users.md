@@ -121,6 +121,13 @@ sesam's; an older one is upgraded to this sesam's and written back at
 the first read, so that it is upgraded once, as a database is
 migrated.
 
+A process forked (`fork`) while a transaction is open, by a thread in
+it or beside it, leaves it to its parent: the child holds none of its
+lock and none of its writes, and its own calls are any process's. In
+the transaction's own block, reached by a fork inside it, the child's
+copy keeps nothing and runs no hook, and a call to the store is a
+`Sesam::Error` until the block is left.
+
 One process keeps one JsonStore per file: two on the same file, one
 used inside the other's transaction, wait for each other forever. Its
 limits are in the known shortfalls.

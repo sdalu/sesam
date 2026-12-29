@@ -17,7 +17,10 @@ module Sesam
             # rollback undoes the outermost one whole.
             def transaction(&) = joined(false, &)
 
-            def in_transaction? = @monitor.mon_owned? && !@doc.nil?
+            def in_transaction?
+                whole!
+                @monitor.mon_owned? && !@doc.nil?
+            end
 
             # The block run once the outermost transaction keeps its writes,
             # dropped where it keeps none; at once outside a transaction.
@@ -43,7 +46,31 @@ module Sesam
                 raise Rollback
             end
 
+            # In a process just forked (Forks), the transaction open at
+            # the fork is the parent's: its document and hooks are
+            # forgotten here, and the lock's file closed, never unlocked,
+            # the lock being one for both processes. The monitor is a new
+            # one, its holder's thread not running here. Where the forking
+            # thread is itself inside the transaction, its block goes on
+            # here too, and no call is taken until it is left (#whole!).
+            def forked!
+                @lock&.close
+                @lock = @doc = nil
+                unhooked
+                @monitor = Monitor.new
+                @severed = Thread.current.equal?(@holder)
+            end
+
             private
+
+            # Error in the block of a transaction a fork left to the
+            # parent: a write there would be kept apart from those before
+            # it.
+            def whole!
+                return unless @severed
+                raise Error, "this process was forked inside a transaction, " \
+                             "which is its parent's: leave its block first"
+            end
 
             # One write of the store's own: a transaction where none is
             # open. Called by a thread being killed already, it is kept,
@@ -54,6 +81,7 @@ module Sesam
             # The block in the transaction open, or in one of its own,
             # kept by a thread being killed where `dying`.
             def joined(dying, &)
+                whole!
                 @monitor.synchronize { @doc ? yield : committed(dying, &) }
             end
 
@@ -67,25 +95,43 @@ module Sesam
             # let go: a block opening a transaction of its own takes the lock
             # afresh.
             def committed(dying, &)
+                @holder = Thread.current
                 @dying = dying
-                @after = []
-                @rolled = []
                 @kept = false
+                unhooked
                 outermost(&)
             ensure
                 run = @kept ? @after : @rolled
-                @after = nil
-                @rolled = nil
+                @after = @rolled = @holder = nil
+                @severed = false
                 run.each(&:call)
+            end
+
+            # No block waiting for a commit or a rollback.
+            def unhooked
+                @after = []
+                @rolled = []
             end
 
             def outermost(&)
                 path = "#{@path}.lock"
                 lock_made(path) unless File.exist?(path)
                 File.open(path, File::RDWR) do |lock|
+                    @lock = lock
                     lock.flock(File::LOCK_EX)
                     run(&)
+                ensure
+                    unlocked
                 end
+            end
+
+            # The lock let go of before its file is closed: closing alone
+            # would leave it to a process forked meanwhile until that one
+            # has closed its copy. None in the child, whose copy #forked!
+            # closed.
+            def unlocked
+                @lock&.flock(File::LOCK_UN)
+                @lock = nil
             end
 
             # The lock file made with the document's access (Disk.given),
