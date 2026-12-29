@@ -298,9 +298,13 @@ looks before it adds a column, a table or an index.
 
 An application migrates as it starts, and its processes start
 together, so a migration holds a lock from before it reads the
-version until its last step: the version read outside, a process
-would start from steps another has done, or an older sesam take a
-newer one's tables downwards. PostgreSQL and MySQL have an advisory
+version its steps start from until the last one: with the version
+read outside alone, a process would start from steps another has
+done, or an older sesam take a newer one's tables downwards. It is
+read once before the lock too, and at the newest nothing more is
+done: most starts have no step to do, and a start should neither wait
+for a writer nor scan the application's tables. Any other version is
+read again under the lock before anything is decided. PostgreSQL and MySQL have an advisory
 lock for it, sesam's own id, as an application's migrations run by
 Sequel may hold Sequel's. SQLite has its write lock, which one
 transaction around every step holds from the start, and which makes

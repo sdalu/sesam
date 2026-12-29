@@ -110,11 +110,13 @@ On Sequel (`require "sesam/sequel"`), `Sesam.migrate` keeps its own
 version (`sesam_schema`), apart from the application's migrations,
 and refuses a database newer than this sesam.
 
-It runs alone: several processes calling it at their start is fine,
-one migrates and the others wait for it, then find nothing left to do.
+At this sesam's version already, it reads the version and does nothing
+more: an application's start then takes no lock. With a step to do, it
+runs alone: several processes calling it at their start is fine, one
+migrates and the others wait for it, then find nothing left to do.
 
 - It is never called inside a transaction, nor on a sharded database:
-  an `Error`, nothing changed.
+  an `Error`, nothing changed, with a step to do or none.
 - Users whose names must change first (below) are refused before any
   step.
 - On SQLite it is one transaction, kept whole or not at all, holding
@@ -124,7 +126,10 @@ one migrates and the others wait for it, then find nothing left to do.
   off on its connection meanwhile and set back after as they were;
   where they were on, a step leaving a row that names none is an
   `Error`, nothing changed (a row that named none before does not
-  block).
+  block). A foreign key of the application's that SQLite cannot check
+  (naming columns no key or unique index holds) is a
+  `Sequel::DatabaseError` there, "foreign key mismatch", nothing
+  changed: mend that table, then migrate again.
 - On PostgreSQL and MySQL it holds an advisory lock of sesam's own,
   waited for as long as it takes. Each step is a transaction on
   PostgreSQL, the ones done kept when a later one fails; on MySQL,

@@ -126,7 +126,9 @@ module Sesam
         private_constant :Sqlite
     end
 
-    # Migrates `db`'s sesam tables to this sesam's newest, alone: another
+    # Migrates `db`'s sesam tables to this sesam's newest; one there
+    # already has its version read and nothing more, so that a start
+    # with no step to do takes no lock. With one, it runs alone: another
     # process doing so is waited for (on SQLite for the connection's
     # busy timeout, then a Sequel::DatabaseError, nothing changed).
     # TooNew for a database past it, never migrated down nor read as if
@@ -137,6 +139,8 @@ module Sesam
     # again.
     def self.migrate(db)
         Schema.refused!(db)
+        # Read again under the lock before anything else is decided.
+        return Schema.latest if Schema.version(db) == Schema.latest
         Schema.alone(db) { Schema.upgrade(db) }
     end
 end
