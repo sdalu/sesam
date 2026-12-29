@@ -77,32 +77,31 @@ with no current one to check, wants a proof of the last `fresh_for`
 itself, or a stale session held by someone else would set one and come
 out a fresh proof, and with it the rest of the account.
 
-A change of a way in (a password, a passkey added or removed, a new
-mail address, which can reset a password) is confirmed by one rule,
-which sesam's routes and the application's (`sesam.confirm!`) all
-run: by default the current password where there is one, which
-proves the moment whatever the session's age, or a passkey of theirs,
-or another kind a list names that the user can give (below: their
-app where no password can be asked), and where nothing else remains
-(no kind named that they can give), a fresh proof. What confirms is
-whatever `sign_in`, `second` or `confirm_only` names: a kind trusted
-to sign in, or asked as a second proof, is trusted to confirm, so no
-setting takes one out of that set. A recent
-session alone would let whoever finds a browser left open within
-`fresh_for` move the account's way back in elsewhere; a password is
-what such a browser does not hold. So a fresh proof is offered only
-where nothing a body carries can be given: not beside a password, a
-passkey, an app or a mailed code, whatever the application asks, and
-a code that cannot be sent never falls back to it. That costs
-availability: a user whose only way is a mailed code, and whom the
-application cannot mail, cannot confirm a change at all (403
-`confirmation_unavailable`). The way out is an invitation, which sets
-a password on its link alone. A password's failures count as a
-sign-in's, under the same keys, so that it is no second place to
-guess a password; a password not given is no guess, and is not
-counted. What the rule
-asks is said to the page (`confirm` in `GET /session`) from the same
-predicate, so that a page never works it out again.
+A change of a way in (a password, a passkey added or removed, a new mail
+address, which can reset a password) is confirmed by one rule, which
+sesam's routes and the application's (`sesam.confirm!`) all run: by
+default the current password where there is one, which proves the moment
+whatever the session's age, or a passkey of theirs, or another kind a
+list names that the user can give (below: their app where no password
+can be asked), and where nothing else remains (no kind named that they
+can give), a fresh proof. What confirms is whatever `sign_in`, `second`
+or `confirm_only` names: a kind trusted to sign in, or asked as a second
+proof, is trusted to confirm, so no setting takes one out of that set. A
+recent session alone would let whoever finds a browser left open within
+`fresh_for` move the account's way back in elsewhere; a password is what
+such a browser does not hold. So a fresh proof is offered only where
+nothing a body carries can be given: not beside a password, a passkey,
+an app or a mailed code, whatever the application asks, and a code that
+cannot be sent never falls back to it. That costs availability: a user
+whose only way is a mailed code, and whom the application cannot mail,
+cannot confirm a change at all: the code asked is 422 `code_not_sent`,
+and the change without it 403 `confirmation_required`. The way out is an
+invitation, which sets a password on its link alone. A password's
+failures count as a sign-in's, under the same keys, so that it is no
+second place to guess a password; a password not given is no guess, and
+is not counted. What the rule asks is said to the page (`confirm` in
+`GET /session`) from the same predicate, so that a page never works it
+out again.
 
 A passkey in `sign_in` confirms as a password there does, whether
 `second` names it or not. Its assertion proves the moment as a
