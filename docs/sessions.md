@@ -120,8 +120,9 @@ Those two are marked (`Held#marked?`):
 
 A session lasts what the settings say when it is read: one whose
 expiry lies past its issue plus the current `lifetime` (`marked_for`,
-for a marked one) is refused, so lowering either shortens the
-sessions already given.
+for a marked one) is refused. So lowering either signs out whoever
+holds a session given before, a minute old too, its expiry being the
+old one's; raising either leaves those given as they were.
 
 ### Generations
 
