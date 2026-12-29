@@ -2,6 +2,7 @@
 
 require "monitor"
 
+require "sesam/schema/attached"
 require "sesam/schema/key_actions"
 
 module Sesam
@@ -32,12 +33,16 @@ module Sesam
                 db.synchronize do
                     keys = db.fetch("PRAGMA foreign_keys").single_value!
                     db.run("PRAGMA foreign_keys = 0")
-                    db.transaction(mode: :immediate) do
-                        keys == 1 ? unbroken(db, &) : yield
-                    end
+                    db.transaction(mode: :immediate) { whole(db, keys, &) }
                 ensure
                     db.run("PRAGMA foreign_keys = #{keys}") if keys
                 end
+            end
+
+            # The run itself, in the transaction, `keys` 1 where foreign
+            # keys were on.
+            def self.whole(db, keys, &)
+                Attached.aside(db) { keys == 1 ? unbroken(db, &) : yield }
             end
 
             # The block, deleting from `table`, run with what the ON
@@ -76,8 +81,8 @@ module Sesam
                 db.fetch("PRAGMA foreign_key_check")
                   .map { it.values_at(:table, :parent) }.tally
             end
-            private_class_method :connected, :unkeyed, :unbroken,
-                                 :orphans
+            private_class_method :connected, :whole, :unkeyed,
+                                 :unbroken, :orphans
         end
     end
 end

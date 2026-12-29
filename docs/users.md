@@ -143,6 +143,14 @@ migrates and the others wait for it, then find nothing left to do.
   (naming columns no key or unique index holds) is a
   `Sequel::DatabaseError` there, "foreign key mismatch", nothing
   changed: mend that table, then migrate again.
+- On SQLite, a table some steps make anew keeps what the application
+  put on it: its triggers, and its indexes, partial or on an expression
+  too. A trigger, a view or a partial index naming a column a step drops
+  stops the migration, a `Sequel::DatabaseError`, nothing changed: the
+  moments below version 3 (`created_at`, `expires_at`, `used_at`, made
+  anew under the same name) and `sessions_since` and `given_since`
+  (migration 10). Drop it, migrate, then make it again. An index on
+  one of the last two goes with the column.
 - On SQLite, threads of one process calling it wait for each other, for
   as long as it takes. Another thread writing to the same file
   meanwhile is not waited for: it waits in SQLite's busy timeout, which

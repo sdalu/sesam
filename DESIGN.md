@@ -327,7 +327,11 @@ broken before, which is the application's. A row a step does delete (an
 invitation) has its keys' `ON DELETE` applied by a temporary trigger
 each, which is how SQLite applies them: rows are matched and the
 application's triggers fire as they would, where a delete written here
-would have to imitate both. A database with `servers:`
+would have to imitate both. SQLite changes no column's type in place:
+Sequel makes the table anew, and what the application put on the old
+one, a trigger, a partial index, would go with it unsaid, a unique one
+first missed by the rows it should have refused; it is made again from
+its own SQL, read before. A database with `servers:`
 is refused where there is a step to do, and only there: the lock is one
 connection's, but a primary and its replica at the newest have nothing
 to lock, and an application on them calls the migration at each start.

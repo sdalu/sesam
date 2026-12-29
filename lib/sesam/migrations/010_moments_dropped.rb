@@ -8,6 +8,14 @@
 Sequel.migration do
     up do
         gone = %i[sessions_since given_since] & self[:users].columns!
+        # An index on one goes with it, dropped first: on SQLite Sequel
+        # would copy the table anew without the application's triggers.
+        if database_type == :sqlite
+            indexes(:users).each do |name, index|
+                next unless index[:columns].intersect?(gone)
+                alter_table(:users) { drop_index index[:columns], name: }
+            end
+        end
         alter_table(:users) { gone.each { drop_column it } }
     end
 

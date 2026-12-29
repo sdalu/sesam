@@ -137,8 +137,7 @@ module Sesam
                 @db.fetch("PRAGMA #{name}(#{quoted(table)})").all
             end
 
-            # Whatever the database's quote_identifiers says.
-            def quoted(name) = "\"#{name.gsub("\"", "\"\"")}\""
+            def quoted(name) = Schema.quoted(name)
         end
         private_constant :KeyActions
     end

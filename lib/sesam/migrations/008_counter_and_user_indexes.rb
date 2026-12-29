@@ -9,7 +9,9 @@
 # itself is left as it is, and kept going back.
 Sequel.migration do
     up do
-        alter_table(:passkeys) { set_column_type :sign_count, :Bignum }
+        Sesam::Schema.kept(self, :passkeys) do
+            alter_table(:passkeys) { set_column_type :sign_count, :Bignum }
+        end
         %i[user_keys invites passkeys].each do |table|
             owned = indexes(table).values.map { it[:columns] }
             next if owned.include?([:user])

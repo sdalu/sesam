@@ -14,7 +14,8 @@
 # DDL no transaction undoes (MySQL), completes on the next and converts
 # nothing twice: a table done is left as it is, a new column there
 # already is not added again, and one whose old column was dropped
-# before its rename is renamed.
+# before its rename is renamed. An application's index on one is made
+# again on the new.
 Sequel.migration do
     up do
         # Each table's key, its moments, and those that may be missing.
@@ -26,31 +27,33 @@ Sequel.migration do
             passkeys: [:id, %i[created_at], []]
         }
         tables.each do |table, (key, columns, optional)|
-            types = schema(table, reload: true)
-                    .to_h { |name, info| [name, info[:type]] }
-            # Still a time; dropped, its new column waiting for the name.
-            timed = columns.select { types[it] && types[it] != :integer }
-            waiting = columns.select { types[it].nil? }
-            fresh = timed.to_h { [it, :"#{it}_ms"] }
-            missing = fresh.values - types.keys
-            alter_table(table) do
-                missing.each { add_column it, :Bignum }
-            end
-            unless timed.empty?
-                self[table].select(key, *timed).each do |row|
-                    self[table].where(key => row[key]).update(
-                        fresh.to_h { |old, new| [new, row[old] && Sesam::Stamp.ms(row[old])] }
-                    )
-                end
-            end
-            (timed + waiting).each do |old|
+            Sesam::Schema.kept(self, table) do
+                types = schema(table, reload: true)
+                        .to_h { |name, info| [name, info[:type]] }
+                # Still a time; dropped, its new column waiting for the name.
+                timed = columns.select { types[it] && types[it] != :integer }
+                waiting = columns.select { types[it].nil? }
+                fresh = timed.to_h { [it, :"#{it}_ms"] }
+                missing = fresh.values - types.keys
                 alter_table(table) do
-                    drop_column old if timed.include?(old)
-                    rename_column :"#{old}_ms", old
+                    missing.each { add_column it, :Bignum }
                 end
-            end
-            alter_table(table) do
-                (columns - optional).each { set_column_not_null it }
+                unless timed.empty?
+                    self[table].select(key, *timed).each do |row|
+                        self[table].where(key => row[key]).update(
+                            fresh.to_h { |old, new| [new, row[old] && Sesam::Stamp.ms(row[old])] }
+                        )
+                    end
+                end
+                (timed + waiting).each do |old|
+                    alter_table(table) do
+                        drop_column old if timed.include?(old)
+                        rename_column :"#{old}_ms", old
+                    end
+                end
+                alter_table(table) do
+                    (columns - optional).each { set_column_not_null it }
+                end
             end
         end
     end

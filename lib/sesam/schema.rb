@@ -92,6 +92,18 @@ module Sesam
             Sqlite.deleting(db, table, &)
         end
 
+        # The block, a step having Sequel make `table` anew on SQLite,
+        # which has no other way to change a column's type: what the
+        # application put on it, its triggers and its indexes, is kept.
+        def self.kept(db, table, &)
+            return yield unless db.database_type == :sqlite
+            Attached.kept(db, table, &)
+        end
+
+        # `name` as an identifier in SQLite's SQL, whatever the
+        # database's quote_identifiers says.
+        def self.quoted(name) = "\"#{name.gsub("\"", "\"\"")}\""
+
         # `db` brought to this sesam's newest, what it refuses refused
         # before any step. Run under the lock (.alone), so that the
         # version read is the one the steps start from.
