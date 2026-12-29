@@ -105,7 +105,7 @@ settings = Sesam::Settings.new(
 ```
 
 - A stolen password, or the mailbox, is enough to take the account.
-- [examples/recovery](https://github.com/sdalu/sesam/tree/v0.9.0/examples/recovery)
+- [examples/recovery](https://github.com/sdalu/sesam/tree/v0.9.1/examples/recovery)
   runs it.
 
 ## Password or passkey
@@ -177,7 +177,7 @@ settings = Sesam::Settings.new(
   [An app wanted of everyone](hooks.md#an-app-wanted-of-everyone).
 - A lost phone is an administrator's invitation, which drops the app
   (`totp: :drop`).
-- [examples/totp](https://github.com/sdalu/sesam/tree/v0.9.0/examples/totp)
+- [examples/totp](https://github.com/sdalu/sesam/tree/v0.9.1/examples/totp)
   runs it, without the links.
 
 ## Passkey alone
@@ -232,7 +232,7 @@ settings = Sesam::Settings.new(
 - List every proxy in `proxies:`: one left out, on the network itself,
   may pass its clients for callers of the network
   ([Listing the proxies](proxies.md#listing-the-proxies)).
-- [examples/lan-and-keys](https://github.com/sdalu/sesam/tree/v0.9.0/examples/lan-and-keys)
+- [examples/lan-and-keys](https://github.com/sdalu/sesam/tree/v0.9.1/examples/lan-and-keys)
   runs it behind a proxy.
 
 ## Programs alone
