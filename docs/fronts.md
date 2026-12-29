@@ -448,9 +448,25 @@ Their paths match exactly, a trailing slash being another path
 whatever `strict_paths` says, and a HEAD is answered as its GET with
 no body. An application's own route on one of sesam's verbs and paths
 is never reached by that exact path. On Sinatra, which decodes a path
-before it matches its routes, a percent-encoded spelling of it
+before it matches its routes, a percent-encoded letter
 (`GET /%73ession`) is not sesam's: it reaches the application's route,
 admitted first as any other request of the application is.
+
+The path matched is the one that reaches sesam. On Sinatra,
+`Rack::Protection`'s `PathTraversal`, on unless `protection` is off or
+excepts `:path_traversal`, runs before it and rewrites the path:
+`%2e`, `%2f` and `%5c` are decoded, `\` is `/`, and empty, `.` and `..`
+segments are resolved. So `//session`, `/./session`, `/x/../session`,
+`/%2e/session` and `/%2fsession` are all `/session` there, answered by
+sesam. On Roda and bare Rack, with no such middleware in front, each
+is another path, the application's.
+
+A proxy filtering by path (refusing `/session/recover` from outside,
+say, or limiting its rate) must therefore judge the path so resolved,
+not the text the client sent, or a second spelling passes it: have the
+proxy normalise the path it matches and forward that one, or refuse
+what is not in its normal form. sesam's own gate does not depend on
+it: every spelling is gated, as sesam's route or as the application's.
 
 ### Same origin, admission and the caller
 

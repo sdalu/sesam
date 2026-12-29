@@ -11,6 +11,24 @@ require "sesam/web/sinatra_extension"
 class SinatraContractTest < Minitest::Test
     include FrontContract
 
+    # Rack::Protection's PathTraversal resolves a path before sesam
+    # matches it, as docs/fronts.md says of a proxy filtering by path;
+    # an encoded letter is left as it is.
+    def test_a_path_resolved_by_sinatra_s_protection_is_sesam_s
+        %w[//session /./session /x/../session /%2e/session
+           /%2fsession].each do |path|
+            assert_equal "no-store", asked(path)["cache-control"], path
+        end
+        assert_nil asked("/%73ession")["cache-control"]
+    end
+
+    # The headers GET `path` is answered from the LAN, `path` as sent.
+    def asked(path)
+        env = Rack::MockRequest.env_for("https://#{HOST}/",
+                                        "REMOTE_ADDR" => LAN)
+        app.call(env.merge("PATH_INFO" => path))[1]
+    end
+
     # The application's class, its routes noting their path in
     # `reached`.
     def self.application(reached)
