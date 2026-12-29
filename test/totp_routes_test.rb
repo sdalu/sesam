@@ -55,6 +55,16 @@ class TotpRoutesTest < Minitest::Test
         assert_refusal 403, "second_refused", second(first_proof, taken)
     end
 
+    # The code that enrolled the app is spent by it.
+    def test_the_code_that_enrolled_the_app_signs_no_one_in
+        secret, pending = asked_secret
+        taken = code(secret)
+        assert_equal 201, call(:post, "/totp", { pending:, totp: taken })
+        clear_cookies
+        assert_refusal 403, "second_refused", second(first_proof, taken),
+                       "the code that enrolled the app served again"
+    end
+
     # By a code of its own: the password, which a guesser may hold,
     # does not take the second proof off.
     def test_an_app_is_removed_confirmed
