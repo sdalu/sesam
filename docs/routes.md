@@ -106,8 +106,9 @@ caller not signed in reaches it) and what it does:
   app's code (`totp`) and a passkey's assertion (`key`) where
   `second` says so; the user's other sessions end where the issuer's
   `sessions` says `:end`. The token is found open
-  first, a lookup counted as the check's, and the password checked
-  and hashed only then
+  first, a lookup counted as the check's, then the password checked,
+  then a proof the spend asks and the body lacks refused (403
+  `confirmation_required`), and the password hashed only then
 - `POST /session/invite/key/challenge` (open, `{ token }`): the
   challenge `key` answers, the user's credential ids offered; 403
   `passkey_none` where the link asks no passkey

@@ -143,14 +143,17 @@ module Sesam
             end
 
             # `password` hashed, outside the spend's transaction, once
-            # the invitation is found open (#invited!, counted) and the
-            # password acceptable: an open route spends no scrypt on a
-            # token that opens nothing, nor on a caller refused for too
-            # many. The spend finds it again (#spent).
+            # the invitation is found open (#invited!, counted), the
+            # password acceptable and the proofs the spend asks given
+            # (InviteSecond#given!): an open route spends no scrypt on a
+            # token that opens nothing, on a caller refused for too
+            # many, nor on a spend sure to be refused. The spend finds
+            # it again (#spent).
             def digested(password)
-                invited!
+                invite = invited!
                 refusal = Password.refusal(password)
                 part(SessionRoutes).password_refused!(refusal) if refusal
+                part(InviteSecond).given!(invite)
                 Password.digest(password)
             end
 
