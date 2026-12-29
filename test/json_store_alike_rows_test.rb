@@ -19,7 +19,8 @@ class JsonStoreAlikeRowsTest < Minitest::Test
 
     def test_each_is_changed
         assert_equal 2, @json.update(:spent, { expires_at: 2 }, digest: nil)
-        assert_equal [2, 2, 9], @json.all(:spent).map { it[:expires_at] }
+        moments = @json.all(:spent).map { it[:expires_at] }
+        assert_equal [2, 2, 9], moments
     end
 
     def test_each_is_deleted
