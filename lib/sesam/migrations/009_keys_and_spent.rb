@@ -54,11 +54,13 @@ Sequel.migration do
         end
 
         now = Sesam::Stamp.ms(Time.now)
-        self[:invites].select_map(%i[id user expires_at used_at])
-                      .group_by { it[1] }.each_value do |rows|
-            kept = rows.select { it[3].nil? && it[2] > now }
-                       .max_by(&:first) || rows.max_by(&:first)
-            self[:invites].where(id: rows.map(&:first) - [kept[0]]).delete
+        Sesam::Schema.deleting(self, :invites) do
+            self[:invites].select_map(%i[id user expires_at used_at])
+                          .group_by { it[1] }.each_value do |rows|
+                kept = rows.select { it[3].nil? && it[2] > now }
+                           .max_by(&:first) || rows.max_by(&:first)
+                self[:invites].where(id: rows.map(&:first) - [kept[0]]).delete
+            end
         end
         unless indexes(:invites).key?(:invites_user_key)
             alter_table(:invites) do

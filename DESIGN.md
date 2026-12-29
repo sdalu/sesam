@@ -318,13 +318,16 @@ around every step holds from the start, and which makes the whole run
 one thing kept or not. Threads of one process take turns before it: one
 waiting for the write lock waits inside SQLite, holding Ruby's own
 lock, and the thread it waits for could not go on. That transaction
-has to be sesam's: SQLite
-turns foreign keys off only outside one, and a table made anew under
-them, its old one dropped, could take with it the application's rows
-that cascade on it. So a call inside a caller's transaction is
-refused, and what no longer runs under the constraint is checked
-before it is kept (`PRAGMA foreign_key_check`), against what was
-broken before, which is the application's. A database with `servers:`
+has to be sesam's: SQLite turns foreign keys off only outside one, and
+a table made anew under them, its old one dropped, could take with it
+the application's rows that cascade on it. So a call inside a caller's
+transaction is refused, and what no longer runs under the constraint is
+checked before it is kept (`PRAGMA foreign_key_check`), against what was
+broken before, which is the application's. A row a step does delete (an
+invitation) has its keys' `ON DELETE` applied by a temporary trigger
+each, which is how SQLite applies them: rows are matched and the
+application's triggers fire as they would, where a delete written here
+would have to imitate both. A database with `servers:`
 is refused where there is a step to do, and only there: the lock is one
 connection's, but a primary and its replica at the newest have nothing
 to lock, and an application on them calls the migration at each start.

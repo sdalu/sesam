@@ -132,9 +132,14 @@ migrates and the others wait for it, then find nothing left to do.
   connection's busy timeout (`timeout:`, 5 seconds unless set), then
   raises a `Sequel::DatabaseError`, nothing changed. Foreign keys are
   off on its connection meanwhile and set back after as they were;
-  where they were on, a step leaving a row that names none is an
-  `Error`, nothing changed (a row that named none before does not
-  block). A foreign key of the application's that SQLite cannot check
+  where they were on, a row of the application's naming an invitation a
+  step deletes goes, or has its key's columns set, as that key's
+  `ON DELETE` says (`CASCADE`, `SET NULL`, `SET DEFAULT`); where they
+  were off, it stays as it is. Where they were on, a step leaving a row
+  that names none (a key with `RESTRICT` or no action) is an `Error`
+  naming the two tables, nothing changed: delete those rows, then
+  migrate again (a row that named none before does not block). A
+  foreign key of the application's that SQLite cannot check
   (naming columns no key or unique index holds) is a
   `Sequel::DatabaseError` there, "foreign key mismatch", nothing
   changed: mend that table, then migrate again.

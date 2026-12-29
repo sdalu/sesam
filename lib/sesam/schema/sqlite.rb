@@ -2,6 +2,8 @@
 
 require "monitor"
 
+require "sesam/schema/key_actions"
+
 module Sesam
     module Schema
         # A migration on SQLite: one transaction, holding the write lock
@@ -38,11 +40,29 @@ module Sesam
                 end
             end
 
+            # The block, deleting from `table`, run with what the ON
+            # DELETE of the keys naming its rows does, where .alone turned
+            # them off; as it is where they were off already, or are on.
+            def self.deleting(db, table, &)
+                return yield unless @unkeyed.equal?(db)
+                KeyActions.under(db, table, &)
+            end
+
+            # The block run with `db` noted as one whose keys are off for
+            # the run alone (.deleting).
+            def self.unkeyed(db)
+                was = @unkeyed
+                @unkeyed = db
+                yield
+            ensure
+                @unkeyed = was
+            end
+
             # The block's value; Error, which rolls it back, where it left
             # a row naming none that was not there before.
-            def self.unbroken(db)
+            def self.unbroken(db, &)
                 before = orphans(db)
-                value = yield
+                value = unkeyed(db, &)
                 broken = orphans(db).select { |k, n| n > before.fetch(k, 0) }
                 return value if broken.empty?
                 raise Error, "Sesam.migrate: rows left naming none, nothing " \
@@ -56,7 +76,8 @@ module Sesam
                 db.fetch("PRAGMA foreign_key_check")
                   .map { it.values_at(:table, :parent) }.tally
             end
-            private_class_method :connected, :unbroken, :orphans
+            private_class_method :connected, :unkeyed, :unbroken,
+                                 :orphans
         end
     end
 end

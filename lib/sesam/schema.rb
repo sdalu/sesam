@@ -84,6 +84,14 @@ module Sesam
             db.with_advisory_lock(LOCK, wait: true, &)
         end
 
+        # The block, a step deleting rows of `table`: a row of the
+        # application's naming one goes as its foreign key says (ON
+        # DELETE), on SQLite too, whose keys are off while it migrates.
+        def self.deleting(db, table, &)
+            return yield unless db.database_type == :sqlite
+            Sqlite.deleting(db, table, &)
+        end
+
         # `db` brought to this sesam's newest, what it refuses refused
         # before any step. Run under the lock (.alone), so that the
         # version read is the one the steps start from.

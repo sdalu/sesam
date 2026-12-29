@@ -9,8 +9,10 @@
 Sequel.migration do
     up do
         now = Sesam::Stamp.ms(Time.now)
-        self[:invites].where(recovery: false, used_at: nil)
-                      .where { expires_at > now }.delete
+        Sesam::Schema.deleting(self, :invites) do
+            self[:invites].where(recovery: false, used_at: nil)
+                          .where { expires_at > now }.delete
+        end
     end
 
     down do
