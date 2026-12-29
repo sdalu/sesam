@@ -990,6 +990,25 @@ the routes make the Message first (`Web::Request#refuse`, which the
 application's `sesam.refuse` hands its calls to), which no
 application replaces.
 
+## Signing in by an address
+
+A user is their name, and an address is the application's to know: a
+password sign-in takes one through the hook a recovery link asks
+(`named`), so that the two never disagree on whose it is. It is off
+unless said (`sign_in_named`), though the hook be there: a link goes to
+its user's own mailbox, whoever asked, where a sign-in has the hook
+decide whose password is checked, inline, its failure everyone's.
+
+It is asked for a login too, and the users read as often whoever is
+found, so that no time says who has an account. A try is counted by the
+text typed, before anyone is looked up. Counted under the user it names,
+a login locked on purpose would answer 429 to that user's address and
+403 to any other's, a hit costing the asker nothing: whose an address
+is, and for a login guessed from it, whether it has an account. The
+price is one user tried by each text that names them, which the client's
+own count bounds, and an address still locked in one place once a link
+is spent, where the login is not.
+
 ## Recovery: an invitation, asked for or given
 
 A forgotten password or a lost device is answered by an invitation,

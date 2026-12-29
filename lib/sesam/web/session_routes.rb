@@ -37,11 +37,11 @@ module Sesam
             end
 
             # Signed in under the name as kept, whatever case it was
-            # typed in, and the generations the password was checked
-            # against.
+            # typed in, or by whatever else names them (SignInName), and
+            # the generations the password was checked against.
             def password_sign_in
                 passwords!
-                identity = password_checked!(sesam_request.body["name"].to_s)
+                identity = part(SignInName).password_checked!
                 part(SecondRoutes)
                     .signed_in_or_second!(identity, refused: :sign_in_refused)
             end
@@ -140,19 +140,6 @@ module Sesam
                 session = sesam.session
                 return unless session
                 cookie(session.cookie, session.forget(sesam.cookie_path))
-            end
-
-            # `name`'s identity (Users#password_identity), the password
-            # the body gives theirs, or 403, counted; their failures
-            # forgotten once it matches.
-            def password_checked!(name)
-                given = sesam_request.body["password"]
-                identity = limits.sign_in_counted(name) do
-                    with_users { it.password_identity(name, given) }
-                end
-                sesam_request.refuse(403, :sign_in_refused) unless identity
-                limits.tries_forgotten!(name)
-                identity
             end
 
             # 422 for a password Password.refusal refuses.

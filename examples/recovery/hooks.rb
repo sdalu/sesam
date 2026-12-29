@@ -16,8 +16,12 @@ class RecoveryHooks < Sesam::Web::Hooks
         @mail = mail
     end
 
-    # The user an address names, besides a login.
-    def named(_ctx, text) = @emails.key(text)
+    # The user an address names, besides a login: whatever its case,
+    # and nobody where two share it.
+    def named(_ctx, text)
+        found = @emails.select { |_, email| email.casecmp?(text) }.keys
+        found.first if found.one?
+    end
 
     # Only a user with an address can be handed a link.
     def reachable?(_ctx, name) = @emails.key?(name)

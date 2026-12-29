@@ -98,7 +98,13 @@ module Sesam
             def profile(_ctx, _name) = {}
 
             # The user an email address (or another name for them) is,
-            # for a link asked for (recovery); nil for none.
+            # nil for none: for a link asked for (recovery), after the
+            # answer; and with sign_in_named, for a password sign-in,
+            # inline and for every one, a login's too. There it decides
+            # whose password is checked: an exact match, of an address
+            # its user proved theirs, one user's at most, in the same
+            # time found or not, and never logged, since a password may
+            # be typed there. Raising, it fails every sign-in.
             def named(_ctx, _text) = nil
 
             # A link asked for: whether `name` can be handed one at all

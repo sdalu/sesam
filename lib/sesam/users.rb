@@ -49,7 +49,7 @@ module Sesam
         # NAME refuses, which is no user's (#downcase would fold U+212A
         # to k, and a store comparing with padding would take "alice "
         # for alice), so that a lookup and the throttle, which counts
-        # every such name as one (Web::ThrottleKeys#try_key), agree.
+        # no such name as a user's (Web::ThrottleKeys#try_key), agree.
         def self.name_key(name)
             text = name.to_s
             text.downcase if text.ascii_only? && NAME.match?(text)
@@ -145,6 +145,19 @@ module Sesam
         # that differ by case alone), found by the key of the name in
         # lower case. Read from the row, never `name` itself.
         def named(name) = row_named(name)&.[](:name)
+
+        # #named, the users read once whatever `name` is: where the time
+        # of an answer must not say whether it could be a user's.
+        def name_sought(name) = row_sought(name)&.[](:name)
+
+        # The key no user has (#name_key gives none so): what is read for
+        # a name that is no user's (#row_sought).
+        NO_KEY = "?"
+        private_constant :NO_KEY
+
+        def row_sought(name)
+            @store.first(:users, name_key: Users.name_key(name) || NO_KEY)
+        end
 
         # The user's row for `name`, whatever its case (#named), or nil.
         def row_named(name)

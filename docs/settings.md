@@ -17,6 +17,7 @@ it is left out, and the guide whose prose describes it:
 | `proxies` | `[]` | [Proxies](proxies.md#the-caller-behind-proxies) |
 | `api_keys` | `false` | [Proxies](proxies.md#what-a-caller-may-present) |
 | `sign_in` | `[]` | [Proxies](proxies.md#what-a-caller-may-present) |
+| `sign_in_named` | `false` | [Hooks](hooks.md#signing-in-by-an-address) |
 | `second` | `[]` | [Proxies](proxies.md#what-a-caller-may-present) |
 | `confirm_only` | `[]` | [Proxies](proxies.md#what-a-caller-may-present) |
 | `cookie_path` | `"/"` | [Sessions](sessions.md#sessions) |

@@ -13,7 +13,7 @@ thread, and what it answers where the application leaves it out.
 | `changed(ctx, change, store)` | inline | `nil` |
 | `notify(ctx, name, kind, **data)` | outbox | `nil` |
 | `second_by(ctx, name, first, usable)` | inline | per proof, below |
-| `named(ctx, text)` | outbox | `nil` |
+| `named(ctx, text)` | inline, outbox | `nil` |
 | `confirm_by(ctx, name, usable, kind)` | inline | per proof, below |
 | `send_code(ctx, name, code, why)` | inline | `nil` |
 | `profile(ctx, name)` | inline | `{}` |
@@ -254,8 +254,11 @@ end
   `Sesam::Error` rather than replace it, on both routes alike:
   `name`, `via`, `how`, `by`, `password`, `confirm`, `origin`,
   `sign_in`, `expires_at`, `second` (`Web::SessionRoutes::OWN`).
-- `named(ctx, text)`: a link asked for: the user `text` names besides a
-  login (an email address); by default `nil`.
+- `named(ctx, text)`: the user `text` names besides a login (an email
+  address), for a link asked for, and for a password sign-in where
+  `sign_in_named` is true
+  ([Signing in by an address](#signing-in-by-an-address)); by default
+  `nil`.
 - `reachable?(ctx, name)`: a link asked for: whether `name` can be
   handed one at all (an address known); false keeps no invitation;
   by default `false`.
@@ -273,9 +276,38 @@ end
   cut may have gone out, its link then no longer works and its user
   asks again, rather than wait out the open one.
 
+### Signing in by an address
+
+With `sign_in_named: true`, `POST /session/password` takes as `name` a
+login, or what `named` knows a user by: the user typing
+`alice@example.org` signs in as `alice`, by her password. A login wins
+over what the hook answers. What `named` is for a link asked for, it is
+no more: it now decides whose password is checked, inline, in every
+sign-in, a login's too. So it:
+
+- answers one user's name for an address that user proved theirs, by an
+  exact match (its case apart), and nil for any other: an address two
+  users share is nobody's;
+- takes the same time whether or not it finds one (a query on an
+  indexed column does; a call to a directory may not), or its time says
+  who has an account;
+- never logs `text`: a password typed in the wrong field is there;
+- raises for no address it does not know: an exception is a 500, for
+  someone signing in by their login too;
+- refuses nothing (`ctx.api.refuse`): sesam answers an address of
+  nobody's as a wrong password.
+
+It is given `text` frozen, without the spaces around it, never empty nor
+past 254 characters, and what it answers is read as a user's name: one no
+user has is nobody.
+
+A try is counted by the text typed, not by the user it names, or a login
+locked would say whose an address is ([The limits](routes.md#the-limits)).
+
 ### After the answer: the outbox
 
-These four run on the outbox's workers, asynchronously: the route
+These four, `named` for a link alone, run on the outbox's workers,
+asynchronously: the route
 queues the event while it is still answering, so a hook may start,
 or finish, before the answer is rendered or sent, and the answer
 neither waits for it nor says it ran. Only `recovery_asked` runs in
@@ -392,6 +424,7 @@ Where the settings need one, the application defines it:
 
 - `recovery` needs `reachable?` and `send_invitation` (`named` and
   `recovery_asked` stay optional);
+- `sign_in_named` needs `named`;
 - `code` in any list needs `send_code`;
 - `code` in `second` needs `second_by` too, whose default never asks
   a code, as does any `second` where `sign_in` names no password: the
@@ -402,7 +435,8 @@ Where the settings need one, the application defines it:
 
 A hook its settings would never call is refused as well:
 
-- the four recovery hooks without `recovery`;
+- the four recovery hooks without `recovery`, but `named` where
+  `sign_in_named` is true;
 - `send_code` with no `code` in any list;
 - and `second_by` with `second` empty.
 

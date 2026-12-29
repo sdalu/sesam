@@ -191,7 +191,7 @@ module Sesam
         class Uses
             # The recovery hooks: what links asked for from the sign-in
             # screen call (Settings#recovery).
-            RECOVERY = %i[reachable? send_invitation named
+            RECOVERY = %i[reachable? send_invitation
                           recovery_asked].freeze
 
             def initialize(endpoint)
@@ -211,6 +211,7 @@ module Sesam
             def needed!
                 recovery = %i[reachable? send_invitation]
                 want(recovery, "recovery is on") if @settings.recovery
+                want(%i[named], "sign_in_named is true") if named?
                 want(%i[send_code], "a list names code") if code?
                 second_needed!
             end
@@ -236,12 +237,17 @@ module Sesam
             end
 
             def idle!
-                idle(RECOVERY, "recovery is off") unless @settings.recovery
+                unless @settings.recovery
+                    idle(RECOVERY, "recovery is off")
+                    named? or idle(%i[named], "recovery is off, and " \
+                                              "sign_in_named is false")
+                end
                 idle(%i[send_code], "no list names code") unless code?
                 return unless @settings.second.empty?
                 idle(%i[second_by], "second is empty")
             end
 
+            def named? = @settings.sign_in_named?
             def code? = @settings.confirms.include?("code")
 
             def want(names, why)

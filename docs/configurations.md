@@ -66,7 +66,12 @@ class MailHooks < Sesam::Web::Hooks
         @mail = mail      # what sends a text to an address
     end
 
-    def named(_ctx, text) = @emails.key(text)
+    # Whatever the address's case, and nobody where two share it.
+    def named(_ctx, text)
+        found = @emails.select { |_, email| email.casecmp?(text) }.keys
+        found.first if found.one?
+    end
+
     def reachable?(_ctx, name) = @emails.key?(name)
 
     def send_invitation(_ctx, name, token)
@@ -81,6 +86,10 @@ end
   gate ([Public pages](fronts.md#public-pages)).
 - A user's first way in is an administrator's invitation:
   `users.add("alice")`, then `users.invite("alice")`.
+- `sign_in_named: true` lets a user type their address in place of their
+  login, wherever a password signs in. `named` then decides whose
+  password is checked: read [Signing in by an
+  address](hooks.md#signing-in-by-an-address) first.
 - With `api_keys: true` besides, `invitation:` and `recovery:` each say
   `keys: :drop` or `keys: :keep` too.
 

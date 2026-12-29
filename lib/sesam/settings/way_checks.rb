@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "sesam/settings/sign_in_named"
+
 module Sesam
     class Settings
         # How the ways in are checked (Checks' rule: refused when the
@@ -8,6 +10,8 @@ module Sesam
         # and Totp they need, so that nothing advertised answers 404,
         # nothing named is never asked and nothing given goes unused.
         module WayChecks
+            include SignInNamed
+
             # Each role list, and the role its kinds play (Proof::ROLES).
             LISTS = { sign_in: :first, second: :second,
                       confirm_only: :confirm }.freeze
@@ -33,6 +37,7 @@ module Sesam
                 @sign_in, @second, @confirm_only =
                     LISTS.keys.map { list_of(set, it) }
                 lists_held!
+                sign_in_named!(set)
                 @confirms = (@sign_in + @second + @confirm_only).uniq.freeze
             end
 

@@ -36,6 +36,15 @@ class ConfigurationsTest < Minitest::Test
         end
     end
 
+    # The page's hook keeps to what docs/hooks.md asks of one that signs
+    # in by an address.
+    def test_the_hooks_name_one_user_whatever_the_case
+        emails = { "alice" => MAILBOX, "bruno" => "b@x", "carol" => "B@X" }
+        hooks = PAGE_HOOKS.new(emails:, mail: nil)
+        found = [MAILBOX.upcase, "b@x", "zed@x"].map { hooks.named(nil, it) }
+        assert_equal ["alice", nil, nil], found
+    end
+
     def test_no_mail_makes_no_link
         configured("No mail")
         assert_equal 404, call(:post, "/session/recover", { who: MAILBOX })

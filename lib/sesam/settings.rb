@@ -11,7 +11,8 @@ module Sesam
     # (`store`, a store or a callable yielding one to its block),
     # its trusted networks (`lan`) and proxies (`proxies`, each a list
     # or Networks), what a caller may present or be asked (`api_keys`,
-    # `sign_in`, `second`, `confirm_only`), the cookies' path
+    # `sign_in`, `sign_in_named`, `second`, `confirm_only`), the
+    # cookies' path
     # (`cookie_path`), the Session and Passkey it made, the
     # Throttle counting failures, the names no user may take
     # (`reserved`), and the application's name (`app`), which
@@ -36,7 +37,8 @@ module Sesam
                      session: nil, passkey: nil, throttle: nil,
                      recovery_daily: nil, outbox_timeout: 30, limits: {},
                      reserved: [], app: "sesam", invitation: nil,
-                     recovery: nil, fresh_for: nil, totp: nil }.freeze
+                     recovery: nil, fresh_for: nil, totp: nil,
+                     sign_in_named: false }.freeze
 
         # Why one counter is no day's count too: an ask would be counted
         # twice under one key, by the window's limit and by the day's.

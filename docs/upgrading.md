@@ -311,7 +311,7 @@ send_invitation(ctx, name, token)    recovery_asked(ctx, name, store)
 A hook no longer runs as the application: no Sinatra settings,
 helpers or status (`halt`, `params`, `settings`) are its own, and
 what it needs is data of the hooks object. A hook the outbox runs
-(`notify`, `named`, `reachable?`, `send_invitation`,
+(`notify`, `named` for a link, `reachable?`, `send_invitation`,
 `recovery_asked`) runs on a worker, off the request's thread and
 asynchronously: `notify` once its change is kept, and any of them
 possibly before the answer is rendered or sent, which never waits for

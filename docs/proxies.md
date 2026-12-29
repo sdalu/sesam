@@ -329,13 +329,16 @@ of the user's own as fresh.
 
 ### What a caller may present
 
-Four settings say what a caller may present or be asked, each as
+These settings say what a caller may present or be asked, each as
 given and none worked out from the objects given:
 
 - `api_keys` (false by default): whether a Bearer key is a way in;
 - `sign_in` (none by default): the kinds a browser signs in with,
   among `password` and `passkey`, in the order a sign-in screen
   offers them;
+- `sign_in_named` (false): whether a password sign-in takes an address
+  in place of a login ([Signing in by an
+  address](hooks.md#signing-in-by-an-address));
 - `second` (none): the kinds that may be asked after a first proof,
   among `passkey`, `totp` and `code`, in the order given, where the
   application says (`second_by`, in
@@ -451,7 +454,8 @@ These are refused:
   each use, and what it returns is never read;
 - an `app` that is not ASCII letters, digits and `-` from a letter
   (it names a header, a realm and an env key);
-- `api_keys` neither true nor false;
+- `api_keys` or `sign_in_named` neither true nor false;
+- `sign_in_named` true where `sign_in` names no `password`;
 - a role list that is not an Array of Strings (a bare String among
   them), that names a kind twice or one that cannot play its role
   (`totp` in `sign_in`, `password` in `second` or `confirm_only`,

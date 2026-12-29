@@ -59,7 +59,8 @@ class HooksTableTest < Minitest::Test
                 send_invitation recovery_asked].freeze
 
     # Where each hook runs: the outbox for those RecoveryRoutes calls
-    # after the answer and for notify, inline for the rest.
+    # after the answer and for notify, inline for the rest, and for one
+    # a sign-in asks too (named).
     def outbox_hooks
         recovery = sources["#{WEB}/recovery_routes.rb"].scan(/hook\(:(\w+\??)/)
         notify = sources["#{WEB}/request.rb"][/:hook, :(notify)/, 1]
@@ -95,9 +96,9 @@ class HooksTableTest < Minitest::Test
 
     def test_every_hook_is_called_where_the_table_says
         rows(LEAD).each do |row|
-            outbox = outbox_hooks.include?(row.name)
-            assert_equal outbox, !inline_hooks.include?(row.name), row.name.to_s
-            assert_equal outbox ? "outbox" : "inline", row.runs, row.name.to_s
+            runs = { "inline" => inline_hooks, "outbox" => outbox_hooks }
+                   .select { |_, names| names.include?(row.name) }.keys
+            assert_equal runs.join(", "), row.runs, row.name.to_s
         end
     end
 

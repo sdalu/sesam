@@ -38,7 +38,7 @@ module Sesam
                 recovery!
                 asked!
                 who = sesam_request.body["who"].to_s.strip
-                recovering(who, limits.sign_in_peer) if shaped?(who)
+                recovering(who, limits.sign_in_peer) if SignInName.shaped?(who)
                 status(202)
                 answer({ asked: true })
             end
@@ -58,9 +58,6 @@ module Sesam
                 return if sesam.recovery
                 sesam_request.refuse(404, :recovery_off)
             end
-
-            # Whether `who` may name anyone at all.
-            def shaped?(who) = !who.empty? && who.length <= 254
 
             # What `who` names handed a link by the outbox's workers,
             # asked by `peer`, the client as the request counted it.

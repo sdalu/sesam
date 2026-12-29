@@ -44,7 +44,10 @@ caller not signed in reaches it) and what it does:
   no user has), password set, what confirming
   them takes (`confirm`), the passkeys' origin, the ways in
 - `POST /session/password` (open): signs in by name and password, or
-  answers 202 where a second proof follows
+  answers 202 where a second proof follows; with `sign_in_named`, `name`
+  is a login or an address ([Signing in by an
+  address](hooks.md#signing-in-by-an-address)), and the answer's `name`
+  the login
 - `POST /session/second/challenge`, `POST /session/second` (open): the
   second proof, with the first's `pending` token
 - `PUT /session/password`: changes one's password, confirmed as
@@ -341,7 +344,10 @@ Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 
 Counted over the Throttle's window, an IPv6 address by its /64:
 
-- failed sign-ins by name and address (5) and by address (20);
+- failed sign-ins by name and address (5) and by address (20), the name
+  as typed: with `sign_in_named`, a user's login and their address are
+  each tried 5 times, 20 in all from one address of the network, and
+  one of the two locked leaves the other;
 - refused passkey sign-ins by address (20, before the answer is
   checked, so one past the limit spends nothing);
 - sign-in challenges issued by address (60);
@@ -377,10 +383,13 @@ failures lapse.
 
 A proof of who the caller is forgets their name's failures:
 
-- their password matched (at sign-in, or as the current one in a
-  change) or a passkey of theirs, from that address;
+- their password matched (at sign-in, where what was typed is
+  forgotten too, or as the current one in a change) or a passkey of
+  theirs, from that address;
 - an invitation spent, from every address, since it is often opened
-  on another device (a one-shot link spent forgets nothing).
+  on another device (a one-shot link spent forgets nothing). Failures
+  by an address typed (`sign_in_named`) lapse with the window: a page
+  that signs in after a link does so by the `name` it answered.
 
 An address's own count (20) is never forgotten: a reset does not lift
 it.

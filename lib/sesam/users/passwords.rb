@@ -51,7 +51,7 @@ module Sesam
             # kept at a cost weaker than Password::COST is kept again at
             # it.
             def password_identity(name, password)
-                row = row_named(name)
+                row = row_sought(name)
                 kept = row&.[](:password)
                 matched = Password.match?(password, kept || DECOY)
                 return nil unless kept && matched

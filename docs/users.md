@@ -435,7 +435,10 @@ A name `Users::NAME` refuses (holding anything but ASCII, or a space)
 is malformed and finds no user, even one whose case folds to an ASCII
 letter (U+212A KELVIN SIGN is no `k`), or that a store comparing with
 padding would take for one (`alice `): it is counted with every such
-name, and no sign-in by it clears that count.
+name, and no sign-in by it clears that count. Where `sign_in_named` is
+true such a text may be an address ([Signing in by an
+address](hooks.md#signing-in-by-an-address)): each is counted apart, and
+a sign-in by it clears its own count.
 
 What `Users` refuses is a `Users::Error`, whose `said` is the Message
 ([What sesam says](refusals.md#what-sesam-says)).

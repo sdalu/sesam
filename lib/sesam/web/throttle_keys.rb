@@ -10,13 +10,16 @@ module Sesam
         # A name is counted whatever its case, as it signs in. Part of
         # Limits.
         module ThrottleKeys
-            # A sign-in's tries of `name` from `peer`, this caller's
-            # unless given ("" for the prefix of every address). A name
-            # that is no user's name is counted as one, so that the body
-            # cannot make keys of any length.
+            # A sign-in's tries of `name`, the text typed, from `peer`,
+            # this caller's unless given ("" for the prefix of every
+            # address). Never of the user it names (SignInName): a login
+            # locked would then say whose an address is. A text that is no
+            # user's name is counted as one with any other, so that the
+            # body cannot make keys of any length; where an address may be
+            # typed, by its digest, or five wrong ones would lock every
+            # address out of the network they came from.
             def try_key(name, peer = sign_in_peer)
-                tried = Users::NAME.match?(name) ? name.downcase : "?"
-                "try:#{tried}@#{peer}"
+                "try:#{tried(name)}@#{peer}"
             end
 
             # A second proof's tries of `name` from `peer`, as #try_key.
@@ -82,6 +85,15 @@ module Sesam
                 read = sesam.access.reading(sesam_request.env)
                 sesam_request.refuse(400, :forwarded_conflict) if read.conflict?
                 Networks.counted(read.client)
+            end
+
+            private
+
+            # Longer than a name may be, a digest is never one.
+            def tried(name)
+                return name.downcase if Users::NAME.match?(name)
+                return "?" unless sesam.sign_in_named?
+                OpenSSL::Digest.hexdigest("SHA256", name.downcase)
             end
         end
     end
