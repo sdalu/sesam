@@ -40,6 +40,13 @@ class ForwardedConflictTest < Minitest::Test
         assert_equal 0, app.test_settings.throttle.size
     end
 
+    # Two headers agreeing on no address name no client to count.
+    def test_both_naming_no_address_is_a_conflict
+        assert_refusal 400, "forwarded_conflict",
+                       sign_in("wrong password!", "for=unknown", "unknown")
+        assert_equal 0, app.test_settings.throttle.size
+    end
+
     # The same client in both: the sign-in checked, a wrong password
     # counted, a right one admitted.
     def test_agreeing_headers_proceed

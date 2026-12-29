@@ -12,6 +12,15 @@ class BodyBoundsTest < Minitest::Test
     # Body::MAX, as README says it.
     MAX = 64 * 1024
 
+    # An input counting the bytes read of it.
+    class Counted < StringIO
+        def taken = @taken.to_i
+
+        def read(...)
+            super.tap { @taken = taken + it.to_s.bytesize }
+        end
+    end
+
     def app
         @app ||= super.tap do |built|
             built.post("/keys") { sesam.answer(sesam.body.keys) }
@@ -42,6 +51,18 @@ class BodyBoundsTest < Minitest::Test
         assert_refusal 413, "body_too_large",
                        last_response.status,
                        "the read went past Body::MAX"
+    end
+
+    # The rest is left unread: a body of any size takes no more memory.
+    def test_the_read_stops_at_the_limit
+        input = Counted.new(padded(4 * MAX))
+        answer = Rack::MockRequest.new(app).post(
+            "https://#{HOST}/keys",
+            input:, **from(LAN, "CONTENT_TYPE" => "application/json",
+                                "CONTENT_LENGTH" => "10")
+        )
+        assert_equal 413, answer.status
+        assert_operator input.taken, :<=, MAX + 1, "read past Body::MAX"
     end
 
     def test_a_string_not_utf_8_is_refused

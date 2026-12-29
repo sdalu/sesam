@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "test_helper"
-require "sesam/web"
+require "sesam/web/sinatra_extension"
 
 # No constant under Sesam::Web repeats one under Sesam: inside the web
 # layer, a name means the core's or the web's, never both, so no code
