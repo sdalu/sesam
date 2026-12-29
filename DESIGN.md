@@ -471,6 +471,17 @@ is made with the document's access: a narrower one would shut out of
 the document an account it is shared with, or the application where
 root's tool made the lock.
 
+What waits for a transaction's end is run by the store, not by the
+transaction: Sequel says which blocks are due (a savepoint's go with
+it), and SequelStore runs them once its own outermost transaction has
+ended and given its connection back, as JsonStore does with its lock.
+A block may then wait for another thread that calls the store; and all
+of them run though one raises, since the change is kept by then, and a
+hook of the application's failing would otherwise take the session's
+cookie or a notice with it. The first failure is raised after them,
+never swallowed. In a transaction the application opened itself there
+is no end the store sees, and Sequel's own rules hold.
+
 A fork copies a transaction another thread has open, and shares its
 lock: a flock belongs to the open file, not to a process. The child's
 copy could only lose what it writes, and hold the lock for as long as

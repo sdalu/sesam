@@ -3,6 +3,7 @@
 require "sequel"
 
 require "sesam/store"
+require "sesam/sequel_store/hooks"
 
 module Sesam
     # sesam's tables in the application's Sequel database, migrated by
@@ -10,6 +11,8 @@ module Sesam
     # database, for a hook writing in the same transaction). A
     # transaction opened inside another joins it, as Sequel's do.
     class SequelStore
+        include Hooks
+
         # How a transaction of the store's begins, by the database's
         # type; elsewhere as Sequel begins it.
         # On SQLite it takes the write lock at once: one taking it only
@@ -42,6 +45,7 @@ module Sesam
             # (a key, a passkey of the user's) free to be inserted.
             @lock = db.database_type == :postgres ? :no_key_update : :update
             @undone = ObjectSpace::WeakMap.new
+            @waiting = ObjectSpace::WeakMap.new
         end
 
         # A nil sorts first, whichever database orders it.
@@ -104,31 +108,15 @@ module Sesam
         # ended: a rollback! swallowed inside (#rollback!), told as the
         # block ends, and one the application marked itself (Sequel's
         # rollback_on_exit), told once the outermost has.
+        #
+        # What waited for the end of the outermost (#after_commit,
+        # #after_rollback) runs once it has (Hooks).
         def transaction(&)
-            raised = []
-            undone = nil
-            value = @db.transaction(**@begin) do
-                undone = @db.rollback_checker
-                inside(raised, &)
-            end
-            value unless @undone.key?(undone) || undone&.call
-        rescue ::Sequel::DatabaseError => e
-            refusal!(e, raised.first)
-            raise
+            return joined(&) if in_transaction?
+            ending { |waiting| joined(waiting, &) }
         end
 
         def in_transaction? = @db.in_transaction?
-
-        # Sequel's own: run once the outermost transaction commits,
-        # dropped on its rollback; at once outside one. One registered
-        # inside a savepoint goes with it, dropped where the savepoint
-        # alone rolls back (a claim's refused insert, an application's
-        # own savepoint).
-        def after_commit(&) = @db.after_commit(savepoint: true, &)
-
-        # Sequel's own: run where the transaction or the savepoint it is
-        # registered in rolls back; nothing outside one.
-        def after_rollback(&) = @db.after_rollback(savepoint: true, &)
 
         # The outermost transaction, the store's or the application's
         # own, marked to roll back however it ends, then left by
@@ -146,6 +134,21 @@ module Sesam
         end
 
         private
+
+        # The block in the transaction open, or in one of its own, whose
+        # end `waiting` waits for.
+        def joined(waiting = nil, &)
+            raised = []
+            undone = nil
+            value = @db.transaction(**@begin) do
+                undone = waited_by(waiting)
+                inside(raised, &)
+            end
+            value unless @undone.key?(undone) || undone&.call
+        rescue ::Sequel::DatabaseError => e
+            refusal!(e, raised.first)
+            raise
+        end
 
         # A transaction's block, run inside Sequel's: an ArgumentError it
         # raises kept in `raised`, which tells it from one of the

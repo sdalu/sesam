@@ -71,6 +71,24 @@ its block's value.
 - at once outside one: the cookie and the notice a change gives wait
   there.
 
+What waits for the end of a transaction of the store's
+(`store.transaction`, every change of sesam's) runs once it has ended
+and the store is let go of, a database's connection given back:
+
+- one may wait for another thread that calls the store, though the pool
+  has one connection;
+- all of them run, whatever one raises, and the first failure
+  (a `StandardError` or a `ScriptError`) is raised once they have: the
+  transaction is kept, or is not, all the same, and a hook of the
+  application's failing takes no cookie nor notice with it.
+
+Inside a transaction the application opened on its own Sequel
+(`DB.transaction`), and for a block given to Sequel itself
+(`DB.after_commit`), they are Sequel's to run: in their order, the
+connection still held, none after one that raises. Such a block waits
+for no other thread that needs a connection: it hands the work over (a
+queue, a job) and returns.
+
 `after_rollback { }` runs its block where the transaction, or the
 savepoint, it was registered in keeps nothing (a `rollback!`, an
 exception); never on a commit, nor outside a transaction. What waited
@@ -222,6 +240,9 @@ application opens around sesam's calls has the level it is opened at:
 give it the same (`db.transaction(isolation: :committed)`).
 
 #### Under a server that forks
+
+An SQLite database in memory is one process's: forked, a child finds it
+closed. The workers of a server that forks share a database in a file.
 
 A database connection is never used on both sides of a fork: SQLite's
 is closed in the child, whose calls all fail (a 500), and PostgreSQL's

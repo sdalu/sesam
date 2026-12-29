@@ -58,6 +58,11 @@ module Sesam
     #   savepoint, it was registered in keeps nothing (a rollback!, an
     #   exception); never on a commit nor outside a transaction. What
     #   waited for a commit is taken back there.
+    #   Both kinds run once the outermost transaction has ended and the
+    #   store is let go of (a savepoint's rollback, at once), each though
+    #   another raises, the first failure raised after them
+    #   (Store::Waiting); in a transaction the application opened on its
+    #   own Sequel, as Sequel runs them
     #
     # A table not among the seven is an Error. A store does not cascade:
     # Users and Passkeys check a user there in the transaction that

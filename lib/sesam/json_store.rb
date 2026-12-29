@@ -3,6 +3,7 @@
 require "monitor"
 
 require "sesam/store"
+require "sesam/store/waiting"
 require "sesam/json_store/disk"
 require "sesam/json_store/forks"
 require "sesam/json_store/keys"
@@ -70,11 +71,11 @@ module Sesam
         def update(table, changes, **equal)
             written do
                 changes = copy(changes.transform_keys(&:to_sym))
-                hit = match(table, equal)
+                hit = same(match(table, equal))
                 Keys.check!(table, rows(table).map do |row|
-                    hit.any? { it.equal?(row) } ? row.merge(changes) : row
+                    hit.key?(row) ? row.merge(changes) : row
                 end)
-                hit.each { it.merge!(changes) }.size
+                hit.each_key { it.merge!(changes) }.size
             end
         end
 
@@ -101,9 +102,14 @@ module Sesam
         end
 
         def remove(table, gone)
-            rows(table).reject! { |row| gone.any? { it.equal?(row) } }
+            gone = same(gone)
+            rows(table).reject! { gone.key?(it) }
             gone.size
         end
+
+        # `rows`, each found by being itself, not by what it holds: in
+        # one step whatever their number.
+        def same(rows) = rows.to_h { [it, true] }.compare_by_identity
 
         def match(table, equal)
             rows(table).select { |row| equal.all? { |k, v| row[k] == v } }

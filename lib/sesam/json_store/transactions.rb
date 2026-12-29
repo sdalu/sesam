@@ -97,15 +97,15 @@ module Sesam
             # that one's end (#after_commit, or #after_rollback) runs once
             # the store is let go of, by this thread and by this process:
             # it may wait for another thread calling the store, or open a
-            # transaction of its own.
+            # transaction of its own (Store::Waiting).
             def joined(dying, &)
                 whole!
-                waiting = []
+                waiting = Store::Waiting.new
                 @monitor.synchronize do
                     @doc ? yield : committed(dying, waiting, &)
                 end
             ensure
-                waiting&.each(&:call)
+                waiting&.run
             end
 
             # Whether Thread#kill, or the process's exit, is ending this
