@@ -179,9 +179,16 @@ a Roda tree as `r.sesam` (named `sesam` below):
 - `sesam.user!`, `sesam.fresh!`, `sesam.confirm!`;
 - `sesam.link`, `sesam.token`, `sesam.spend!`, `sesam.tell`;
 - `sesam.refuse` (a refusal by one of sesam's codes);
-- `sesam.body` (the request's body, read once);
+- `sesam.body` (the request's body, read once, from its start);
 - `sesam.answer` (an answer rendered as sesam's are);
 - `sesam.settings` (the Endpoint's Settings).
+
+`sesam.body` rewinds `rack.input` before its read and after it, so
+that the application reading the body (`request.body.read`) before
+sesam, or after, reads it whole. An input that cannot rewind (no
+`rewind`) is read from where it stands: what the application read of
+it first is missing from `sesam.body`, and what sesam read is gone
+for the application.
 
 bind refuses an application whose own `sesam` would shadow that
 helper, and one keeping a method named `sesam_`, which no sesam calls:

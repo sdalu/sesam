@@ -80,9 +80,22 @@ module Sesam
             def bounded(request)
                 refuse(413, :body_too_large, most: MAX) if
                     request.content_length.to_i > MAX
-                text = request.body&.read(MAX + 1).to_s
+                text = whole(request.body).to_s
                 refuse(413, :body_too_large, most: MAX) if text.bytesize > MAX
                 text
+            end
+
+            # Read from the start and left there, where the input can
+            # rewind: an application reading the body before sesam, or
+            # after, sees it whole. One that cannot is read from where
+            # it stands.
+            def whole(input)
+                return if input.nil?
+                rewinds = input.respond_to?(:rewind)
+                input.rewind if rewinds
+                input.read(MAX + 1)
+            ensure
+                input.rewind if rewinds
             end
 
             # Nothing said and nothing sent: Rack may have read a
