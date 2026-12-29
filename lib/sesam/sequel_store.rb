@@ -74,10 +74,7 @@ module Sesam
             rows(table, {}).where(::Sequel[column] < bound).delete
         end
 
-        # A rollback! anywhere inside, in a joined transaction too, undoes
-        # the outermost one, which answers nil: Sequel's Rollback, raised
-        # through the joined blocks, is caught by Sequel's outermost. An
-        # ArgumentError the block raises (a caller's refusal, sesam's or
+        # An ArgumentError the block raises (a caller's refusal, sesam's or
         # the application's) rolls back and reaches the caller as itself:
         # Sequel's sqlite adapter counts ArgumentError among the driver's
         # errors and would wrap it as a Sequel::DatabaseError. One the
@@ -106,21 +103,25 @@ module Sesam
         # registered in rolls back; nothing outside one.
         def after_rollback(&) = @db.after_rollback(savepoint: true, &)
 
+        # The outermost transaction, the store's or the application's
+        # own, marked to roll back however it ends, then left by
+        # Sequel's Rollback, which it catches and answers nil for. A
+        # savepoint of the application's catches it first, and what
+        # follows it runs: the mark undoes that too.
         def rollback!
             raise Error, "rollback! outside a transaction" unless
                 in_transaction?
-            raise Rollback
+            @db.rollback_on_exit
+            raise ::Sequel::Rollback
         end
 
         private
 
-        # A transaction's block, run inside Sequel's: a rollback! as
-        # Sequel's Rollback, and an ArgumentError it raises kept in
-        # `raised`, which tells it from one of the driver's (#refusal!).
+        # A transaction's block, run inside Sequel's: an ArgumentError it
+        # raises kept in `raised`, which tells it from one of the
+        # driver's (#refusal!).
         def inside(raised)
             yield
-        rescue Rollback
-            raise ::Sequel::Rollback
         rescue ArgumentError => e
             raised << e
             raise

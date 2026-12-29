@@ -394,7 +394,12 @@ engine to keep honest. A transaction inside another joins it, as
 Sequel's do, and a rollback undoes the whole: a change is kept whole
 or not at all, and savepoints would let half of one stand. A block
 left early (return, break, throw) keeps its writes on both, as
-Sequel's does: one rule for both stores, the refusals raising. An
+Sequel's does: one rule for both stores, the refusals raising. The
+outermost transaction may be the application's own, opened on its
+Sequel, which the store's joins: `rollback!` undoes that one by
+Sequel's own means, marked to roll back at its exit, then left by
+Sequel's Rollback, so that a savepoint of the application's catching
+the exception keeps no half of a change written before it. An
 ArgumentError the block raises, a refusal of what a caller gave,
 reaches the caller as itself on both, though Sequel's sqlite adapter
 counts ArgumentError among the driver's errors: a caller's mistake is
@@ -449,7 +454,7 @@ root's tool made the lock.
 `sesam/sequel` loads SequelStore and `Sesam.migrate`, and `sequel` is
 not in the gemspec: an application keeping its users in a JSON file
 runs no database and pulls none in. What both stores raise
-(`Sesam::TooNew`, `Sesam::Rollback`) lives with sesam, so the JSON
+(`Sesam::TooNew`, `Sesam::Conflict`) lives with sesam, so the JSON
 side never names the Sequel side. Missing, the require says which gem
 to add; the floor (5.100) is stated in the README, since a gemspec
 no longer holds it.

@@ -52,7 +52,11 @@ refuse one lacking any with an `Error` naming those it lacks.
 ### Transactions
 
 A transaction opened inside another joins it, and a `rollback!`
-anywhere in it undoes the whole, which answers nil.
+anywhere in it undoes the whole, which answers nil. So does one inside
+a transaction the application opened on its own Sequel database: that
+one is undone, and answers nil. Inside a savepoint of the
+application's, the savepoint is left and the block around it goes on,
+but the transaction keeps nothing all the same.
 
 `after_commit { }` runs its block:
 

@@ -37,7 +37,10 @@ module Sesam
     #   or throw; none on an exception); one opened inside another joins
     #   it
     # - rollback!: the outermost transaction keeps nothing and answers
-    #   nil; an Error outside one
+    #   nil, one the application opened on its own Sequel too; an Error
+    #   outside one. A savepoint of the application's around it is left
+    #   first, and the block around the savepoint goes on: the outermost
+    #   keeps nothing all the same, and answers that block's value
     # - in_transaction?
     # - after_commit { }: the block run once the outermost transaction
     #   keeps its writes, never where it keeps none (a rollback!, an
@@ -76,6 +79,7 @@ module Sesam
         TABLES = KEYS.keys.freeze
     end
 
-    # Raised by rollback!. Not an Error, as nothing failed.
+    # Raised by JsonStore's rollback! (SequelStore's raises Sequel's
+    # own). Not an Error, as nothing failed.
     class Rollback < StandardError; end
 end
