@@ -267,8 +267,19 @@ rename(store, "alice-renamed", "Alice")
 A JsonStore whose document is refused at its first read, for the names
 it holds ([The migrations](#the-migrations)), is edited by hand, the
 application stopped: the same fields changed and the same rows
-deleted, the user's row changed in place. A database refused so may
-have no `totps` yet: leave out the tables it lacks.
+deleted, the user's row changed in place.
+
+A database refused so is at an older version
+(`db[:sesam_schema].get(:version)`), one refused for names differing by
+case alone always below 9. `rename` runs on it, through a `SequelStore`
+as it is, less what that version lacks:
+
+- below version 9, `name_key: to.downcase`: the key and the three
+  generations are filled when it is migrated;
+- below version 7, `totps`: there is no such table yet.
+
+Nothing but this is asked of sesam on it before it is migrated: every
+other call finds a user by `name_key`.
 
 Anything else the application knows of a person (names, an email
 address) goes in a table of its own keyed by `user`, a foreign key to

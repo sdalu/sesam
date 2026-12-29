@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "renaming_sample"
 require "totp_held"
 
 # A user renamed by the sample docs/users.md gives (Renaming a user),
@@ -9,13 +10,7 @@ require "totp_held"
 class RenamingTest < Minitest::Test
     include TotpHeld
 
-    GUIDE = File.read(File.expand_path("../docs/users.md", __dir__))
-
-    # The section's first Ruby sample, its last call left out.
-    SAMPLE = GUIDE[/^#### Renaming a user\n.*?^```ruby\n(.*?)^```/m, 1]
-             .to_s[/^def rename.*?^end\n/m]
-
-    class_eval(SAMPLE, "docs/users.md") if SAMPLE
+    class_eval(RenamingSample::METHOD, "docs/users.md")
 
     def test_a_password_signs_in_and_an_app_is_set_up_again
         users.password!("alice", PASSWORD)
