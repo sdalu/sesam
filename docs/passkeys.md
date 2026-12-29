@@ -5,8 +5,8 @@ Back to the [README](../README.md).
 ```ruby
 require "sesam/passkey"   # needs the webauthn gem
 
-passkey = Sesam::Passkey.new("https://app.example.org",
-                             name: "App", handle: "app/")
+passkey = Sesam::Passkey.new("https://app.example.org", name: "App",
+                             handle: ENV.fetch("PASSKEY_HANDLE"))
 keys = Sesam::Passkeys.new(store)
 
 options = passkey.registration_for("alice", keys)  # to the browser
@@ -75,8 +75,25 @@ every ceremony:
 The names given beside it:
 
 - `name` is what the browser shows when it asks for a finger;
-- each user's handle is derived from `handle` and their name, so
-  changing it makes every device register a second credential.
+- `handle` is what each user's handle, which their devices keep and
+  may show, is derived from: it is the SHA-256 of `handle` and their
+  name. WebAuthn wants a user handle that tells nothing of the user,
+  and one made with a `handle` anyone can guess (the application's
+  name) tells it to whoever tries names. A new application gives a
+  random value of its own (`openssl rand -hex 32`) and keeps it as
+  long as its passkeys, beside its secrets.
+
+An application with passkeys registered leaves `handle` as it is.
+Changed, every device registers again, and only once its old passkey
+is removed:
+
+- the old one no longer signs in nor confirms (403
+  `passkey_refused`), though `GET /session` still offers `passkey` to
+  confirm;
+- it is still excluded where its device registers, so the device
+  refuses, until it is removed: by its user (`DELETE /passkeys/:id`,
+  confirmed by their password), by an invitation whose policy drops
+  the passkeys, or by `Passkeys#clear`.
 
 ### The challenge between the calls
 

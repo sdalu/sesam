@@ -55,6 +55,10 @@ settings = Sesam::Settings.new(
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
     fresh_for: 600, # how recent a sign-in confirms (seconds)
+    # A handle anyone reading this file knows, for an example alone: a
+    # new application gives a random one of its own (openssl rand -hex
+    # 32), kept; one with passkeys registered leaves its own as it is,
+    # or every device registers again (docs/passkeys.md).
     passkey: Sesam::Passkey.new(
         SesamExample.url("PASSKEY_ORIGIN"), # the passkeys' origin, for good
         name: "Example", handle: "example/"

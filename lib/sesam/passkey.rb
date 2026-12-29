@@ -65,8 +65,9 @@ module Sesam
 
         # name: what the browser shows when it asks for a finger.
         # handle: what each user's handle is derived from, before their
-        # name; the application's own, since a handle changed makes
-        # every device register a second credential for the same user.
+        # name; the application's own, kept: a passkey registered under
+        # another signs in and confirms no more, and its device, holding
+        # it, registers none in its place until it is removed.
         # Both frozen copies: the caller's String changed after changes
         # nothing here.
         def initialize(origin, name: "Sesam", handle: "sesam/")
