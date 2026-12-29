@@ -53,20 +53,40 @@ module Sesam
         class Carried < StandardError; end
 
         # An origin: https and a host, else http on localhost, which
-        # browsers count as secure; no path.
-        ORIGIN = %r{\A(?:https://[^/\s:]+|http://localhost)(?::\d+)?\z}
+        # browsers count as secure; no path. Any case: #origin! refuses
+        # what is not in the form a browser writes.
+        ORIGIN = %r{\A(?:https://[^/\s:]+|http://localhost)(?::\d+)?\z}i
+
+        # The port a scheme's origin leaves unwritten.
+        DEFAULT_PORT = { "https" => ":443", "http" => ":80" }.freeze
 
         # `given` as an origin, a trailing slash taken off; Error for
-        # one no browser would sign at. The application's configured
+        # one no browser would sign at, and for one written otherwise
+        # than a browser writes it (the gem compares exactly, so every
+        # ceremony would be refused). The application's configured
         # one, never read from a request: WebAuthn binds a credential to
         # the origin the browser sees, and behind a proxy the request
         # says what the proxy wrote.
         def self.origin!(given)
             text = given.to_s.strip.chomp("/")
-            return text if ORIGIN.match?(text)
-            raise Error, "origin: https://HOST[:PORT], no path, " \
-                         "not #{given.inspect}"
+            unless ORIGIN.match?(text)
+                raise Error, "origin: https://HOST[:PORT], no path, " \
+                             "not #{given.inspect}"
+            end
+            written = written(text)
+            return text if written == text
+            raise Error, "origin: #{written.inspect}, as a browser " \
+                         "writes it, not #{given.inspect}"
         end
+
+        # An origin as a browser writes it: scheme and host in lower
+        # case, the scheme's default port left out.
+        def self.written(text)
+            origin = text.downcase
+            scheme = origin[/\A[a-z]+/]
+            origin.delete_suffix(DEFAULT_PORT.fetch(scheme))
+        end
+        private_class_method :written
 
         # The one passkeys are bound to.
         attr_reader :origin

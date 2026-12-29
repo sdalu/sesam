@@ -46,6 +46,21 @@ class PasskeyTest < Minitest::Test # rubocop:disable Metrics/ClassLength
         end
     end
 
+    # Refused, the message giving the form a browser writes: the gem
+    # compares exactly, and a browser drops the default port and writes
+    # the scheme and host in lower case.
+    def test_an_origin_no_browser_writes_is_refused
+        { "https://app.example.org:443" => "https://app.example.org",
+          "http://localhost:80" => "http://localhost",
+          "HTTPS://app.example.org" => "https://app.example.org",
+          "https://App.Example.org" => "https://app.example.org",
+          "HTTP://LOCALHOST:4580" => "http://localhost:4580" }
+            .each do |bad, written|
+                error = assert_raises(Passkey::Error, bad) { Passkey.new(bad) }
+                assert_includes error.message, written.inspect, bad
+            end
+    end
+
     # The first application's handles, derived as they were, so that its
     # users' devices recognise them: its name and handle are pinned here.
     def test_the_handle_is_derived_as_given

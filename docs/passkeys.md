@@ -58,8 +58,11 @@ The ceremony, in two calls:
 ### The origin and the names
 
 The origin is what the browser's address bar shows: `https://HOST`
-with an optional port, or `http://localhost`; anything else is
-refused (`Sesam::Passkey::Error`).
+with an optional port, or `http://localhost`, written as the browser
+writes it: scheme and host in lower case, no default port (`:443`,
+`:80`). Anything else is refused (`Sesam::Passkey::Error`, its message
+giving the form a browser writes), since an origin written otherwise
+would refuse every ceremony.
 
 - `name` is what the browser shows when it asks for a finger;
 - each user's handle is derived from `handle` and their name, so
