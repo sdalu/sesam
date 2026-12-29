@@ -16,9 +16,9 @@ module Sesam
             # A transaction inside another joins it: no savepoint, so a
             # rollback undoes the outermost one whole; nil, whatever the
             # block's value, where one was asked and swallowed inside.
-            def transaction(&)
-                @monitor.synchronize do
-                    value = joined(false, &)
+            def transaction
+                joined(false) do
+                    value = yield
                     value unless @undone
                 end
             end
@@ -93,30 +93,36 @@ module Sesam
             def written(&) = joined(dying?, &)
 
             # The block in the transaction open, or in one of its own,
-            # kept by a thread being killed where `dying`.
+            # kept by a thread being killed where `dying`. What waited for
+            # that one's end (#after_commit, or #after_rollback) runs once
+            # the store is let go of, by this thread and by this process:
+            # it may wait for another thread calling the store, or open a
+            # transaction of its own.
             def joined(dying, &)
                 whole!
-                @monitor.synchronize { @doc ? yield : committed(dying, &) }
+                waiting = []
+                @monitor.synchronize do
+                    @doc ? yield : committed(dying, waiting, &)
+                end
+            ensure
+                waiting&.each(&:call)
             end
 
             # Whether Thread#kill, or the process's exit, is ending this
             # thread, which now runs its ensures.
             def dying? = Thread.current.status == "aborting"
 
-            # The outermost transaction, then what was queued for its commit
-            # (#after_commit), run where it kept its writes, or for its
-            # rollback (#after_rollback) where it kept none, once the lock is
-            # let go: a block opening a transaction of its own takes the lock
-            # afresh. The block's value, nil where it rolled back.
-            def committed(dying, &)
+            # The outermost transaction: the block's value, nil where it
+            # rolled back. `waiting` is given what was queued for its commit
+            # (#after_commit) where it kept its writes, for its rollback
+            # (#after_rollback) where it kept none.
+            def committed(dying, waiting, &)
                 begun(dying)
-                value = alone { run(&) }
-                value unless @undone
+                alone { run(&) }
             ensure
-                run = @kept ? @after : @rolled
+                waiting.concat(@kept ? @after : @rolled)
                 @after = @rolled = @holder = nil
                 @severed = @undone = false
-                run.each(&:call)
             end
 
             # What the outermost transaction of this thread knows of itself.
