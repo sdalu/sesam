@@ -84,7 +84,9 @@ class SessionTest < Minitest::Test
         assert_equal "alice", named.name_from(env(value, "app_session"), "/")
         assert_nil named.name_from(env(value), "/")
         ceremony = named.ceremony_for("abc", "/", 300)[:value]
-        assert_equal "abc", named.ceremony_in(env(ceremony, "app_ceremony"))
+        assert_equal "abc", named.ceremony_in(
+            env(ceremony, "app_ceremony_confirm"), "confirm"
+        )
     end
 
     def test_a_tampered_session_is_nobody

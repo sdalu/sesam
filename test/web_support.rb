@@ -123,6 +123,12 @@ module WebSupport
 
     def reply = JSON.parse(last_response.body)
 
+    # The cookie of a ceremony of `kind`, as the last answer set it:
+    # NAME=TOKEN.
+    def begun_cookie(kind)
+        last_response["set-cookie"][/__Host-sesam_ceremony_#{kind}=[^;]+/]
+    end
+
     # The clock a second on, as a session issued now and one after would
     # be told apart.
     def travel(seconds, &)

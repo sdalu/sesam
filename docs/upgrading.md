@@ -51,7 +51,7 @@ Every setting, its default and where it is described:
 | `fresh_for` unset (600) | `fresh_for: 600`, given wherever a session is, at most its `lifetime` |
 | `proxies:` left out | `proxies: [...]`, the proxies clients come through, given wherever a `session:` or a `lan:` is; `[]` says they connect directly. An application of API keys alone still leaves it out |
 | `lan: ["fe80::/64"]`, or a `proxies` entry so | `lan: ["fe80::%em0/64"]`, one for each interface |
-| cookies named `sesam_session` and `sesam_ceremony` unless given | `__Host-sesam_session` and `__Host-sesam_ceremony` unless given |
+| cookies named `sesam_session` and `sesam_ceremony` unless given | `__Host-sesam_session` and `__Host-sesam_ceremony` unless given, the ceremony's followed by its kind (`__Host-sesam_ceremony_sign_in`) |
 | `mount: "/app"`, the cookies' names left out | `cookie_path: "/app"`, and `Session.new` given both `cookie:` and `ceremony:`, neither beginning with `__Host-` |
 | `Session.new(secret, lifetime: 1800)` | `marked_for:` given too where `lifetime` is under an hour: it is an hour unless given, never above `lifetime` |
 
@@ -162,7 +162,9 @@ Every setting, its default and where it is described:
 - The cookies' names are checked where 0.8.1 took any String:
   `Session.new`'s `cookie:` and `ceremony:` are each an RFC 6265
   cookie name (a token: no space, no control, none of
-  `( ) < > @ , ; : \ " / [ ] ? = { }`) and two different names;
+  `( ) < > @ , ; : \ " / [ ] ? = { }`) and two different names, the
+  session's not the ceremony's followed by a kind either (`app_second`
+  beside `app`);
   `lifetime:` and `marked_for:` are whole seconds above 0 (a Float is
   an `ArgumentError`). `cookie_path` is `mount` renamed: 0.8.1
   already refused a path that was not from `/` of a URI path's
@@ -521,7 +523,9 @@ run Rack::Cascade.new([Pages, Api])
   Everyone signs in again, then, and at each later change of
   `cookie_path` ([The cookie](sessions.md#the-cookie)). What reads the
   cookies by name beside sesam (a proxy's rule, a test) reads the new
-  ones, `Session#cookie` and `#ceremony`.
+  ones, `Session#cookie` and `#ceremony_name(kind)`, a passkey
+  ceremony having a cookie for each kind. `Session#ceremony_in` takes
+  the kind after the env.
 - A request with a non-empty `Upgrade` (or a protocol in Rack 3's
   `rack.protocol`) is checked as a write: a WebSocket opened by a page
   of another origin is 403 `cross_origin`, where any GET passed. A

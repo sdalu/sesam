@@ -32,7 +32,7 @@ class RegisterCeremonyChangeTest < Minitest::Test
     # answer.
     def begun
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        ceremony = last_response["set-cookie"][/__Host-sesam_ceremony=[^;]+/]
+        ceremony = begun_cookie("register")
         challenge = reply.dig("data", "challenge")
         [ceremony, WebAuthn::FakeClient.new(ORIGIN).create(challenge:,
                                                            user_verified: true)]

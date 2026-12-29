@@ -1,13 +1,20 @@
 # frozen_string_literal: true
 
+require "base64"
+require "json"
+
 module Sesam
     module Web
         # A passkey ceremony between its two calls (PasskeyRoutes,
-        # InviteRoutes): the challenge carried in a cookie holding a
-        # token of the ceremony's kind (ceremony.KIND, Settings#tokens),
+        # InviteRoutes): the challenge carried in a cookie of the
+        # ceremony's kind (Session#ceremony_name) holding a token of it
+        # (ceremony.KIND, Settings#tokens),
         # naming whom it is for, and spent once in the store at the
         # answer. A key per kind: no session, nor another kind's
-        # ceremony, passes for one, whatever a user is named.
+        # ceremony, passes for one, whatever a user is named; and a
+        # cookie per kind: a challenge asked in one tab leaves another
+        # kind's, open in the next, its own. Two of one kind share it,
+        # the later one kept.
         class Ceremony < Part
             # The authenticator's answer, from the body.
             def credential
@@ -30,7 +37,7 @@ module Sesam
                 purpose = "ceremony.#{kind}"
                 data = proved ? CarriedProof.wrap(proved, challenge) : challenge
                 cookie(
-                    session.ceremony,
+                    session.ceremony_name(kind),
                     session.ceremony_for(issued(purpose, name, data, gens),
                                          sesam.cookie_path,
                                          Tokens.purpose(purpose).longest)
@@ -45,12 +52,11 @@ module Sesam
                 recalled_as!([kind], name).last
             end
 
-            # The ceremony kept for one of `kinds` and for `name`, spent
-            # as #recalled! says: its kind and its challenge.
+            # The ceremony kept for one of `kinds` and for `name`, the one
+            # the answer is about (#about), spent as #recalled! says: its
+            # kind and its challenge.
             def recalled_as!(kinds, name)
-                token = dropped
-                store { spent(token, kinds, name.to_s, it) } ||
-                    ceremony_closed!
+                store { spent(kinds, name.to_s, it) } || ceremony_closed!
             end
 
             # The ceremony kept for `kind` and `name`, read and not spent
@@ -58,7 +64,7 @@ module Sesam
             # ceremony_closed for none. Its cookie dropped whatever the
             # answer.
             def recalled(kind, name)
-                token = dropped
+                token = dropped(kind)
                 purpose = "ceremony.#{kind}"
                 found = store { tokens.read(purpose, token, store: it, held:) }
                 ceremony_closed! unless found&.user == name.to_s
@@ -90,9 +96,8 @@ module Sesam
             # that the cookie it drops is the refusal's answered
             # (Request#owning), not one swallowed.
             def spent_alone(kinds, name)
-                token = dropped
                 store do |store|
-                    store.transaction { spent(token, kinds, name.to_s, store) }
+                    store.transaction { spent(kinds, name.to_s, store) }
                 end
             end
 
@@ -102,18 +107,22 @@ module Sesam
 
             private
 
-            # The ceremony's token the request carries, its cookie dropped,
-            # on the ceremony's refusal too (Output#kept_cookie), once a
-            # request: a refusal's cleanup recalling it again (#spent_alone)
-            # drops no second line.
-            def dropped
+            # The token of the ceremony of `kind` the request carries, its
+            # cookie dropped, on the ceremony's refusal too
+            # (Output#kept_cookie), once a request: a refusal's cleanup
+            # recalling it again (#spent_alone) drops no second line.
+            def dropped(kind)
                 session = sesam.session
-                unless @dropped
-                    kept_cookie(session.ceremony,
+                unless (@dropped ||= []).include?(kind)
+                    kept_cookie(session.ceremony_name(kind),
                                 session.forget(sesam.cookie_path))
-                    @dropped = true
+                    @dropped << kind
                 end
-                session.ceremony_in(sesam_request.env)
+                carried(kind)
+            end
+
+            def carried(kind)
+                sesam.session.ceremony_in(sesam_request.env, kind)
             end
 
             # A token for `purpose` naming `name`, carrying `challenge`,
@@ -127,16 +136,55 @@ module Sesam
                 end
             end
 
-            # The kind among `kinds` whose token `token` is, for `name`,
-            # and its challenge, the token spent; nil for none.
-            def spent(token, kinds, name, store)
-                kinds.each do |kind|
-                    purpose = "ceremony.#{kind}"
-                    found = tokens.read(purpose, token, store:, held:)
-                    next unless found&.user == name
-                    return tokens.spend!(purpose, token, store:, held:) &&
-                           [kind, found.data]
+            # The kind among `kinds` the answer is about (#about) and its
+            # challenge, its token spent and its cookie dropped; nil for
+            # none open, the cookie of each of `kinds` dropped.
+            def spent(kinds, name, store)
+                kind = about(kinds, name, store)
+                token = (kind ? [kind] : kinds).map { dropped(it) }.first
+                return unless kind
+                found = tokens.spend!("ceremony.#{kind}", token, store:, held:)
+                found && [kind, found.data]
+            end
+
+            # The kind among `kinds`, each with a cookie of its own, whose
+            # ceremony for `name` the answer is about: of those open, the
+            # one whose challenge it answers, else the first; nil for none
+            # open. Kept for the request: a refusal's cleanup
+            # (#spent_alone) is about the ceremony refused, though another
+            # kind's is open beside it.
+            def about(kinds, name, store)
+                @about ||= {}
+                @about[kinds] ||= begin
+                    open = open_among(kinds, name, store)
+                    said = open.size > 1 ? answered : nil
+                    open.key(said) || open.keys.first
                 end
+            end
+
+            # The challenge of each of `kinds` whose ceremony is open for
+            # `name`, by kind.
+            def open_among(kinds, name, store)
+                kinds.filter_map do |kind|
+                    found = tokens.read("ceremony.#{kind}", carried(kind),
+                                        store:, held:)
+                    next unless found&.user == name
+                    [kind, CarriedProof.unwrap(found.data)&.last || found.data]
+                end.to_h
+            end
+
+            # The challenge the answer says it was made over, unverified:
+            # it tells which ceremony the answer is about, and the
+            # verification judges it; nil where it cannot be read.
+            def answered
+                response = sesam_request.body["credential"]
+                response = response["response"] if response.is_a?(Hash)
+                return unless response.is_a?(Hash)
+                said = JSON.parse(Base64.urlsafe_decode64(
+                                      response["clientDataJSON"].to_s
+                                  ))
+                said["challenge"] if said.is_a?(Hash)
+            rescue ArgumentError, EncodingError, JSON::ParserError
                 nil
             end
         end

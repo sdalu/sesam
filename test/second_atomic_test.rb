@@ -64,7 +64,7 @@ class SecondAtomicTest < Minitest::Test
         @throttle.race = -> { won = again(given) }
         assert_equal 404, call(:post, "/session/second", given)
         assert_equal [200, "pending_closed"], [won, reply["code"]]
-        assert_match(/ceremony=;/, last_response["Set-Cookie"])
+        assert_match(/ceremony_second=;/, last_response["Set-Cookie"])
         assert_equal 200, call(:post, "/session/second", answered),
                      "a failure was counted for the completion that lost"
     end

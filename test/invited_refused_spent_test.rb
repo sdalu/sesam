@@ -28,7 +28,7 @@ class InvitedRefusedSpentTest < Minitest::Test
     def begun
         token = users.invite("alice")
         call(:post, "/session/invite/challenge", { token: })
-        ceremony = last_response["set-cookie"][/__Host-sesam_ceremony=[^;]+/]
+        ceremony = begun_cookie("invited")
         other = Base64.urlsafe_encode64("x" * 32, padding: false)
         made = WebAuthn::FakeClient.new(ORIGIN).create(challenge: other,
                                                        user_verified: true)

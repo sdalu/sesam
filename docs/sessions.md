@@ -191,7 +191,7 @@ own path alone. Read under the new path it is nobody's, and hides
 nothing: every cookie of the session's name is read, in the order
 sent (sixteen at most), and the first that opens and has not lapsed
 is the session. Each spelling is a path of its own, `/app` and `/app/`
-as well, as they are to a browser, which holds a cookie for each. The
+as well, as they are to a browser, which holds a cookie for each. A
 ceremony's cookie is not bound to its path: it lasts minutes and is
 spent once.
 
@@ -203,7 +203,10 @@ browsers still hold. Change the cookie's name with the path then.
 
 `Session.new` takes them, `cookie:` the session's and `ceremony:` a
 passkey ceremony's: `__Host-sesam_session` and
-`__Host-sesam_ceremony` unless given. A browser keeps a cookie named
+`__Host-sesam_ceremony` unless given. A ceremony's is followed by its
+kind (`__Host-sesam_ceremony_sign_in`; `Session#ceremony_name(kind)`,
+the kinds in `Tokens::CEREMONIES`), so that a ceremony begun in one
+tab closes none of another kind open in the next. A browser keeps a cookie named
 `__Host-` (in any case) only where it is Secure, its path `/`, and it
 names no Domain, as sesam's are: a sibling subdomain, which may set a
 cookie for the whole domain, can plant none under such a name, so that
@@ -215,15 +218,16 @@ for secure, so the names serve in development too.
   cookie, and a sign-in would sign no one in: refused, a
   `Sesam::Settings::Error` at boot and an ArgumentError from
   `cookie_for`, `ceremony_for`, `forget` and `held_from`. Name both
-  cookies then, without the prefix: a sibling host can set one under
+  names then, without the prefix: a sibling host can set one under
   those names. `__Secure-` may begin them, and wants no path.
 - Two applications of sesam on one host, each at `/`, name their own,
-  both cookies each (`__Host-shop_session`, `__Host-shop_ceremony`):
+  both names each (`__Host-shop_session`, `__Host-shop_ceremony`):
   under the same names each sign-in overwrites the other's.
 - Each is a cookie name as RFC 6265 has it, no space nor any of
-  `()<>@,;:\"/[]?={}`, and the two are apart, or `Session.new` raises
-  an ArgumentError: one name for both would have every passkey ceremony
-  overwrite the session.
+  `()<>@,;:\"/[]?={}`, and the session's is neither the ceremony's nor
+  that followed by a kind, or `Session.new` raises an ArgumentError:
+  one name for both would have a passkey ceremony overwrite the
+  session.
 - Changing the session's signs everybody out; changing only the
   ceremony's leaves every session valid and closes the passkey
   ceremonies begun, whose answers are 422 `ceremony_closed` (their

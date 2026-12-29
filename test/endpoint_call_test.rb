@@ -85,11 +85,11 @@ class EndpointCallTest < Minitest::Test
 
     def test_a_ceremony_s_cookie_is_dropped_on_its_refusal
         begun = call("POST", "/session/challenge", {}).headers["set-cookie"]
-        cookie = begun[/\A__Host-sesam_ceremony=[^;]*/]
+        cookie = begun[/\A__Host-sesam_ceremony_sign_in=[^;]*/]
         got = call("POST", "/session", { credential: {} },
                    "HTTP_COOKIE" => cookie)
         assert_equal [403, "passkey_refused"], said(got)
-        assert_match(/\A__Host-sesam_ceremony=;.*max-age=0/,
+        assert_match(/\A__Host-sesam_ceremony_sign_in=;.*max-age=0/,
                      got.headers["set-cookie"])
     end
 

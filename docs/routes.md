@@ -221,6 +221,16 @@ A ceremony begun ends with its user's sessions or a change of a way
 in kept meanwhile (a pending second step, a TOTP enrolment and a
 mailed code too), the anonymous sign-in challenge excepted.
 
+Each kind has a cookie of its own, its name the ceremony's followed by
+the kind (`__Host-sesam_ceremony_sign_in`,
+[The cookies' names](sessions.md#the-cookies-names)), dropped by its
+own answer alone: a sign-in page asking its challenge as it loads
+closes no registration open in another tab. Two of one kind share the
+cookie, and the later is the one open: the earlier tab's answer is
+refused, and spends the later's ceremony. `POST /passkeys` answers two
+kinds, a passkey's registration and a security key's: with both open,
+it takes the one whose challenge the answer signs.
+
 ### Registering a passkey
 
 A registration's (`POST /passkeys`) is spent once the request carries

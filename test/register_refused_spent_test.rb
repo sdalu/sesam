@@ -39,7 +39,7 @@ class RegisterRefusedSpentTest < Minitest::Test
     # challenge than its own, which verification refuses.
     def begun
         call(:post, "/passkeys/challenge", { current: PASSWORD })
-        ceremony = last_response["set-cookie"][/__Host-sesam_ceremony=[^;]+/]
+        ceremony = begun_cookie("register")
         other = Base64.urlsafe_encode64("x" * 32, padding: false)
         [ceremony, WebAuthn::FakeClient.new(ORIGIN).create(challenge: other,
                                                            user_verified: true)]

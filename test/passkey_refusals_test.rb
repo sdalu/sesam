@@ -94,7 +94,7 @@ class PasskeyRefusalsTest < Minitest::Test
         call(:delete, "/session")
         clear_cookies
         call(:post, "/session/challenge")
-        ceremony = last_response["set-cookie"][/__Host-sesam_ceremony=[^;]+/]
+        ceremony = begun_cookie("register")
         [ceremony, @client.get(challenge: reply.dig("data", "challenge"),
                                sign_count: 0, user_verified: true,
                                user_handle: PasskeyAnswers.handle("alice"))]

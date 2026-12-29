@@ -234,7 +234,7 @@ a session: key = HMAC-SHA256(HMAC-SHA256(secret,
   "sesam cookie session"), COOKIE_PATH)
 a token: NAME:GENS:ISSUED_MS:NONCE:DATA, NONCE (12 random bytes)
   and DATA base64url, key = HMAC-SHA256(secret, "sesam token PURPOSE")
-the ceremony cookie: a token of the purpose ceremony.KIND, its DATA
+a ceremony cookie: a token of the purpose ceremony.KIND, its DATA
   the challenge
 ```
 
@@ -255,14 +255,21 @@ holding a token of the ceremony's kind (`ceremony.KIND`, five minutes),
 the challenge as its data. A key per kind: no session, nor another
 kind's ceremony, passes for one, whatever a user is named; and bound to
 its user's sessions and ways, as a pending second proof is, so that
-ending them, or changing a way in, ends a ceremony begun. A challenge
-nobody can forge is as safe held by the client, but not spent by it:
-dropping the cookie spends it for an honest browser only, so the token
-is spent in the store (Spent), in the transaction of what it proves. A
-registration's answer that does not verify rolls that transaction back,
-so it spends its ceremony in a transaction of its own, as an
-invitation's answer and a confirmation's refused do (a proof kind says
-what it spends alone: `Proof#refused`): a saved cookie must not try
+ending them, or changing a way in, ends a ceremony begun. A cookie per
+kind too: a browser's tabs share its cookies, and with one for all, a
+sign-in page asking its challenge as it loads would close the
+registration open in another tab, whose device already holds the
+passkey. A route answering two kinds takes the one whose challenge the
+answer signs, unverified there: it chooses a ceremony, and the
+verification judges it.
+
+A challenge nobody can forge is as safe held by the client, but not
+spent by it: dropping the cookie spends it for an honest browser only,
+so the token is spent in the store (Spent), in the transaction of what
+it proves. A registration's answer that does not verify rolls that
+transaction back, so it spends its ceremony in a transaction of its own,
+as an invitation's answer and a confirmation's refused do (a proof kind
+says what it spends alone: `Proof#refused`): a saved cookie must not try
 again for as long as the token lasts. A synced passkey's counter stays
 at 0 and cannot tell a replay.
 
@@ -1249,8 +1256,7 @@ move the account's way back in (403 `session_required`).
 A first proof waiting for its second is a token, not a session nor a
 cookie: it signs nothing in, it lasts minutes, it is spent once, and
 the user's sessions ended end it; the passkey ceremony of the second
-keeps the ceremony cookie for its own challenge. Nothing is stored
-for it.
+keeps its cookie for its own challenge. Nothing is stored for it.
 
 A TOTP secret is the one secret sesam keeps that it must read back:
 the code is computed from it, so it cannot be a digest as a password

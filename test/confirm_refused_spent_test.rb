@@ -43,7 +43,7 @@ class ConfirmRefusedSpentTest < Minitest::Test
     def twice(verb, path)
         call(:post, "/session/confirm/challenge")
         challenge = reply.dig("data", "challenge")
-        held = last_response["set-cookie"][/__Host-sesam_ceremony=[^;]+/]
+        held = begun_cookie("confirm")
         [false, true].each do |verified|
             set_cookie(held, URI("https://#{HOST}/"))
             credential = @client.get(challenge:, user_verified: verified)

@@ -106,7 +106,7 @@ module FrontCalls
     def ceremony
         got = call("POST", "/session/challenge", {})
         assert_equal 200, got.status, "the ceremony's challenge refused"
-        got.headers["set-cookie"][/\A__Host-sesam_ceremony=[^;]*/]
+        got.headers["set-cookie"][/\A__Host-sesam_ceremony_sign_in=[^;]*/]
     end
 
     # The Set-Cookie of a ceremony begun, of its refusal dropping it,
@@ -307,7 +307,7 @@ module FrontContract
         got = call("POST", "/session", { credential: {} },
                    "HTTP_COOKIE" => ceremony)
         assert_equal 403, got.status
-        assert_match(/\A__Host-sesam_ceremony=;.*max-age=0/,
+        assert_match(/\A__Host-sesam_ceremony_sign_in=;.*max-age=0/,
                      got.headers["set-cookie"])
         assert_equal({ "set-cookie" => masked(got.headers["set-cookie"]),
                        **JSON_TYPE, **NO_STORE }, shown(got))

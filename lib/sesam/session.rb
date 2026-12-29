@@ -34,11 +34,13 @@ module Sesam
     # A passkey's ceremony is two requests, and the challenge the
     # first makes must reach the second, before there is any session
     # to keep it in: it rides in a cookie of its own (#ceremony_for),
-    # holding a token of the ceremony's (Tokens, ceremony.KIND).
+    # holding a token of the ceremony's (Tokens, ceremony.KIND). Each
+    # kind has a cookie (#ceremony_name), so that a challenge asked in
+    # one tab closes no ceremony of another kind open in the next.
     class Session
         include Opaque
 
-        # The two cookies (a session's, a ceremony's) as they go to the
+        # The cookies (a session's, each ceremony's) as they go to the
         # browser, each under its name and scoped to its path, and as a
         # session's comes back.
         module Cookies
@@ -70,17 +72,23 @@ module Sesam
                     "without __Host-, and a sibling host can then set one"
             end
 
+            # The cookies of `ceremony`'s kinds: the name, then the kind.
+            def self.of_kinds(ceremony)
+                Tokens::CEREMONIES.map { "#{ceremony}_#{it}" }
+            end
+
             private
 
             # `cookie` and `ceremony`, each a frozen copy, unless one is no
-            # cookie name or both are the same (ArgumentError).
+            # cookie name, or `cookie` is `ceremony` or the cookie of one of
+            # its kinds (ArgumentError).
             def cookie_names(cookie, ceremony)
                 { cookie:, ceremony: }.each do |key, name|
                     next if COOKIE_NAME.match?(name)
                     raise ArgumentError, "#{key}: a cookie name (an RFC 6265 " \
                                          "token), not #{name.inspect}"
                 end
-                if cookie == ceremony
+                if [ceremony, *Cookies.of_kinds(ceremony)].include?(cookie)
                     raise ArgumentError, "cookie and ceremony: two names, " \
                                          "not #{cookie.inspect} for both"
                 end
@@ -178,9 +186,9 @@ module Sesam
             how.split("+")
         end
 
-        # The names of the cookie holding a session and of the one
-        # holding a ceremony's challenge; the tokens signed with the same
-        # secret (Tokens).
+        # The name of the cookie holding a session, and the one those
+        # holding a ceremony's challenge begin with (#ceremony_name);
+        # the tokens signed with the same secret (Tokens).
         attr_reader :cookie, :ceremony, :tokens
 
         # How long a session lasts, in seconds.
@@ -196,13 +204,14 @@ module Sesam
         # marked session outliving any other is a mistake, and one
         # worked out from the lifetime would be a choice nobody made).
         # cookie, ceremony:
-        # the cookies' names, __Host- ones unless given, which want the
+        # the cookies' names, a ceremony's followed by its kind
+        # (#ceremony_name), __Host- ones unless given, which want the
         # path / (Cookies.unkept); the application's own (a name changed
         # signs everyone out), each a frozen copy: the caller's String changed
         # after changes nothing here; each a cookie name (COOKIE_NAME),
-        # the two apart (ArgumentError else: a name Rack refuses would
-        # raise at the first sign-in, and one for both would have every
-        # ceremony overwrite the session).
+        # the session's apart from every ceremony's (ArgumentError else:
+        # a name Rack refuses would raise at the first sign-in, and one
+        # for both would have a ceremony overwrite the session).
         def initialize(secret, lifetime:, marked_for: nil,
                        cookie: "__Host-sesam_session",
                        ceremony: "__Host-sesam_ceremony")
@@ -264,9 +273,17 @@ module Sesam
             attributes(token, cookie_path, seconds)
         end
 
-        # The ceremony's token the request carries, "" for none.
-        def ceremony_in(env)
-            Rack::Request.new(env).cookies[@ceremony].to_s
+        # The cookie of the ceremonies of `kind` (Tokens::CEREMONIES;
+        # ArgumentError for none of them).
+        def ceremony_name(kind)
+            return "#{@ceremony}_#{kind}" if Tokens::CEREMONIES.include?(kind)
+            raise ArgumentError, "kind: #{kind.inspect} is no ceremony's"
+        end
+
+        # The token of a ceremony of `kind` the request carries, "" for
+        # none.
+        def ceremony_in(env, kind)
+            Rack::Request.new(env).cookies[ceremony_name(kind)].to_s
         end
 
         # What replaces a cookie to drop it: every attribute as it was

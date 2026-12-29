@@ -82,7 +82,8 @@ The names given beside it:
 
 The challenge between the two calls of a ceremony is the caller's to
 carry: sesam's routes carry it as a `ceremony.KIND` token (Tokens) in
-a cookie (Session#ceremony_for).
+a cookie (Session#ceremony_for), one for each kind
+(Session#ceremony_name).
 
 ### A device registered already
 

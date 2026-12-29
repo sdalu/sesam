@@ -39,16 +39,22 @@ module Sesam
         # An application's purpose: "app." and a word ("app.email").
         APP = /\Aapp\.[a-z][a-z0-9_-]{0,59}\z/
 
+        # The kinds of a passkey's ceremony, one per role it answers in:
+        # each a purpose (ceremony.KIND) and a cookie of its own
+        # (Session#ceremony_name).
+        CEREMONIES = %w[sign_in register register_key confirm second
+                        invited invite_key].freeze
+
         # sesam's purposes: a link, a pending second proof, those each
-        # proof kind waits on (Proof#purposes), and the ceremonies, one
-        # per role a passkey answers in (Ceremony).
+        # proof kind waits on (Proof#purposes), and the ceremonies
+        # (CEREMONIES), a sign-in's naming no user.
         PURPOSES = [
             ["link", 900, :given],
             ["second", 600, :ways],
             *Proofs.purposes,
-            ["ceremony.sign_in", 300, :none],
-            *%w[register register_key confirm second invited invite_key]
-                .map { ["ceremony.#{it}", 300, :ways] }
+            *CEREMONIES.map do |kind|
+                ["ceremony.#{kind}", 300, kind == "sign_in" ? :none : :ways]
+            end
         ].to_h { [it[0], Purpose.new(*it).freeze] }.freeze
 
         # Random bytes in each token, so that two made for the same

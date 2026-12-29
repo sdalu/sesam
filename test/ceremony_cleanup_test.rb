@@ -41,7 +41,7 @@ class CeremonyCleanupTest < Minitest::Test
     def begun
         call(:post, "/session/confirm/challenge")
         [reply.dig("data", "challenge"),
-         last_response.headers["set-cookie"][/__Host-sesam_ceremony=[^;]+/]]
+         begun_cookie("confirm")]
     end
 
     # POST /confirm answering by `credential`, the ceremony's cookie
@@ -55,6 +55,6 @@ class CeremonyCleanupTest < Minitest::Test
     def drops
         lines = Array(last_response.headers["set-cookie"])
                 .flat_map { it.split("\n") }
-        lines.count { it.start_with?("__Host-sesam_ceremony=;") }
+        lines.count { it.start_with?("__Host-sesam_ceremony_confirm=;") }
     end
 end

@@ -39,13 +39,16 @@ class CeremonyCookieTest < Minitest::Test
     private
 
     def ceremony_cookie
-        last_response.headers["set-cookie"][/__Host-sesam_ceremony=([^;]+)/, 1]
+        last_response.headers["set-cookie"][
+            /__Host-sesam_ceremony_sign_in=([^;]+)/, 1
+        ]
     end
 
     # The new session of alice's beside the ceremony begun under the
     # old one.
     def both_cookies
-        begun = rack_mock_session.cookie_jar["__Host-sesam_ceremony"]
-        "#{cookie_env("alice")["HTTP_COOKIE"]}; __Host-sesam_ceremony=#{begun}"
+        name = "__Host-sesam_ceremony_register"
+        begun = rack_mock_session.cookie_jar[name]
+        "#{cookie_env("alice")["HTTP_COOKIE"]}; #{name}=#{begun}"
     end
 end
