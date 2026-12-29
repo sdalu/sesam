@@ -40,6 +40,7 @@ unless users.named("alice") # a kept store keeps her and her keys
     users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
     puts "key for alice: #{users.key("alice", label: "script")}"
 end
+SesamExample.let_go(store) # before the server forks
 profiles = { "alice" => { team: "home" } }
 
 settings = Sesam::Settings.new(

@@ -205,6 +205,26 @@ migrates and the others wait for it, then find nothing left to do.
 After a run that failed, migrate again on a new database object: the
 one it failed on may remember columns that were rolled back.
 
+#### Under a server that forks
+
+A database connection is never used on both sides of a fork: SQLite's
+is closed in the child, whose calls all fail (a 500), and PostgreSQL's
+or MySQL's is one socket shared, the answers of one process read by
+another. Puma forks its workers after it has loaded the application,
+unless told otherwise, from two of them on (`workers N`,
+`WEB_CONCURRENCY`), and a connection opened while it loads
+(`Sesam.migrate`, a user added) is open at the fork. Close it there, in
+`config/puma.rb`, and each worker opens its own at its first call:
+
+```ruby
+before_fork { DB.disconnect }
+before_refork { DB.disconnect } # with fork_worker
+```
+
+`DB` being the application's Sequel database. Closing it as the last
+step of the boot does as well for the first, or connecting in each
+worker. A JsonStore needs none of it.
+
 #### The tables
 
 Its seven tables are `users` (`name`, `password`, `created_at`,

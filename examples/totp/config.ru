@@ -34,6 +34,7 @@ unless users.named("alice") # a kept store keeps her as she is
     users.add("alice")
     users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
 end
+SesamExample.let_go(store) # before the server forks
 
 # The one host served, APP_URL's: Sinatra refuses (403) a request
 # naming another (Host, X-Forwarded-Host or Forwarded) before any route

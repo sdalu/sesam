@@ -43,6 +43,7 @@ unless users.named("alice") # a kept store keeps her as she is
     users.add("alice")
     users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
 end
+SesamExample.let_go(store) # before the server forks
 emails = { "alice" => "alice@example.org" }
 
 # The link's base and the one host served: Sinatra refuses (403) a

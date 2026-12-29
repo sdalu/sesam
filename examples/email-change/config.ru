@@ -45,6 +45,7 @@ unless users.named("alice") # a kept store keeps her as she is
     users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
     store.db[:emails].insert(user: "alice", address: "alice@example.org")
 end
+SesamExample.let_go(store) # before the server forks
 
 # The link's base and the one host served, APP_URL's: Sinatra refuses
 # (403) a request naming another (Host, X-Forwarded-Host or Forwarded)

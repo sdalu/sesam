@@ -34,6 +34,7 @@ unless users.named("alice") # a kept store keeps her as she is
     users.add("alice")
     users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
 end
+SesamExample.let_go(store) # before the server forks
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
