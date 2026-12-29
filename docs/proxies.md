@@ -367,8 +367,9 @@ In steps:
    `POST /session/second/code` `{ pending }`) gives the session, its
    `how` the pair (`password+passkey`), and spends the token, the
    token and the second proof spent in one transaction: of two
-   completions at once, the one finding the token spent is 404
-   `pending_closed` and spends nothing of its proof.
+   completions at once, the loser is 404 `pending_closed`, not
+   counted, and spends nothing of its proof (but inside a transaction
+   the application opened around the request, which keeps it spent).
 
 What it refuses:
 

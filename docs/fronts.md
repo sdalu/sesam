@@ -245,6 +245,24 @@ that made it), and one still open as the answer is made (an
 application's transaction around the request, which commits once the
 answer is made) gives it to that answer.
 
+An application may put a transaction of its store's around the whole
+request (a Rack middleware calling the application inside
+`store.transaction`). Inside it sesam admits:
+
+- what only reads (the gate, `GET /session`, a list);
+- a sign-in, by its first proof, its second or a one-shot link;
+- signing out;
+- `sesam.sign_in`, and `sesam.spend!` without `kind:`.
+
+A refusal of any of these is answered inside the transaction, which
+goes on: its commit keeps what was written before the refusal (a
+passkey's challenge spent by a wrong answer, a token spent by
+`sesam.spend!` whose block then refused). `sesam.confirm!`,
+`sesam.spend!` given `kind:` and every change of a way in or of a
+user's sessions (sesam's own routes for them, an invitation's spend
+among them) raise `Sesam::Error` there: each is a transaction of its
+own, whose refusal must undo it whole.
+
 A request is dispatched once, through one front. The outermost front
 records the dispatch in the env before any middleware of its own
 runs, so that every copy of the env passed on from there
@@ -390,6 +408,10 @@ case, and these are its limits:
   session is set though its transaction kept nothing (for a user it
   created, the cookie is refused after; for one already there, it is a
   working session).
+- A transaction around the request rolled back takes back what a
+  refusal inside it spent: a passkey's challenge, a mailed code's
+  token past its guesses, open again until they lapse. The failures
+  counted stay, the throttle being no part of the store.
 - A sign-in in a savepoint rolled back is taken back by a rollback
   hook of the store's: where another hook registered before it, on
   that savepoint, raises and the application rescues the error, the
@@ -851,7 +873,9 @@ between the two leave a token that opens nothing.
 spends the token once, as `Tokens::Token` (`user`, `data`,
 `expires`). The block, where given, is run with it in the spend's
 transaction: a refusal there undoes the spend, the token still open,
-and the application's change is kept only with it.
+and the application's change is kept only with it. Inside a
+transaction the application opened, both are kept or undone with that
+one.
 
 It is 404 `token_closed` for one used, lapsed, another purpose's, or
 withdrawn by the user's sessions ended (a password reset withdraws a
@@ -883,8 +907,10 @@ inside one it raises `Sesam::Error` and keeps nothing, since what a
 refused proof spends alone (a passkey's ceremony) would be undone by
 its rollback. The application's work that belongs with it goes in its
 block, which runs in sesam's own transaction. `sesam.spend!` without
-`kind:` and `sesam.sign_in` run inside one: the spend is kept or
-undone with it, and the session cookie is set only once it is kept.
+`kind:`, `sesam.sign_in` and sesam's own sign-in, both its steps, run
+inside one: a spend is kept or undone with it, a refusal is answered
+inside it and undoes nothing written before, and the session cookie is
+set only once it is kept.
 
 The example below asks for an address in one route and sets it in
 another:

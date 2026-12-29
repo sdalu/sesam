@@ -40,7 +40,25 @@ class SecondAtomicTest < Minitest::Test
                      "the code was spent by a completion that lost"
     end
 
+    # Its code spent by the completion that won, the loser's is no wrong
+    # one: its sign-in is closed, no failure counted.
+    def test_a_completion_whose_code_the_winner_spent_is_closed
+        pending = pending_sign_in
+        taken = code
+        @throttle.race = -> { won(pending, taken) }
+        assert_equal 404, call(:post, "/session/second",
+                               { pending:, totp: taken })
+        assert_equal "pending_closed", reply["code"]
+    end
+
     private
+
+    # `pending` completed with `taken`: both spent.
+    def won(pending, taken)
+        totps = Sesam::Totps.new(@store)
+        assert totps.spend!(totps.of("alice"), TOTP.step_of(@secret, taken))
+        spend(pending)
+    end
 
     def pending_sign_in
         call(:post, "/session/password", { name: "alice", password: PASSWORD })

@@ -57,7 +57,9 @@ module Sesam
             # data, expires), once; 404 token_closed for one used,
             # lapsed, withdrawn or another purpose's. Given a block, the
             # block (given the store and the token) in the spend's
-            # transaction: a block raising (a refusal) undoes the spend.
+            # transaction: a block raising (a refusal) undoes the spend,
+            # but in a transaction of the caller's, which keeps what was
+            # written before the refusal where it commits.
             # Given `kind` (the application's own, as
             # Change.applications! takes it), both run as a Change of it
             # for the token's user (#changed_spent).

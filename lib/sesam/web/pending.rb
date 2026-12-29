@@ -36,6 +36,12 @@ module Sesam
                 end
             end
 
+            # The body's pending token open still in `store`, not spent;
+            # 404 pending_closed where it was meanwhile.
+            def open!(store)
+                tokens.read("second", token, store:) or closed!
+            end
+
             # The body's pending token spent in `store`; 404
             # pending_closed where it was meanwhile.
             def spent!(store)

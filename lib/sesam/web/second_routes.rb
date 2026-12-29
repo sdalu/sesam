@@ -116,22 +116,35 @@ module Sesam
                 completed
             end
 
-            # The pending token and the second proof spent in one
-            # transaction, and the identity read there, its how the
-            # pair: of two completions, the one finding the token spent
-            # by the other is 404 pending_closed and spends nothing; nil,
-            # nothing spent, where the proof does not hold.
+            # The second proof and the pending token spent in one
+            # transaction (#second_held), and the identity read there,
+            # its how the pair; nil where the proof does not hold.
             def completed(identity, proof)
                 store do |store|
                     store.transaction do
-                        part(Pending).spent!(store)
-                        held = second_proved(identity.name, proof)
-                        store.rollback! unless held
-                        sesam.users_in(store).identity(
+                        held = second_held(identity.name, proof, store)
+                        held && sesam.users_in(store).identity(
                             identity.name, how: "#{identity.how}+#{held}"
                         )
                     end
                 end
+            end
+
+            # The kind of `proof` where it holds, spent, then the pending
+            # token; nil where it does not, the token left open. Of two
+            # completions, the one finding the token spent by the other
+            # is 404 pending_closed, a proof refused as spent by the
+            # other among them, no failure counted. Nothing is rolled
+            # back for a wrong proof: a transaction the application
+            # opened around the request would leave with it, unanswered.
+            # The token's spend comes last, so that the 404 alone follows
+            # a proof spent: undone with sesam's own transaction, kept in
+            # the application's.
+            def second_held(name, proof, store)
+                pending = part(Pending)
+                held = second_proved(name, proof)
+                held ? pending.spent!(store) : pending.open!(store)
+                held
             end
 
             def second_refused!(name, proof, bound)

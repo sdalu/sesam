@@ -61,13 +61,15 @@ module FrontCalls
     end
 
     # The Settings every front's application is given: passwords and
-    # passkeys signing in, the LAN (192.0.2.0/24) trusted.
-    def settings
+    # passkeys signing in, the LAN (192.0.2.0/24) trusted; `more` over
+    # them.
+    def settings(**more)
         given = { app: "app", lan: ["127.0.0.0/8", "192.0.2.0/24"],
                   proxies: [], fresh_for: 600,
                   sign_in: %w[password passkey],
                   passkey: Sesam::Passkey.new(ORIGIN),
-                  session: Sesam::Session.new("s" * 40, lifetime: 3600) }
+                  session: Sesam::Session.new("s" * 40, lifetime: 3600),
+                  **more }
         Sesam::Settings.new(store: ->(&block) { block.call(@store) },
                             **SuitePolicies.laid(given))
     end

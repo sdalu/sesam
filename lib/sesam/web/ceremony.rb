@@ -74,10 +74,11 @@ module Sesam
                 end
             end
 
-            # The ceremony spent as #recalled_as! says, in a
-            # transaction of its own: for an answer refused outside the
-            # Change that would have spent it, so that it is spent
-            # once, whatever the answer.
+            # The ceremony spent as #recalled_as! says, in a transaction
+            # of its own, or the caller's where one is open (kept or
+            # undone with it): for an answer refused outside the Change
+            # that would have spent it, so that it is spent once,
+            # whatever the answer.
             def spent_alone!(kinds, name)
                 store do |store|
                     store.transaction { recalled_as!(kinds, name) }

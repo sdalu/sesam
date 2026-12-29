@@ -484,6 +484,13 @@ session, a pending token) carries those generations, never ones
 read again after: a reset between the check and the cookie leaves a
 cookie already ended, and a session admitted before its account was
 removed and added again confirms nothing against the new one.
+A sign-in's second step is no change, and rolls nothing back for a
+wrong proof: an application may hold a transaction open around the
+whole request, which a rollback would leave with no answer and the
+failure not counted. So the proof is checked first, the pending token
+spent only once it held, and a refusal after a spend is left to one
+case, two completions at once, whose loser is answered that the
+sign-in is closed.
 Where a read of the user's row decides a write of the same
 transaction (their generations, an identity, a recovery link's
 check for an open invitation), it locks the row
