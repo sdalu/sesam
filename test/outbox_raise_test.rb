@@ -30,6 +30,17 @@ class OutboxRaiseTest < Minitest::Test
         assert_equal 3, ran.size
     end
 
+    # Thread.exit runs its ensures as a killed thread does.
+    def test_what_waits_runs_though_every_worker_exits
+        go, ran = Array.new(2) { Queue.new }
+        ending = Array.new(Sesam::Outbox::WORKERS) do
+            event(:end) { go.pop && Thread.exit }
+        end
+        waiting = Array.new(3) { event(:next) { ran << true } }
+        delivered(ending + waiting) { ending.each { go << true } }
+        assert_equal 3, ran.size
+    end
+
     private
 
     # `events` delivered, the block run, and what waits given its time.

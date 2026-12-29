@@ -141,12 +141,11 @@ module Sesam
         end
 
         # `lane`'s slot free, its worker, this thread, `going` on or
-        # ending; one killed (the process's exit) is not replaced.
+        # ending (killed, or by Thread.exit, among others).
         def released(lane, going)
-            killed = Thread.current.status == "aborting"
             @lock.synchronize do
                 lane.released
-                lane.left(Thread.current) unless going || killed
+                lane.left(Thread.current) unless going
                 @idle.broadcast if pending.zero?
             end
         end

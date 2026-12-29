@@ -33,7 +33,7 @@ module Sesam
             # The worker `thread` ending, whatever its event raised: another
             # in its place where events wait, which no other might run
             # before the next is delivered. None where the system gives no
-            # thread: the next event asks again.
+            # thread, as at the process's exit: the next event asks again.
             def left(thread)
                 @workers.delete(thread)
                 staffed if @pending.positive?
