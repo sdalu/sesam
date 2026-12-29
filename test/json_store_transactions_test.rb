@@ -80,6 +80,17 @@ class JsonStoreTransactionsTest < Minitest::Test
         assert_equal 50, keys.map { it[:id] }.uniq.size
     end
 
+    # A block left early keeps its writes, as one that ends does.
+    def test_a_break_out_of_the_block_keeps_its_writes
+        ran = []
+        @store.transaction do
+            @store.insert(:users, { name: "a" })
+            @store.after_commit { ran << :commit }
+            break
+        end
+        assert_equal [1, [:commit]], [@store.count(:users), ran]
+    end
+
     private
 
     def fork_inserting(count)
@@ -89,6 +100,51 @@ class JsonStoreTransactionsTest < Minitest::Test
             exit!(0)
         rescue Exception # rubocop:disable Lint/RescueException
             exit!(1)
+        end
+    end
+end
+
+# A transaction whose thread is killed (Thread#kill, which runs ensure
+# but no rescue) keeps none of its writes and runs its rollback hooks,
+# on the store SESAM_STORE names: Sequel rolls such a one back.
+class KilledTransactionTest < Minitest::Test
+    def setup = @store = TestStore::KIND == "json" ? TestStore.json : sequel
+
+    def teardown = @db&.disconnect
+
+    def test_a_killed_transaction_keeps_nothing_and_rolls_back
+        ran = []
+        killed(ran)
+        assert_equal [0, [:rollback]], [@store.count(:users), ran]
+    end
+
+    private
+
+    # One connection to SQLite in memory: a second one, which the
+    # thread would be given, opens a database of its own, empty.
+    def sequel
+        @db = Sequel.sqlite(max_connections: 1)
+        Sesam.migrate(@db)
+        Sesam::SequelStore.new(@db)
+    end
+
+    # A thread killed after its transaction's first write, while it
+    # waits before a second one.
+    def killed(ran)
+        reached = Queue.new
+        thread = Thread.new { writing(ran, reached) }
+        assert reached.pop(timeout: 10), "the transaction never wrote"
+        thread.kill
+        thread.join
+    end
+
+    def writing(ran, reached)
+        @store.transaction do
+            @store.insert(:users, { name: "a", created_at: 0 })
+            @store.after_commit { ran << :commit }
+            @store.after_rollback { ran << :rollback }
+            reached << true
+            sleep
         end
     end
 end

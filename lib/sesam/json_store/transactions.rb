@@ -74,7 +74,7 @@ module Sesam
 
             # Kept on every way out but an exception: a block left early
             # (return, break, throw) keeps its writes, as Sequel does; a
-            # rollback or an error, none.
+            # rollback, an error or a killed thread, none.
             def run
                 @doc = Disk.read(@path)
                 before = Marshal.load(Marshal.dump(@doc))
@@ -90,8 +90,10 @@ module Sesam
 
             # Out of the transaction before writing: a write that fails must
             # not leave the next call taking itself for a nested one.
+            # A thread being killed (Thread#kill runs ensure, no rescue)
+            # keeps nothing, as Sequel rolls such a one back.
             def settle(before)
-                doc = @doc
+                doc = Thread.current.status == "aborting" ? nil : @doc
                 @doc = nil
                 Disk.write(@path, doc) unless doc.nil? || doc == before
                 @kept = !doc.nil?
