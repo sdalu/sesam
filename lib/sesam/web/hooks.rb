@@ -45,7 +45,8 @@ module Sesam
 
             # What confirms a change of `name`'s (confirm! not told),
             # among `usable` (what they can give, "fresh" a recent
-            # sign-in of their own): any one of those returned (a kind
+            # sign-in of their own, never empty: a caller who can give
+            # nothing is not asked of): any one of those returned (a kind
             # no list names, and no "fresh", raises; one they cannot
             # give is dropped: Confirm#confirmation). `kind` is
             # the change's: one of the routes' kinds (Change::KINDS but
@@ -90,8 +91,10 @@ module Sesam
             # is offered only where the application sends it.
             def send_code(_ctx, _name, _code, _why) = nil
 
-            # What GET /session and an invitation's check say of `name`
-            # besides (nil for no user).
+            # What GET /session and an invitation's check say of the user
+            # `name` besides, naming none of sesam's keys in either
+            # (SessionRoutes::OWN). Not asked for a LAN address no user
+            # has.
             def profile(_ctx, _name) = {}
 
             # The user an email address (or another name for them) is,

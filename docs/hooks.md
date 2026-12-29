@@ -197,7 +197,8 @@ end
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
   `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
   application's own, the `kind:` `sesam.confirm!` was given, `nil`
-  for none). A kind no list names, and no `fresh`, raises
+  for none). It is not called for a caller who can give nothing (the
+  LAN, a marked session). A kind no list names, and no `fresh`, raises
   `Sesam::Error`, beside others or not; one the user cannot give is
   dropped. By default:
   - for `:totp_removed`, `totp` alone where it is usable (the
@@ -213,8 +214,11 @@ end
   `true` once it is, and anything else is a code not sent (422
   `code_not_sent`). By default nil: no code is sent.
 - `profile(ctx, name)`: merged into `GET /session` and the invitation
-  check; by default `{}`. A key of sesam's own there (`name`, `via`,
-  `how`, `password`…) raises `Sesam::Error` rather than replace it.
+  check; by default `{}`. `name` is always a user's: it is not called
+  for a LAN address no user has. A key of sesam's own there raises
+  `Sesam::Error` rather than replace it, on both routes alike:
+  `name`, `via`, `how`, `by`, `password`, `confirm`, `origin`,
+  `sign_in`, `expires_at`, `second` (`Web::SessionRoutes::OWN`).
 - `named(ctx, text)`: a link asked for: the user `text` names besides a
   login (an email address); by default `nil`.
 - `reachable?(ctx, name)`: a link asked for: whether `name` can be

@@ -590,7 +590,7 @@ end
 # host unless told: the host the example names is served, and a
 # request naming another, in Host or in a forwarded header, is refused
 # (403) before sesam reads a profile or counts a failure, from the LAN
-# too.
+# too, where alice is known at an address (LAN): a profile is a user's.
 class LanAndKeysProductionTest < Minitest::Test
     include ExampleRun
 
@@ -615,6 +615,7 @@ class LanAndKeysProductionTest < Minitest::Test
         @was = @class.environment
         @class.set :environment, :production
         profiled(@profiles = Profiles.new([]))
+        endpoint.settings.with_users { it.address!("alice", LAN) }
         @app = @class.new
     end
 
@@ -626,7 +627,7 @@ class LanAndKeysProductionTest < Minitest::Test
 
     def test_the_host_named_is_served
         assert_equal 200, by(LAN, :get, "/session"), "the host named refused"
-        refute_empty @profiles.read, "no profile read for the LAN"
+        assert_equal %w[alice], @profiles.read, "no profile read for the LAN"
         assert_equal 200, by(WAN, :post, "/session/password",
                              { name: "alice", password: })
     end

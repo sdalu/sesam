@@ -622,7 +622,10 @@ read back from the store when it runs: two changes kept before the
 outbox runs the first would else tell the second's state twice.
 A profile (`profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
-name answered as `name` would pass for the login.
+name answered as `name` would pass for the login. The keys are one
+list for the two routes merging it: checked against what each
+answers, a key of the invitation's check would pass on every
+`GET /session` and fail the first invitation read.
 
 The web layer is shared, and knows no framework: `require
 "sesam/web"` loads Rack alone, and its Endpoint answers sesam's own

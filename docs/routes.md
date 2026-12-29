@@ -40,7 +40,8 @@ caller not signed in reaches it) and what it does:
 ## Route by route
 
 - `GET /session`: who is calling: name, via, how and by (as
-  `sesam.caller` says), the profile, password set, what confirming
+  `sesam.caller` says), the profile (a user's, none for a LAN address
+  no user has), password set, what confirming
   them takes (`confirm`), the passkeys' origin, the ways in
 - `POST /session/password` (open): signs in by name and password, or
   answers 202 where a second proof follows
