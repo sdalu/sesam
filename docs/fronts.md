@@ -153,7 +153,9 @@ What the plugin refuses:
   dispatches by its old API around the gate, is refused alike, when
   the class is configured, frozen or its rack app built.
 - A class not configured (a subclass, or one whose configuration was
-  refused) answers no request, before any plugin of its own runs.
+  refused) answers no request, before any plugin of its own runs, by
+  its rack app or called past it (`plugin :direct_call`; there an
+  `error_handler` of its own is given the `Sesam::Web::BindError`).
 
 A route that must answer a caller not signed in (a recovery link's
 landing page) is another application, mounted beside it in config.ru

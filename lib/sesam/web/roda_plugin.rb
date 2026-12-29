@@ -564,7 +564,12 @@ module Sesam
             # raises on error_handler's answer, as sesam's refusal in
             # its place (Handled).
             module Gated
+                # The class's Endpoint asked first (RodaPlugin.endpoint):
+                # plugin :direct_call calls the instance past the rack
+                # app whose building checks the class (ClassMethods), and
+                # a before hook of a subclass's own precedes the gate.
                 def _roda_handle_main_route
+                    RodaPlugin.endpoint(self.class)
                     RodaPlugin::Answers.dispatch(self) { super }
                 end
 

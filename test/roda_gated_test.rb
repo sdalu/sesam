@@ -69,6 +69,27 @@ class RodaGatedTest < Minitest::Test
         assert_empty @ran, "the subclass's hook or tree ran"
     end
 
+    # So does one its class's direct_call dispatches past its rack app
+    # (plugin :direct_call), which alone is checked as it is built.
+    def test_a_subclass_not_configured_called_directly_runs_no_hook
+        child = halting(Class.new(app { plugin :direct_call }))
+        [["/session", LAN], ["/secret", WAN]].each do |path, peer|
+            error = assert_raises(Sesam::Web::BindError) do
+                call(child, "GET", path, peer:)
+            end
+            assert_match(/is not configured/, error.message)
+        end
+        assert_empty @ran, "the subclass's hook or tree ran"
+    end
+
+    # Configured, it is served by direct_call as by its rack app.
+    def test_a_subclass_configured_is_served_directly
+        child = configured(Class.new(app { plugin :direct_call }))
+        assert_equal [401, "sign_in_required"],
+                     said(call(child, "GET", "/secret"))
+        assert_equal 200, call(child, "GET", "/api", peer: LAN).status
+    end
+
     private
 
     # `klass` with a before hook of its own answering 200.
