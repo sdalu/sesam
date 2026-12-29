@@ -61,8 +61,18 @@ The origin is what the browser's address bar shows: `https://HOST`
 with an optional port, or `http://localhost`, written as the browser
 writes it: scheme and host in lower case, no default port (`:443`,
 `:80`). Anything else is refused (`Sesam::Passkey::Error`, its message
-giving the form a browser writes), since an origin written otherwise
-would refuse every ceremony.
+saying what to write), since an origin written otherwise would refuse
+every ceremony:
+
+- the host is a DNS name: WebAuthn takes no IP address, `127.0.0.1`
+  included (`http://localhost` serves on one's own machine), and no
+  wildcard;
+- a name that is not ASCII is written in punycode, as the browser
+  sends it (`https://xn--mnchen-3ya.example`);
+- a port is from 1 to 65535, in plain decimal;
+- a user, a path, a query or a fragment is no part of an origin.
+
+The names given beside it:
 
 - `name` is what the browser shows when it asks for a finger;
 - each user's handle is derived from `handle` and their name, so
