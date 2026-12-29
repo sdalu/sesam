@@ -65,6 +65,7 @@ class ReadmeEmailChangeTest < Minitest::Test
             built.const_set(:EmailChangeMail, mailing(@mails))
             built.class_eval(EXAMPLE, "docs/fronts.md")
             built.include(built::EmailChangeMail)
+            built.set :base_url, "https://app.example.org"
             built.set :test_hooks, notified(built::EmailChangeHooks, @told)
         end
     end

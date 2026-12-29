@@ -42,12 +42,14 @@ class EmailChangeApp < Sinatra::Base
         revision = SecureRandom.hex(8) # the newest asked wins
         name = sesam.confirm!(body, # the confirm_by hook's
                               kind: :email_asked) do |user, store|
-            row = store.db[:emails].where(user:) # the application's table
+            emails = store.db[:emails] # the application's table
+            row = emails.where(user:)
+            emails.insert(user:) if row.empty? # an invited user's first
             sesam.tell(current: row.get(:address)) # for the notice
             row.update(pending: revision, pending_address: address)
         end
         token = sesam.token("email", name, data: revision) # once kept
-        mail(address, "https://app.example.org/email##{token}") # the app's
+        mail(address, "#{settings.base_url}/email##{token}") # config.ru's
         status 202
     end
 

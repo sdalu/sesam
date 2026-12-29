@@ -16,8 +16,8 @@
 # SESAM_EXAMPLE unset; mail, never print (the server's output is a
 # log, and a link printed there is a credential in it), the link to
 # the application's own page; set SESSION_SECRET and
-# SESAM_DATABASE_URL, the database kept, and APP_URL, whose host is
-# the one it answers.
+# SESAM_DATABASE_URL, the database kept, and APP_URL, the base of the
+# link mailed, whose host is the one it answers.
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
@@ -44,10 +44,12 @@ unless users.named("alice") # a kept store keeps her as she is
     store.db[:emails].insert(user: "alice", address: "alice@example.org")
 end
 
-# The one host served, APP_URL's: Sinatra refuses (403) a request
-# naming another (Host, X-Forwarded-Host or Forwarded) before any route
-# runs (examples/lan-and-keys/app.rb says why).
-hosts = [URI(SesamExample.url("APP_URL")).host]
+# The link's base and the one host served, APP_URL's: Sinatra refuses
+# (403) a request naming another (Host, X-Forwarded-Host or Forwarded)
+# before any route runs (examples/lan-and-keys/app.rb says why).
+base = SesamExample.url("APP_URL")
+hosts = [URI(base).host]
+EmailChangeApp.set :base_url, base
 EmailChangeApp.set :host_authorization, { permitted_hosts: hosts }
 
 settings = Sesam::Settings.new(

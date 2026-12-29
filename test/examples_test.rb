@@ -545,6 +545,18 @@ class EmailChangeExampleTest < Minitest::Test
                      @said.string, "the old address not told")
     end
 
+    # A user invited holds no row in the application's table: the first
+    # address they ask for makes it, and there is no old one to tell.
+    def test_an_invited_user_sets_an_address_to_the_end
+        invited("bob")
+        assert_equal 202, ask("bob@new.example.org")
+        token = @said.string[/mail to bob@new.example.org: \S+#(\S+)/, 1]
+        assert_equal 200, call(:post, "/email/confirm", { token: }),
+                     "the link did not set an invited user's address"
+        assert_equal "bob@new.example.org", reply.dig("data", "email")
+        assert_equal 1, @said.string.scan("mail to").size, "a notice mailed"
+    end
+
     def test_a_change_unconfirmed_is_refused
         assert_equal 403, call(:put, "/me/email", { email: NEW }),
                      "a change asked without the password"
@@ -584,6 +596,49 @@ class EmailChangeExampleTest < Minitest::Test
     private
 
     def ask(email) = call(:put, "/me/email", { current: password, email: })
+
+    # `name` added and invited, their password set by the invitation,
+    # signed in.
+    def invited(name)
+        clear_cookies
+        token = endpoint.settings.with_users do |users|
+            users.add(name)
+            users.invite(name)
+        end
+        call(:post, "/session/invite", { token:, password: })
+        call(:post, "/session/password", { name:, password: })
+    end
+end
+
+# examples/email-change deployed at an APP_URL of its own: the link it
+# mails is at that address.
+class EmailChangeUrlTest < Minitest::Test
+    include ExampleRun
+
+    SITE = "mail.example.net"
+
+    def setup
+        super
+        @url = ENV.fetch("APP_URL", nil)
+        ENV["APP_URL"] = "https://#{SITE}"
+        # Its middleware built afresh, for the host permitted: Sinatra
+        # builds its own once a process.
+        @app = boot("email-change").new
+    end
+
+    def teardown
+        super
+        ENV["APP_URL"] = @url
+    end
+
+    def test_the_link_is_at_app_url
+        call(:post, "/session/password", { name: "alice", password: },
+             host: SITE)
+        call(:put, "/me/email",
+             { current: password, email: "alice@new.example.org" }, host: SITE)
+        assert_match(%r{mail to alice@new.example.org: https://#{SITE}/email#},
+                     @said.string, "the link not at APP_URL")
+    end
 end
 
 # examples/lan-and-keys in production, where Sinatra permits every

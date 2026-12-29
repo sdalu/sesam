@@ -1015,7 +1015,11 @@ another:
    kept: its owner is warned of an ask while the link is still
    unspent, should someone else have made it. The token is made and
    mailed only once that is kept: a confirmation refused or rolled
-   back mails and tells nothing.
+   back mails and tells nothing. A user the table holds no row of (one
+   invited, who never gave an address) is given one there, with no
+   address to warn. The link is built from the application's base URL
+   (`set :base_url`, `APP_URL` in the example's config.ru), never from
+   the request, whose `Host` is the caller's to write.
 2. `POST /email/confirm`: the token carries the revision; the spend's
    block sets the address only where that revision is still the
    newest asked, the update's count of rows saying so, so that an
@@ -1048,12 +1052,14 @@ put("/me/email") do
     revision = SecureRandom.hex(8)         # the newest asked wins
     name = sesam.confirm!(body,          # the confirm_by hook's
                           kind: :email_asked) do |user, store|
-        row = store.db[:emails].where(user:)  # the application's table
+        emails = store.db[:emails]            # the application's table
+        row = emails.where(user:)
+        emails.insert(user:) if row.empty?     # an invited user's first
         sesam.tell(current: row.get(:address))       # for the notice
         row.update(pending: revision, pending_address: address)
     end
     token = sesam.token("email", name, data: revision)  # once kept
-    mail(address, "https://app.example.org/email##{token}")  # the app's
+    mail(address, "#{settings.base_url}/email##{token}")  # config.ru's
     status 202
 end
 
