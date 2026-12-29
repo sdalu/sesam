@@ -441,6 +441,17 @@ not drive a LAN browser into acting, nor sign it in as someone else.
   proxy says it forwarded (`Forwarded` or `X-Forwarded-Host`), each at
   the scheme the request came by (a proxy ending TLS says `https`), or
   the passkeys' origin exactly; `null` does not pass.
+- A write whose `Origin` is `null` is therefore refused, 403
+  `cross_origin`, over plain http: a form posted from a page that
+  hides where it is (one served with `Referrer-Policy: no-referrer`)
+  sends `Origin: null`, and over http on an address other than
+  loopback no `Sec-Fetch-Site` with it. Over https, and on `localhost`
+  or `127.0.0.1`, the browser sends `Sec-Fetch-Site: same-origin` and
+  the form passes; a `fetch()` sends the real origin under every
+  policy. The refusal is meant: a sandboxed frame on another site
+  sends `Origin: null` too, and taking it would let another site write
+  over http. A page posting forms over plain http keeps the default
+  referrer policy, or `same-origin`, not `no-referrer`.
 
 A proxy must therefore pass on the port the browser used, inside the
 name (`Host`, `X-Forwarded-Host` or `Forwarded: host=`): nginx's
