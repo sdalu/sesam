@@ -14,6 +14,11 @@ module Sesam
             # a sibling under the same domain is not this application.
             OWN_FETCH = %w[same-origin none].freeze
 
+            # The scheme of the page a WebSocket's request comes from,
+            # as its Origin writes it, by the one a server or a proxy
+            # may give the handshake.
+            PAGE_SCHEMES = { "ws" => "http", "wss" => "https" }.freeze
+
             # The caller, or a refusal of them (401): WWW-Authenticate,
             # and the browser's ways in for a sign-in screen to offer
             # (empty for none), `recover` among them where a link may be
@@ -38,10 +43,11 @@ module Sesam
             # refused (403), open route or not: a page elsewhere must not
             # drive a LAN browser into acting, nor sign it in as someone
             # else. The browser says where the page is in Sec-Fetch-Site,
-            # which it sends over https only, and in Origin, which it
-            # sends over plain http too; no page can set either. A
-            # program sends neither and passes. A read asking an upgrade
-            # is a write here (#read?).
+            # which it sends over https only (and Chrome on no
+            # WebSocket's handshake), and in Origin, which it sends over
+            # plain http too; no page can set either. A program sends
+            # neither and passes. A read asking an upgrade is a write
+            # here (#read?).
             def same_origin!
                 return if read? || own_origin?
                 sesam_request.refuse(403, :cross_origin)
@@ -89,17 +95,21 @@ module Sesam
             # authorization vouches for, and the host a proxy says it
             # forwarded, each at the scheme the request came by (a proxy
             # ending TLS says https), and the origin passkeys are bound
-            # to, which a proxy renaming the Host still leaves. A page
+            # to, which a proxy renaming the Host still leaves. A
+            # WebSocket's scheme is its page's (PAGE_SCHEMES). A page
             # can set none of these headers without a preflight, so none
             # needs a proxy trusted. The port is the one each authority
             # writes, never Rack's #port, which reads the client's own
             # out of a Forwarded `for`.
             def own_origins
-                scheme = http.scheme
+                scheme = page_scheme
                 [http.host_authority, http.forwarded_authority]
                     .filter_map { origin_of("#{scheme}://#{it}") if it } +
                     [origin_of(sesam.passkey&.origin.to_s)].compact
             end
+
+            # The scheme the request came by, as a page's Origin says it.
+            def page_scheme = PAGE_SCHEMES.fetch(http.scheme, http.scheme)
 
             # An origin as compared: its scheme, its host in lower case,
             # its port (the scheme's own where none is written); nil for

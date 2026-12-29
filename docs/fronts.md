@@ -493,15 +493,17 @@ it: every spelling is gated, as sesam's route or as the application's.
 of another origin, on every route, open or not: a page elsewhere must
 not drive a LAN browser into acting, nor sign it in as someone else.
 
-- Over https the browser says so in `Sec-Fetch-Site`, and only
-  `same-origin` and `none` pass (`same-site` is a sibling application,
-  not this one).
-- Over plain http it sends no `Sec-Fetch-Site`, and its `Origin` must
-  be the request's own, scheme, host and port together (another port
-  of the same host is another application): its `Host`, or the host a
-  proxy says it forwarded (`Forwarded` or `X-Forwarded-Host`), each at
-  the scheme the request came by (a proxy ending TLS says `https`), or
-  the passkeys' origin exactly; `null` does not pass.
+- Over https the browser says so in `Sec-Fetch-Site` (Chrome not on a
+  WebSocket's handshake), and only `same-origin` and `none` pass
+  (`same-site` is a sibling application, not this one).
+- Where it sends no `Sec-Fetch-Site` (over plain http, or that
+  handshake), its `Origin` must be the request's own, scheme, host and
+  port together (another port of the same host is another
+  application): its `Host`, or the host a proxy says it forwarded
+  (`Forwarded` or `X-Forwarded-Host`), each at the scheme the request
+  came by (a proxy ending TLS says `https`; `ws` is read as `http`,
+  `wss` as `https`), or the passkeys' origin exactly; `null` does not
+  pass.
 - A write whose `Origin` is `null` is therefore refused, 403
   `cross_origin`, over plain http: a form posted from a page that
   hides where it is (one served with `Referrer-Policy: no-referrer`)
@@ -520,8 +522,9 @@ not drive a LAN browser into acting, nor sign it in as someone else.
   `rack.protocol` alone. Over HTTP/2 the handshake is a `CONNECT`,
   checked as every method but GET, HEAD and OPTIONS is. A program's (no `Origin`, no
   `Sec-Fetch-Site`), one asking `h2c` among them, passes. A proxy
-  forwards `Upgrade` only where the client sent it
-  ([Upgrades](proxies.md#upgrades)).
+  forwards `Upgrade` only where the client sent it, and the scheme
+  with it, or Chrome's handshake from the application's own https page
+  is refused ([Upgrades](proxies.md#upgrades)).
 
 A proxy must therefore pass on the port the browser used, inside the
 name (`Host`, `X-Forwarded-Host` or `Forwarded: host=`): nginx's

@@ -528,7 +528,9 @@ run Rack::Cascade.new([Pages, Api])
   proxy that sets `Upgrade` on every request
   (`proxy_set_header Upgrade websocket;`) has a link followed from
   another site refused so: it forwards the client's own
-  (`$http_upgrade`), and none where there is none
+  (`$http_upgrade`), and none where there is none. One ending TLS
+  forwards the scheme too (`proto=https`), or Chrome's WebSocket from
+  the application's own page is refused
   ([Upgrades](proxies.md#upgrades)).
 - An invitation created more than five minutes ahead of the clock is
   not open, as a session or a token issued so is not: one made while the

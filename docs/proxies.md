@@ -97,6 +97,15 @@ proxy_set_header Connection $connection_upgrade;
 `$connection_upgrade` being a `map` of `$http_upgrade`: `upgrade`,
 or `close` where it is empty.
 
+A proxy ending TLS also says the scheme, `proto=https` in Forwarded
+(above) or `X-Forwarded-Proto: https`; `wss` is read as `https`.
+Chrome sends no `Sec-Fetch-Site` on a WebSocket's handshake, whose
+`Origin` alone is then compared with the scheme and the host the
+request came by. Told no scheme, sesam reads `http`, the page's
+`Origin` says `https`, and the application's own WebSocket is refused,
+403 `cross_origin`, though its other writes pass (the passkeys'
+origin, where one is configured, passes all the same).
+
 ### X-Forwarded-For
 
 X-Forwarded-For alone never admits: it is read only to check
