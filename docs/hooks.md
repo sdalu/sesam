@@ -165,8 +165,9 @@ end
   - It is told once the change is kept, off the request's thread, by
     the outbox (`settings.outbox`, a `Sesam::Outbox`):
     - Recovery asks wait in a queue of their own, the notices and the
-      rest in another, each with two workers and at most 100 events
-      waiting, one more dropped and said by its kind
+      rest in another, each with two workers and at most 100 events,
+      those being run among them (two run, 98 wait), one more dropped
+      and said by its kind
       (`sesam: outbox full, recover dropped`): a burst of recovery
       asks drops recovery asks, never a notice, which only a flood of
       kept changes could drop.
@@ -188,19 +189,22 @@ end
       recovery link being mailed as the process exits is withdrawn.
     - That wait is an `at_exit`'s, which a process replaced by `exec`
       never runs: Puma's hot restart (`SIGUSR2`, `pumactl restart`)
-      drops what waits. Drain in the server's hook before it, in
-      `config/puma.rb` with the application's settings at hand:
+      drops what waits. Close the outbox in the server's hook before
+      it, in `config/puma.rb` with the application's settings at hand:
 
       ```ruby
-      before_restart { settings.outbox.drain(within: 5) }
+      before_restart { settings.outbox.close(within: 5) }
       ```
 
-      It waits five seconds at most: a mail taking longer is cut by the
-      `exec`, which runs no `ensure`, so that nothing is withdrawn and
-      a recovery link stays open until it lapses, as below. Give
-      `within:` the mailer's own time, or bound the mailer under it
-      (`outbox_timeout`), an event so ended withdrawing its link.
-
+    - `outbox.close(within: 5)` ends an outbox for good: what was
+      delivered is done, for five seconds at most unless told; past
+      them what waits is dropped, said by its number, and what runs is
+      ended with its `ensure`s, a recovery link being mailed withdrawn.
+      An event delivered after is dropped and said (`sesam: outbox
+      closed, notify dropped`). Closing again does nothing. An
+      application that makes its settings anew in a running process
+      closes the outbox of the ones it leaves, whose workers wait for
+      ever otherwise.
     - A process killed outright (`SIGKILL`, a crash) withdraws nothing:
       a recovery link it had made stays open until it lapses
       (`recovery[:lasts]`), mailed or not, and its user is mailed no

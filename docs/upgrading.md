@@ -240,6 +240,13 @@ refuses of it:
   COMMITTED`: a server keeping a binary log keeps one of rows
   (`binlog_format` `ROW` or `MIXED`)
   ([On MySQL and MariaDB](users.md#on-mysql-and-mariadb)).
+- A block given to a store's `after_commit` or `after_rollback` runs
+  once the transaction has ended and the store is let go of, and all of
+  them run though one raises, the first failure raised after them; 0.8.1
+  ran none after it. On Sequel this holds in a transaction of the
+  store's ([Transactions](users.md#transactions)).
+- `Sesam::Outbox#close` ends an outbox: an application that makes its
+  settings anew in a running process closes the one it leaves.
 - `SequelStore#rollback!` raises `Sequel::Rollback`, which Sequel's own
   transaction catches, where it raised `Sesam::Rollback`: inside a
   transaction the application opened on its database it undoes that one,

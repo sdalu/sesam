@@ -6,6 +6,9 @@ module Sesam
         # threads running it, started at its first event. Its counts
         # are read and moved under the outbox's lock alone.
         class Lane
+            # What a worker's thread is called.
+            NAME = "sesam outbox"
+
             attr_reader :pending
 
             # The workers hand each event they pop to `run` (the
@@ -15,6 +18,7 @@ module Sesam
                 @queue = Queue.new
                 @pending = 0
                 @workers = []
+                @closed = false
             end
 
             def full? = @pending >= LIMIT
@@ -36,9 +40,19 @@ module Sesam
             # thread, as at the process's exit: the next event asks again.
             def left(thread)
                 @workers.delete(thread)
-                staffed if @pending.positive?
+                staffed if @pending.positive? && !@closed
             rescue ThreadError
                 nil
+            end
+
+            # Closed: what waits dropped (how many), no worker made any
+            # more; the workers, for the outbox to end.
+            def closed
+                @closed = true
+                dropped = @queue.size
+                @queue.clear
+                @pending -= dropped
+                [dropped, @workers.dup]
             end
 
             private
@@ -51,6 +65,7 @@ module Sesam
                 refused = nil
                 (WORKERS - @workers.size).times do
                     @workers << Thread.new(@queue) { work(it) }
+                                      .tap { it.name = NAME }
                 rescue ThreadError => e
                     refused = e
                 end

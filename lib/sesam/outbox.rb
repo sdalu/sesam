@@ -2,6 +2,7 @@
 
 require "timeout"
 
+require "sesam/outbox/exits"
 require "sesam/outbox/lane"
 
 module Sesam
@@ -14,16 +15,19 @@ module Sesam
     # (none for an application that never delivers one). A process
     # forked since starts with none queued and none pending, its own
     # workers at its first event: what the parent queued runs in the
-    # parent, once. At most LIMIT events wait in a lane: one more is
-    # dropped, said on the server's output by its kind alone, so that a
-    # flood of requests makes no unbounded queue. An event running past
-    # `timeout` seconds is ended (Timeout::Error), its slot released
-    # for the next. A failure there is said by its class and a random
-    # id to find it by, never its message, which may hold an address
-    # or a link: the request was answered already, and a change kept
-    # is never answered as failed; so is one no thread could be started
-    # for (the process at its limit). At exit, the process waits
-    # EXIT_WAIT seconds at most for what is queued.
+    # parent, once. At most LIMIT events are in a lane, those its
+    # workers run among them: one more is dropped, said on the server's
+    # output by its kind alone, so that a flood of requests makes no
+    # unbounded queue. An event running past `timeout` seconds is ended
+    # (Timeout::Error), its slot released for the next. A failure there
+    # is said by its class and a random id to find it by, never its
+    # message, which may hold an address or a link: the request was
+    # answered already, and a change kept is never answered as failed;
+    # so is one no thread could be started for (the process at its
+    # limit). At exit, the process waits EXIT_WAIT seconds at most for
+    # what is queued (Exits). Its workers wait for the next event for as
+    # long as the process runs: one an application replaces, with the
+    # settings holding it, is closed (#close).
     class Outbox
         WORKERS = 2
         LIMIT = 100
@@ -43,11 +47,13 @@ module Sesam
             @timeout = timeout
             @lock = Mutex.new
             @idle = ConditionVariable.new
+            @closed = false
             emptied
         end
 
         # `event` (Event, or anything answering kind and call)
-        # queued in its lane, or dropped where LIMIT are waiting there.
+        # queued in its lane, or dropped where LIMIT are there already,
+        # waiting or run, or where this outbox is closed, said either way.
         # One no worker can be started for is said failed, as one that
         # ran and failed is, and nothing raised: what it follows (a
         # change kept) is answered as made.
@@ -75,7 +81,32 @@ module Sesam
             end
         end
 
+        # Closed, for good: no event is taken any more (#deliver says it
+        # dropped), what was delivered is done, `within` seconds at most
+        # (nil: however long), and the workers end. Past that bound what
+        # waits is dropped, said by its number, and what runs is ended as
+        # at the process's exit, its ensures run. Again, nothing.
+        def close(within: EXIT_WAIT)
+            @lock.synchronize do
+                forked
+                @closed = true
+            end
+            drain(within:)
+            ended(@lock.synchronize { @lanes.each_value.map(&:closed) })
+            Exits.forget(self)
+            nil
+        end
+
         private
+
+        # The workers of `lanes` (each what Lane#closed answers) ended,
+        # but the one calling, an event's that closes its own outbox.
+        def ended(lanes)
+            dropped = lanes.sum(&:first)
+            warn "sesam: outbox closed, #{dropped} dropped" if dropped.positive?
+            workers = lanes.flat_map(&:last) - [Thread.current]
+            workers.each(&:kill).each { it.join(EXIT_WAIT) }
+        end
 
         # Nothing queued, nothing pending, no worker, in this process.
         def emptied
@@ -83,12 +114,12 @@ module Sesam
             @pid = Process.pid
         end
 
-        # A bounded drain at this process's exit, asked for once, at its
-        # first event: an outbox never delivered to waits for nothing.
+        # A bounded drain at this process's exit, asked for at its first
+        # event: an outbox never delivered to waits for nothing.
         def exits
             return if @exits == @pid
             @exits = @pid
-            at_exit { drain(within: EXIT_WAIT) }
+            Exits.expect(self)
         end
 
         def clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
@@ -106,11 +137,12 @@ module Sesam
 
         def pending = @lanes.each_value.sum(&:pending)
 
-        # Whether `event` finds its lane full, said so.
+        # Whether `event` finds this outbox closed or its lane full, said
+        # so.
         def dropped?(lane, event)
-            return false unless lane.full?
-            warn "sesam: outbox full, #{event.kind} dropped"
-            true
+            why = @closed ? "closed" : ("full" if lane.full?)
+            warn "sesam: outbox #{why}, #{event.kind} dropped" if why
+            !why.nil?
         end
 
         # `event` queued in its lane, said failed where no worker could
