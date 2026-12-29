@@ -44,6 +44,30 @@ module SesamExample
         store.db.disconnect if ENV.key?("SESAM_DATABASE_URL")
     end
 
+    # alice added to `store` with ALICE_PASSWORD where it holds none,
+    # and what the block, given its Users, writes for her: the whole in
+    # one transaction, so that a boot failing at any of it keeps no
+    # alice without a password, whom the next would find there and pass
+    # over. The block's value, once kept; nil where she is there
+    # already, added meanwhile by another process's boot among them (a
+    # server's workers starting at once on a new store), found under
+    # the transaction, or by its insert on a database whose
+    # transactions do not wait for each other.
+    def self.alice(store)
+        users = Sesam::Users.new(store)
+        return if users.named("alice")
+
+        password = secret("ALICE_PASSWORD")
+        store.transaction do
+            next if users.named("alice")
+
+            users.password!(users.add("alice"), password)
+            yield users if block_given?
+        end
+    rescue Sesam::Users::Error => e
+        raise unless e.said.code == :user_exists
+    end
+
     def self.database
         url = ENV.fetch("SESAM_DATABASE_URL", nil)
         return Sequel.connect(url) if url

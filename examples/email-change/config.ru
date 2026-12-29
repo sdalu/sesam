@@ -39,10 +39,8 @@ store.db.create_table?(:emails) do # kept with the database
     String :pending
     String :pending_address
 end
-users = Sesam::Users.new(store)
-unless users.named("alice") # a kept store keeps her as she is
-    users.add("alice")
-    users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
+# A kept store keeps her, and her address, as they are.
+SesamExample.alice(store) do
     store.db[:emails].insert(user: "alice", address: "alice@example.org")
 end
 SesamExample.let_go(store) # before the server forks

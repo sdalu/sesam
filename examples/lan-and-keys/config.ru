@@ -34,12 +34,9 @@ require_relative "app"
 require_relative "hooks"
 
 store = SesamExample.store
-users = Sesam::Users.new(store)
-unless users.named("alice") # a kept store keeps her and her keys
-    users.add("alice")
-    users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
-    puts "key for alice: #{users.key("alice", label: "script")}"
-end
+# A kept store keeps her and her keys; one minted is printed once kept.
+key = SesamExample.alice(store) { it.key("alice", label: "script") }
+puts "key for alice: #{key}" if key
 SesamExample.let_go(store) # before the server forks
 profiles = { "alice" => { team: "home" } }
 

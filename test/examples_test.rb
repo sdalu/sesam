@@ -1107,3 +1107,124 @@ class ReadmeExamplesTest < Minitest::Test
             .flat_map { code(File.read(it)) }
     end
 end
+
+# The first user an example adds, on a store kept: whole or not at
+# all, so that a boot refused (no ALICE_PASSWORD, one too short) leaves
+# no alice nobody can sign in as, and the next adds her; and once,
+# whatever process adds her meanwhile.
+class ExampleFirstUserTest < Minitest::Test
+    include ExampleRun
+
+    # Every example's settings given, alice's password apart.
+    GIVEN = { "SESSION_SECRET" => "s" * 40, "TOTP_SECRET" => "t" * 40,
+              "APP_URL" => "https://#{HOST}", "PROXIES" => "",
+              "PASSKEY_ORIGIN" => "https://#{HOST}" }.freeze
+    NAMES = Dir.children(ROOT).select { File.exist?("#{ROOT}/#{it}/config.ru") }
+    RIGHT = "a deployment's password"
+
+    # The boots refused, by the password given: none, one too short.
+    REFUSED = { nil => /ALICE_PASSWORD is not set/,
+                "short" => /12 characters at least/ }.freeze
+
+    def setup
+        super
+        @dir = Dir.mktmpdir("sesam-example-first")
+        @held = ENV.to_h
+        ENV.update(GIVEN)
+        ENV.delete("SESAM_EXAMPLE")
+    end
+
+    # No example is left booted (ExampleRun drains one).
+    def teardown
+        @app = nil
+        ENV.replace(@held)
+        super
+        FileUtils.remove_entry(@dir)
+    end
+
+    NAMES.each do |name|
+        define_method(:"test_a_boot_refused_adds_no_alice_#{name}") do
+            store = kept(name)
+            REFUSED.each do |password, said|
+                error = assert_raises(StandardError) { booted(name, password) }
+                assert_match said, error.message
+                assert_empty Sesam::Users.new(store).names, password.inspect
+            end
+            booted(name, RIGHT)
+            assert_equal 200, signed_in, "alice cannot sign in"
+        end
+    end
+
+    # Where the key is refused, alice is not kept without one, and no
+    # key is printed.
+    def test_a_boot_whose_key_fails_adds_no_alice
+        store = kept("lan-and-keys")
+        made_with(:key, ->(*, **) { raise IOError, "cut" }) do
+            assert_raises(IOError) { booted("lan-and-keys", RIGHT) }
+        end
+        refute_match(/key for alice/, @said.string)
+        assert_empty Sesam::Users.new(store).names
+    end
+
+    # Another process adds her as this one reads her password.
+    def test_one_added_as_the_boot_begins_is_kept_as_she_is
+        users = Sesam::Users.new(kept("minimal"))
+        reading = lambda do |name|
+            added(users) if name == "ALICE_PASSWORD" && !users.named("alice")
+            GIVEN.fetch(name, RIGHT)
+        end
+        SesamExample.stub(:secret, reading) { booted("minimal", RIGHT) }
+        assert users.password_match?("alice", "her own password")
+    end
+
+    # On a database whose transactions see no write kept since they
+    # began, she is met by the insert alone.
+    def test_one_added_and_not_seen_is_kept_as_she_is
+        users = Sesam::Users.new(kept("minimal"))
+        added(users)
+        made_with(:named, ->(*) {}) { booted("minimal", RIGHT) }
+        assert users.password_match?("alice", "her own password")
+    end
+
+    private
+
+    # The store kept (in @dir) the example `name` boots on: the suite's
+    # kind, but Sequel's for an example keeping tables of its own.
+    def kept(name)
+        if TestStore::KIND == "json" && name != "email-change"
+            ENV["SESAM_STORE_PATH"] = "#{@dir}/users.json"
+        else
+            ENV["SESAM_DATABASE_URL"] = "sqlite://#{@dir}/users.db"
+        end
+        SesamExample.store
+    end
+
+    def booted(name, password)
+        ENV["ALICE_PASSWORD"] = password
+        boot(name)
+    end
+
+    def added(users)
+        users.add("alice")
+        users.password!("alice", "her own password")
+    end
+
+    # The block run with each Users made there answering `method` by
+    # `answer`.
+    def made_with(method, answer, &)
+        made = Sesam::Users.method(:new)
+        answering = lambda do |*given, **more|
+            made.call(*given, **more).tap do |users|
+                users.define_singleton_method(method, &answer)
+            end
+        end
+        Sesam::Users.stub(:new, answering, &)
+    end
+
+    def signed_in
+        post("https://#{HOST}/session/password",
+             JSON.generate({ name: "alice", password: RIGHT }),
+             { "CONTENT_TYPE" => "application/json" })
+        last_response.status
+    end
+end

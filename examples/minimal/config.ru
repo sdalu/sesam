@@ -30,11 +30,7 @@ require_relative "../support"
 require_relative "app"
 
 store = SesamExample.store
-users = Sesam::Users.new(store)
-unless users.named("alice") # a kept store keeps her as she is
-    users.add("alice")
-    users.password!("alice", SesamExample.secret("ALICE_PASSWORD"))
-end
+SesamExample.alice(store) # a kept store keeps her as she is
 SesamExample.let_go(store) # before the server forks
 
 # The one host served, APP_URL's: Sinatra refuses (403) a request
