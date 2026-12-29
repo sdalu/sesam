@@ -78,14 +78,18 @@ module Sesam
             # what it sets (a password) is kept only with the invitation
             # spent, and an invitation spent only with it. The user, or
             # nil for a token not open; two accepting at once, one wins:
-            # the one that deletes no row spends nothing.
+            # the one that deletes no row spends nothing. The user's row
+            # is locked before their invitation is touched, as wherever
+            # both are written (two taking them in opposite orders would
+            # wait for each other), and the invitation read again under
+            # it.
             def accept_invitation(token, now: Time.now)
                 @store.transaction do
                     invite = invitation(token, now:)
-                    next nil unless invite
-                    spent = @store.delete(:invites, id: invite.id,
-                                                    digest: digest(token))
-                    next nil unless spent == 1
+                    next nil unless invite && row_locked(invite.user)
+                    next nil unless (invite = invitation(token, now:))
+                    row = { id: invite.id, digest: digest(token) }
+                    next nil unless @store.delete(:invites, **row) == 1
                     yield invite.user, invite if block_given?
                     invite.user
                 end
@@ -95,7 +99,7 @@ module Sesam
             # among them: none of their links works any more. How many
             # were open.
             def uninvite(name, now: Time.now)
-                @store.transaction { withdraw(found!(name), now) }
+                @store.transaction { withdraw(locked!(name), now) }
             end
 
             # Withdraws `name`'s open recovery links (Invite#recovery),
@@ -105,7 +109,7 @@ module Sesam
             # open.
             def recovery_withdrawn!(name, now: Time.now)
                 @store.transaction do
-                    name = found!(name)
+                    name = locked!(name)
                     open = open_invites(name, now).count { it[:recovery] }
                     @store.delete(:invites, user: name, recovery: true)
                     open

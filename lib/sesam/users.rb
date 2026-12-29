@@ -169,10 +169,12 @@ module Sesam
         # The user gone, and with them their keys, invitations, passkeys
         # and sessions (whoever reads a session asks whether its name
         # exists). Taken here, in one transaction: a store need not
-        # cascade.
+        # cascade. The user's row locked first, as wherever theirs is
+        # written with it: a spend holding it is waited for, never met
+        # half way.
         def remove(name)
-            name = found!(name)
             @store.transaction do
+                name = locked!(name)
                 OWNED.each { @store.delete(it, user: name) }
                 @store.delete(:users, name:)
             end
