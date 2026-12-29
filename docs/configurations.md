@@ -115,6 +115,11 @@ settings = Sesam::Settings.new(
 ```
 
 - A stolen password, or the mailbox, is enough to take the account.
+- A link may add a passkey beside those kept, so whoever reads the
+  mailbox once gains a lasting way in, the password and the passkeys of
+  the account's owner still working. Mail a notice of each change
+  (`notify`, `:passkey_added`), and list the passkeys on the account's
+  page, where its owner sees one not theirs and removes it.
 - `passkeys: :keep` in `recovery:` spares a user who only forgot a
   password from registering every device again. A lost device then signs
   in still, until its user removes its passkey (`DELETE /passkeys/:id`):
