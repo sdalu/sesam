@@ -718,11 +718,14 @@ list names, and no `fresh`, raises `Sesam::Error`.
 
 ### What the page sends
 
-`body` is the request's (a Hash: a `TypeError` else), read under
-sesam's names:
+`body` is a Hash with String keys (a `TypeError` for no Hash), the
+request's own (`sesam.body`), one nested in it, or a form's `params`;
+the proof is read from it alone, checked and refused, under sesam's
+names:
 
 - `current` for the password;
-- `totp` for the code;
+- `totp` for an app's code;
+- `code` for a code sent, and `sent`, the token it was sent with;
 - `credential` for the assertion, its options from
   `POST /session/confirm/challenge`, offering the user's passkeys and
   never a security key, the authenticator verifying its user. That
@@ -760,12 +763,14 @@ The first named that `body` holds is checked:
   password sign-in from that address, even to the right one, until
   the window passes, and a right one before that clears the count
   (never a second step's).
+- A wrong mailed code is 403 `second_refused`; the last guess its
+  token takes (`code_guesses`) spends it in the store.
 - A wrong assertion is 403 `passkey_refused`, its ceremony spent, the
   change rolled back or not, so that its cookie cannot try again. It
   is counted by name and address (not by name alone: any session or
   key reaches a confirmation).
 
-Either is counted by the caller's credential too, a session by its
+Each is counted by the caller's credential too, a session by its
 moment and a key as one: five wrong a window for each kind of proof,
 whatever addresses they come from. The credential then confirms no
 more by that kind until the window passes (by another kind it still
