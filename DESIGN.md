@@ -665,6 +665,15 @@ list for the two routes merging it: checked against what each
 answers, a key of the invitation's check would pass on every
 `GET /session` and fail the first invitation read.
 
+Locks are asked for by row, so a transaction needs no more of the
+database than to read what is committed, PostgreSQL's default. MySQL's
+is REPEATABLE READ, at which a delete finding no row locks the gap
+where it looked: two users invited at once each delete, then insert,
+and each waits for the other's gap (one call in seven, six at a time
+on MariaDB 12.3.4), and MariaDB answers a locking read of a row
+changed since with an error. SequelStore asks for READ COMMITTED
+there.
+
 The web layer is shared, and knows no framework: `require
 "sesam/web"` loads Rack alone, and its Endpoint answers sesam's own
 routes from a Rack env (`Endpoint#call`), matched by one table

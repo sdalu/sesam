@@ -10,6 +10,21 @@ module Sesam
     # database, for a hook writing in the same transaction). A
     # transaction opened inside another joins it, as Sequel's do.
     class SequelStore
+        # How a transaction of the store's begins, by the database's
+        # type; elsewhere as Sequel begins it.
+        # On SQLite it takes the write lock at once: one taking it only
+        # at its first write fails to upgrade while another holds it,
+        # where it should have waited (two adding a name at once).
+        # On MySQL it reads what is committed, as PostgreSQL's do. At
+        # MySQL's own level a delete that finds no row locks the gap it
+        # looked in, and two inserting there after wait for each other (a
+        # deadlock: two users invited at once); and a row another
+        # transaction changed since is an error to MariaDB, not a row to
+        # read again. What must hold is locked by its row, or by a key.
+        BEGINNING = { sqlite: { mode: :immediate },
+                      mysql: { isolation: :committed } }.freeze
+        private_constant :BEGINNING
+
         # The tables whose rows the store numbers (`insert` returns it).
         NUMBERED = %i[user_keys invites].freeze
 
@@ -21,11 +36,7 @@ module Sesam
                              "#{db.class}"
             end
             @db = db
-            # On SQLite a transaction takes the write lock as it begins:
-            # one taking it only at its first write fails to upgrade
-            # while another holds it, where it should have waited (two
-            # adding a name at once).
-            @begin = db.database_type == :sqlite ? { mode: :immediate } : {}
+            @begin = BEGINNING.fetch(db.database_type, {})
             # The weakest lock that makes another writer of the row wait:
             # PostgreSQL's FOR NO KEY UPDATE leaves a row referencing it
             # (a key, a passkey of the user's) free to be inserted.

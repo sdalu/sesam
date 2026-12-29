@@ -45,7 +45,7 @@ on Roda (the shared layer, `sesam/web`, needs Rack alone), and
      │ JsonStore: a JSON file of its own       │
      │                                         │
      │ users · user_keys · user_addresses      │
-     │ invites · passkeys · totps              │
+     │ invites · passkeys · totps · spent      │
      └─────────────────────────────────────────┘
 ```
 
@@ -136,8 +136,9 @@ run app.freeze
   `FOR UPDATE` on MySQL), while the gate's reads (a key's owner, a
   session's generations) take no lock and open no transaction. The
   suite runs on SQLite and JsonStore alone, which serialize every
-  write: the locking on PostgreSQL and MySQL is not exercised by it,
-  only the statement asked for.
+  write. It passed whole on MariaDB 12.3.4, with the migrations from
+  every version and writers racing (2026-12-29, by hand); PostgreSQL
+  and Oracle's MySQL were never run: try a copy of the database first.
 
 - `sesam.same_origin!` takes the request's `Host` for the
   application's own, which only Sinatra's host authorization vouches

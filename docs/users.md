@@ -202,13 +202,24 @@ migrates and the others wait for it, then find nothing left to do.
   waited for as long as it takes. Each step is a transaction on
   PostgreSQL, the ones done kept when a later one fails; on MySQL,
   whose DDL no transaction undoes, a step stopped half way is
-  completed by the next run. No test of sesam's runs on either: try a
-  migration on a copy first.
+  completed by the next run. MariaDB 12.3.4 took them from every
+  version, three processes at once among them (2026-12-29); on another
+  server try a migration on a copy first.
 - On another database it is an `Error`, unless its Sequel adapter has
   `with_advisory_lock`.
 
 After a run that failed, migrate again on a new database object: the
 one it failed on may remember columns that were rolled back.
+
+#### On MySQL and MariaDB
+
+A SequelStore's transactions read what is committed (`READ COMMITTED`,
+PostgreSQL's own level), whatever the server's default: at `REPEATABLE
+READ` two users invited at once deadlock. The server's binary log, where
+it keeps one, is then of rows (`binlog_format` `ROW` or `MIXED`, never
+`STATEMENT`, under which it refuses the writes). A transaction the
+application opens around sesam's calls has the level it is opened at:
+give it the same (`db.transaction(isolation: :committed)`).
 
 #### Under a server that forks
 
