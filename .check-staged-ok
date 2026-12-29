@@ -1,7 +1,6 @@
 # Paths whose credential-shaped name was reviewed: they hold code and
 # tests for sesam's single-use tokens, not a secret.
 lib/sesam/tokens.rb
-lib/sesam/web/tokens.rb
 test/token_test.rb
 test/tokens_test.rb
 test/settings_tokens_test.rb
