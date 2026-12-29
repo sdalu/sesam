@@ -71,6 +71,22 @@ is, and is sealed again under the current one at its next code
 accepted, so the previous key is dropped once every enrolment has
 served a code since.
 
+With several processes, or a restart that replaces them one after the
+other, a process still on the old secret alone refuses what a new one
+signs: its users are signed out, back and forth, until the last has
+restarted. Rotate in two deployments then, each finished before the
+next:
+
+1. `[old, new]` everywhere: every process signs under the old secret
+   still, and reads the new one;
+2. `[new, old]` everywhere: whichever process reads it, a cookie or a
+   token of either is known;
+
+then `new` alone, once what the old one signed has lapsed. The same
+goes for `Sesam::Totp`'s keys, or an app's code is refused by a process
+that cannot open its secret. A code mailed is refused by a process on
+the other step meanwhile, its user asking for another.
+
 ### How a session was given
 
 A session says how it was given (`how`, one `Session.how?` takes):

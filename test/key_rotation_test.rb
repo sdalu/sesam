@@ -66,6 +66,27 @@ class KeyRotationTest < Minitest::Test
                    "a secret sealed under the current key was resealed"
     end
 
+    # A rotation in two deployments (docs/sessions.md): a process still
+    # at the first, [old, new], reads what one at the second signs.
+    def test_a_process_told_both_keys_reads_the_new_one
+        value = cookie(Sesam::Session.new([NEW, OLD], lifetime: 3600))
+        assert_equal "ann", held(Sesam::Session.new([OLD, NEW], lifetime: 3600),
+                                 value)
+        store = TestStore.fresh
+        token = Sesam::Tokens.new([NEW, OLD])
+                             .issue("ceremony.sign_in", "ann", store:, now: NOW)
+        assert_equal "ann", read(Sesam::Tokens.new([OLD, NEW]), token,
+                                 store)&.user
+    end
+
+    def test_a_process_told_both_keys_opens_what_the_new_one_sealed
+        first, second = [[OLD, NEW], [NEW, OLD]].map do |keys|
+            Sesam::Totp.new(keys, issuer: "app")
+        end
+        assert_equal "ABCDEFGH",
+                     first.unseal("ann", second.seal("ann", "ABCDEFGH"))
+    end
+
     def test_a_sealed_secret_names_its_key
         totp = Sesam::Totp.new([NEW, OLD], issuer: "app")
         version, id, = totp.seal("ann", "ABCDEFGH").split(".")
