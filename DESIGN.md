@@ -962,17 +962,27 @@ a recovery link mailed the user is still open: their mailbox holds
 one that works; that check too is made in the transaction that
 issues, so that of two asks at once on two workers the second issues
 nothing rather than withdraw the link the first just mailed. It is
-counted by address and, silently, by name: a few a window, and ten a
-day (both counts sesam's own, the
-Settings'), so that waiting out each window still does not mail
-someone without end. The counts by name move only when a link is
+counted by address and, silently, by name and the address asking, a
+few a window and ten a day, then by name alone, thirty a day (the
+counters the Settings'), so that waiting out each window still does
+not mail someone without end. The counts by name move only when a link is
 mailed (made and handed over), never for an ask over an open one nor
 for a link withdrawn, which mailed nothing: a mailer failing three
 times would otherwise hold the user's recovery back for the window,
-ten times for the day. Counted per ask, a stranger
-asking all day would spend the day's links and lock the user out of
-recovery, while counted per link the most they cause is one mail a
-link's life. The invitation is kept in a short transaction and
+ten times for the day. Counted per ask, a stranger asking all day
+would spend the day's links over one open link; counted per link,
+they cause one mail a link's life. Counted by name alone, that is
+enough to lock the user out: a stranger asking each time the last
+link lapses spends the day's links, and the owner's own asks mail
+nothing. So an address spends a share of its own, and the count by
+name alone, which bounds the mail someone gets, is three times it.
+It does not end the lockout, it prices it: a stranger with many
+addresses (an IPv6 subscriber holds many /64s) can still spend the
+thirty, and the user then waits out the day or asks an administrator.
+No bound on a person's mail avoids that, a name being all an ask
+gives. The address is the one the request was counted by, handed to
+the outbox's work, which has no request of its own to read it from.
+The invitation is kept in a short transaction and
 handed over after it commits: no mail waits inside a transaction.
 One whose hand-over does not return, failed or cut by the outbox's
 timeout, or whose transaction fails after its commit (an

@@ -27,10 +27,10 @@ hold: `throttle` (a quarter of an hour's window unless given) counts
 failed sign-ins by name and address and by address, refused passkey
 sign-ins and sign-in challenges by address, failed second proofs and
 confirmations, invitation lookups, links asked by address and mailed
-by name, codes sent by name and a code's guesses; `recovery_daily` (a
-day's, never the `throttle` itself: it needs its own
-counter) counts the links mailed a name. A restart forgets them all,
-and each process counts apart, so N workers (puma's `workers N`)
+by name and address, codes sent by name and a code's guesses;
+`recovery_daily` (a day's, never the `throttle` itself: it needs its
+own counter) counts the links mailed a name, by name and the address
+asking and by name alone. A restart forgets them all, and each process counts apart, so N workers (puma's `workers N`)
 multiply every limit by N. Either setting takes any object answering
 `attempt!`, `release!`, `retry_in`, `clear!` and `clear_prefix!` as
 `Sesam::Throttle` does, so processes may share one. A mailed code is

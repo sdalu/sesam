@@ -27,7 +27,7 @@ class RecoveryRolledBackTest < Minitest::Test
     end
 
     def test_a_rolled_back_ask_is_not_counted_by_name
-        @given = { recovery: {}, limits: { recover_by_name: 1 } }
+        @given = { recovery: {}, limits: { recover_by_try: 1 } }
         vetoed = true
         hooks.define_method(:recovery_asked) do |_ctx, _name, store|
             store.rollback! if vetoed

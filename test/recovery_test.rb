@@ -81,14 +81,11 @@ class RecoveryTest < Minitest::Test
         assert_in_delta 3600, lapse, 5
     end
 
-    # A name is mailed three times a window at most, silently: the
-    # answer the same, no more mail. Each link is spent before the next
-    # ask, since none is made over one still open.
-    def test_a_name_is_mailed_three_times_a_window
-        5.times do |round|
-            assert_equal 202, ask("alice", peer: "198.51.100.#{round}")
-            invited.each { users.accept_invitation(it.last) }
-        end
+    # A name is mailed three times a window at most for one address
+    # asking, silently: the answer the same, no more mail. Each link is
+    # spent before the next ask, since none is made over one still open.
+    def test_a_name_is_mailed_three_times_a_window_for_an_address
+        5.times { asked_and_spent }
         assert_equal 3, invited.size
     end
 
@@ -100,7 +97,7 @@ class RecoveryTest < Minitest::Test
         daily.stub(:attempt!, ->(*, **) { raise IOError, "no count" }) do
             capture_io { ask("alice") }
         end
-        3.times { asked_and_spent(it) }
+        3.times { asked_and_spent }
         assert_equal 3, invited.size, "the failed ask kept its count"
     end
 
@@ -187,10 +184,9 @@ class RecoveryTest < Minitest::Test
 
     def invited = @told.select { it.first == :invited }.map { it.drop(1) }
 
-    # alice asked for from an address of its own, so that the count by
-    # address plays no part, and the links mailed spent.
-    def asked_and_spent(round)
-        ask("alice", peer: "198.51.100.#{round}")
+    # alice asked for, from one address, and the links mailed spent.
+    def asked_and_spent
+        assert_equal 202, ask("alice")
         invited.each { users.accept_invitation(it.last) }
     end
 end

@@ -298,11 +298,19 @@ that no link nobody holds stands in the next one's way.
 ### How often
 
 - An address asks 20 times a window (429 after).
-- A name is mailed 3 times a window and 10 times a day (silently
-  after), counted only when a link is mailed: asks over an open link,
-  and links withdrawn, count nothing, so that however many ask, or
-  however often the mail fails, a link comes again once the one
-  mailed lapses.
+- A name is mailed, for one address asking, 3 times a window
+  (`recover_by_try`) and 10 times a day (`recover_by_try_day`), and
+  for all of them 30 times a day (`recover_by_name_day`), silently
+  after. A link is counted by the three once it is mailed, and by none
+  else: asks over an open link, and links withdrawn, count nothing.
+- One address asking for someone each time their last link lapses
+  spends its own ten, and the owner's asks from another are mailed
+  still. A stranger asking from many addresses can spend the thirty
+  (an IPv6 subscriber is counted by the /64, and many hold a /56 or a
+  /48, hundreds of them or more): the user is then mailed no link
+  until the day passes, and an administrator's invitation is the way.
+  Raised, `recover_by_name_day` leaves them more asks, and the user
+  more mail.
 
 ### The example
 
@@ -344,8 +352,9 @@ number more than 0:
 - `code_guesses`
 - `codes_sent`
 - `recover_by_peer`
-- `recover_by_name`
-- `recover_by_day`
+- `recover_by_try`
+- `recover_by_try_day`
+- `recover_by_name_day`
 
 Another key or value is refused when the Settings is made. Past them,
 429, saying in `Retry-After` and in `values.seconds` how long until
