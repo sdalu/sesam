@@ -144,6 +144,40 @@ store written for 0.8.1 lacks it and is refused, by `Settings.new`
 with an error naming the calls it lacks. sesam's own
 stores, `SequelStore` and `JsonStore`, answer it.
 
+## The core's calls
+
+What an application calls below the web layer, and what 0.9.0 now
+refuses of it:
+
+- `Sesam.migrate` raises `Sesam::Error` inside a transaction, on a
+  sharded database, and, with a step to do, on a database of a type
+  it has no lock for (it has one for SQLite, PostgreSQL and MySQL):
+  call it before opening a transaction. Users whose names must
+  change are refused before any step, the database left as it was, and
+  after a run that failed it is called again on a new database object
+  ([Sequel and its migrations](users.md#sequel-and-its-migrations)).
+- `Session#held_from(env, cookie_path, now:)` and `#name_from(env,
+  cookie_path, now:)` take the path the cookie was given for.
+- `Passkey.new` refuses an origin no ceremony works at: an IP address,
+  a wildcard, a user, a query, a fragment, a default port or one not in
+  plain decimal, an upper-case scheme or host, a host not in ASCII (its
+  punycode is written)
+  ([The origin and the names](passkeys.md#the-origin-and-the-names)).
+- `Passkey#register!`, and `POST /passkeys` (422
+  `passkey_not_registered`), refuse an `id` or `rawId` that is not the
+  attested credential id in base64url without padding, as browsers
+  write it. An id already kept stays as it is.
+- `Totps#enrol` raises `Totps::Error` for a name spelled otherwise
+  than it is kept: seal and enrol under `Users#named`'s spelling.
+- `Users#address!` refuses a link-local IPv6 address without its
+  interface, one that never matched a caller: write `fe80::aa%em0`,
+  and take off one kept without it with `unaddress!`. Its code,
+  `address_link_local`, is one more for an application translating
+  `Sesam::MESSAGES`.
+- `Password::BOUNDS` stops at N = 2^20 (1 GiB at r 8), and N is below
+  2^(16r). A hash an application had made at 2^21 or 2^22 matches
+  nothing: its user is sent an invitation.
+
 ## The web layer
 
 0.8.1 had Sinatra alone; 0.9.0 has three fronts over one shared
@@ -410,6 +444,29 @@ run Rack::Cascade.new([Pages, Api])
   `sesam.sign_in` before a refusal, or after it in an after filter or
   hook, sets no cookie on it
   ([Refusals and exceptions](fronts.md#refusals-and-exceptions)).
+- Every session ends once at the upgrade: a session's cookie is signed
+  for its path, and one 0.8.1 gave opens nothing. Everyone signs in
+  again, then, and at each later change of `cookie_path`
+  ([The cookie](sessions.md#the-cookie)).
+- A user renamed by hand as 0.8.1's guide said, their `passkeys` and
+  `totps` rows moved to the new name, can use neither: delete those
+  rows, and they register and enrol again
+  ([Renaming a user](users.md#renaming-a-user)).
+- A JsonStore's document is read as UTF-8 whatever the process's
+  locale. A label 0.8.1 rewrote under a Latin-1 locale had its accents
+  doubled, and stays so until it is corrected by hand. A new
+  `PATH.lock` takes the document's mode; one there already keeps its
+  own, so where two accounts share a document, `chmod` it once.
+- A SQL database that never completed step 5, 6 or 7 (`duplicate
+  column name`, `table totps already exists`) completes when migrated.
+  One past step 9 whose `spent` table has no index on `expires_at`, a
+  run having stopped between the two, works, and gains it only by hand
+  (`add_index :spent, :expires_at`).
+- A second step inside a transaction the application holds around the
+  request counts its wrong proofs, and answers them (403).
+- A user removed while a route of sesam's runs for them is answered as
+  gone (401, 404 `invitation_closed` or `pending_closed`), where it
+  could be a 403, a 409, a 422 `user_unknown` or a 500.
 - Recovery turned off refuses the links mailed before (404
   `invitation_closed`); it does not revoke them, so they open again
   if recovery returns within their `lasts`. Once every process serves
