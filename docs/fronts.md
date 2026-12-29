@@ -499,6 +499,14 @@ not drive a LAN browser into acting, nor sign it in as someone else.
   sends `Origin: null` too, and taking it would let another site write
   over http. A page posting forms over plain http keeps the default
   referrer policy, or `same-origin`, not `no-referrer`.
+- A GET carrying a non-empty `Upgrade` is checked as a write is: a
+  WebSocket's handshake is one, which a page elsewhere can open with
+  the user's cookie, or from the LAN with nothing, and then write
+  through. Over HTTP/2 the handshake is a `CONNECT`, checked as every
+  method but GET, HEAD and OPTIONS is. A program's (no `Origin`, no
+  `Sec-Fetch-Site`), one asking `h2c` among them, passes. A proxy
+  forwards `Upgrade` only where the client sent it
+  ([Upgrades](proxies.md#upgrades)).
 
 A proxy must therefore pass on the port the browser used, inside the
 name (`Host`, `X-Forwarded-Host` or `Forwarded: host=`): nginx's

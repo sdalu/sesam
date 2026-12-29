@@ -66,6 +66,24 @@ write (a LAN address, to be admitted as the LAN), and so are its
 `proto` and `host`, which say the scheme and the host the request
 came by.
 
+### Upgrades
+
+A proxy serving a WebSocket forwards `Upgrade` where the client sent
+it, and only there. sesam checks a request carrying one as a write
+([Same origin](fronts.md#same-origin-admission-and-the-caller)): set
+on every request (`proxy_set_header Upgrade websocket;`), a link
+followed from another site is refused, 403 `cross_origin`. In nginx
+the client's own is passed on, and none where it sent none:
+
+```nginx
+proxy_http_version 1.1;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection $connection_upgrade;
+```
+
+`$connection_upgrade` being a `map` of `$http_upgrade`: `upgrade`,
+or `close` where it is empty.
+
 ### X-Forwarded-For
 
 X-Forwarded-For alone never admits: it is read only to check

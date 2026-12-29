@@ -896,7 +896,12 @@ form token: one bound to the peer address is a constant behind a
 proxy or a socket, and a page that hands it out hands it to anyone.
 `same-site` is refused too: a sibling under the same domain is
 another application. A browser that sends neither header (none
-current) passes, as a program does.
+current) passes, as a program does. A GET asking an upgrade is
+checked as a write: the browser opens a WebSocket for any page, with
+no preflight and with its cookies, and what is written comes after
+the handshake, where no gate is. `Connection` is not asked for beside
+`Upgrade`, since a proxy rewrites it: a check needing both would pass
+the handshake a proxy had changed.
 
 ## What is said: a code, the English beside it
 
