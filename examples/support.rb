@@ -46,7 +46,9 @@ module SesamExample
     end
 
     # Whether `db` is an SQLite one in memory: no name, or :memory:
-    # (sqlite:/, sqlite::memory:).
+    # (sqlite:/, sqlite::memory:). It serves one process: a server that
+    # forks its workers wants a file (sqlite://PATH), a child finding
+    # the one in memory closed.
     def self.in_memory?(db)
         db.database_type == :sqlite &&
             ["", ":memory:"].include?(db.opts[:database].to_s)

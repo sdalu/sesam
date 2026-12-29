@@ -15,6 +15,10 @@
 # https; and set APP_URL, whose host is the one it answers, and PROXIES,
 # the addresses of the proxies its clients come through, empty for none
 # (examples/minimal says why).
+#
+# The SQLite in memory serves one process: for a server that forks
+# workers (WEB_CONCURRENCY, puma's -w), set SESAM_DATABASE_URL to a
+# file (sqlite://PATH), SESAM_EXAMPLE=1 kept.
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;

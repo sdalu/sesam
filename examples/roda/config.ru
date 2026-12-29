@@ -9,6 +9,10 @@
 # an SQLite in memory else, both emptied at each boot); SESAM_EXAMPLE=1
 # lets it start on the fallbacks examples/support.rb gives, which
 # anyone can read. For a real deployment: as examples/minimal says.
+#
+# The SQLite in memory serves one process: for a server that forks
+# workers (WEB_CONCURRENCY, puma's -w), set SESAM_DATABASE_URL to a
+# file (sqlite://PATH), SESAM_EXAMPLE=1 kept.
 
 require "rack/protection"
 require "uri"

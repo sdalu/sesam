@@ -18,6 +18,10 @@
 # a proxy left out counts every client as itself, one stranger's wrong
 # passwords refusing them all, and one listed writes Forwarded
 # (docs/proxies.md).
+#
+# The SQLite in memory serves one process: for a server that forks
+# workers (WEB_CONCURRENCY, puma's -w), set SESAM_DATABASE_URL to a
+# file (sqlite://PATH), SESAM_EXAMPLE=1 kept.
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
