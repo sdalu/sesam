@@ -49,7 +49,9 @@ module Sesam
 
             # Whether `code` is the one `sent` names, as #holds? checks
             # it, its guess counted, its token not spent (#code_spent!).
+            # `sent` is kept for its refusal (#refused_spent!).
             def code_held?(name, code, sent, why)
+                @checked = sent.to_s
                 store do |store|
                     found = code_open(name, sent.to_s, why, store) or
                         next false
@@ -66,14 +68,15 @@ module Sesam
                 end
             end
 
-            # A refused code's token (the body's `sent`, `name`'s for
-            # `why`), spent alone once its guesses are out: in the store,
+            # A refused code's token (`name`'s for `why`, the one
+            # checked: #code_held?, whatever Hash gave it to confirm!),
+            # spent alone once its guesses are out: in the store,
             # outside the transaction the refusal rolled back, so that no
             # window passing and no restart forgetting the count opens
             # it again.
             def refused_spent!(name, why)
-                sent = sesam_request.body["sent"].to_s
-                return unless guessed_out?(sent)
+                sent = @checked
+                return unless sent && guessed_out?(sent)
                 store do |store|
                     found = tokens.read(purpose(why), sent, store:, held:)
                     next unless found&.user == name

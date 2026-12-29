@@ -310,7 +310,7 @@ module Sesam
                 # that close's) taken unwritten;
                 # else the application's, what its request's Api wrote
                 # (in the tree or in an after hook) written over it
-                # (#applied), so that no after hook undoes a write, and
+                # (Output#over), so that no after hook undoes a write, and
                 # one made in a late hook reaches the answer, as on
                 # Sinatra past its filters. A refusal made past the tree
                 # (an after hook's, error_handler's: RodaPlugin.refused)
@@ -324,8 +324,7 @@ module Sesam
                         return kept
                     end
                     request = RodaPlugin.held(app) or return answer
-                    refused(app, request, answer) ||
-                        applied(answer, request.output)
+                    refused(app, request, answer) || request.output.over(answer)
                 end
 
                 # The refusal `app`'s request answered past the tree, as
@@ -382,36 +381,6 @@ module Sesam
                     return answer unless body.is_a?(Array) && body.empty?
                     [status, headers, [].each]
                 end
-
-                # What `output` (Request#output) holds, written to `answer`
-                # (the application's Rack triplet, Output#applied!): a status
-                # over its own. A Set-Cookie Array of the tree's is copied
-                # first, since a cookie is appended to it in place: one
-                # frozen, or shared with another answer, is never changed.
-                # An answer at a status Rack allows no entity header on
-                # (1xx, 204, 304) is left none of them (#bare!).
-                def self.applied(answer, output)
-                    status, headers, body = answer
-                    key = ::Rack::SET_COOKIE
-                    cookies = headers[key]
-                    headers[key] = cookies.dup if cookies.is_a?(Array)
-                    status = output.applied!(headers) || status
-                    [status, bare!(status, headers), body]
-                end
-
-                # `headers` with no Content-Type nor Content-Length at
-                # `status` where Rack forbids them: a Content-Type an Api
-                # wrote (r.sesam.answer) would make a 304 of the tree's or
-                # an after hook's invalid.
-                def self.bare!(status, headers)
-                    return headers unless BARE[status.to_i]
-                    headers.delete(::Rack::CONTENT_TYPE)
-                    headers.delete(::Rack::CONTENT_LENGTH)
-                    headers
-                end
-
-                # The statuses Rack allows no entity header on.
-                BARE = ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
             end
 
             # The rack app of a class mounting middleware (`use`), which

@@ -336,6 +336,11 @@ No front leaves an entity header of sesam's (the Content-Type of a
 204, 304): a 304 the application's route halts to an `If-None-Match`
 carries none.
 
+An answer the application keeps and answers to every caller (a
+constant it halts with, or an application `r.run` calls) stays as it
+was, frozen or not: what a request writes goes over a copy of its
+headers, so that one caller's cookie never reaches the next.
+
 What the application's code makes sesam unable to answer is a
 programming error, `Sesam::Web::AnswerError`, never handled case by
 case, and these are its limits:
@@ -427,6 +432,18 @@ case, and these are its limits:
   the same request: the second is answered without the ceremony
   cookie's deletion, which went with the first (its token is spent in
   the store).
+- An application calling `Totps#spend!`, `Passkeys#seen!` or
+  `Users#withdraw_invitation` itself, in a transaction of its own,
+  then something that locks the user's row in the same one
+  (`Users#locked!`, `Users#remove`, a password set), takes the two rows
+  in the other order than sesam's routes do, the user's first: on
+  PostgreSQL or MySQL each may wait for the other, a deadlock the
+  database ends by failing one. It locks the user first
+  (`Users#locked!`).
+- An application's own route calling `sesam.confirm!` for a user
+  removed since the gate admitted them raises `Users::Error`
+  (`user_unknown`), a 500: only sesam's own routes answer it as the
+  gate's 401.
 - On Sinatra, a body a refusal displaced whose close raises stops the
   next displaced body being closed.
 
@@ -494,6 +511,14 @@ not drive a LAN browser into acting, nor sign it in as someone else.
   sends `Origin: null` too, and taking it would let another site write
   over http. A page posting forms over plain http keeps the default
   referrer policy, or `same-origin`, not `no-referrer`.
+- A GET carrying a non-empty `Upgrade` is checked as a write is: a
+  WebSocket's handshake is one, which a page elsewhere can open with
+  the user's cookie, or from the LAN with nothing, and then write
+  through. Over HTTP/2 the handshake is a `CONNECT`, checked as every
+  method but GET, HEAD and OPTIONS is. A program's (no `Origin`, no
+  `Sec-Fetch-Site`), one asking `h2c` among them, passes. A proxy
+  forwards `Upgrade` only where the client sent it
+  ([Upgrades](proxies.md#upgrades)).
 
 A proxy must therefore pass on the port the browser used, inside the
 name (`Host`, `X-Forwarded-Host` or `Forwarded: host=`): nginx's
@@ -713,11 +738,14 @@ list names, and no `fresh`, raises `Sesam::Error`.
 
 ### What the page sends
 
-`body` is the request's (a Hash: a `TypeError` else), read under
-sesam's names:
+`body` is a Hash with String keys (a `TypeError` for no Hash), the
+request's own (`sesam.body`), one nested in it, or a form's `params`;
+the proof is read from it alone, checked and refused, under sesam's
+names:
 
 - `current` for the password;
-- `totp` for the code;
+- `totp` for an app's code;
+- `code` for a code sent, and `sent`, the token it was sent with;
 - `credential` for the assertion, its options from
   `POST /session/confirm/challenge`, offering the user's passkeys and
   never a security key, the authenticator verifying its user. That
@@ -755,16 +783,28 @@ The first named that `body` holds is checked:
   password sign-in from that address, even to the right one, until
   the window passes, and a right one before that clears the count
   (never a second step's).
+- A wrong mailed code is 403 `second_refused`; the last guess its
+  token takes (`code_guesses`) spends it in the store.
 - A wrong assertion is 403 `passkey_refused`, its ceremony spent, the
   change rolled back or not, so that its cookie cannot try again. It
   is counted by name and address (not by name alone: any session or
   key reaches a confirmation).
 
-Either is counted by the caller's credential too, a session by its
+Each is counted by the caller's credential too, a session by its
 moment and a key as one: five wrong a window for each kind of proof,
 whatever addresses they come from. The credential then confirms no
 more by that kind until the window passes (by another kind it still
 may); the owner's other sessions go on.
+
+The guesses at a sign-in's second step count here too: five wrong ones
+for a name (`second_by_name`), whatever addresses they come from,
+refuse its confirmations by an app, a passkey or a mailed code, 429
+`too_many_tries`, from every session until the window passes. They are
+guesses at the same proofs, one count. Only who holds the user's first
+proof (their password, or a passkey where `second_by` asks more after
+it) can make them, a second step being reached by nobody else; a
+confirmation by the password goes on, but the app's removal, which
+asks the app alone, waits.
 
 None held: `fresh` where named, else 403 `confirmation_required`
 ([below](#the-refusals)).
@@ -840,6 +880,28 @@ user (`Users#remove`, which takes their links with them): the change
 is answered and told alike. A refusal in the block keeps neither the
 change nor the proof spent, nor tells anything.
 
+The block returns: `next` ends it early, `sesam.refuse` refuses, and
+an exception is raised as it is. One left by a halt, a redirect
+(Sinatra's, Roda's `r.redirect`), a `return` or a `break` raises
+`Sesam::Error` naming it, its transaction rolled back: a store keeps
+what a transaction so left wrote, where the rest of the change (the
+links withdrawn, `changed`, the notice) would not have run. The
+redirect goes after the call:
+
+```ruby
+post("/me/phone") do
+    number = sesam.body["number"].to_s
+    sesam.confirm!(sesam.body, kind: :phone_changed) do |user, store|
+        store.db[:phones].where(user:).update(number:)
+    end
+    redirect "/me"
+end
+```
+
+What the application writes to a database other than the store's, or
+sends, in that block is no part of the transaction: an error or a
+refusal there does not take it back.
+
 ### Two changes of one account
 
 Where the user's account moved after the caller's credential was
@@ -901,7 +963,11 @@ spends the token once, as `Tokens::Token` (`user`, `data`,
 transaction: a refusal there undoes the spend, the token still open,
 and the application's change is kept only with it. Inside a
 transaction the application opened, both are kept or undone with that
-one.
+one. The block returns, as `sesam.confirm!`'s does
+([Changing in the confirmation](#changing-in-the-confirmation)): one
+left by a halt or a redirect raises `Sesam::Error`, the token still
+open, and one that rolls the store back (`store.rollback!`) is 409
+`change_refused`, the token still open too, with `kind:` or without.
 
 It is 404 `token_closed` for one used, lapsed, another purpose's, or
 withdrawn by the user's sessions ended (a password reset withdraws a

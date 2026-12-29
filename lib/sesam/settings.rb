@@ -38,8 +38,8 @@ module Sesam
                      reserved: [], app: "sesam", invitation: nil,
                      recovery: nil, fresh_for: nil, totp: nil }.freeze
 
-        # Why one counter is no day's count too: counted by object, its
-        # two limits would be one.
+        # Why one counter is no day's count too: an ask would be counted
+        # twice under one key, by the window's limit and by the day's.
         DAILY_SHARED = "recovery_daily: the day's count needs its own " \
                        "counter, not the throttle"
 

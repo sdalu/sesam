@@ -92,10 +92,11 @@ module Sesam
             # registration's does, so that its cookie cannot try again;
             # the invitation stays open, unless the refusal ran out its
             # guesses: the user is the one read before (#invited_registration),
-            # since a withdrawn invitation names nobody.
+            # since a withdrawn invitation names nobody. Where none is open
+            # any more (Ceremony#spent_alone), the refusal stands as it is.
             def invited_spent_alone!
                 user = @invited || with_users { it.invitation(token) }&.user
-                ceremony.spent_alone!(["invited"], user) if user
+                ceremony.spent_alone(["invited"], user) if user
             end
         end
     end

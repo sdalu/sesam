@@ -95,13 +95,22 @@ module Sesam
                 sesam_request.refuse(422, :password_missing, "password")
             end
 
+            # sesam's own keys in what GET /session and an invitation's
+            # check (InviteRoutes#said_of) answer, either's: a profile
+            # names none of them on either route, so that one passing on
+            # the first never fails the second.
+            OWN = %i[name via how by password confirm origin sign_in
+                     expires_at second].freeze
+
             # What sesam says (`ours`), the application's profile of
-            # `name` beside it. A profile naming one of sesam's keys
-            # (a display name as `name`) would speak for sesam: an
-            # error, never an answer.
+            # the user `name` beside it, none asked for nobody (nil: a
+            # LAN address no user has). A profile naming one of sesam's
+            # keys (OWN: a display name as `name`) would speak for
+            # sesam: an error, never an answer.
             def profiled(name, ours)
+                return ours unless name
                 profile = hook(:profile, name).to_h
-                clash = profile.keys.map(&:to_sym) & ours.keys
+                clash = profile.keys.map(&:to_sym) & OWN
                 return ours.merge(profile) if clash.empty?
                 raise Sesam::Error, "profile: #{clash.join(", ")} " \
                                     "is sesam's own key"

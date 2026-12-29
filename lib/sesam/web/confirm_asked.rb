@@ -48,14 +48,22 @@ module Sesam
             private
 
             # Of `usable`, what `by` asks or the application
-            # (#confirmation), told a frozen copy: a hook appending to
-            # what it is told must not widen what is enforced.
+            # (#confirm_by), checked either way (Part#named!).
             def asked_of(usable, by, kind)
-                asked = by || hook(:confirm_by, sesam_request.who,
-                                   usable.dup.freeze, kind)
-                named!(Array(asked), [*sesam.confirms, *fresh],
+                named!(Array(by || confirm_by(usable, kind)),
+                       [*sesam.confirms, *fresh],
                        by ? "confirm!'s by" : "confirm_by",
                        "Settings#confirms nor fresh") & usable
+            end
+
+            # What the application asks of `usable` for a change of
+            # `kind`, not asked where nothing is usable (the LAN, a
+            # marked session: nobody to confirm); told a frozen copy: a
+            # hook appending to what it is told must not widen what is
+            # enforced.
+            def confirm_by(usable, kind)
+                return [] if usable.empty?
+                hook(:confirm_by, sesam_request.who, usable.dup.freeze, kind)
             end
 
             # Nothing asked that the caller can give: 403 proof_required

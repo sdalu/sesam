@@ -50,8 +50,8 @@ class RecoveryDailySettingTest < Minitest::Test
         end
     end
 
-    # One object under both keys would be one entry of a Hash by
-    # counter, holding the day's limit alone.
+    # One object for both would count each ask twice under the one key,
+    # by the window's limit and by the day's.
     def test_the_day_s_count_is_not_the_throttle
         shared = Sesam::Throttle.new(window: 86_400)
         error = assert_raises(Sesam::Settings::Error) do

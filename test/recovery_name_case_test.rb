@@ -16,14 +16,24 @@ class RecoveryNameCaseTest < Minitest::Test
         hooks.define_method(:reachable?) { |_ctx, _name| true }
     end
 
-    def test_a_name_is_counted_whatever_its_case
-        3.times { ask("alice", "198.51.100.#{it}") }
-        ask("alice@example.org", "198.51.100.9")
-        assert_equal 3, @told.count { it.first == :invited },
-                     "a name in another case was mailed"
+    def test_a_name_is_counted_for_an_address_whatever_its_case
+        3.times { ask("alice", WAN) }
+        assert_not_mailed_again(WAN, 3)
+    end
+
+    def test_a_name_is_counted_for_all_whatever_its_case
+        30.times { ask("alice", "198.51.100.#{it}") }
+        assert_not_mailed_again(WAN, 30)
     end
 
     private
+
+    # alice named "ALICE" by the application, asked for by `peer`.
+    def assert_not_mailed_again(peer, times)
+        ask("alice@example.org", peer)
+        assert_equal times, @told.count { it.first == :invited },
+                     "a name in another case was mailed"
+    end
 
     def ask(who, peer)
         call(:post, "/session/recover", { who: }, peer:)

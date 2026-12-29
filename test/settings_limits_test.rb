@@ -15,7 +15,8 @@ class SettingsLimitsTest < Minitest::Test
               challenges_by_peer: 60, second_by_try: 5, second_by_name: 5,
               confirm_by_credential: 5, lookups_by_peer: 20,
               code_guesses: 5, codes_sent: 3, recover_by_peer: 20,
-              recover_by_name: 3, recover_by_day: 10 }.freeze
+              recover_by_try: 3, recover_by_try_day: 10,
+              recover_by_name_day: 30 }.freeze
 
     def test_each_limit_is_today_s_value_unless_given
         assert_equal TODAY, Sesam::Settings::LIMITS
@@ -34,7 +35,8 @@ class SettingsLimitsTest < Minitest::Test
 
     def test_a_limit_no_gate_could_count_is_refused
         [{ sign_in_by_try: 0 }, { codes_sent: 2.5 }, { codes_sent: "3" },
-         { by_whim: 3 }, [3]].each do |given|
+         { by_whim: 3 }, { recover_by_name: 3 }, { recover_by_day: 10 },
+         [3]].each do |given|
             error = assert_raises(Sesam::Settings::Error,
                                   "limits: #{given.inspect} taken") do
                 settings(limits: given)

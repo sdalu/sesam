@@ -179,12 +179,13 @@ mailed one) is checked before too, its guess counted, and only spent
 inside (its step, its token), so that a wrong one is refused before
 anything costly is made for the change. An open route
 runs no KDF before it has found and counted what the request spends:
-an invitation's new password is hashed once its token is found open,
-outside the spend's transaction, which finds it again. A changed
-password is hashed the same way, after its confirmation's proofs are
-checked and before the change's transaction (Confirm#changed!'s
-`prepare:`), so a wrong current password, a wrong code, or a caller
-the throttle refuses, costs no hash of the new one.
+an invitation's new password is hashed once its token is found open
+and the proofs its spend asks are given, outside the spend's
+transaction, which finds it again. A changed password is hashed the
+same way, after its confirmation's proofs are checked and before the
+change's transaction (Confirm#changed!'s `prepare:`), so a wrong
+current password, a wrong code, or a caller the throttle refuses,
+costs no hash of the new one.
 
 A user's mail address is the application's, as their names are, and so
 is the mail: sesam gives the pieces a change of it needs (the user
@@ -643,7 +644,10 @@ read back from the store when it runs: two changes kept before the
 outbox runs the first would else tell the second's state twice.
 A profile (`profile`) is merged beside sesam's answer and
 never over it: one naming a key of sesam's raises, since a display
-name answered as `name` would pass for the login.
+name answered as `name` would pass for the login. The keys are one
+list for the two routes merging it: checked against what each
+answers, a key of the invitation's check would pass on every
+`GET /session` and fail the first invitation read.
 
 The web layer is shared, and knows no framework: `require
 "sesam/web"` loads Rack alone, and its Endpoint answers sesam's own
@@ -878,6 +882,18 @@ place of the refusal), and answers it as sesam's refusal, at its own
 status. In Sinatra that is a narrow override of `handle_exception!`
 for a Refused alone, read against Sinatra 4.2, which a test pins.
 
+For the same reason the application's own code run inside a
+transaction of sesam's (a change's block, a hook) returns, and a halt
+or a redirect out of it is an error (Holding#returned). Kept as the
+store would keep it, the write stays while what follows it in the
+change does not run: the recovery links still open, `changed` and the
+notice never told, and, where the halt was meant as a refusal, the
+token spent. Rolling back in silence would answer the redirect for a
+change nobody kept. The error is raised in place of the throw, so
+that the mistake is met the first time the route is tried. It undoes
+the store's transaction alone: a database of the application's own,
+another connection's, keeps what the block wrote there.
+
 A browser posts `text/plain` to any site without asking, and can make
 it a JSON text: so a body is JSON only when it says so (415 else), the
 kind a foreign page can send only after a preflight it does not pass.
@@ -905,7 +921,12 @@ form token: one bound to the peer address is a constant behind a
 proxy or a socket, and a page that hands it out hands it to anyone.
 `same-site` is refused too: a sibling under the same domain is
 another application. A browser that sends neither header (none
-current) passes, as a program does.
+current) passes, as a program does. A GET asking an upgrade is
+checked as a write: the browser opens a WebSocket for any page, with
+no preflight and with its cookies, and what is written comes after
+the handshake, where no gate is. `Connection` is not asked for beside
+`Upgrade`, since a proxy rewrites it: a check needing both would pass
+the handshake a proxy had changed.
 
 ## What is said: a code, the English beside it
 
@@ -966,17 +987,27 @@ a recovery link mailed the user is still open: their mailbox holds
 one that works; that check too is made in the transaction that
 issues, so that of two asks at once on two workers the second issues
 nothing rather than withdraw the link the first just mailed. It is
-counted by address and, silently, by name: a few a window, and ten a
-day (both counts sesam's own, the
-Settings'), so that waiting out each window still does not mail
-someone without end. The counts by name move only when a link is
+counted by address and, silently, by name and the address asking, a
+few a window and ten a day, then by name alone, thirty a day (the
+counters the Settings'), so that waiting out each window still does
+not mail someone without end. The counts by name move only when a link is
 mailed (made and handed over), never for an ask over an open one nor
 for a link withdrawn, which mailed nothing: a mailer failing three
 times would otherwise hold the user's recovery back for the window,
-ten times for the day. Counted per ask, a stranger
-asking all day would spend the day's links and lock the user out of
-recovery, while counted per link the most they cause is one mail a
-link's life. The invitation is kept in a short transaction and
+ten times for the day. Counted per ask, a stranger asking all day
+would spend the day's links over one open link; counted per link,
+they cause one mail a link's life. Counted by name alone, that is
+enough to lock the user out: a stranger asking each time the last
+link lapses spends the day's links, and the owner's own asks mail
+nothing. So an address spends a share of its own, and the count by
+name alone, which bounds the mail someone gets, is three times it.
+It does not end the lockout, it prices it: a stranger with many
+addresses (an IPv6 subscriber holds many /64s) can still spend the
+thirty, and the user then waits out the day or asks an administrator.
+No bound on a person's mail avoids that, a name being all an ask
+gives. The address is the one the request was counted by, handed to
+the outbox's work, which has no request of its own to read it from.
+The invitation is kept in a short transaction and
 handed over after it commits: no mail waits inside a transaction.
 One whose hand-over does not return, failed or cut by the outbox's
 timeout, or whose transaction fails after its commit (an
@@ -1163,19 +1194,25 @@ one a stranger cannot lock out; and the password, which that holder
 has, must not reset the count of guesses at the second. At a
 confirmation it is not: a session left open or a key reaches one, so
 there its failures are counted by name and address only, and no holder
-of either locks the owner out elsewhere; under a count of their own,
-each kind apart, never the second step's of a sign-in, so that the
-owner's own slips at a confirmation do not hold up their next
-sign-in from that address. They are counted by the
+of either locks the owner out elsewhere. The count by name is looked
+at there all the same (Limits#bounded), since a confirmation by an app
+or a passkey is one more guess at the proofs a second step guesses at:
+whoever holds the password and spent the five would else go on at a
+confirmation. So they can hold up the owner's confirmations by either
+for the window, from every session, the app's removal among them,
+never those by the password. A confirmation's own failures are under a
+count of their own, each kind apart, never the second step's of a
+sign-in, so that the owner's own slips at a confirmation do not hold
+up their next sign-in from that address. They are counted by the
 credential that asks too, a session by its moment and a key as one,
 and by the kind of proof, never by name alone: whoever holds one
-session or key left somewhere gets five guesses a window at each
-kind, however many addresses they send them from, while the owner's
-other sessions are not held up. A right proof forgets its own kind's
-counts, by the credential and by name and address: only the owner
-gives one, so a slip before it locks them out of nothing. It forgets
-no other kind's: a right password proves nothing of the app's code,
-which guards what the password alone must not reach, nor a right code
+session or key left somewhere gets five guesses a window at each kind,
+however many addresses they send them from, while the owner's other
+sessions are not held up. A right proof forgets its own kind's counts,
+by the credential and by name and address: only the owner gives one,
+so a slip before it locks them out of nothing. It forgets no other
+kind's: a right password proves nothing of the app's code, which
+guards what the password alone must not reach, nor a right code
 anything of the password. Only a password forgets the name's failures
 from that address too, as a sign-in by it does.
 

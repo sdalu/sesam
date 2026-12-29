@@ -40,10 +40,10 @@ module Sesam
             # else. The browser says where the page is in Sec-Fetch-Site,
             # which it sends over https only, and in Origin, which it
             # sends over plain http too; no page can set either. A
-            # program sends neither and passes.
+            # program sends neither and passes. A read asking an upgrade
+            # is a write here (#read?).
             def same_origin!
-                return if http.get? || http.head? || http.options?
-                return if own_origin?
+                return if read? || own_origin?
                 sesam_request.refuse(403, :cross_origin)
             end
 
@@ -52,6 +52,16 @@ module Sesam
             def http = sesam_request.http
 
             def env = sesam_request.env
+
+            # Whether the request reads alone: a GET, HEAD or OPTIONS, but
+            # one asking an upgrade (a WebSocket's handshake), which a page
+            # elsewhere may open with the browser's cookie and then write
+            # through. Told by Upgrade alone, never by Connection beside
+            # it, which a proxy rewrites. HTTP/2's handshake is a CONNECT.
+            def read?
+                return false unless env["HTTP_UPGRADE"].to_s.empty?
+                http.get? || http.head? || http.options?
+            end
 
             # Whether the page asking is this application's: by
             # Sec-Fetch-Site where the browser sends it, its own verdict;

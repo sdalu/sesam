@@ -92,7 +92,7 @@ module Sesam
                 return confirm.caller!(given, by:, within:, kind:) unless
                     block_given?
                 confirm.changed!(given, own, by:, within:) do |user, store|
-                    yield user, store
+                    returned("the block of confirm!") { yield user, store }
                     user
                 end
             end
@@ -215,12 +215,15 @@ module Sesam
             # Hook `name` of the Endpoint's, given the Context first,
             # called as a Method: __send__ hands a splatted argument
             # whole to a method defined from a block naming `it` (Ruby
-            # 3.4).
+            # 3.4). It returns (Holding#returned): a halt out of it is
+            # Sesam::Error.
             def hook(name, ...)
                 unless Hooks::NAMES.include?(name)
                     raise ArgumentError, "sesam: #{name} is no hook"
                 end
-                theirs(@endpoint.hooks.method(name), :call, context, ...)
+                returned("the hook #{name}", RETURN) do
+                    theirs(@endpoint.hooks.method(name), :call, context, ...)
+                end
             end
         end
     end

@@ -170,9 +170,6 @@ module Sesam
                 # Sinatra's normal end, its writes kept (#dropped!).
                 MISSING = "sesam.sinatra.missing"
 
-                # The headers Rack forbids on an answer that has no body.
-                ENTITY = [::Rack::CONTENT_TYPE, ::Rack::CONTENT_LENGTH].freeze
-
                 # `app`'s dispatch of `env` (an instance's: Sinatra's call!,
                 # the block, Refusing#call!), the one place its request's
                 # writes reach an answer: on a normal end (a return, a halt,
@@ -258,13 +255,13 @@ module Sesam
                 # dispatch raised (Refusing: FAILED) answered as sesam's
                 # refusal in its place, its body closed (Output#closed!:
                 # once, a close refusing an AnswerError); else what the
-                # request's Output holds written over it (#applied). The
+                # request's Output holds written over it (Output#over). The
                 # AnswerError of a dispatch again from within it is raised
                 # first (Dispatched#raised!), `answer`'s body closed.
                 def self.answered(app, request, answer, record)
                     failed = released!(app, request)
                     raised!(record, request, answer)
-                    return applied(answer, request.output) unless failed
+                    return request.output.over(answer) unless failed
                     request.output.closed!(answer[2])
                     refused(request, failed)
                 end
@@ -285,21 +282,6 @@ module Sesam
                 def self.refused(request, failed)
                     request.output.dropped!
                     request.output.refusal!(request.refused(failed))
-                end
-
-                # What `output` holds written to `answer` (Output#applied!),
-                # a status over the answer's; at a status that has no body
-                # (1xx, 204, 304: a 304 an etag of the application's
-                # halted), none of the entity headers Rack forbids there,
-                # which a write of the request's (its Content-Type) put back
-                # over what Sinatra had taken off.
-                def self.applied(answer, output)
-                    code, headers, body = answer
-                    code = output.applied!(headers) || code
-                    if ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY.key?(code.to_i)
-                        ENTITY.each { headers.delete(it) }
-                    end
-                    [code, headers, body]
                 end
 
                 # `boom`, a Refused raised in `app`'s dispatch, kept for it

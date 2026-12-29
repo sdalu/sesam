@@ -3,20 +3,23 @@
 module Sesam
     class Settings
         # Each limit a route counts against over the throttle's window
-        # (recover_by_day over recovery_daily's), as it is unless given
+        # (recover_by_try_day and recover_by_name_day over
+        # recovery_daily's), as it is unless given
         # (`limits:`): failed sign-ins by name and address and by
         # address, refused passkey sign-ins and challenges issued by
         # address, failed second proofs by name and address and by name
         # alone, wrong proofs at a confirmation by the credential that
         # asks, failed invitation lookups by address, a mailed code's
-        # guesses and the codes sent a name, links asked by address and
-        # mailed a name a window and a day.
+        # guesses and the codes sent a name, links asked by address,
+        # those mailed a name for one address asking, a window and a day,
+        # and for all of them a day.
         LIMITS = { sign_in_by_try: 5, sign_in_by_peer: 20,
                    passkey_by_peer: 20, challenges_by_peer: 60,
                    second_by_try: 5, second_by_name: 5,
                    confirm_by_credential: 5, lookups_by_peer: 20,
                    code_guesses: 5, codes_sent: 3, recover_by_peer: 20,
-                   recover_by_name: 3, recover_by_day: 10 }.freeze
+                   recover_by_try: 3, recover_by_try_day: 10,
+                   recover_by_name_day: 30 }.freeze
 
         # The limits a Settings holds, one by name (LIMITS' keys).
         Limits = Data.define(*LIMITS.keys)

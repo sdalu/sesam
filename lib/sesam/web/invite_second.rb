@@ -30,6 +30,13 @@ module Sesam
                 nil
             end
 
+            # `invite` refused where the body lacks a proof it asks, none
+            # checked (#held! checks them): before a spend's costly half.
+            def given!(invite)
+                store { given(invite, it) }
+                nil
+            end
+
             # `invite` held by each proof it asks, in `store` (the
             # spend's transaction, which spends the proofs with the
             # invitation): any not given, 403 confirmation_required
@@ -38,10 +45,7 @@ module Sesam
             # proofs held (Proof::Proved), in order; [] where none is
             # asked.
             def held!(invite, store)
-                proofs = asked(invite, store)
-                body = sesam_request.body
-                missing = proofs.select { body[it.invitation_field].nil? }
-                missing!(missing) if missing.any?
+                proofs = given(invite, store)
                 @given = [proofs, invite.user]
                 proofs.map { proved!(invite, it) }
             end
@@ -62,6 +66,16 @@ module Sesam
             end
 
             private
+
+            # The proofs `invite` asks (#asked), each in the body; 403
+            # confirmation_required else.
+            def given(invite, store)
+                proofs = asked(invite, store)
+                body = sesam_request.body
+                missing = proofs.select { body[it.invitation_field].nil? }
+                missing!(missing) if missing.any?
+                proofs
+            end
 
             # Each proof #held! was given, spent alone.
             def given_spent_alone!

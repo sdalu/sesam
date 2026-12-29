@@ -50,7 +50,13 @@ module Sesam
             def recover_peer_key = "recover:#{sign_in_peer}"
 
             # The links mailed `name` (RecoveryRoutes), whatever the case
-            # the application names them in.
+            # the application names them in: for `peer`'s asks, given as
+            # the request counted it, since the outbox's work has no
+            # request of its own; and for everyone's.
+            def recover_try_key(name, peer)
+                "recover-try:#{name.downcase}@#{peer}"
+            end
+
             def recover_name_key(name) = "recover-name:#{name.downcase}"
 
             # The codes sent `name` for `why` (CodeRoutes).
