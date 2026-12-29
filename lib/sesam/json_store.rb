@@ -108,8 +108,13 @@ module Sesam
         end
 
         # `rows`, each found by being itself, not by what it holds: in
-        # one step whatever their number.
-        def same(rows) = rows.to_h { [it, true] }.compare_by_identity
+        # one step whatever their number. By identity from the first: rows
+        # alike would be one otherwise.
+        def same(rows)
+            rows.each_with_object({}.compare_by_identity) do |row, found|
+                found[row] = true
+            end
+        end
 
         def match(table, equal)
             rows(table).select { |row| equal.all? { |k, v| row[k] == v } }
