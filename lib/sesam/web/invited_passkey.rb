@@ -49,6 +49,7 @@ module Sesam
             def invited_registration(credential, label)
                 passkey = part(PasskeyRoutes).passkey_sign_in!
                 invite = invited!
+                @invited = invite.user
                 store { passkey_unheld!(invite, it) }
                 accepted(:passkey_added) do |store, user|
                     keys = sesam.passkeys_in(store, guarded: true)
@@ -82,9 +83,11 @@ module Sesam
 
             # An answer refused spends its ceremony on its own, as a
             # registration's does, so that its cookie cannot try again;
-            # the invitation stays open.
+            # the invitation stays open, unless the refusal ran out its
+            # guesses: the user is the one read before (#invited_registration),
+            # since a withdrawn invitation names nobody.
             def invited_spent_alone!
-                user = with_users { it.invitation(token) }&.user
+                user = @invited || with_users { it.invitation(token) }&.user
                 ceremony.spent_alone!(["invited"], user) if user
             end
         end
