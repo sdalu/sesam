@@ -30,7 +30,10 @@ Sequel.migration do
         gen = -> { SecureRandom.urlsafe_base64(12) }
         create_table?(:spent) do
             String :digest, primary_key: true
-            Bignum :expires_at, null: false, index: true
+            Bignum :expires_at, null: false
+        end
+        unless indexes(:spent).key?(:spent_expires_at_index)
+            alter_table(:spent) { add_index :expires_at }
         end
 
         missing = %i[name_key sessions_gen given_gen ways_gen] -
