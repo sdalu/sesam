@@ -123,11 +123,12 @@ module Sesam
                 raise Error, "no user #{name}"
         end
 
-        # The row of `name`'s passkey `id`, registered now.
+        # The row of `name`'s passkey `id`, registered now, its label as
+        # text (a Symbol names a column in SQL).
         def row(name, id, kept)
             { id:, user: name, public_key: kept.fetch(:public_key),
               sign_count: kept.fetch(:sign_count).to_i,
-              label: kept.fetch(:label), created_at: Stamp.ms(Time.now),
+              label: kept.fetch(:label)&.to_s, created_at: Stamp.ms(Time.now),
               discoverable: kept.fetch(:discoverable, true) ? true : false }
         end
 

@@ -8,9 +8,11 @@ module Sesam
         # SHA-256 digest kept; a caller bearing one is its owner
         # (Credential).
         module Keys
-            # A new key for `name`: shown once, never again.
+            # A new key for `name`: shown once, never again. Its label is
+            # kept as text: a Symbol names a column in SQL.
             def key(name, label: nil, now: Time.now)
                 secret = SecureRandom.urlsafe_base64(36)
+                label = label&.to_s
                 @store.transaction do
                     name = locked!(name)
                     @store.insert(:user_keys,
