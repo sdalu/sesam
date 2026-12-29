@@ -122,24 +122,31 @@ module Sesam
         end
 
         # An event run, whatever it raised or however long it ran: its
-        # slot released, so that drain never waits on it; a signal or
-        # an exit still ends the worker (its lane replaces it at the
-        # next event), its slot released all the same.
+        # slot released, so that drain never waits on it; what is no
+        # failure of an event's (a signal, an exit, no memory left)
+        # still ends the worker, its slot released all the same, and its
+        # lane has another in its place where events wait (Lane#left).
         def run(lane, event)
             Timeout.timeout(@timeout) { event.call }
+            going = true
         rescue StandardError, ScriptError => e
             failed(event, e)
+            going = true
         ensure
-            released(lane)
+            released(lane, going)
         end
 
         def failed(event, error)
             warn "sesam: #{event.kind} failed: #{Sesam.failure(error)}"
         end
 
-        def released(lane)
+        # `lane`'s slot free, its worker, this thread, `going` on or
+        # ending; one killed (the process's exit) is not replaced.
+        def released(lane, going)
+            killed = Thread.current.status == "aborting"
             @lock.synchronize do
                 lane.released
+                lane.left(Thread.current) unless going || killed
                 @idle.broadcast if pending.zero?
             end
         end

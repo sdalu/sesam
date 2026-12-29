@@ -20,7 +20,39 @@ class OutboxRaiseTest < Minitest::Test
                      said)
     end
 
+    # A worker such an exception ends is replaced at once where events
+    # wait, not at the next one delivered.
+    def test_what_waits_runs_though_every_worker_dies
+        go, ran = Array.new(2) { Queue.new }
+        ending = Array.new(Sesam::Outbox::WORKERS) { event(:end) { die(go) } }
+        waiting = Array.new(3) { event(:next) { ran << true } }
+        quiet { delivered(ending + waiting) { ending.each { go << true } } }
+        assert_equal 3, ran.size
+    end
+
     private
+
+    # `events` delivered, the block run, and what waits given its time.
+    def delivered(events)
+        outbox = Sesam::Outbox.new
+        events.each { outbox.deliver(it) }
+        yield
+        outbox.drain(within: 3)
+    end
+
+    # An end of its thread that is no failure of an event's.
+    def die(go)
+        go.pop
+        raise NoMemoryError, "at the event's own"
+    end
+
+    def quiet
+        was = Thread.report_on_exception
+        Thread.report_on_exception = false
+        yield
+    ensure
+        Thread.report_on_exception = was
+    end
 
     def event(kind, &work) = Sesam::Outbox::Event.new(kind, work)
 end

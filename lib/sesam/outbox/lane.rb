@@ -30,6 +30,17 @@ module Sesam
             # One event done: its slot free.
             def released = @pending -= 1
 
+            # The worker `thread` ending, whatever its event raised: another
+            # in its place where events wait, which no other might run
+            # before the next is delivered. None where the system gives no
+            # thread: the next event asks again.
+            def left(thread)
+                @workers.delete(thread)
+                staffed if @pending.positive?
+            rescue ThreadError
+                nil
+            end
+
             private
 
             # WORKERS threads alive, each on this lane's queue, or as many
