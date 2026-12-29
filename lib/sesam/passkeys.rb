@@ -37,9 +37,12 @@ module Sesam
             @guarded = guarded
         end
 
-        # A user's passkeys, oldest first; whatever the case of `name`,
-        # Users::Error user_unknown for no such user (Users#found!), as
-        # for each call here given a name.
+        # `name` as Users keeps it, whatever its case; Users::Error
+        # user_unknown for no such user (Users#found!), as for each call
+        # here given a name.
+        def found!(name) = users.found!(name)
+
+        # A user's passkeys, oldest first.
         def of(name)
             @store.all(TABLE, order: %i[created_at id], user: found!(name))
                   .map { entry(it) }
@@ -108,8 +111,6 @@ module Sesam
                 end
             end
         end
-
-        def found!(name) = users.found!(name)
 
         # `name` as Users keeps it, whatever its case (Users#named), so
         # that the passkey is the user's and not a second spelling's;

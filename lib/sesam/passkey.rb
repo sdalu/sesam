@@ -78,15 +78,18 @@ module Sesam
             )
         end
 
-        # The options for navigator.credentials.create; keys: the
-        # store's Passkeys. `discoverable`: stored by the authenticator,
-        # so it can be offered later without being told whom we look for
-        # (a passkey); false for a security key kept as a second factor,
-        # offered by its id, which most keys cannot store. A passkey is
-        # a way in alone, so its authenticator must verify its user
-        # ("required", checked by #register!); a security key proves
-        # possession, verification only preferred.
+        # The options for navigator.credentials.create, made of `name` as
+        # `keys` (the store's Passkeys) keeps it, whatever its case given
+        # (Passkeys#found!): the handle is checked against the owner's
+        # name as kept (#owned!). `discoverable`: stored by the
+        # authenticator, so it can be offered later without being told
+        # whom we look for (a passkey); false for a security key kept as
+        # a second factor, offered by its id, which most keys cannot
+        # store. A passkey is a way in alone, so its authenticator must
+        # verify its user ("required", checked by #register!); a security
+        # key proves possession, verification only preferred.
         def registration_for(name, keys, discoverable: true)
+            name = keys.found!(name)
             @party.options_for_registration(
                 user: { id: handle_for(name), name:, display_name: name },
                 authenticator_selection: selection(discoverable),

@@ -193,8 +193,11 @@ rule in every language, and it is found whatever its case:
 
 - `named` gives the spelling kept;
 - a sign-in is under it;
-- a passkey and an app are kept under it (`Passkeys#add`,
-  `Totps#enrol`);
+- a passkey is registered and kept under it
+  (`Passkey#registration_for`, `Passkeys#add`);
+- an app is enrolled under it alone: its secret is sealed for the name
+  `Totp#seal` is given, so `Totps#enrol` raises a `Totps::Error` for
+  any other spelling, naming the one kept (`Users#named` gives it);
 - failures under one name in any case are counted as one.
 
 ### Calls on a name
