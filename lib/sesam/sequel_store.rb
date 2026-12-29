@@ -140,10 +140,15 @@ module Sesam
             raise Conflict, "#{table}: a key is taken"
         end
 
+        # Of the primary (the :default server), whatever `servers:` the
+        # database was made with: Sequel sends a read to a replica, which
+        # may lag, where a password changed, a session ended or a key
+        # withdrawn would still pass, and which never holds what a
+        # transaction has written and not committed.
         def rows(table, equal)
             raise Error, "no table #{table.inspect} in a store" unless
                 Store::TABLES.include?(table)
-            @db[table].where(equal)
+            @db[table].server(:default).where(equal)
         end
     end
 end
