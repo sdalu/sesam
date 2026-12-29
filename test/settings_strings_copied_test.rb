@@ -13,6 +13,7 @@ class SettingsStringsCopiedTest < Minitest::Test
 
     def settings(**)
         Sesam::Settings.new(store: STORE, session: SESSION, fresh_for: 60,
+                            proxies: [],
                             invitation: { sessions: :end }, **)
     end
 

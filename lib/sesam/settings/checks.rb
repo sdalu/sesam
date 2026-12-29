@@ -104,6 +104,19 @@ module Sesam
                 path
             end
 
+            # Error where `proxies` is not given and a session or a LAN
+            # is, [] saying none: a proxy left out is every client it
+            # forwards, a stranger's wrong passwords counted against them
+            # all, and on the LAN each one a LAN caller. A Bearer key is
+            # counted by no address, so keys alone want none said.
+            def proxies_said!(set, lan)
+                return if set[:session].nil? && lan.to_a.empty?
+                raise Error, "proxies: wanted with a session or a lan: the " \
+                             "proxies clients come through, [] where they " \
+                             "connect directly; one left out counts every " \
+                             "client behind it as itself"
+            end
+
             # The application's name, which names a header, a realm and an
             # env key: ASCII letters, digits and -, from a letter. An
             # underscore would make a header some proxies drop. A frozen

@@ -36,8 +36,9 @@ class SettingsTest < Minitest::Test
         assert_raises(Sesam::Networks::Error) { settings(lan: ["x"]) }
     end
 
-    # A LAN without its proxies said is refused, [] saying none; the
-    # proxies need no LAN.
+    # A LAN without its proxies said is refused, [] saying none (so is
+    # a session: test/settings_proxies_wanted_test.rb); the proxies
+    # need no LAN.
     def test_a_lan_wants_its_proxies_given
         error = assert_raises(Sesam::Settings::Error) do
             settings(lan: ["192.0.2.0/24"])

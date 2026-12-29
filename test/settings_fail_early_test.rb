@@ -25,7 +25,9 @@ class SettingsFailEarlyTest < Minitest::Test
         def clear_prefix!(*) = nil
     end
 
-    def settings(**) = Sesam::Settings.new(store: STORE, api_keys: true, **)
+    def settings(**)
+        Sesam::Settings.new(store: STORE, api_keys: true, proxies: [], **)
+    end
 
     def session = Sesam::Session.new("s" * 40, lifetime: 3600)
 

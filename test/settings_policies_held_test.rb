@@ -69,7 +69,7 @@ class SettingsPoliciesHeldTest < Minitest::Test
     def test_a_link_wants_a_sign_in
         refused("recovery: given, and sign_in is empty",
                 api_keys: true, session: SESSION, fresh_for: 600,
-                recovery: { lasts: 60, sessions: :end })
+                proxies: [], recovery: { lasts: 60, sessions: :end })
     end
 
     # Where a link cannot reach, an administrator's invitation is the
@@ -84,7 +84,7 @@ class SettingsPoliciesHeldTest < Minitest::Test
         refused("second: passkey, asked only after a password, and " \
                 "sign_in names no password",
                 session: SESSION, fresh_for: 600, passkey: PASSKEY,
-                sign_in: %w[passkey],
+                proxies: [], sign_in: %w[passkey],
                 second: %w[passkey totp], totp: TOTP)
     end
 end

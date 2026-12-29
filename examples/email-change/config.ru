@@ -16,8 +16,10 @@
 # SESAM_EXAMPLE unset; mail, never print (the server's output is a
 # log, and a link printed there is a credential in it), the link to
 # the application's own page; set SESSION_SECRET and
-# SESAM_DATABASE_URL, the database kept, and APP_URL, the base of the
-# link mailed, whose host is the one it answers.
+# SESAM_DATABASE_URL, the database kept, APP_URL, the base of the
+# link mailed, whose host is the one it answers, and PROXIES, the
+# addresses of the proxies its clients come through, empty for none
+# (examples/minimal says why).
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
@@ -54,6 +56,7 @@ EmailChangeApp.set :host_authorization, { permitted_hosts: hosts }
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
+    proxies: SesamExample.proxies, # those clients come through
     invitation: { sessions: :end }, # an administrator's (Users#invite)
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),

@@ -811,7 +811,8 @@ class ExampleFallbacksOptInTest < Minitest::Test
     NAMES = %w[minimal passkeys totp recovery lan-and-keys email-change
                roda].freeze
     SETTINGS = %w[ALICE_PASSWORD SESSION_SECRET TOTP_SECRET APP_URL
-                  PASSKEY_ORIGIN SESAM_DATABASE_URL SESAM_STORE_PATH].freeze
+                  PASSKEY_ORIGIN PROXIES SESAM_DATABASE_URL
+                  SESAM_STORE_PATH].freeze
     MODES = [{}, { "RACK_ENV" => "staging" }, { "RACK_ENV" => "Production" },
              { "APP_ENV" => "production" }].freeze
 
@@ -837,6 +838,19 @@ class ExampleFallbacksOptInTest < Minitest::Test
                          error.message,
                          "#{name} in #{mode}: the refusal names no opt-in")
             mode.each_key { ENV.delete(it) }
+        end
+    end
+
+    # So are the proxies, every other given: a deployment behind one it
+    # did not name would count all its clients as one. examples/lan-and-keys
+    # writes its own.
+    def test_no_example_boots_on_no_proxies_unasked
+        ENV.update(ExampleStoreKeptTest::GIVEN.except("PROXIES"))
+        (NAMES - %w[lan-and-keys] + %w[rack]).each do |name|
+            error = assert_raises(RuntimeError, "#{name} booted") do
+                kept_store { boot(name) }
+            end
+            assert_match(/PROXIES is not set/, error.message, name)
         end
     end
 
@@ -927,7 +941,8 @@ class ExampleStoreKeptTest < Minitest::Test
     GIVEN = { "ALICE_PASSWORD" => "a deployment's password",
               "SESSION_SECRET" => "s" * 40, "TOTP_SECRET" => "t" * 40,
               "APP_URL" => "https://app.example.org",
-              "PASSKEY_ORIGIN" => "https://app.example.org" }.freeze
+              "PASSKEY_ORIGIN" => "https://app.example.org",
+              "PROXIES" => "127.0.0.1, 192.0.2.0/28" }.freeze
 
     def setup
         super
@@ -962,6 +977,15 @@ class ExampleStoreKeptTest < Minitest::Test
         assert users.exists?("alice"), "alice not kept at SESAM_STORE_PATH"
     end
 
+    # PROXIES, addresses and networks, are the settings' proxies.
+    def test_the_proxies_given_are_trusted
+        boot_kept("minimal")
+        trusted = %w[127.0.0.1 192.0.2.9 192.0.2.99].map do |address|
+            endpoint.settings.proxy?(address)
+        end
+        assert_equal [true, true, false], trusted
+    end
+
     # email-change, on its own table beside sesam's, booted twice: the
     # password alice set between the boots signs her in after.
     def test_a_database_is_kept_at_its_url
@@ -977,6 +1001,8 @@ class ExampleStoreKeptTest < Minitest::Test
     end
 
     private
+
+    def boot_kept(name) = kept_store { boot(name) }
 
     def password = @password || GIVEN["ALICE_PASSWORD"]
 end

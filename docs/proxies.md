@@ -50,6 +50,18 @@ trusts. Failures are counted by that hop as it is written, so every
 client a proxy writes as `unknown` shares one count, while an
 obfuscated name, kept by the proxy for one client, has its own.
 
+### Listing the proxies
+
+`proxies` is said wherever a `session` or a `lan` is given: the
+addresses or networks of the proxies clients come through, `[]` where
+they connect directly. Left out, the Settings is refused at boot, since
+sesam sees no difference between a proxy it was not told of and a
+client. Such a proxy counts as every client behind it: a stranger's
+twenty wrong passwords (`sign_in_by_peer`) refuse everyone, and on the
+LAN each caller it forwards is a LAN caller. A proxy on the same host
+is one too, at `127.0.0.1` or `::1`. An application taking API keys
+alone counts nothing by address, and says none.
+
 ### Writing Forwarded at the proxy
 
 Every proxy listed in `proxies` must write Forwarded itself: the one
@@ -407,9 +419,10 @@ These are refused:
 
 - a setting not in `Settings::DEFAULTS`;
 - networks that do not parse;
-- a non-empty `lan` without `proxies` given (`[]` says none: a proxy
-  on the LAN left out would pass every caller it forwards as itself,
-  a LAN caller);
+- a `session` or a non-empty `lan` without `proxies` given (`[]` says
+  clients connect directly: a proxy left out counts every client as
+  itself, and on the LAN passes each as a LAN caller; [Listing the
+  proxies](#listing-the-proxies));
 - a passkey without a session;
 - a `store` that is neither a store nor a callable yielding one (a
   database given bare among them; a callable is entered once at a

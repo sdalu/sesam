@@ -13,8 +13,10 @@
 # real deployment: leave SESAM_EXAMPLE unset; set TOTP_SECRET
 # (32 random bytes or more, its own: the apps' secrets are sealed
 # under it, so it is kept as long as they are) and SESSION_SECRET,
-# SESAM_DATABASE_URL or SESAM_STORE_PATH for the store kept, and
-# APP_URL, whose host is the one it answers.
+# SESAM_DATABASE_URL or SESAM_STORE_PATH for the store kept, APP_URL,
+# whose host is the one it answers, and PROXIES, the addresses of the
+# proxies its clients come through, empty for none (examples/minimal
+# says why).
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
@@ -41,6 +43,7 @@ TotpApp.set :host_authorization, { permitted_hosts: hosts }
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password], second: %w[totp],
+    proxies: SesamExample.proxies, # those clients come through
     # An administrator's invitation (Users#invite) ends the other
     # sessions and drops the app: a lost phone locks nobody out.
     invitation: { sessions: :end, totp: :drop },

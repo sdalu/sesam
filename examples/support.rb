@@ -6,8 +6,9 @@ require "tmpdir"
 require "sesam"
 
 # What every example sets up alike, none of it the point of one: the
-# store it keeps its users in, and its secrets, each from the
-# environment, and a fallback only where SESAM_EXAMPLE=1 asks for one.
+# store it keeps its users in, its secrets and its proxies, each from
+# the environment, and a fallback only where SESAM_EXAMPLE=1 asks for
+# one.
 module SesamExample
     # The store the application keeps: a Sequel database at
     # SESAM_DATABASE_URL (the sequel gem and its adapter's), migrated,
@@ -65,6 +66,12 @@ module SesamExample
     # base URL a link mailed to a user is built from, never the
     # request's, whose Host is the caller's to write.
     def self.url(name) = given(name, "https://app.example.org")
+
+    # ENV["PROXIES"], the addresses or networks of the proxies clients
+    # come through, apart by spaces or commas: empty, they connect
+    # directly, as the fallback has it. A deployment says it, a proxy
+    # left out counting every client behind it as one.
+    def self.proxies = given("PROXIES", "").scan(/[^\s,]+/)
 
     # ENV[name], else `fallback`, which serves an example alone: only
     # where SESAM_EXAMPLE=1 asks for it, refused otherwise whatever

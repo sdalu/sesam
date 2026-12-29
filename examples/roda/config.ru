@@ -25,6 +25,7 @@ end
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
+    proxies: SesamExample.proxies, # those clients come through
     invitation: { sessions: :end }, # an administrator's (Users#invite)
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),

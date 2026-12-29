@@ -15,8 +15,10 @@
 # a real deployment: leave SESAM_EXAMPLE unset; set PASSKEY_ORIGIN to
 # what the browser's address bar shows (https://HOST), never to change
 # again, since passkeys are bound to it; set SESSION_SECRET, and
-# SESAM_DATABASE_URL or SESAM_STORE_PATH for the store kept; and
-# APP_URL, whose host is the one it answers.
+# SESAM_DATABASE_URL or SESAM_STORE_PATH for the store kept; APP_URL,
+# whose host is the one it answers; and PROXIES, the addresses of the
+# proxies its clients come through, empty for none (examples/minimal
+# says why).
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
@@ -43,6 +45,7 @@ PasskeysApp.set :host_authorization, { permitted_hosts: hosts }
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password passkey], second: %w[passkey],
+    proxies: SesamExample.proxies, # those clients come through
     # An administrator's invitation (Users#invite) ends the other
     # sessions and drops the passkeys, a thief's among them, and the
     # password where it is spent on a passkey.

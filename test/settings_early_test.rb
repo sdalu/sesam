@@ -8,7 +8,9 @@ require "test_helper"
 class SettingsEarlyTest < Minitest::Test
     STORE = ->(&block) { block.call(TestStore.fresh) }
 
-    def settings(**) = Sesam::Settings.new(store: STORE, api_keys: true, **)
+    def settings(**)
+        Sesam::Settings.new(store: STORE, api_keys: true, proxies: [], **)
+    end
 
     def session = Sesam::Session.new("s" * 40, lifetime: 3600)
 

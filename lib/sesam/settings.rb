@@ -154,17 +154,14 @@ module Sesam
             )
         end
 
-        # Who is where: the LAN, the proxies, the application's name.
-        # A LAN wants its proxies said, [] for none: a proxy on it
-        # left out would pass every caller it forwards as itself, a
-        # LAN caller.
+        # Who is where: the LAN, the proxies (Checks#proxies_said!), the
+        # application's name.
         def network!(set, proxies_given)
             @lan     = networks_of(set, :lan)
             @proxies = networks_of(set, :proxies)
             @app     = app_of(set[:app])
             @reserved = reserved_of(set[:reserved])
-            return if @lan.to_a.empty? || proxies_given
-            raise Error, "proxies: given with a lan, [] for none"
+            proxies_said!(set, @lan) unless proxies_given
         end
 
         # set[key] as Networks: a list of networks or Networks, [] for

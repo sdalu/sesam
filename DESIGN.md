@@ -1143,6 +1143,14 @@ client's comma inside quotes must not make it a hop of its own, and
 an element that does not parse names no address, which stops a walk
 rather than guessing where its hops end.
 
+A proxy sesam was not told of looks like a client, and its address
+stands for everyone behind it: one stranger's failures refuse them all.
+Nothing at run time tells the two apart for certain, a client being
+free to write the headers a proxy would, so the question is put at
+boot: `proxies` is said wherever an address is counted or admitted (a
+session, a LAN), `[]` being the answer that there is none, never a
+default nobody chose.
+
 A trusted network is a set of addresses, but a link-local one
 (`fe80::/10`) is a set on each interface: `fe80::1` is one machine on
 `em0` and another on `em1`. So an entry of `lan` or `proxies` there

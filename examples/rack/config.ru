@@ -12,7 +12,9 @@
 # deployment: leave SESAM_EXAMPLE unset; set SESSION_SECRET (32 random
 # bytes or more, kept across restarts) and SESAM_DATABASE_URL or
 # SESAM_STORE_PATH, for the store kept across restarts; serve it over
-# https; and set APP_URL, whose host is the one it answers.
+# https; and set APP_URL, whose host is the one it answers, and PROXIES,
+# the addresses of the proxies its clients come through, empty for none
+# (examples/minimal says why).
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
@@ -35,6 +37,7 @@ end
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
+    proxies: SesamExample.proxies, # those clients come through
     invitation: { sessions: :end }, # an administrator's (Users#invite)
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),

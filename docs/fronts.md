@@ -58,7 +58,9 @@ of sesam's routes nor its helper: each raises `Sesam::Web::BindError`
 `hosts` are the hosts it answers under (examples/minimal takes
 APP_URL's), named as every deployment names them: outside development
 Sinatra permits every host unless told
-([Who is calling](proxies.md#who-is-calling)).
+([Who is calling](proxies.md#who-is-calling)). The Settings names the
+proxies its clients come through, `proxies: []` for none
+([Listing the proxies](proxies.md#listing-the-proxies)).
 
 ### Public pages
 

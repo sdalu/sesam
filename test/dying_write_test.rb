@@ -127,6 +127,7 @@ class DyingMailTest < Minitest::Test
         session = Sesam::Session.new("s" * 40, lifetime: 3600)
         settings = Sesam::Settings.new(
             store: @store, sign_in: %w[password], session:, fresh_for: 600,
+            proxies: [],
             invitation: { sessions: :end },
             recovery: { lasts: 3600, sessions: :end }
         )

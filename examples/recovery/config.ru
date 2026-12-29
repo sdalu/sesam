@@ -21,8 +21,9 @@
 # server's output is a log, and a link printed there is a credential
 # in it, opening alice's account to whoever reads it),
 # keep the addresses in a table of the application's, set
-# SESSION_SECRET, and SESAM_DATABASE_URL or SESAM_STORE_PATH for the
-# store kept.
+# SESSION_SECRET, SESAM_DATABASE_URL or SESAM_STORE_PATH for the
+# store kept, and PROXIES, the addresses of the proxies its clients come
+# through, empty for none (examples/minimal says why).
 
 # alice is added at a boot only where the store holds no alice, so
 # that a kept store keeps her own password and keys across restarts;
@@ -54,6 +55,7 @@ WelcomePage.set :host_authorization, hosts
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
+    proxies: SesamExample.proxies, # those clients come through
     session: Sesam::Session.new(SesamExample.secret("SESSION_SECRET"),
                                 lifetime: 7 * 86_400),
     fresh_for: 600, # how recent a sign-in confirms (seconds)
