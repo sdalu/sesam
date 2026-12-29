@@ -404,7 +404,8 @@ written with, and on SQLite 3.35 or later.
 
 A name is refused when a user's differs from it by case alone, and a
 `reserved` one (strings or symbols) whatever its case. A name is
-ASCII letters, digits and `_ . -`, which is what makes its case one
+ASCII letters, digits and `_ . -`, from a letter or a digit, 48 at most
+(a UUID fits, its dashes with it), which is what makes its case one
 rule in every language, and it is found whatever its case:
 
 - `named` gives the spelling kept;

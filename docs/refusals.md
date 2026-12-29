@@ -59,7 +59,7 @@ sesam itself answers it at 409.
 | `password_too_short` | 422 | `a password is %{shortest} characters at least` |
 | `password_control_characters` | 422 | `a password has no control characters` |
 | `password_malformed` | 422 | `a password is valid text (UTF-8)` |
-| `user_name_malformed` | none | `bad user name "%{name}": ASCII letters, digits, _ . - (32 at most)` |
+| `user_name_malformed` | none | `bad user name "%{name}": ASCII letters, digits, _ . - (48 at most)` |
 | `user_name_reserved` | none | `%{name} is reserved` |
 | `user_exists` | none | `user %{name} exists already` |
 | `user_unknown` | none | `no user %{name}` |

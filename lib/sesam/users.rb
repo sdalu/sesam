@@ -39,11 +39,13 @@ module Sesam
             end
         end
 
-        # A user's name: ASCII letters and digits, then _ . - too. The
+        # A user's name: ASCII letters and digits, then _ . - too, 48 at
+        # most (a UUID with its dashes), always fewer than the 64 of a
+        # digest a sign-in is counted by (Web::ThrottleKeys#try_key). The
         # ranges are explicit and the match minds case, since one that
         # does not would take a character whose case folds to an ASCII
         # letter (U+212A KELVIN SIGN, U+017F LONG S) for that letter.
-        NAME = /\A[A-Za-z0-9][A-Za-z0-9_.-]{0,31}\z/
+        NAME = /\A[A-Za-z0-9][A-Za-z0-9_.-]{0,47}\z/
 
         # The key a name is found by: in lower case; nil for a name
         # NAME refuses, which is no user's (#downcase would fold U+212A

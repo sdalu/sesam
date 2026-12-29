@@ -85,7 +85,7 @@ module Sesam
 
         # Users, as an administrator names them (Users).
         user_name_malformed: "bad user name \"%{name}\": ASCII letters, " \
-                             "digits, _ . - (32 at most)",
+                             "digits, _ . - (48 at most)",
         user_name_reserved: "%{name} is reserved",
         user_exists: "user %{name} exists already",
         user_unknown: "no user %{name}",
