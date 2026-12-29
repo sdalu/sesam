@@ -61,6 +61,7 @@ on Roda (the shared layer, `sesam/web`, needs Rack alone), and
 - [The routes](docs/routes.md): every route sesam answers, and its limits
 - [Replies and hooks](docs/hooks.md): how answers render and what an application hooks into
 - [What sesam says](docs/refusals.md): the messages, their codes and values
+- [Common configurations](docs/configurations.md): the settings for the usual ways to sign in, and what a user does who lost a password or a passkey
 - [The settings](docs/settings.md): every setting of `Sesam::Settings`, its default and where it is described
 - [Upgrading from 0.8.1](docs/upgrading.md): what changed from 0.8.1, and how to move an application
 

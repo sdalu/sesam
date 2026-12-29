@@ -2,6 +2,9 @@
 
 Back to the [README](../README.md).
 
+The settings for the usual ways to sign in, to copy and adapt, are in
+[Common configurations](configurations.md).
+
 ## At a glance
 
 Every keyword `Sesam::Settings.new` takes, the default it has where
