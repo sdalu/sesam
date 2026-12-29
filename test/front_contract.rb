@@ -320,6 +320,16 @@ module FrontContract
         assert_equal({ **JSON_TYPE, **NO_STORE }, shown(got))
     end
 
+    # Nor does an Origin that is no page's, whatever URI cannot read in
+    # it, raise past the gate.
+    def test_a_write_of_an_unreadable_origin_is_refused
+        ["mailto:x", "ldap:x", "http://[", "http://a b"].each do |origin|
+            got = call("POST", "/as", {}, peer: LAN, "HTTP_ORIGIN" => origin)
+            assert_equal [403, "cross_origin"], said(got), origin
+        end
+        assert_empty @reached
+    end
+
     def test_a_cross_site_write_is_refused_before_the_application
         got = call("POST", "/as", {},
                    peer: LAN, "HTTP_SEC_FETCH_SITE" => "cross-site")

@@ -84,13 +84,14 @@ module Sesam
 
             # An origin as compared: its scheme, its host in lower case,
             # its port (the scheme's own where none is written); nil for
-            # none ("null"), an empty host, or one unreadable.
+            # none ("null"), an empty host, or one URI refuses, as text
+            # or as its scheme's (mailto:x).
             def origin_of(uri)
                 parsed = URI(uri)
                 host = parsed.host&.downcase
                 return if parsed.scheme.nil? || host.nil? || host.empty?
                 [parsed.scheme.downcase, host, parsed.port]
-            rescue URI::InvalidURIError
+            rescue URI::Error
                 nil
             end
 
