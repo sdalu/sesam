@@ -64,9 +64,9 @@ writes it: scheme and host in lower case, no default port (`:443`,
 saying what to write), since an origin written otherwise would refuse
 every ceremony:
 
-- the host is a DNS name, an underscore allowed: WebAuthn takes no IP address, `127.0.0.1`
-  included (`http://localhost` serves on one's own machine), and no
-  wildcard;
+- the host is a DNS name, an underscore allowed: WebAuthn takes no IP
+  address, `127.0.0.1` included (`http://localhost` serves on one's
+  own machine), and no wildcard;
 - a name that is not ASCII is written in punycode, as the browser
   sends it (`https://xn--mnchen-3ya.example`);
 - a port is from 1 to 65535, in plain decimal;
