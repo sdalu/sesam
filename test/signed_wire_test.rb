@@ -21,7 +21,7 @@ class SignedWireTest < Minitest::Test
         session = Sesam::Session.new("s" * 40, lifetime: 3600)
         %w[%FF %FF.%FF %00 a%00.b].each do |cookie|
             env = { "HTTP_COOKIE" => "sesam_session=#{cookie}" }
-            assert_nil session.held_from(env, now: NOW),
+            assert_nil session.held_from(env, "/", now: NOW),
                        "#{cookie} was not refused as no session"
         end
     end

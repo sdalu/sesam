@@ -229,7 +229,8 @@ Its anatomy:
 base64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
   . base64url(HMAC-SHA256(key, payload))
 
-a session: key = HMAC-SHA256(secret, "sesam cookie session")
+a session: key = HMAC-SHA256(HMAC-SHA256(secret,
+  "sesam cookie session"), COOKIE_PATH)
 a token: NAME:GENS:ISSUED_MS:NONCE:DATA, NONCE (12 random bytes)
   and DATA base64url, key = HMAC-SHA256(secret, "sesam token PURPOSE")
 the ceremony cookie: a token of the purpose ceremony.KIND, its DATA
@@ -266,10 +267,16 @@ at 0 and cannot tell a replay.
 
 A session cookie is signed under a key derived from the secret for
 session cookies, so that no token, each signed under a key of its own
-purpose, passes for one. The format before generations is not read:
-before 1.0 sesam keeps no legacy format, and the upgrade signs
-everybody out once. The cookies' names are parameters, the
-application's own.
+purpose, passes for one. The key is derived from the cookie's path
+too: a browser holds one cookie for each path it was given one under,
+and a sign-out drops the current path's alone, so that a session read
+whatever its path would sign in again after a sign-out, once the
+application had moved. The path is bound into the key, not written in
+the cookie, which needs no field to compare. A dead cookie of the
+name may then come before the live one, so every one of the name is
+read. Before 1.0 sesam reads no legacy format: a change of the key or
+of the format signs everybody out once. The cookies' names are
+parameters, the application's own.
 
 ## Tables of its own, migrated apart
 
@@ -512,6 +519,13 @@ session, a pending token) carries those generations, never ones
 read again after: a reset between the check and the cookie leaves a
 cookie already ended, and a session admitted before its account was
 removed and added again confirms nothing against the new one.
+A sign-in's second step is no change, and rolls nothing back for a
+wrong proof: an application may hold a transaction open around the
+whole request, which a rollback would leave with no answer and the
+failure not counted. So the proof is checked first, the pending token
+spent only once it held, and a refusal after a spend is left to one
+case, two completions at once, whose loser is answered that the
+sign-in is closed.
 Where a read of the user's row decides a write of the same
 transaction (their generations, an identity, a recovery link's
 check for an open invitation), it locks the row

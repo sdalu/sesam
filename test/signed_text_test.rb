@@ -30,8 +30,8 @@ class SignedTextTest < Minitest::Test
                                       ways: "w" * 16)
         value = session.cookie_for("zoé", "/", how: "as", by: "rené",
                                                gens:, now: NOW)[:value]
-        held = session.held_from({ "HTTP_COOKIE" => "sesam_session=#{value}" },
-                                 now: NOW)
+        env = { "HTTP_COOKIE" => "sesam_session=#{value}" }
+        held = session.held_from(env, "/", now: NOW)
         assert_equal [Encoding::UTF_8] * 2, [held.name, held.by].map(&:encoding)
     end
 

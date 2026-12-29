@@ -490,7 +490,9 @@ module Sesam
             # has the response close its body through sesam's, so that
             # the close of a body Sinatra discards as it finishes the
             # answer is closed once, a Refused it raises an AnswerError
-            # (Dispatch.closing!).
+            # (Dispatch.closing!), defined once a response: a class
+            # registering sesam over a parent that did dispatches it
+            # twice.
             module Refusing
                 def call!(env)
                     Dispatch.dispatched(self, env) { super }
@@ -518,7 +520,8 @@ module Sesam
                 end
 
                 def dispatch!
-                    Dispatch.closing!(self)
+                    closing = response.singleton_methods(false)
+                    Dispatch.closing!(self) unless closing.include?(:close)
                     super
                 end
             end

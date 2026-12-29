@@ -11,6 +11,24 @@ require "sesam/web/sinatra_extension"
 class SinatraContractTest < Minitest::Test
     include FrontContract
 
+    # Rack::Protection's PathTraversal resolves a path before sesam
+    # matches it, as docs/fronts.md says of a proxy filtering by path;
+    # an encoded letter is left as it is.
+    def test_a_path_resolved_by_sinatra_s_protection_is_sesam_s
+        %w[//session /./session /x/../session /%2e/session
+           /%2fsession].each do |path|
+            assert_equal "no-store", asked(path)["cache-control"], path
+        end
+        assert_nil asked("/%73ession")["cache-control"]
+    end
+
+    # The headers GET `path` is answered from the LAN, `path` as sent.
+    def asked(path)
+        env = Rack::MockRequest.env_for("https://#{HOST}/",
+                                        "REMOTE_ADDR" => LAN)
+        app.call(env.merge("PATH_INFO" => path))[1]
+    end
+
     # The application's class, its routes noting their path in
     # `reached`.
     def self.application(reached)
@@ -67,12 +85,14 @@ class SinatraContractTest < Minitest::Test
         end
     end
 
-    # /unchanged, answered by the Api, then a 304 whose body streams.
+    # /unchanged, answered by the Api, then a 304 whose body streams;
+    # and /upgraded.
     def self.unchanged(app)
         app.get("/unchanged") do
             sesam.answer({})
             halt [304, {}, FrontCalls::STREAMED]
         end
+        app.get("/upgraded") { halt FrontCalls.upgraded(sesam) }
     end
 
     def self.routes(app)
@@ -111,6 +131,7 @@ class RackContractTest < Minitest::Test
         FrontCalls.broken!(api) if path == "/broken"
         return tagged(env, api) if path == "/tagged"
         return unchanged(api) if path == "/unchanged"
+        return FrontCalls.upgraded(api) if path == "/upgraded"
         status, headers, body = answered(api, verb, path)
         [status, headers, verb == "HEAD" ? [] : body]
     end
@@ -211,10 +232,14 @@ class RodaContractTest < Minitest::Test
         not_modified(routed)
     end
 
-    # /tagged (#tagged) and /unchanged (#unchanged), each a 304.
+    # /tagged (#tagged) and /unchanged (#unchanged), each a 304, and
+    # /upgraded, a 101.
     def self.not_modified(routed)
         routed.get("tagged") { tagged(routed) }
         routed.get("unchanged") { unchanged(routed) }
+        routed.get("upgraded") do
+            routed.halt(FrontCalls.upgraded(routed.sesam))
+        end
     end
 
     def self.plain(routed)

@@ -153,7 +153,9 @@ What the plugin refuses:
   dispatches by its old API around the gate, is refused alike, when
   the class is configured, frozen or its rack app built.
 - A class not configured (a subclass, or one whose configuration was
-  refused) answers no request, before any plugin of its own runs.
+  refused) answers no request, before any plugin of its own runs, by
+  its rack app or called past it (`plugin :direct_call`; there an
+  `error_handler` of its own is given the `Sesam::Web::BindError`).
 
 A route that must answer a caller not signed in (a recovery link's
 landing page) is another application, mounted beside it in config.ru
@@ -245,6 +247,24 @@ that made it), and one still open as the answer is made (an
 application's transaction around the request, which commits once the
 answer is made) gives it to that answer.
 
+An application may put a transaction of its store's around the whole
+request (a Rack middleware calling the application inside
+`store.transaction`). Inside it sesam admits:
+
+- what only reads (the gate, `GET /session`, a list);
+- a sign-in, by its first proof, its second or a one-shot link;
+- signing out;
+- `sesam.sign_in`, and `sesam.spend!` without `kind:`.
+
+A refusal of any of these is answered inside the transaction, which
+goes on: its commit keeps what was written before the refusal (a
+passkey's challenge spent by a wrong answer, a token spent by
+`sesam.spend!` whose block then refused). `sesam.confirm!`,
+`sesam.spend!` given `kind:` and every change of a way in or of a
+user's sessions (sesam's own routes for them, an invitation's spend
+among them) raise `Sesam::Error` there: each is a transaction of its
+own, whose refusal must undo it whole.
+
 A request is dispatched once, through one front. The outermost front
 records the dispatch in the env before any middleware of its own
 runs, so that every copy of the env passed on from there
@@ -289,7 +309,9 @@ raises; the one Sinatra raises itself for a path no route matches,
 or a `pass` to no later route, is not, a class registering sesam over
 a parent that did included. On bare Rack the
 body of an answer with no body (a 204) is closed before the writes
-are applied, so that what its close writes reaches the answer.
+are applied, so that what its close writes reaches the answer. A
+101's body is kept on every front: it is the application's side of an
+upgraded connection (a WebSocket's), which the server hands it.
 
 An exception Sinatra or Roda handles inside the dispatch replaces the
 answer: what the request wrote before it is dropped, and what the
@@ -390,6 +412,10 @@ case, and these are its limits:
   session is set though its transaction kept nothing (for a user it
   created, the cookie is refused after; for one already there, it is a
   working session).
+- A transaction around the request rolled back takes back what a
+  refusal inside it spent: a passkey's challenge, a mailed code's
+  token past its guesses, open again until they lapse. The failures
+  counted stay, the throttle being no part of the store.
 - A sign-in in a savepoint rolled back is taken back by a rollback
   hook of the store's: where another hook registered before it, on
   that savepoint, raises and the application rescues the error, the
@@ -422,9 +448,25 @@ Their paths match exactly, a trailing slash being another path
 whatever `strict_paths` says, and a HEAD is answered as its GET with
 no body. An application's own route on one of sesam's verbs and paths
 is never reached by that exact path. On Sinatra, which decodes a path
-before it matches its routes, a percent-encoded spelling of it
+before it matches its routes, a percent-encoded letter
 (`GET /%73ession`) is not sesam's: it reaches the application's route,
 admitted first as any other request of the application is.
+
+The path matched is the one that reaches sesam. On Sinatra,
+`Rack::Protection`'s `PathTraversal`, on unless `protection` is off or
+excepts `:path_traversal`, runs before it and rewrites the path:
+`%2e`, `%2f` and `%5c` are decoded, `\` is `/`, and empty, `.` and `..`
+segments are resolved. So `//session`, `/./session`, `/x/../session`,
+`/%2e/session` and `/%2fsession` are all `/session` there, answered by
+sesam. On Roda and bare Rack, with no such middleware in front, each
+is another path, the application's.
+
+A proxy filtering by path (refusing `/session/recover` from outside,
+say, or limiting its rate) must therefore judge the path so resolved,
+not the text the client sent, or a second spelling passes it: have the
+proxy normalise the path it matches and forward that one, or refuse
+what is not in its normal form. sesam's own gate does not depend on
+it: every spelling is gated, as sesam's route or as the application's.
 
 ### Same origin, admission and the caller
 
@@ -475,7 +517,9 @@ names before sesam sees it:
 `WWW-Authenticate: Bearer realm="app"` and `X-App-Sign-In` listing the
 browser's ways in (`password passkey`, empty for none, with `recover`
 where a link may be asked for). A user removed while one of sesam's
-routes runs for them is answered so too, never a 500:
+routes runs for them is answered so too, whichever of its reads finds
+them gone, never a 500 nor another refusal (a wrong password's 403, a
+409):
 
 - the same 401 where the caller's own user is gone;
 - 404 `invitation_closed` where the route reads or spends an
@@ -483,6 +527,10 @@ routes runs for them is answered so too, never a 500:
 - 404 `pending_closed` for a sign-in waiting for its second proof;
 - a first proof's 403 for a wrong credential (`sign_in_refused`,
   `passkey_refused`) where it signs them in.
+
+One removed past the last read that could tell is answered as the
+route found them, and what it gave (a session, a challenge, a code)
+opens nothing.
 
 What an application's own hook raises (`second_by`) is its own, a
 `Users::Error` among them, and is raised as before.
@@ -851,7 +899,9 @@ between the two leave a token that opens nothing.
 spends the token once, as `Tokens::Token` (`user`, `data`,
 `expires`). The block, where given, is run with it in the spend's
 transaction: a refusal there undoes the spend, the token still open,
-and the application's change is kept only with it.
+and the application's change is kept only with it. Inside a
+transaction the application opened, both are kept or undone with that
+one.
 
 It is 404 `token_closed` for one used, lapsed, another purpose's, or
 withdrawn by the user's sessions ended (a password reset withdraws a
@@ -883,8 +933,10 @@ inside one it raises `Sesam::Error` and keeps nothing, since what a
 refused proof spends alone (a passkey's ceremony) would be undone by
 its rollback. The application's work that belongs with it goes in its
 block, which runs in sesam's own transaction. `sesam.spend!` without
-`kind:` and `sesam.sign_in` run inside one: the spend is kept or
-undone with it, and the session cookie is set only once it is kept.
+`kind:`, `sesam.sign_in` and sesam's own sign-in, both its steps, run
+inside one: a spend is kept or undone with it, a refusal is answered
+inside it and undoes nothing written before, and the session cookie is
+set only once it is kept.
 
 The example below asks for an address in one route and sets it in
 another:

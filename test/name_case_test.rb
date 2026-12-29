@@ -39,6 +39,18 @@ class NameCaseTest < Minitest::Test
         assert_equal "alice", reply.dig("data", "who")
     end
 
+    # A user renamed by case alone keeps their open session, which names
+    # them as they are now: a change of theirs is guarded by their row.
+    def test_a_session_open_before_a_rename_by_case_changes_a_password
+        signed_in_as_alice
+        renamed("alice", "Alice")
+        call(:get, "/session")
+        assert_equal "Alice", reply.dig("data", "name")
+        assert_equal 200, call(:put, "/session/password",
+                               { current: PASSWORD, password: "y" * 12 }),
+                     last_response.body
+    end
+
     # Failures under one name in any case are one name's: five, and
     # it waits.
     def test_failures_are_counted_whatever_the_case
@@ -61,6 +73,12 @@ class NameCaseTest < Minitest::Test
     end
 
     private
+
+    # `from`, holding no key, renamed `to` by hand.
+    def renamed(from, to)
+        @store.delete(:user_keys, user: from)
+        @store.update(:users, { name: to }, name: from)
+    end
 
     # A store whose lookups by name compare without case.
     def caseless_store

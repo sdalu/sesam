@@ -62,8 +62,15 @@ module Sesam
             # counted by address, and refused alike.
             def invited!
                 sesam_request.acting_for!(:invitation)
-                invite = lookup_counted { with_users { open_in(it) } }
-                invite || closed!
+                lookup_counted { opened } || closed!
+            end
+
+            # The open invitation the token is (#open_in), which the
+            # request acts for its user by; nil for none.
+            def opened
+                invite = with_users { open_in(it) } or return nil
+                sesam_request.acting_for!(:invitation, user: invite.user)
+                invite
             end
 
             # The open invitation the token is in `users`, nil for none:
@@ -108,9 +115,6 @@ module Sesam
             def counted_spent(kind, &)
                 lookup_counted { spent(kind, &) }
             rescue Users::Error => e
-                # A user removed meanwhile closes the invitation
-                # (Request#gone!): no password of theirs was refused.
-                raise if e.said.code == :user_unknown
                 part(SessionRoutes).users_refused!(e)
             end
 
@@ -120,7 +124,7 @@ module Sesam
             # closed, the change refused with nothing kept.
             def spent(kind)
                 sesam_request.acting_for!(:invitation)
-                invite = with_users { open_in(it) } or return nil
+                invite = opened or return nil
                 change(invite.user, kind) do |store, change|
                     second_recorded!(invite, store, change)
                     users = sesam.users_in(store, guarded: true)

@@ -148,9 +148,7 @@ module Sesam
             def code_token(name, why, code)
                 nonce = SecureRandom.urlsafe_base64(12)
                 data = "#{nonce}:#{digest(nonce, code)}:#{sent_for(why)}"
-                store do |store|
-                    tokens.issue(purpose(why), name, store:, data:)
-                end
+                token_for(purpose(why), name, data:)
             end
 
             # The token purpose of a code sent for `why`.

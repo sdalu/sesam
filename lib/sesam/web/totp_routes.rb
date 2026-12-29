@@ -116,10 +116,7 @@ module Sesam
             def totp_pending(name, totp, secret)
                 data = CarriedProof.wrap(confirm.confirmed,
                                          totp.seal(name, secret))
-                gens = confirm.confirmed_gens
-                store do |store|
-                    tokens.issue("totp", name, store:, data:, gens:)
-                end
+                token_for("totp", name, data:, gens: confirm.confirmed_gens)
             end
 
             # The confirmation and the sealed secret the body's pending

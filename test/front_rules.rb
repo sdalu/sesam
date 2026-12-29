@@ -567,6 +567,80 @@ module FrontLate
     end
 end
 
+# A sign-in's second step inside a transaction of the application's
+# around the request (FrontTransacted#transacted), alice holding an
+# authenticator app and a passkey: its refusals are answered inside it,
+# and what each wrote before (a failure counted) is kept.
+module FrontSecond
+    include FrontCalls
+
+    TOTP = Sesam::Totp.new("t" * 32, issuer: "app")
+
+    def test_a_wrong_second_in_a_transaction_leaves_its_sign_in_open
+        pending = pending_transacted
+        assert_equal [403, "second_refused"],
+                     said(second(pending, totp: wrong_code))
+        assert_equal 200, second(pending, totp: code).status
+    end
+
+    def test_wrong_seconds_in_a_transaction_are_counted
+        pending = pending_transacted
+        5.times { second(pending, totp: wrong_code) }
+        assert_equal [429, "too_many_tries"],
+                     said(second(pending, totp: code))
+    end
+
+    def test_a_second_with_no_ceremony_leaves_its_sign_in_open
+        pending = pending_transacted
+        assert_equal [422, "ceremony_closed"],
+                     said(second(pending, credential: {}))
+        assert_equal 200, second(pending, totp: code).status
+    end
+
+    def test_a_pending_sign_in_completes_once_in_a_transaction
+        pending = pending_transacted
+        got = [code, code(1)].map { second(pending, totp: it) }
+        assert_equal [200, [404, "pending_closed"]],
+                     [got.first.status, said(got.last)]
+    end
+
+    private
+
+    # alice's sign-in by password, the application #transacted, waiting
+    # for her second proof: its token.
+    def pending_transacted
+        secret_held
+        key_held
+        transacted(settings(second: %w[totp passkey], totp: TOTP))
+        got = call("POST", "/session/password",
+                   { name: "alice", password: PASSWORD })
+        assert_equal 202, got.status, "no second proof was asked"
+        JSON.parse(got.body).dig("data", "pending")
+    end
+
+    def secret_held
+        @secret = TOTP.generate
+        Sesam::Totps.new(@store).enrol("alice", TOTP.seal("alice", @secret))
+    end
+
+    def key_held
+        Sesam::Passkeys.new(@store).add(
+            "alice", id: "key", public_key: "none", sign_count: 0, label: "key"
+        )
+    end
+
+    def second(pending, **proof)
+        call("POST", "/session/second", { pending:, **proof })
+    end
+
+    def code(ahead = 0) = TOTP.code(@secret, TOTP.step + ahead)
+
+    # A code of no step near now.
+    def wrong_code
+        ("000000".."000010").find { TOTP.step_of(@secret, it).nil? }
+    end
+end
+
 # An application wrapping each request in a transaction of its store's
 # (the suite's: JsonStore or SequelStore), opened around the whole
 # stack, commits once the answer is made: a sign-in made in it still
@@ -580,6 +654,7 @@ end
 # route's own, rolled back (store.rollback!), the route answering 200.
 module FrontTransacted
     include FrontCalls
+    include FrontSecond
 
     # Where a request finds the test's store in its env.
     STORE = "test.store"
@@ -646,12 +721,13 @@ module FrontTransacted
         assert_equal [nil, 401], [got["set-cookie"], after.status]
     end
 
-    # The application inside a transaction of its store's, the writes
+    # The application, its Settings `given`, inside a transaction of its
+    # store's, the writes
     # its request holds pending once the transaction committed noted
     # (FrontSteps.pending): a write the commit made past the answer is
     # one no answer carries.
-    def transacted
-        inner = built(settings, @reached)
+    def transacted(given = settings)
+        inner = built(given, @reached)
         store = @store
         @pending = pending = []
         @app = lambda do |env|

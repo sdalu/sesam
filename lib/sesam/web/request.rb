@@ -179,14 +179,14 @@ module Sesam
             # then #admit! unless the route is `open`), then `action` of
             # the request's `set` (a Part's ROUTES, matched by Web::TABLE),
             # given the route's `params` (its path's captures), what it
-            # answers the Output's body.
+            # answers the Output's body. A user removed while it ran is
+            # answered as gone (Gone).
             def run(set, action, open: false, params: {})
                 @params = params
                 same_origin!
                 admit! unless open
                 @output.body = part(set).public_send(action)
-            rescue Users::Error => e
-                raise if theirs?(e) || e.said.code != :user_unknown
+            rescue Users::Error, Refused => e
                 gone!(e)
             end
 

@@ -32,6 +32,21 @@ class SinatraDispatchTest < Minitest::Test
                      [got.status, masked(got.headers["set-cookie"])]
     end
 
+    # Each of the two dispatches has the response close its body through
+    # sesam's: defined once a response, with no warning of a method
+    # redefined.
+    def test_a_response_s_close_is_defined_once
+        app
+        was = $VERBOSE
+        _, err = capture_io do
+            $VERBOSE = true
+            call("POST", "/signed", {}, peer: LAN)
+        end
+        assert_empty err
+    ensure
+        $VERBOSE = was
+    end
+
     # The parent, sesam registered, in production's settings.
     def self.parent
         Class.new(Sinatra::Base) do

@@ -74,10 +74,11 @@ module Sesam
                 end
             end
 
-            # The ceremony spent as #recalled_as! says, in a
-            # transaction of its own: for an answer refused outside the
-            # Change that would have spent it, so that it is spent
-            # once, whatever the answer.
+            # The ceremony spent as #recalled_as! says, in a transaction
+            # of its own, or the caller's where one is open (kept or
+            # undone with it): for an answer refused outside the Change
+            # that would have spent it, so that it is spent once,
+            # whatever the answer.
             def spent_alone!(kinds, name)
                 store do |store|
                     store.transaction { recalled_as!(kinds, name) }
@@ -116,10 +117,13 @@ module Sesam
             end
 
             # A token for `purpose` naming `name`, carrying `challenge`,
-            # bound to `gens` where given (Tokens#issue).
+            # bound to `gens` where given, to theirs else (#token_for);
+            # one naming nobody (a sign-in's) bound to none.
             def issued(purpose, name, challenge, gens)
+                return token_for(purpose, name, data: challenge, gens:) unless
+                    name.empty?
                 store do |store|
-                    tokens.issue(purpose, name, store:, data: challenge, gens:)
+                    tokens.issue(purpose, name, store:, data: challenge)
                 end
             end
 

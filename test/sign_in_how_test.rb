@@ -48,9 +48,9 @@ class SignInHowTest < Minitest::Test
     # A session proved twice says both, first then second; a pair of
     # the same proof, or an unknown second, is no session.
     def test_a_second_proof_is_said_with_the_first
-        held = session.held_from(paired("password+totp"))
+        held = session.held_from(paired("password+totp"), "/")
         assert_equal %w[password totp], held.proofs
-        assert_nil session.held_from(paired("passkey+passkey", raw: true))
+        assert_nil session.held_from(paired("passkey+passkey", raw: true), "/")
     end
 
     def test_an_unknown_second_and_a_link_say_no_proof
@@ -73,7 +73,7 @@ class SignInHowTest < Minitest::Test
         value = if raw
                     session.send(:stamp, "alice:1:#{gens.sessions}:" \
                                          "#{gens.given}:#{how}:",
-                                 Time.now + 60)
+                                 Time.now + 60, "/")
                 else
                     session.cookie_for("alice", "/", how:, gens:)[:value]
                 end

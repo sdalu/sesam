@@ -95,6 +95,18 @@ module Sesam
             # The token service (Tokens), nil where no session is given.
             def tokens = sesam.tokens
 
+            # A token of `purpose` for `name`, carrying `data`, bound to
+            # `gens`, else to theirs as read here (Tokens#issue);
+            # Users::Error user_unknown for a user removed meanwhile, which
+            # the request answers as gone (Request#gone!).
+            def token_for(purpose, name, data:, gens: nil)
+                store do |store|
+                    gens ||= sesam.users_in(store).gens(name) or
+                        raise Users::Error.new(:user_unknown, name:)
+                    tokens.issue(purpose, name, store:, data:, gens:)
+                end
+            end
+
             # The proof kind this Part is the prover of (Proof#prover).
             def own_proof
                 Proofs.proved_by(self.class.name.split("::").last.to_sym)

@@ -52,8 +52,9 @@ module Sesam
             # the body gave spends alone (Proof#refused_invitation: a
             # passkey's challenge, a right one's too), so that none is
             # tried again; and the invitation `token` withdrawn where
-            # its wrong proofs ran out, so that no window passing opens
-            # it to more.
+            # its wrong proofs ran out. Once withdrawn, no window
+            # passing opens it to more; before that its wrong proofs are
+            # the throttle's to count, and lapse with its window.
             def refusal_kept!(token, kept:)
                 given_spent_alone! unless kept
                 return unless @guessed_out

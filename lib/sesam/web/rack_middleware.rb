@@ -49,6 +49,11 @@ module Sesam
                 # The statuses Rack allows no body on.
                 BARE = ::Rack::Utils::STATUS_WITH_NO_ENTITY_BODY
 
+                # The status of BARE whose body is no entity's but what
+                # the server hands the connection to (an upgrade's, a
+                # WebSocket's): the application's, kept.
+                SWITCHING = 101
+
                 def initialize(app, endpoint)
                     @app = app
                     @endpoint = endpoint
@@ -90,16 +95,26 @@ module Sesam
                 # status over the application's. At a status with no
                 # body, the body is disposed of first, closed as Rack
                 # would close it, so that what its close writes reaches
-                # the answer too (#disposed).
+                # the answer too (#disposed); a 101's is kept (SWITCHING).
                 def written(answer, output)
                     status, headers, body = answer
-                    code = output.status_written || status
-                    body = disposed(body, output) if BARE.key?(code.to_i)
+                    code = (output.status_written || status).to_i
+                    body = disposed(body, output) if bare?(code)
                     response = ::Rack::Response.new(body, status, headers)
                     written = output.applied!(response.headers)
                     response.status = written if written
                     entityless!(response)
-                    response.finish
+                    finished(response, body)
+                end
+
+                # Whether an answer at `code` carries no body at all.
+                def bare?(code) = BARE.key?(code) && code != SWITCHING
+
+                # `response` as a Rack triplet, `body` its body still at a
+                # 101, where Response#finish would close it.
+                def finished(response, body)
+                    return response.finish unless response.status == SWITCHING
+                    [response.status, response.headers, body]
                 end
 
                 # The application's `answer`, written (#written), but for
