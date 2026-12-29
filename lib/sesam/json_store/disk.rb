@@ -39,15 +39,24 @@ module Sesam
                   **Store::TABLES.to_h { [it, []] } }
             end
 
-            # A Hash saying its format, one this sesam knows.
+            # A Hash saying its format, one this sesam knows, its tables
+            # some (.tables!).
             def self.versioned!(path, doc)
                 unless doc.is_a?(Hash) && doc[:sesam].is_a?(Integer)
                     raise Error, "#{path} is not a sesam document"
                 end
-                return unless doc[:sesam] > FORMAT
+                return tables!(path, doc) unless doc[:sesam] > FORMAT
                 raise TooNew, "#{path} is at format " \
                               "#{doc[:sesam]}, this sesam knows " \
                               "up to #{FORMAT}: update it"
+            end
+
+            # Error where what a document of an older format holds as one
+            # of the tables is none, before an upgrade reads its rows; a
+            # table it lacks may be one a later format brought.
+            def self.tables!(path, doc)
+                bad = Store::TABLES.find { !doc[it].nil? && !table?(doc[it]) }
+                raise Error, "#{path}: #{bad} is no table" if bad
             end
 
             def self.shaped!(path, doc)
