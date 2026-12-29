@@ -227,10 +227,12 @@ checked and spent as a second step's: none given, 403
 `confirmation_required` (`by: "totp"`); a wrong one, 403
 `second_refused`, the invitation still open. Wrong ones are counted
 by the invitation (`second_by_try`) and by address, not by the
-user's name: the fifth withdraws the invitation (404
-`invitation_closed` after), and the owner's own sign-in is not
-locked by them. The mailbox alone then sets no way in that signs in
-past the app. A mailed code is not asked (the mailbox again).
+user's name: the fifth within the throttle's window withdraws the
+invitation (404 `invitation_closed` after), while after fewer a window
+passing gives five more, as at a sign-in's second step; the owner's own
+sign-in is not locked by them. The mailbox alone then sets no way in
+that signs in past the app. A mailed code is not asked (the mailbox
+again).
 
 Where `second` names `passkey`, a recovery link asks a user holding a
 passkey (a security key included) an assertion of it too:
