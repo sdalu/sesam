@@ -233,6 +233,13 @@ refuses of it:
   text that is no address: a `Users::Error` (`address_malformed`), where
   0.8.1 let Ruby's own `ArgumentError` through. A key's label
   (`Users#key`) loses them, and its control characters.
+- `Users#invite` raises an `ArgumentError` for `seconds:` that are no
+  finite number above 0, and `Users#unkey` reads an id in decimal
+  alone (`"010"` is key 10, where 0.8.1 removed key 8).
+- On MySQL and MariaDB a SequelStore's transactions are `READ
+  COMMITTED`: a server keeping a binary log keeps one of rows
+  (`binlog_format` `ROW` or `MIXED`)
+  ([On MySQL and MariaDB](users.md#on-mysql-and-mariadb)).
 - `SequelStore#rollback!` raises `Sequel::Rollback`, which Sequel's own
   transaction catches, where it raised `Sesam::Rollback`: inside a
   transaction the application opened on its database it undoes that one,
