@@ -378,6 +378,55 @@ name, and no sign-in by it clears that count.
 What `Users` refuses is a `Users::Error`, whose `said` is the Message
 ([What sesam says](refusals.md#what-sesam-says)).
 
+## Taking an account back
+
+A password set (`Users#password!`) or every passkey removed
+(`Passkeys#clear`) is a change of a way in: it leaves open the sessions
+the user holds, whoever signed in to them. An administrator taking an
+account back from someone ends those too, and what was given on the
+user's behalf:
+
+```ruby
+users.password!("alice", "another long password")
+users.end_sessions!("alice")
+users.end_given!("alice")
+```
+
+or sends an invitation whose policy ends them as it is spent
+(`invitation: { sessions: :end, ... }`): until then they stay open. The
+API keys are ways in of their own (`Users#keys_of`, `#unkey`).
+
+## Restoring a backup
+
+A store restored from a backup is as it was that day, and what was
+ended since is open again: sessions ended, a key or a passkey
+removed, an invitation or a one-shot link spent, a password replaced, a
+user removed. sesam cannot tell. Before the application serves again,
+on either store, end every session and withdraw every invitation:
+
+```ruby
+users.names.each do |name|
+    users.end_sessions!(name)      # their sessions and tokens
+    users.end_given!(name)         # what was given on their behalf
+    users.uninvite(name)           # their invitations, recovery links too
+end
+```
+
+then look at what opens an account for good, the keys and the passkeys
+each user holds, and remove those that had been:
+
+```ruby
+passkeys = Sesam::Passkeys.new(store)
+users.names.each do |name|
+    users.keys_of(name).each { puts "#{name}: key #{it.id}, #{it.label}" }
+    passkeys.of(name).each { puts "#{name}: passkey #{it.id}, #{it.label}" }
+end
+# users.unkey(name, id), passkeys.remove(name, id)
+```
+
+Everyone signs in again, with the password they had that day: one
+changed because someone else knew it is changed again.
+
 ## Invitations
 
 An invitation lasts a week unless told, and the newest withdraws

@@ -116,6 +116,11 @@ signed under any other key, is read.
   pending) and leaves their own sessions;
 - `Users#end_sessions!(name)` ends both.
 
+A way in changed by a call ends neither: `Users#password!` and
+`Passkeys#clear` leave the user's sessions open, so an administrator
+taking an account back calls `end_sessions!` and `end_given!` too
+([Taking an account back](users.md#taking-an-account-back)).
+
 Each writes a new random generation, so a session given the very
 millisecond before ends too, and a name removed and added again holds
 none of the old sessions. No one session or token is ended alone:
