@@ -15,7 +15,8 @@ module Sesam
         # The scheme's name is case-insensitive (RFC 7235).
         BEARER = /\ABearer\s+(\S+)\z/i
 
-        # Who a credential names, and how it was given: "key", or the
+        # Who a credential names, as their row does now, whatever case
+        # a session was given under, and how it was given: "key", or the
         # session's how (Session::Held), by whom, when (milliseconds;
         # nil for a key), and the user's generations as read to check it
         # (Users::Gens).
@@ -57,19 +58,23 @@ module Sesam
                 return Found.new(name: owner.name, how: "key", by: nil,
                                  issued: nil, gens: owner.gens)
             end
-            gens = held && valid(users, held) or return nil
-            Found.new(**held.to_h.slice(:name, :how, :by, :issued), gens:)
+            identity = held && valid(users, held) or return nil
+            Found.new(**held.to_h.slice(:how, :by, :issued),
+                      name: identity.name, gens: identity.gens)
         end
 
-        # The user's generations, where the session was given under
-        # their sessions generation, and for one given on their behalf,
-        # under their given generation too (Users#end_given!); nil else.
+        # The user's identity (Identity), read plainly as a key's owner
+        # is, where the session was given under their sessions
+        # generation, and for one given on their behalf, under their
+        # given generation too (Users#end_given!); nil else.
         # No moment compared, so a session given the millisecond its
         # user's sessions end ends too.
         def valid(users, held)
-            gens = users.gens(held.name) or return nil
+            row = users.row_named(held.name) or return nil
+            identity = Identity.of(row, how: held.how)
+            gens = identity.gens
             return nil unless held.sessions == gens.sessions
-            gens if !held.marked? || held.given == gens.given
+            identity if !held.marked? || held.given == gens.given
         end
     end
 end
