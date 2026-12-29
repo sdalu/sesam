@@ -9,10 +9,10 @@ module Sesam
         # (Credential).
         module Keys
             # A new key for `name`: shown once, never again. Its label is
-            # kept as text: a Symbol names a column in SQL.
+            # kept as text (#text_of): a Symbol names a column in SQL.
             def key(name, label: nil, now: Time.now)
                 secret = SecureRandom.urlsafe_base64(36)
-                label = label&.to_s
+                label = text_of(label) unless label.nil?
                 @store.transaction do
                     name = locked!(name)
                     @store.insert(:user_keys,
@@ -60,6 +60,17 @@ module Sesam
                 row = @store.first(:users, name: owner)
                 return nil unless row && key_owner(secret) == owner
                 Identity.of(row, how: "key")
+            end
+
+            private
+
+            # `label` in UTF-8, bytes not valid in its encoding and
+            # control characters taken out, as from a passkey's
+            # (Passkey::Label): some stores keep them, others refuse them.
+            def text_of(label)
+                label.to_s.encode("UTF-8", invalid: :replace,
+                                           undef: :replace, replace: "")
+                     .gsub(/[[:cntrl:]]/, "")
             end
         end
     end

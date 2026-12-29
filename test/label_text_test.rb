@@ -21,6 +21,22 @@ class LabelTextTest < Minitest::Test
                      @users.keys_of("alice").map(&:label)
     end
 
+    # What is no text (bytes not valid in its encoding, a control
+    # character) is taken out, as from a passkey's label: alike on every
+    # store, one keeping such bytes where another refuses them.
+    NO_TEXT = { "caf\xE9 1" => "caf 1", "caf\xE9".b => "caf",
+                "a\0b\nc" => "abc", "日".encode("UTF-16LE") => "日",
+                "\u{1F468}‍\u{1F469}" => "\u{1F468}‍\u{1F469}" }
+              .freeze
+
+    def test_a_key_s_label_holds_no_bytes_that_are_no_text
+        NO_TEXT.each_key { @users.key("alice", label: it) }
+        labels = @users.keys_of("alice").map(&:label)
+        assert_equal NO_TEXT.values, labels, "a key's"
+        labels = NO_TEXT.keys.map { Sesam::Passkey.label(it) }
+        assert_equal NO_TEXT.values, labels, "a passkey's"
+    end
+
     def test_a_passkey_s_label_is_text
         { "a" => :public_key, "b" => "phone", "c" => nil }.each do |id, label|
             @passkeys.add("alice", id:, public_key: "pk", sign_count: 0, label:)
