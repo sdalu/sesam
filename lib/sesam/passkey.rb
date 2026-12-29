@@ -88,7 +88,11 @@ module Sesam
         # store. A passkey is a way in alone, so its authenticator must
         # verify its user ("required", checked by #register!); a security
         # key proves possession, verification only preferred.
-        def registration_for(name, keys, discoverable: true)
+        # `excluding`: the user's passkeys named, so that a device
+        # registered already says so rather than registering twice; false
+        # where registering drops them, the device to register again
+        # being one of theirs.
+        def registration_for(name, keys, discoverable: true, excluding: true)
             name = keys.found!(name)
             @party.options_for_registration(
                 user: { id: handle_for(name), name:, display_name: name },
@@ -96,9 +100,7 @@ module Sesam
                 # Asked for, or Firefox on Android never passes the
                 # resident key on and the passkey cannot sign in.
                 extensions: { credProps: true },
-                # A device registered already says so rather than
-                # registering twice.
-                exclude: keys.of(name).map(&:id)
+                exclude: excluding ? keys.of(name).map(&:id) : []
             )
         end
 

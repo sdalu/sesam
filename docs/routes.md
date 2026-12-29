@@ -243,6 +243,11 @@ still holds the public key it was verified against.
 
 ### Spending an invitation
 
+The options `POST /session/invite/challenge` answers exclude the
+passkeys the user holds (`excludeCredentials`) only where the issuer's
+policy keeps them: dropped by the spend, the device they were on
+registers again.
+
 Whatever refuses an invitation's password or passkey leaves the
 invitation open, but for the second proofs of its spend (an app's
 code `totp`, and a passkey's assertion `key` where a recovery link

@@ -84,6 +84,13 @@ The challenge between the two calls of a ceremony is the caller's to
 carry: sesam's routes carry it as a `ceremony.KIND` token (Tokens) in
 a cookie (Session#ceremony_for).
 
+### A device registered already
+
+The options `registration_for` gives name the user's passkeys, so that
+a device holding one refuses to register twice. `excluding: false`
+names none, for a registration that drops them: the device to register
+again is then one of theirs.
+
 ### What is refused, and what is raised
 
 - `authenticate!` answers nil for a signature, challenge, origin or
