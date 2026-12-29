@@ -79,10 +79,10 @@ module ThreeFronts
     # The block run once a front, its name given, the store afresh and
     # @app the block's route (`route`) behind that front, given
     # #settings and `hooks`.
-    def on_fronts(route, hooks: Sesam::Web::Hooks, **more)
+    def on_fronts(route, hooks: Sesam::Web::Hooks.new, **more)
         FRONTS.each do |front|
             setup
-            given = { settings: settings(**more), hooks: hooks.new }
+            given = { settings: settings(**more), hooks: }
             @app = ThreeFronts.public_send(front, route, given)
             yield front
         end

@@ -100,7 +100,12 @@ request's Context first (`ctx`: `ctx.request`, its Rack request;
 `ctx.settings`, the Endpoint's Settings; `ctx.api`, the request's
 Api); a helper of its own is private. A hook runs as the hooks
 object, never as the application: no `settings`, helper nor `status`
-of the application's there. What the subclass leaves out answers as
+of the application's there. It returns its value: one left by a throw
+(a framework's halt or redirect) raises `Sesam::Error` naming it, and
+the transaction it ran in (`changed`'s, `recovery_asked`'s) keeps
+nothing; it refuses with `ctx.api.refuse`. What it writes to a
+database other than the store's is not taken back with that
+transaction. What the subclass leaves out answers as
 `Sesam::Web::Hooks` does:
 
 ```ruby

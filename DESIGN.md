@@ -857,6 +857,18 @@ place of the refusal), and answers it as sesam's refusal, at its own
 status. In Sinatra that is a narrow override of `handle_exception!`
 for a Refused alone, read against Sinatra 4.2, which a test pins.
 
+For the same reason the application's own code run inside a
+transaction of sesam's (a change's block, a hook) returns, and a halt
+or a redirect out of it is an error (Holding#returned). Kept as the
+store would keep it, the write stays while what follows it in the
+change does not run: the recovery links still open, `changed` and the
+notice never told, and, where the halt was meant as a refusal, the
+token spent. Rolling back in silence would answer the redirect for a
+change nobody kept. The error is raised in place of the throw, so
+that the mistake is met the first time the route is tried. It undoes
+the store's transaction alone: a database of the application's own,
+another connection's, keeps what the block wrote there.
+
 A browser posts `text/plain` to any site without asking, and can make
 it a JSON text: so a body is JSON only when it says so (415 else), the
 kind a foreign page can send only after a preflight it does not pass.

@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
+require "English"
+
 module Sesam
     module Web
         # The store as a request holds it (Request's): entered once a
         # request, the one open already yielded to whoever asks again
         # (a store that is a lock is taken once), and never a change of
-        # sesam's inside a transaction the caller opened.
+        # sesam's inside a transaction the caller opened; and the
+        # application's code run in it, which returns its value
+        # (#returned).
         module Holding
             # The block given the store: the one this request holds open
             # where it holds one (a store that is a lock is taken once),
@@ -67,6 +71,48 @@ module Sesam
                     end
                     yield opened
                 end
+            end
+
+            # The block's value: code of the application's (`what`: a
+            # change's block, a hook), which returns it. One left by a
+            # throw (a framework's halt or redirect), a return or a
+            # break is Sesam::Error saying `instead`, raised in its
+            # place, so that the transaction around it keeps nothing:
+            # a store keeps one a throw leaves, where the rest of the
+            # change (the links withdrawn, changed, the notice) would
+            # not have run. An exception is its own (a direct child of
+            # Exception, no error, told by $! having moved), and a
+            # thread being killed is left to end.
+            def returned(what, instead = AFTER)
+                standing = $ERROR_INFO
+                value = yield
+                ended = true
+                value
+            rescue StandardError, ScriptError
+                ended = true
+                raise
+            ensure
+                left!(what, instead) unless ended || raised?(standing)
+            end
+
+            # What a change's block does in place of a halt.
+            AFTER = "do it after the call, refuse with sesam.refuse"
+
+            # What a hook does in place of one.
+            RETURN = "return its value, refuse with ctx.api.refuse"
+
+            private
+
+            def left!(what, instead)
+                raise Sesam::Error, "sesam: #{what} left by a halt or a " \
+                                    "redirect: #{instead}"
+            end
+
+            # Whether an exception is ending the block (`standing`, the
+            # $! before it, moved), or this thread being killed.
+            def raised?(standing)
+                !$ERROR_INFO.equal?(standing) ||
+                    Thread.current.status == "aborting"
             end
         end
     end

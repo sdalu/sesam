@@ -107,13 +107,27 @@ module Sesam
             # The token for `purpose`, spent if open, and the block given
             # the store and it, in one transaction; nil else. In a
             # transaction of the caller's it is kept or undone with it.
-            def spent(purpose, token)
+            # One the block rolled back (store.rollback!) is 409
+            # change_refused, as a change's is (Change#commit): the
+            # token is open still.
+            def spent(purpose, token, &block)
                 store do |store|
-                    store.transaction do
+                    found = nil
+                    kept = store.transaction do
                         found = tokens&.spend!(purpose, token.to_s, store:)
-                        yield store, found if found && block_given?
+                        applied(store, found, &block) if found && block
                         found
                     end
+                    sesam_request.refuse(409, :change_refused) if found && !kept
+                    kept
+                end
+            end
+
+            # The block of spend!, given the store and the token spent,
+            # which returns (Holding#returned).
+            def applied(store, found)
+                sesam_request.returned("the block of spend!") do
+                    yield store, found
                 end
             end
 

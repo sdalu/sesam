@@ -845,6 +845,28 @@ user (`Users#remove`, which takes their links with them): the change
 is answered and told alike. A refusal in the block keeps neither the
 change nor the proof spent, nor tells anything.
 
+The block returns: `next` ends it early, `sesam.refuse` refuses, and
+an exception is raised as it is. One left by a halt, a redirect
+(Sinatra's, Roda's `r.redirect`), a `return` or a `break` raises
+`Sesam::Error` naming it, its transaction rolled back: a store keeps
+what a transaction so left wrote, where the rest of the change (the
+links withdrawn, `changed`, the notice) would not have run. The
+redirect goes after the call:
+
+```ruby
+post("/me/phone") do
+    number = sesam.body["number"].to_s
+    sesam.confirm!(sesam.body, kind: :phone_changed) do |user, store|
+        store.db[:phones].where(user:).update(number:)
+    end
+    redirect "/me"
+end
+```
+
+What the application writes to a database other than the store's, or
+sends, in that block is no part of the transaction: an error or a
+refusal there does not take it back.
+
 ### Two changes of one account
 
 Where the user's account moved after the caller's credential was
@@ -906,7 +928,11 @@ spends the token once, as `Tokens::Token` (`user`, `data`,
 transaction: a refusal there undoes the spend, the token still open,
 and the application's change is kept only with it. Inside a
 transaction the application opened, both are kept or undone with that
-one.
+one. The block returns, as `sesam.confirm!`'s does
+([Changing in the confirmation](#changing-in-the-confirmation)): one
+left by a halt or a redirect raises `Sesam::Error`, the token still
+open, and one that rolls the store back (`store.rollback!`) is 409
+`change_refused`, the token still open too, with `kind:` or without.
 
 It is 404 `token_closed` for one used, lapsed, another purpose's, or
 withdrawn by the user's sessions ended (a password reset withdraws a
