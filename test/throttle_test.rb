@@ -92,4 +92,13 @@ class ThrottleTest < Minitest::Test
             super
         end
     end
+
+    # Two threads read the clock, then wait for each other: the later
+    # moment is counted first.
+    def test_moments_counted_out_of_order_free_a_key_as_in_order
+        throttle = Sesam::Throttle.new(window: 10)
+        [5, 1].each { |now| throttle.attempt!("k", 2, now:) }
+        waits = [6, 11, 12].map { |now| throttle.retry_in("k", 2, now:) }
+        assert_equal [6, 1, nil], waits
+    end
 end

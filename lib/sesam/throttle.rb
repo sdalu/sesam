@@ -106,9 +106,11 @@ module Sesam
             (kept[kept.size - limit] + @window - now).floor + 1
         end
 
+        # In the order of the moments, whatever theirs here: a thread
+        # reads the clock, then waits for the lock.
         def record(key, now)
             sweep(now) if @hits.size >= @sweep
-            @hits[key] = recent(key, now) << now
+            @hits[key] = (recent(key, now) << now).sort!
         end
 
         # The key's failures in the window; the key forgotten when
