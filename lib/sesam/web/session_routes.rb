@@ -113,10 +113,13 @@ module Sesam
             end
 
             # 422 for `error`, a Users::Error of sesam's store operations
-            # refusing a password; one the application's own code raised
-            # (Request#theirs?) is raised again, its failure.
+            # refusing a password; raised again for one the application's
+            # own code raised (Request#theirs?), its failure, and for a
+            # user removed meanwhile, no password of whose was refused
+            # (Request#gone!).
             def users_refused!(error)
-                raise error if sesam_request.theirs?(error)
+                raise error if sesam_request.theirs?(error) ||
+                               error.said.code == :user_unknown
                 password_refused!(error.said)
             end
 

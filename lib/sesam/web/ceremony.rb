@@ -117,10 +117,13 @@ module Sesam
             end
 
             # A token for `purpose` naming `name`, carrying `challenge`,
-            # bound to `gens` where given (Tokens#issue).
+            # bound to `gens` where given, to theirs else (#token_for);
+            # one naming nobody (a sign-in's) bound to none.
             def issued(purpose, name, challenge, gens)
+                return token_for(purpose, name, data: challenge, gens:) unless
+                    name.empty?
                 store do |store|
-                    tokens.issue(purpose, name, store:, data: challenge, gens:)
+                    tokens.issue(purpose, name, store:, data: challenge)
                 end
             end
 

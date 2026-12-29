@@ -20,6 +20,7 @@ module Sesam
                     store.transaction { read(store) }
                 end
                 closed! unless found
+                sesam_request.acting_for!(:pending, user: identity.name)
                 first, kinds = found.data.split(":", 2)
                 kinds = kinds.split
                 declared!(first, kinds)
@@ -30,10 +31,7 @@ module Sesam
             # and `kinds`, under the generations the first proof read.
             def issued(identity, kinds)
                 data = "#{identity.how}:#{kinds.join(" ")}"
-                store do |store|
-                    tokens.issue("second", identity.name, store:, data:,
-                                                          gens: identity.gens)
-                end
+                token_for("second", identity.name, data:, gens: identity.gens)
             end
 
             # The body's pending token open still in `store`, not spent;

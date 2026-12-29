@@ -497,7 +497,9 @@ names before sesam sees it:
 `WWW-Authenticate: Bearer realm="app"` and `X-App-Sign-In` listing the
 browser's ways in (`password passkey`, empty for none, with `recover`
 where a link may be asked for). A user removed while one of sesam's
-routes runs for them is answered so too, never a 500:
+routes runs for them is answered so too, whichever of its reads finds
+them gone, never a 500 nor another refusal (a wrong password's 403, a
+409):
 
 - the same 401 where the caller's own user is gone;
 - 404 `invitation_closed` where the route reads or spends an
@@ -505,6 +507,10 @@ routes runs for them is answered so too, never a 500:
 - 404 `pending_closed` for a sign-in waiting for its second proof;
 - a first proof's 403 for a wrong credential (`sign_in_refused`,
   `passkey_refused`) where it signs them in.
+
+One removed past the last read that could tell is answered as the
+route found them, and what it gave (a session, a challenge, a code)
+opens nothing.
 
 What an application's own hook raises (`second_by`) is its own, a
 `Users::Error` among them, and is raised as before.
