@@ -420,7 +420,10 @@ What it refuses:
 - a wrong one 403 `second_refused`, counted by name and address (5)
   and by name (5), which a password does not lift;
 - where the application asks what the user cannot give, 403
-  `second_unavailable`: an invitation is the way back.
+  `second_unavailable`, at every sign-in: an invitation, which enrols
+  no app, does not help. `second_by` answers kinds of `usable` alone
+  ([An app wanted of
+  everyone](hooks.md#an-app-wanted-of-everyone)).
 
 ### Refused settings
 

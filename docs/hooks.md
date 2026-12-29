@@ -207,7 +207,11 @@ end
   does a kind `second` does not name, beside others or not; one the
   user cannot give is dropped). By
   default, after a password, `usable` but a mailed code; after a
-  passkey, nothing.
+  passkey, nothing. Answer kinds of `usable` alone: where every kind
+  asked is outside it, the user is refused (403 `second_unavailable`)
+  at each sign-in. `["totp"]` for everyone shuts out every new user,
+  and an invitation, which enrols no app, does not bring them back
+  ([An app wanted of everyone](#an-app-wanted-of-everyone)).
 - `confirm_by(ctx, name, usable, kind)`: what confirms a change
   where `sesam.confirm!` is not told, among `usable`; `kind` the
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
@@ -299,6 +303,27 @@ Each is given the Context of a request of its own, not the route's:
   - `HTTP_USER_AGENT`
   - `rack.errors`
   - `rack.logger`
+
+### An app wanted of everyone
+
+`second_by` cannot ask an app its user has not set up yet. Let them
+sign in without, and hold the application's own routes until one is
+there, as `GET /totp` says it and `Totps#of` reads it. On Sinatra,
+`/enrol` being the application's page calling `POST /totp/secret` and
+`POST /totp`:
+
+```ruby
+before do
+    next if request.path_info == "/enrol"
+
+    user = sesam.user!
+    kept = sesam.settings.store { Sesam::Totps.new(it).of(user) }
+    redirect "/enrol" unless kept
+end
+```
+
+sesam's own routes answer before the application's filters, so the
+session is given and the app can be set up meanwhile.
 
 ### What an outbox hook may trust
 

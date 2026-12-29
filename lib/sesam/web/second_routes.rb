@@ -61,8 +61,9 @@ module Sesam
             # among what they can give (#second_usable, `name` removed
             # meanwhile refused as `refused`), in its order; 403
             # second_unavailable where it asks and none can be given
-            # (an invitation is the way back). The hook is told a
-            # frozen copy: appending to it must not widen what is asked.
+            # (an invitation enrols no app: what the hook asks is the
+            # application's to mend). The hook is told a frozen copy:
+            # appending to it must not widen what is asked.
             def second_asked(name, first, refused)
                 sesam_request.acting_for!(:sign_in, refused:)
                 usable = second_usable(name, first)

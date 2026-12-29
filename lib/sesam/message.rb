@@ -22,14 +22,14 @@ module Sesam
                           "a key",
         confirmation_required: "this needs your %{by} to confirm it is you",
         confirmation_unavailable: "this cannot be confirmed by what " \
-                                  "you can give here: ask for an " \
-                                  "invitation",
+                                  "you can give here: ask an " \
+                                  "administrator",
         cross_origin: "a write from another origin is refused",
         change_refused: "the application refused this change",
         change_conflict: "this changed meanwhile: look again and retry",
         second_refused: "this second proof is refused",
         second_unavailable: "this sign-in needs a second proof none of " \
-                            "yours can give: ask for an invitation",
+                            "yours can give: ask an administrator",
         recovery_unavailable: "this link needs your %{by}, which is not " \
                               "offered here: ask for an invitation",
         recovery_passkey_held: "a recovery link cannot add a passkey " \

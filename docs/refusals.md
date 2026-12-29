@@ -18,12 +18,12 @@ sesam itself answers it at 409.
 | `proof_required` | 403 | `this needs you to have signed in yourself, just now: sign in again` |
 | `session_required` | 403 | `this change needs a signed-in session, not a key` |
 | `confirmation_required` | 403 | `this needs your %{by} to confirm it is you` |
-| `confirmation_unavailable` | 403 | `this cannot be confirmed by what you can give here: ask for an invitation` |
+| `confirmation_unavailable` | 403 | `this cannot be confirmed by what you can give here: ask an administrator` |
 | `cross_origin` | 403 | `a write from another origin is refused` |
 | `change_refused` | 409 | `the application refused this change` |
 | `change_conflict` | 409 | `this changed meanwhile: look again and retry` |
 | `second_refused` | 403 | `this second proof is refused` |
-| `second_unavailable` | 403 | `this sign-in needs a second proof none of yours can give: ask for an invitation` |
+| `second_unavailable` | 403 | `this sign-in needs a second proof none of yours can give: ask an administrator` |
 | `recovery_unavailable` | 403 | `this link needs your %{by}, which is not offered here: ask for an invitation` |
 | `recovery_passkey_held` | 403 | `a recovery link cannot add a passkey while you hold one: spend it with a password` |
 | `pending_closed` | 404 | `this sign-in is not open any more: sign in again` |
