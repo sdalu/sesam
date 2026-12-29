@@ -46,11 +46,14 @@ module Sesam
             end
 
             # Closed: what waits dropped (how many), no worker made any
-            # more; the workers, for the outbox to end.
+            # more, each ending once it asks for another event, though
+            # what should have ended it was lost to an ensure raising;
+            # the workers, for the outbox to end.
             def closed
                 @closed = true
                 dropped = @queue.size
                 @queue.clear
+                @queue.close
                 @pending -= dropped
                 [dropped, @workers.dup]
             end
@@ -73,7 +76,9 @@ module Sesam
             end
 
             def work(queue)
-                loop { @run.call(self, queue.pop) }
+                while (event = queue.pop)
+                    @run.call(self, event)
+                end
             end
         end
     end

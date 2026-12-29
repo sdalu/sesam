@@ -43,6 +43,38 @@ class OutboxCloseTest < Minitest::Test
         assert_match(/sesam: outbox closed, 3 dropped/, said)
     end
 
+    # An ensure raising takes the place of what ends its worker.
+    def test_an_ensure_that_raises_leaves_no_worker
+        before = workers
+        outbox = Sesam::Outbox.new
+        started = Queue.new
+        outbox.deliver(event { broken(started) })
+        started.pop
+        capture_io { outbox.close(within: 0.1) }
+        assert_empty workers - before
+    end
+
+    def test_an_event_closing_its_own_outbox_leaves_no_worker
+        before = workers
+        outbox = Sesam::Outbox.new
+        outbox.deliver(event { outbox.close(within: 0.1) })
+        outbox.drain(within: 5)
+        (workers - before).each { it.join(2) }
+        assert_empty workers - before
+    end
+
+    # Those whose ensure goes on are waited for together, as long again
+    # as the bound, not each in its turn.
+    def test_ensures_that_go_on_are_waited_for_once
+        outbox = Sesam::Outbox.new
+        go, started = Array.new(2) { Queue.new }
+        2.times { outbox.deliver(event { stuck(go, started) }) }
+        2.times { started.pop }
+        assert_in_delta 0.6, seconds { outbox.close(within: 0.3) }, 0.5
+    ensure
+        go.close
+    end
+
     def test_an_event_delivered_after_is_dropped_and_said
         outbox = Sesam::Outbox.new
         outbox.close
@@ -66,6 +98,27 @@ class OutboxCloseTest < Minitest::Test
         sleep
     ensure
         ended << true
+    end
+
+    # What `hang` is, its ensure waiting for `go`, or raising.
+    def stuck(go, started)
+        started << true
+        sleep
+    ensure
+        go.pop
+    end
+
+    def broken(started)
+        started << true
+        sleep
+    ensure
+        raise "the store is down"
+    end
+
+    def seconds
+        from = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        yield
+        Process.clock_gettime(Process::CLOCK_MONOTONIC) - from
     end
 
     # The threads running an outbox's lanes.

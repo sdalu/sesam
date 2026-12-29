@@ -197,14 +197,19 @@ end
       ```
 
     - `outbox.close(within: 5)` ends an outbox for good: what was
-      delivered is done, for five seconds at most unless told; past
-      them what waits is dropped, said by its number, and what runs is
-      ended with its `ensure`s, a recovery link being mailed withdrawn.
-      An event delivered after is dropped and said (`sesam: outbox
-      closed, notify dropped`). Closing again does nothing. An
-      application that makes its settings anew in a running process
-      closes the outbox of the ones it leaves, whose workers wait for
-      ever otherwise.
+      delivered is done, for five seconds at most unless told; past them
+      what waits is dropped, said by its number, and what runs is ended
+      with its `ensure`s, a recovery link being mailed withdrawn. These
+      are given as long again, all together, so that `close` returns
+      within twice its bound. A mailer whose own `ensure` waits for a
+      server that no longer answers (Net::SMTP's says QUIT and reads the
+      reply) may take longer: an `exec` then cuts it, and the link stays
+      open until it lapses. Bound the mailer's reads under `within`
+      (`read_timeout`). An event delivered after is dropped and said
+      (`sesam: outbox closed, notify dropped`). Closing again does
+      nothing. An application that makes its settings anew in a running
+      process closes the outbox of the ones it leaves, whose workers
+      wait for ever otherwise.
     - A process killed outright (`SIGKILL`, a crash) withdraws nothing:
       a recovery link it had made stays open until it lapses
       (`recovery[:lasts]`), mailed or not, and its user is mailed no

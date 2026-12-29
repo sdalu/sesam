@@ -85,14 +85,16 @@ module Sesam
         # dropped), what was delivered is done, `within` seconds at most
         # (nil: however long), and the workers end. Past that bound what
         # waits is dropped, said by its number, and what runs is ended as
-        # at the process's exit, its ensures run. Again, nothing.
+        # at the process's exit, its ensures given as long again, all of
+        # them together; one longer than that goes on alone, its worker
+        # ending after it. Again, nothing.
         def close(within: EXIT_WAIT)
             @lock.synchronize do
                 forked
                 @closed = true
             end
             drain(within:)
-            ended(@lock.synchronize { @lanes.each_value.map(&:closed) })
+            ended(@lock.synchronize { @lanes.each_value.map(&:closed) }, within)
             Exits.forget(self)
             nil
         end
@@ -100,12 +102,19 @@ module Sesam
         private
 
         # The workers of `lanes` (each what Lane#closed answers) ended,
-        # but the one calling, an event's that closes its own outbox.
-        def ended(lanes)
+        # but the one calling, an event's that closes its own outbox: it
+        # ends after that event. `within` seconds at most, for all.
+        def ended(lanes, within)
             dropped = lanes.sum(&:first)
             warn "sesam: outbox closed, #{dropped} dropped" if dropped.positive?
             workers = lanes.flat_map(&:last) - [Thread.current]
-            workers.each(&:kill).each { it.join(EXIT_WAIT) }
+            joined(workers.each(&:kill), within)
+        end
+
+        def joined(workers, within)
+            return workers.each(&:join) unless within
+            until_at = clock + within
+            workers.each { it.join([until_at - clock, 0].max) }
         end
 
         # Nothing queued, nothing pending, no worker, in this process.
