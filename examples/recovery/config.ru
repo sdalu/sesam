@@ -34,6 +34,7 @@ require "uri"
 require_relative "../support"
 require_relative "app"
 require_relative "hooks"
+require_relative "welcome"
 
 store = SesamExample.store
 users = Sesam::Users.new(store)
@@ -47,7 +48,9 @@ emails = { "alice" => "alice@example.org" }
 # request naming another (Host, X-Forwarded-Host or Forwarded) before
 # any route runs (examples/lan-and-keys/app.rb says why).
 base = SesamExample.url("APP_URL")
-RecoveryApp.set :host_authorization, { permitted_hosts: [URI(base).host] }
+hosts = { permitted_hosts: [URI(base).host] }
+RecoveryApp.set :host_authorization, hosts
+WelcomePage.set :host_authorization, hosts
 
 settings = Sesam::Settings.new(
     store:, sign_in: %w[password],
@@ -70,4 +73,6 @@ mail = lambda do |to, text|
 end
 
 hooks = RecoveryHooks.new(emails:, base_url: base, mail:)
+# The link's page, open to all: outside the gate, beside the application.
+map("/welcome") { run WelcomePage }
 run Sesam::Web::SinatraExtension.bind(RecoveryApp, settings:, hooks:)

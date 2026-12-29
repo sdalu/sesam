@@ -70,9 +70,17 @@ module ExampleRun
     # Sinatra class's, or the Roda class's its host check fronts
     # (examples/roda).
     def endpoint
-        return Sesam::Web::SinatraExtension.endpoint(app.settings) unless
+        return Sesam::Web::SinatraExtension.endpoint(served.settings) unless
             app.is_a?(Rack::Protection::HostAuthorization)
         Sesam::Web::RodaPlugin.endpoint(roda)
+    end
+
+    # The application config.ru runs at "/": the one it booted, or the
+    # one its `map` falls back to (examples/recovery, its link's page
+    # mounted beside it), which Rack::URLMap holds as its last entry.
+    def served
+        return app unless app.is_a?(Rack::URLMap)
+        app.instance_variable_get(:@mapping).find { it[1].empty? }.last
     end
 
     # The Roda class examples/roda runs, behind its host check (its
@@ -422,11 +430,18 @@ class RecoveryExampleTest < Minitest::Test
     # instance letting every host through (no hosts named) still mails
     # its own host to an ask naming another.
     def test_recovery_mails_a_link_to_its_own_host_whatever_host_says
-        app.set :host_authorization, { permitted_hosts: [] }
-        @app = app.new
+        served.set :host_authorization, { permitted_hosts: [] }
+        @app = served.new
         assert_equal 202, ask("alice@example.org", host: "evil.example")
         assert_match(%r{mail to alice@example.org: https://#{SITE}/welcome#},
                      @said.string, "the link points at the host asked")
+    end
+
+    # The page the link opens answers a caller not signed in: it is
+    # mounted outside the gate.
+    def test_the_link_s_page_is_open
+        assert_equal 200, at(:get, "/welcome"), "the link's page gated"
+        assert_includes last_response.body, "/session/invite"
     end
 
     def test_another_host_is_refused
@@ -718,7 +733,8 @@ class RecoveryProductionTest < Minitest::Test
     # The example booted, its middleware built afresh in production
     # (@app): Sinatra builds its own once a process.
     def booted
-        @class = boot("recovery")
+        boot("recovery")
+        @class = served
         @was = @class.environment
         @class.set :environment, :production
         @app = @class.new

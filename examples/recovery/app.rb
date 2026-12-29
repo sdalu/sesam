@@ -10,9 +10,10 @@ require "sesam/web/sinatra_extension"
 # `who` names (named), whether it can reach them (reachable?), and
 # hands it the link to mail (send_invitation): its hooks, RecoveryHooks
 # (hooks.rb).
-# The link's page reads the token after its
-# `#`, asks whose it is (POST /session/invite/check {token}) and spends
-# it on a new password (POST /session/invite {token, password}).
+# The link's page (WelcomePage, welcome.rb, open to all) reads the
+# token after its `#`, asks whose it is (POST /session/invite/check
+# {token}) and spends it on a new password (POST /session/invite
+# {token, password}).
 class RecoveryApp < Sinatra::Base
     register Sesam::Web::SinatraExtension
     # sesam refuses cross-site writes; JsonCsrf would hide its 403.
