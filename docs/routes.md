@@ -248,6 +248,20 @@ passkeys the user holds (`excludeCredentials`) only where the issuer's
 policy keeps them: dropped by the spend, the device they were on
 registers again.
 
+There, none being excluded, registering replaces the old passkey on
+the device at once, before the server answers: an authenticator keeps
+one passkey for a site and a user. Where the spend is then refused (a
+wrong code of the app), the device's old passkey is gone, though the
+server still keeps it:
+
+- the invitation stays open, and registering again works;
+- given up, or withdrawn at the fifth wrong code, it leaves that
+  device no passkey that signs in: a new invitation is needed.
+
+So where the spend asks an app's code (`second` in the invitation's
+check), a page asks the code before it calls
+`navigator.credentials.create`.
+
 Whatever refuses an invitation's password or passkey leaves the
 invitation open, but for the second proofs of its spend (an app's
 code `totp`, and a passkey's assertion `key` where a recovery link
