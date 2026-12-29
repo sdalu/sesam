@@ -178,7 +178,9 @@ end
       under the timeout (its mailer's own timeouts).
     - A failure there is said on the server's output by its class and
       an id (`sesam: notify failed: IOError (id 9f2c41d07a6b3e85)`),
-      and the change, kept, is answered as made.
+      and the change, kept, is answered as made. So is an event the
+      system gives no thread for (`ThreadError`, the process at its
+      limit), which is not run.
     - `outbox.drain` waits for what was delivered (`drain(within: 5)`
       no longer than that): a test reads what it was told after it.
     - At exit the process waits for what is queued, 5 seconds at

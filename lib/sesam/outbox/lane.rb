@@ -19,10 +19,11 @@ module Sesam
 
             def full? = @pending >= LIMIT
 
-            # `event` counted pending and queued, for a worker to run.
+            # `event` counted pending and queued, for a worker to run;
+            # ThreadError, neither done, where there is none to.
             def queued(event)
-                @pending += 1
                 staffed
+                @pending += 1
                 @queue << event
             end
 
@@ -31,12 +32,18 @@ module Sesam
 
             private
 
-            # WORKERS threads alive, each on this lane's queue.
+            # WORKERS threads alive, each on this lane's queue, or as many
+            # as the system gives (the process's limit), one at the least;
+            # ThreadError for none. The next event asks for the others.
             def staffed
                 @workers.select!(&:alive?)
+                refused = nil
                 (WORKERS - @workers.size).times do
                     @workers << Thread.new(@queue) { work(it) }
+                rescue ThreadError => e
+                    refused = e
                 end
+                raise refused if refused && @workers.empty?
             end
 
             def work(queue)

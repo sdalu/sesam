@@ -21,7 +21,8 @@ module Sesam
     # for the next. A failure there is said by its class and a random
     # id to find it by, never its message, which may hold an address
     # or a link: the request was answered already, and a change kept
-    # is never answered as failed. At exit, the process waits
+    # is never answered as failed; so is one no thread could be started
+    # for (the process at its limit). At exit, the process waits
     # EXIT_WAIT seconds at most for what is queued.
     class Outbox
         WORKERS = 2
@@ -47,12 +48,15 @@ module Sesam
 
         # `event` (Event, or anything answering kind and call)
         # queued in its lane, or dropped where LIMIT are waiting there.
+        # One no worker can be started for is said failed, as one that
+        # ran and failed is, and nothing raised: what it follows (a
+        # change kept) is answered as made.
         def deliver(event)
             @lock.synchronize do
                 forked
                 exits
                 lane = lane_of(event.kind)
-                lane.queued(event) unless dropped?(lane, event)
+                queued(lane, event) unless dropped?(lane, event)
             end
             nil
         end
@@ -109,6 +113,14 @@ module Sesam
             true
         end
 
+        # `event` queued in its lane, said failed where no worker could
+        # be started for it (Lane#queued).
+        def queued(lane, event)
+            lane.queued(event)
+        rescue ThreadError => e
+            failed(event, e)
+        end
+
         # An event run, whatever it raised or however long it ran: its
         # slot released, so that drain never waits on it; a signal or
         # an exit still ends the worker (its lane replaces it at the
@@ -116,9 +128,13 @@ module Sesam
         def run(lane, event)
             Timeout.timeout(@timeout) { event.call }
         rescue StandardError, ScriptError => e
-            warn "sesam: #{event.kind} failed: #{Sesam.failure(e)}"
+            failed(event, e)
         ensure
             released(lane)
+        end
+
+        def failed(event, error)
+            warn "sesam: #{event.kind} failed: #{Sesam.failure(error)}"
         end
 
         def released(lane)
