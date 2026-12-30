@@ -37,6 +37,25 @@ caller not signed in reaches it) and what it does:
 | `POST` | `/session/recover` | yes | ask for a recovery link |
 | `POST` | `/session/link` | yes | spend a one-shot link |
 
+## Listing them
+
+`require "sesam/web/routes"` gives the same list to an application's
+code, for its API's description, a proxy's rules, or a test that no path
+of its own is one of sesam's:
+
+```ruby
+require "sesam/web/routes"
+
+routes = Sesam::Web::Routes.of(settings)
+routes.first               # verb "GET", path "/session", open false, on true
+routes.select(&:on?).map { "#{it.verb} #{it.path}" }
+```
+
+Every route is in it, whatever the settings. `on?` says whether they turn
+on what the route is for (a passkey's, where `passkey` is given). One that
+is off refuses, and is sesam's all the same: an application's own route on
+that verb and path is never reached. `open?` is the table's *Open*.
+
 ## Route by route
 
 - `GET /session`: who is calling: name, via, how and by (as

@@ -20,6 +20,7 @@ framework. The rest is asked for, its gem in the application's Gemfile
 | `sesam/cli` | `CLI`, users managed from the command line | none |
 | `sesam/import` | `Import`, passwords and keys held before sesam | none |
 | `sesam/web` | the gate and the routes, with no front | none |
+| `sesam/web/routes` | `Web::Routes`, sesam's routes listed | none |
 | `sesam/web/sinatra_extension` | the front for Sinatra | `sinatra` |
 | `sesam/web/rack_middleware` | the front for bare Rack | none |
 | `sesam/web/roda_plugin` | the front for Roda | `roda` |
