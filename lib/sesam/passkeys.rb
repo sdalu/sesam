@@ -98,8 +98,8 @@ module Sesam
         end
 
         # Whether `name` is let in (Users#lock!): whose passkey verifies
-        # proves no one while they are locked.
-        def admitted?(name) = !users.locked?(name)
+        # proves no one while they are locked, or once they are gone.
+        def admitted?(name) = !users.admitted_gens(name).nil?
 
         private
 

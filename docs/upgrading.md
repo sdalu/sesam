@@ -673,9 +673,16 @@ run Rack::Cascade.new([Pages, Api])
 ## From 0.9.1
 
 - A database is migrated once more (migration 16, `users.locked_at`), a
-  JSON store upgrades itself at its first read (format 11): back it up
-  first, since an older sesam reads neither after. Nobody signs in
-  again.
+  JSON store upgrades itself at its first read (format 11). Back it up
+  first, and stop every process of 0.9.1 before: one still running reads
+  the document no more, but a database it goes on serving, letting in a
+  user the new one locked. Going back is the backup's. Nobody signs in
+  again, but who acts as another (`how: "as"`), who asks for it again.
+- A session given by a user acting as another ends with that user's own
+  sessions, as they are signed out, locked or removed. An application
+  making its cookie itself says whose it is: `session.cookie_for(name,
+  path, gens:, how: "as", by: "alice", giver: users.gens("alice"))`,
+  without which it admits no one.
 - `Users#locked!(name)`, which holds a user's row for a transaction, is
   `Users#held!`, and `#row_locked` is `#row_held`: `lock!` and `locked?`
   are for a user kept out ([Locking a user](users.md#locking-a-user)).

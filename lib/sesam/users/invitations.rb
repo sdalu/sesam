@@ -61,12 +61,14 @@ module Sesam
             end
 
             # The open invitation `token` is, or nil: unknown, used,
-            # lapsed and created ahead of the clock (Invite.open?) alike.
+            # lapsed and created ahead of the clock (Invite.open?) alike,
+            # or its user locked: an older sesam at work on the store,
+            # which knows no lock, may have made it since.
             def invitation(token, now: Time.now)
                 return nil if token.to_s.empty?
                 row = @store.all(:invites, digest: digest(token), used_at: nil)
                             .find { Invite.open?(it, now) }
-                row && Invite.of(row)
+                Invite.of(row) if row && admitted_gens(row[:user])
             end
 
             # Spends `token`, once: its row deleted, and the block, given

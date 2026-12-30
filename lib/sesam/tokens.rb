@@ -160,9 +160,8 @@ module Sesam
         # such user, or one locked (Users#lock!).
         def bound(kind, user, store)
             return "" if kind.bind == :none
-            users = Users.new(store)
-            gens = users.gens(user) or return nil
-            bound_of(kind, gens) unless users.locked?(user)
+            gens = Users.new(store).admitted_gens(user) or return nil
+            bound_of(kind, gens)
         end
 
         # The user, generations, data and expiry `token` opens to for

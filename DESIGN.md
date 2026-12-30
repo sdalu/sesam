@@ -230,7 +230,8 @@ base64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
   . base64url(HMAC-SHA256(key, payload))
 
 a session: key = HMAC-SHA256(HMAC-SHA256(secret,
-  "sesam cookie session"), COOKIE_PATH)
+  "sesam cookie session"), COOKIE_PATH); HOW is "as.GIVER" where a
+  user acts as another, GIVER their own sessions generation
 a token: NAME:GENS:ISSUED_MS:NONCE:DATA, NONCE (12 random bytes)
   and DATA base64url, key = HMAC-SHA256(secret, "sesam token PURPOSE")
 a ceremony cookie: a token of the purpose ceremony.KIND, its DATA

@@ -32,6 +32,20 @@ class LockingUpgradeTest < Minitest::Test
         assert users.password_match?("alice", "a long enough password")
     end
 
+    # A link an older sesam, still at work on the database, made for one
+    # locked: it knows no lock.
+    def test_a_link_an_older_process_made_opens_nothing
+        users = made(store = TestStore.fresh)
+        token = users.invite("alice")
+        row = store.first(:invites).except(:id)
+        users.lock!("alice")
+        store.insert(:invites, row)
+        assert_equal [nil, nil], [users.invitation(token),
+                                  users.accept_invitation(token)]
+        users.unlock!("alice")
+        assert_nil users.invitation(token), "it opened once unlocked"
+    end
+
     # A column of the application's by that name is not taken for the
     # lock.
     def test_a_column_of_the_application_s_is_refused

@@ -613,8 +613,11 @@ post("/admin/as/:name") do
 end
 ```
 
-The page reads `how` and `by` from `GET /session` to say so. The
-administrator's own session is replaced in that browser: they sign in
+The page reads `how` and `by` from `GET /session` to say so. The session
+is the administrator's to use: it ends as theirs do, once they are signed
+out everywhere, locked or removed, besides what ends the user's, and
+within `marked_for`. One `by` names no user (`"root"`) ends by the latter
+alone. The administrator's own session is replaced in that browser: they sign in
 again after, or act from a private window.
 
 ## One-shot links

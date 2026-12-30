@@ -81,7 +81,7 @@ module Sesam
             row = users.row_named(held.name) or return nil
             identity = Identity.admitted(row, how: held.how) or return nil
             identity if under?(held, identity.gens) &&
-                        !kept_out?(users, held)
+                        in_hand?(users, held)
         end
 
         # Whether the session was given under `gens`.
@@ -90,12 +90,14 @@ module Sesam
                 (!held.marked? || held.given == gens.given)
         end
 
-        # Whether the session is one acting as its user, by a user
-        # locked: an application may say another than a user
-        # (Signing#sign_in).
-        def kept_out?(users, held)
-            return false unless held.how == "as"
-            !users.row_named(held.by)&.[](:locked_at).nil?
+        # Whether a session acting as its user ("as") is still its
+        # giver's: under the sessions generation of the user they were,
+        # who is not locked; given by who is no user, always.
+        def in_hand?(users, held)
+            return true unless held.how == "as"
+            row = users.row_named(held.by)
+            return held.giver.nil? if row.nil?
+            row[:locked_at].nil? && row[:sessions_gen] == held.giver
         end
     end
 end

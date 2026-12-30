@@ -169,10 +169,13 @@ module Sesam
 
         # A session as the cookie holds it: whose, when it was given, in
         # milliseconds (what fresh_for reads), how (Session.how?), by whom, for
-        # a marked one (the application's name for who gave it), and the
+        # a marked one (the application's name for who gave it), the
         # user's sessions and given generations it was given under
-        # (Users#gens).
-        Held = Data.define(:name, :issued, :how, :by, :sessions, :given) do
+        # (Users#gens), and for one acting as them ("as") given by a
+        # user, that one's sessions generation (`giver`), nil else: it
+        # ends with theirs (Credential).
+        Held = Data.define(:name, :issued, :how, :by, :sessions, :given,
+                           :giver) do
             def marked? = MARKED.include?(how)
 
             # The proofs given, first then second: [] for a marked one.
@@ -232,10 +235,13 @@ module Sesam
         # scripts; SameSite=Lax, not spent by another site's request.
         # `marked` is `how:` and `by:`, as Held says (ArgumentError for
         # a `how` Session.how? refuses, `by` holding a space, a marked
-        # one without `by`, or no generations). A marked one lasts marked_for.
+        # one without `by`, or no generations), and `giver:`, where a
+        # user acts as another (`how: "as"`), that user's generations
+        # (Users#gens): without them it admits no one. A marked one lasts
+        # marked_for.
         def cookie_for(name, cookie_path, gens:, now: Time.now, **marked)
-            how, by = marked.values_at(:how, :by)
-            held = [name, Stamp.ms(now), *generations(gens), *mark(how, by)]
+            how = marked[:how]
+            held = [name, Stamp.ms(now), *generations(gens), *mark(**marked)]
             seconds = MARKED.include?(how) ? @marked_for : @lifetime
             value = stamp(held.join(":"), now + seconds, cookie_path)
             attributes(value, cookie_path, seconds)
@@ -253,7 +259,8 @@ module Sesam
         # of its cookies (#cookies_in) that opens and is timely, a
         # browser holding one of another path beside it. Its fields are
         # NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY, by the last, which may
-        # hold colons (lan:192.0.2.7), empty for none. One issued more
+        # hold colons (lan:192.0.2.7), empty for none; HOW is "as.GIVER"
+        # for one a user acts by. One issued more
         # than Spent::SKEW ahead of `now` is none: a clock set back
         # would keep it fresh for as long. So is one whose expiry lies
         # past its issue plus the lifetime now (marked_for, for a
@@ -329,10 +336,11 @@ module Sesam
         # The session the fields read say, nil for a how unknown, no
         # generations or a moment that is no number.
         def held_of(fields)
-            name, issued, sessions, given, how, by = fields
+            name, issued, sessions, given, said, by = fields
+            how, giver = said.split(".", 2)
             return nil unless Session.how?(how) && !sessions.empty? &&
                               !given.empty?
-            Held.new(name:, issued: Integer(issued), how:,
+            Held.new(name:, issued: Integer(issued), how:, giver:,
                      by: by.empty? ? nil : by, sessions:, given:)
         rescue ArgumentError
             nil
@@ -345,8 +353,9 @@ module Sesam
             raise ArgumentError, "gens: the user's generations (Users#gens)"
         end
 
-        # How and by whom, which a marked one must say; empty for none.
-        def mark(how, by)
+        # How, with the giver's generation for one acting ("as"), and by
+        # whom, which a marked one must say; empty for none.
+        def mark(how: nil, by: nil, giver: nil)
             unless Session.how?(how)
                 raise ArgumentError,
                       "how: one of #{(Proofs.hows + MARKED).join(", ")}"
@@ -355,6 +364,7 @@ module Sesam
             if MARKED.include?(how) && by.to_s.empty?
                 raise ArgumentError, "by: who gives a #{how} session"
             end
+            how = "#{how}.#{generations(giver).first}" if giver && how == "as"
             [how, by.to_s]
         end
 

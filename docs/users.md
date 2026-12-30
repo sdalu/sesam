@@ -305,8 +305,10 @@ several rows become the newest open one, else the newest.
   name is found by no key, so rename those users, then migrate again.
 
 - A user says since when they are locked (`locked_at`, migration 16),
-  none of those there. A column of the application's by that name is
-  refused, an `Error`: rename it first.
+  none of those there. A column of the application's by that name that
+  holds a value, or is no integer, is refused, an `Error`: rename it
+  first. An empty integer one is taken for sesam's, as a run stopped half
+  way leaves it: rename it before.
 
 A JsonStore's document is upgraded alike, each of these steps, at its
 first read.
@@ -481,7 +483,7 @@ API keys are ways in of their own (`Users#keys_of`, `#unkey`).
 | sessions | ended | she signs in again |
 | invitation, recovery link, one-shot link, token | withdrawn, none made | issued again |
 | `sesam.sign_in`, `link`, `token` for her | `Users::Error`, `user_locked` | as before |
-| a session of another's she holds (`how: "as"`, `by: "alice"`) | refused | as before, until it lapses |
+| a session she acts as another by (`how: "as"`, `by: "alice"`) | ended | she asks for it again |
 | a LAN address she is known at | the device's (`lan:ADDR`), no one's | hers |
 
 - She is refused as for a wrong password, by the same answer: a lock

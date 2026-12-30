@@ -28,6 +28,7 @@ module Sesam
                 @store.transaction do
                     name = held!(name)
                     next false unless locked?(name)
+                    withdraw(name, Time.now)
                     turned!(name, nil) == 1
                 end
             end

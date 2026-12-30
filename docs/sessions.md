@@ -133,7 +133,9 @@ and its cookie carries the first two, as
 from the secret for session cookies, then from the path the cookie is
 given for ([The cookie](#the-cookie)), so that no token passes for
 one, nor a cookie of another path. No other format, nor a cookie
-signed under any other key, is read.
+signed under any other key, is read. A session a user acts as another by
+(`HOW` is then `as.GIVER`) carries that user's own `sessions` too, and
+ends with it ([Signing in as someone](fronts.md#signing-in-as-someone)).
 
 ### Ending sessions
 

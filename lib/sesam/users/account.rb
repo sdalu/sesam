@@ -54,6 +54,12 @@ module Sesam
                 Identity.admitted(row_held(name), how:, at:)
             end
 
+            # #gens of a user let in: nil for none, or one locked, by one
+            # read of their row, held as #gens holds it.
+            def admitted_gens(name)
+                Identity.admitted(row_read(name), how: nil)&.gens
+            end
+
             # `name`'s generations (Gens), whatever its case, nil for no
             # such user: a session's or a token's check reads them for a
             # user who may be gone, and refuses it. Inside a transaction
@@ -61,9 +67,7 @@ module Sesam
             # them being written in it; outside one (the gate reading a
             # session's) a plain read, which takes no write lock.
             def gens(name)
-                locked = @store.in_transaction?
-                row = (locked ? row_held(name) : row_named(name)) or
-                    return nil
+                row = row_read(name) or return nil
                 Gens.new(sessions: row[:sessions_gen], given: row[:given_gen],
                          ways: row[:ways_gen])
             end
@@ -101,6 +105,12 @@ module Sesam
             end
 
             private
+
+            # The user's row, held inside a transaction, which may write
+            # by what it reads; plain outside one.
+            def row_read(name)
+                @store.in_transaction? ? row_held(name) : row_named(name)
+            end
 
             # `address` as one person's: Error for loopback, which is
             # every caller through a socket or a proxy here, and for a

@@ -39,16 +39,6 @@ class LockingGivenTest < Minitest::Test
         refute access.allow?(from(WAN, **cookie)), "it opened once unlocked"
     end
 
-    # bruno, an administrator, acting as alice: kept out of that too. A
-    # link he made for her is hers.
-    def test_one_acting_as_another_is_kept_out
-        acting = as("as")
-        linked = as("link")
-        assert_equal [true, true], allowed(acting, linked)
-        users.lock!("bruno")
-        assert_equal [false, true], allowed(acting, linked)
-    end
-
     # The core's own ceremony names no one locked.
     def test_a_passkey_checked_by_the_core_names_no_one
         held = registered
@@ -63,20 +53,11 @@ class LockingGivenTest < Minitest::Test
         session.tokens.spend!("app.email", token, store: @store)
     end
 
-    # The cookie of a session as alice, given `how` by bruno.
-    def as(how)
-        value = session.cookie_for("alice", "/", how:, by: "bruno",
-                                                 gens: gens_of("alice"))[:value]
-        from(WAN, "HTTP_COOKIE" => "__Host-sesam_session=#{value}")
-    end
-
     def checked(passkey, keys, client)
         challenge = passkey.authentication.challenge
         answer = client.get(challenge:, user_verified: true)
         passkey.authenticate!(answer, challenge, keys)
     end
-
-    def allowed(*requests) = requests.map { access.allow?(it) }
 
     def registered
         passkey = Sesam::Passkey.new(ORIGIN)

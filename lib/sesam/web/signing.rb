@@ -28,16 +28,27 @@ module Sesam
             def signed_in(identity, by: nil)
                 @output.writable!(:cookie)
                 session = settings.session or refuse(404, :sign_in_off)
-                cookie = session.cookie_for(identity.name, settings.cookie_path,
-                                            gens: identity.gens,
-                                            now: identity.at,
-                                            how: identity.how, by:)
+                cookie = cookie_of(session, identity, by)
                 caller = caller_of(identity, by)
                 given = -> { given!(session, cookie, caller) }
                 store { @output.committed(it, &given) }
             end
 
             private
+
+            def cookie_of(session, identity, by)
+                session.cookie_for(identity.name, settings.cookie_path,
+                                   gens: identity.gens, now: identity.at,
+                                   how: identity.how, by:,
+                                   giver: giver(identity, by))
+            end
+
+            # The generations of the user `by` names, for a session they
+            # act as another by, which ends with theirs (Session::Held);
+            # nil for one given otherwise, or by who is no user.
+            def giver(identity, by)
+                with_users { it.gens(by) } if identity.how == "as"
+            end
 
             # The cookie set and the caller signed in, once the store
             # keeps what gave them (Output#committed): a transaction of

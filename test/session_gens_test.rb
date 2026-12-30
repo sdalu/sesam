@@ -21,7 +21,7 @@ class SessionGensTest < Minitest::Test
                                                  now: AT)[:value]
         held = session.held_from(env(value), "/", now: AT + 60)
         assert_equal ["alice", 1_800_000_000_000, "password", nil,
-                      GENS.sessions, GENS.given], held.to_h.values
+                      GENS.sessions, GENS.given, nil], held.to_h.values
     end
 
     # A session is made under its user's generations: none, no cookie.
