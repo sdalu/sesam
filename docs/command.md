@@ -145,12 +145,73 @@ end
   its method written otherwise.
 - `option(words, key, *spec)` adds one to a command, `spec` being what
   `OptionParser#on` takes; `without(*words)` leaves commands out.
-- `report(data) { |view| lines }` prints `data` as JSON with `--json`,
-  the block's lines else. `change(call) { |name| ... }` makes a change
-  and tells it, in one transaction.
+- Its methods are written with what sesam's are ([Writing a
+  command](#writing-a-command)).
 - Any other method of sesam's is its own: a class, or a module it
   includes, defining one of that name is a `Sesam::CLI::Error` as the
   command is made.
+
+## Writing a command
+
+A user for a program, with a key and no invitation, shown once:
+
+```ruby
+class ProgramUsers < AppUsers
+    command "program add", "LABEL", does: "a program's key, shown once"
+    command "program remove", "NAME", does: "the program, and its key"
+
+    private
+
+    def program_add(call)
+        label = call.operands.first
+        name = "program-#{SecureRandom.hex(4)}"
+        secret = change(call, name, label:) do |user|
+            users(call.store).add(user)
+            users(call.store).key(user, label:)
+        end
+        shown_or(-> { program_gone(call, name) }) do
+            report({ user: name, key: secret }) do |view|
+                ["#{name}'s key, shown this once:",
+                 view.paint(secret, :secret)]
+            end
+        end
+    end
+
+    def program_remove(call)
+        unless call.name.start_with?("program-")
+            raise Error, "#{call.name} is no program"
+        end
+        program_gone(call, call.name)
+        report({ removed: call.name }) { "#{call.name} removed" }
+    end
+
+    def program_gone(call, name)
+        change(call, name, command: "program remove") do |user|
+            users(call.store).remove(user)
+        end
+    end
+end
+```
+
+- `call.operands` are the words given. The first is a user's, as kept,
+  only where the command declares it `NAME`; `LABEL` is left as typed.
+- `change(call, user, command:, **about) { |user| ... }` makes a change
+  and tells it (`changed`), in one transaction, and answers the block's
+  value. `user` is `call.name` and `command` the call's unless given;
+  `about` is what `changed` reads in `change.about`: no secret there.
+- `users(store)`, `passkeys(store)` and `totps(store)` are sesam's own
+  calls ([The calls](users.md#the-calls)). One on a name no user has
+  raises, and the command is refused; a change of the application's
+  alone asks `users(call.store).found!(call.name)` first.
+- `report(data) { |view| lines }` prints `data` as JSON with `--json`,
+  the block's lines else. `view.paint`, `view.table`, `view.pairs` and
+  `view.title` draw them.
+- `shown_or(undo) { report(...) }` calls `undo` where the block is left
+  before its end: a secret nobody was shown opens nothing.
+- `raise Error, "why"` refuses, said in one line, exit status 1. Asking
+  something of who runs it: print on `@err`, read from `@input`, and
+  refuse where `@input.tty?` is false. Ask before the change, never in
+  it.
 
 ## Colours and tables
 

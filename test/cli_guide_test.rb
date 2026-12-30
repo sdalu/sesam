@@ -52,13 +52,50 @@ class CLIGuideTest < Minitest::Test
         assert_equal 2, cli("address", "list", klass:)
     end
 
+    def test_a_program_s_key
+        klass = made(0, 2, :ProgramUsers)
+        assert_equal 0, cli("program", "add", "Backup", "--json", klass:)
+        name = json["user"]
+        assert_equal name, @users.key_owner(json["key"])
+        assert_equal "Backup", @users.keys_of(name).first.label
+        assert_equal 0, @db[:invites].count
+    end
+
+    def test_a_program_removed_and_no_one_else
+        klass = made(0, 2, :ProgramUsers)
+        %w[program-1 carol].each { @users.add(it) }
+        assert_equal 1, cli("program", "remove", "carol", klass:)
+        assert_equal 0, cli("program", "remove", "PROGRAM-1", klass:)
+        assert_equal %w[carol], @users.names
+    end
+
+    # A key nobody was shown leaves no program.
+    def test_a_program_s_key_not_shown
+        out = StringIO.new
+        out.define_singleton_method(:flush) { raise Errno::EPIPE }
+        command = made(0, 2, :ProgramUsers).new(store: @store, out:,
+                                                err: StringIO.new)
+        assert_equal 1, command.run(%w[program add Backup])
+        assert_empty @users.names
+    end
+
     def test_an_application_s_colours
-        view = made(0, 2, :HouseView)
+        view = made(0, 3, :HouseView)
         assert_equal Sesam::CLI::View::STYLES.keys, view::COLOURS.keys
         assert_equal "\e[96malice\e[0m",
                      view.new(@out, color: true).paint("alice", :name)
         @users.add("alice")
-        assert_equal 0, cli("list", klass: made(0, 2, :PaintedUsers))
+        assert_equal 0, cli("list", klass: made(0, 3, :PaintedUsers))
+    end
+
+    # What the guide gives a command to be written with is there.
+    def test_what_a_command_is_written_with
+        part = GUIDE[/^## Writing a command\n(.*?)^## /m, 1]
+        named = part.scan(/^- `(\w+)\(/).flatten.map(&:to_sym)
+        assert_includes named, :shown_or
+        named.each do |name|
+            assert Sesam::CLI.private_method_defined?(name), name
+        end
     end
 
     private
