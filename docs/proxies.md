@@ -73,6 +73,22 @@ reaches:
 proxy_set_header Forwarded "for=$remote_addr;proto=$scheme";
 ```
 
+In Apache (2.4.10 or later, with `mod_headers`), `set` replaces what the
+client sent, where `append` would keep it:
+
+```apache
+ProxyPreserveHost On
+RequestHeader set Forwarded "expr=for=%{REMOTE_ADDR};proto=%{REQUEST_SCHEME}"
+```
+
+Leave the client's `Host` out of it: no `host=%{HTTP_HOST}`. It is the
+client's text, and Forwarded is trusted: a `Host` of `a,for=192.0.2.9`,
+copied there, ends the hop and writes another, and the caller is then
+`192.0.2.9`, admitted as the LAN where that is one of its addresses.
+`ProxyPreserveHost` passes the host on in `Host`, where it can say nothing
+else. nginx's `$http_host` is that same text. Apache adds
+X-Forwarded-For itself, which agrees with the line above.
+
 A proxy that passes the client's header through makes that header
 trusted: its rightmost `for`, the caller, is then the client's to
 write (a LAN address, to be admitted as the LAN), and so are its
