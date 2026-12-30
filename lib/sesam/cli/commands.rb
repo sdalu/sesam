@@ -28,6 +28,9 @@ module Sesam
         command "signout", "NAME",
                 does: "every session of theirs ended",
                 options: { passkeys: ["--passkeys", "and every passkey gone"] }
+        command "lock", "NAME",
+                does: "kept out by every way in, what is theirs kept"
+        command "unlock", "NAME", does: "let in again"
         command "key add", "NAME",
                 does: "a new API key, shown once",
                 options: { label: ["--label TEXT", "what it is for"] }

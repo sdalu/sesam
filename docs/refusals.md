@@ -63,6 +63,7 @@ sesam itself answers it at 409.
 | `user_name_reserved` | none | `%{name} is reserved` |
 | `user_exists` | none | `user %{name} exists already` |
 | `user_unknown` | none | `no user %{name}` |
+| `user_locked` | none | `%{name} is locked: unlock them first` |
 | `key_unknown` | none | `%{name} has no key %{id}` |
 | `key_id_malformed` | none | `a key's id is a number: %{id}` |
 | `address_unknown` | none | `%{name} is not known at %{address}` |

@@ -7,7 +7,8 @@ module Sesam
         # the listing runs is left out rather than end it.
         module Listing
             # Each user: password set or not, keys, passkeys, an
-            # invitation open (its expiry), nil for none. A user removed
+            # invitation open (its expiry), nil for none, since when
+            # they are locked, nil for not. A user removed
             # while the listing runs is left out of it.
             def list(now: Time.now)
                 @store.all(:users, order: [:name])
@@ -33,7 +34,8 @@ module Sesam
                         passkeys: @store.count(:passkeys, user: name),
                         invite: Stamp.time(open_invites(name, now).first
                                            &.[](:expires_at)),
-                        addresses: addresses_of(name))
+                        addresses: addresses_of(name),
+                        locked: Stamp.time(row[:locked_at]))
             end
         end
     end

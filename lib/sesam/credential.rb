@@ -40,8 +40,15 @@ module Sesam
 
         def name_for(env) = found_for(env)&.name
 
-        # The user known at the LAN address `peer`, or nil.
-        def user_at(peer) = @settings.with_users { it.address_owner(peer) }
+        # The user known at the LAN address `peer`, or nil; one locked
+        # (Users#lock!) is no one there, the device still on the network.
+        def user_at(peer)
+            @settings.with_users do |users|
+                owner = users.address_owner(peer)
+                row = owner && users.row_named(owner)
+                owner if row && row[:locked_at].nil?
+            end
+        end
 
         private
 
@@ -71,7 +78,7 @@ module Sesam
         # user's sessions end ends too.
         def valid(users, held)
             row = users.row_named(held.name) or return nil
-            identity = Identity.of(row, how: held.how)
+            identity = Identity.admitted(row, how: held.how) or return nil
             gens = identity.gens
             return nil unless held.sessions == gens.sessions
             identity if !held.marked? || held.given == gens.given

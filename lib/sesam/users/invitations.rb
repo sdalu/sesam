@@ -82,7 +82,7 @@ module Sesam
             def accept_invitation(token, now: Time.now)
                 @store.transaction do
                     invite = invitation(token, now:)
-                    next nil unless invite && row_locked(invite.user)
+                    next nil unless invite && row_held(invite.user)
                     next nil unless (invite = invitation(token, now:))
                     row = { id: invite.id, digest: digest(token) }
                     next nil unless @store.delete(:invites, **row) == 1
@@ -95,7 +95,7 @@ module Sesam
             # among them: none of their links works any more. How many
             # were open.
             def uninvite(name, now: Time.now)
-                @store.transaction { withdraw(locked!(name), now) }
+                @store.transaction { withdraw(held!(name), now) }
             end
 
             # Withdraws `name`'s open recovery links (Invite#recovery),
@@ -105,7 +105,7 @@ module Sesam
             # open.
             def recovery_withdrawn!(name, now: Time.now)
                 @store.transaction do
-                    name = locked!(name)
+                    name = held!(name)
                     open = open_invites(name, now).count { it[:recovery] }
                     @store.delete(:invites, user: name, recovery: true)
                     open
@@ -160,12 +160,15 @@ module Sesam
             # `name`'s invitations withdrawn and the one `row` says
             # (#issued) inserted, the block given its token, in one
             # transaction; false for a recovery link over any open
-            # invitation. The user's row locked first: another issuing
-            # for them waits, and the check holds until the withdrawal.
+            # invitation, or for a user locked, for whom an
+            # administrator's is an Error (user_locked). The user's row
+            # locked first: another issuing for them waits, and the
+            # check holds until the withdrawal.
             def issue(name, row)
                 @store.transaction do
-                    name = locked!(name)
-                    next false if row[:recovery] && held?(name, row[:now])
+                    name = held!(name)
+                    next false if row[:recovery] && unasked?(name, row[:now])
+                    unlocked!(name)
                     withdraw(name, row[:now])
                     inserted(issued(name, **row))
                     yield row[:token] if block_given?
@@ -179,6 +182,10 @@ module Sesam
             rescue Conflict => e
                 raise Taken, e.message
             end
+
+            # Whether `name` is given no recovery link: one locked, or
+            # holding an open invitation.
+            def unasked?(name, now) = locked?(name) || held?(name, now)
 
             # Whether `name` holds an open invitation: an
             # administrator's, which a link would withdraw, or a

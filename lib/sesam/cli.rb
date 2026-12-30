@@ -4,11 +4,13 @@ require "io/console"
 require "optparse"
 
 require "sesam"
+require "sesam/cli/addresses"
 require "sesam/cli/declared"
 require "sesam/cli/files"
 require "sesam/cli/help"
 require "sesam/cli/invitations"
 require "sesam/cli/line"
+require "sesam/cli/locking"
 require "sesam/cli/passwords"
 require "sesam/cli/people"
 require "sesam/cli/telling"
@@ -34,10 +36,12 @@ module Sesam
     # history and `ps` keep, and is in no Change.
     class CLI
         extend Declared
+        include Addresses
         include Files
         include Help
         include Invitations
         include Line
+        include Locking
         include People
         include Passwords
         include Telling

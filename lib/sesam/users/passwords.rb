@@ -46,7 +46,8 @@ module Sesam
             # `name`'s identity (Identity, how "password") where
             # `password` is theirs, whatever its case, read from the row
             # it was checked against; nil for no such user or no
-            # password, after as much work as a real check, and the same
+            # password, or for one locked (Users#lock!),
+            # after as much work as a real check, and the same
             # reads: one, of the row by its name's key. A right password
             # kept at a cost weaker than Password::COST is kept again at
             # it.
@@ -56,7 +57,7 @@ module Sesam
                 matched = Password.match?(password, kept || DECOY)
                 return nil unless kept && matched
                 rehash(row, password)
-                Identity.of(row, how: "password")
+                Identity.admitted(row, how: "password")
             end
 
             # What an unknown name is checked against, so that it takes the

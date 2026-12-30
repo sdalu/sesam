@@ -21,7 +21,9 @@ module Sesam
             # 11); 8 to 9, every open invitation not marked as
             # recovery's withdrawn (migration 14); 9 to 10, a document
             # holding a name no user could be given now refused, left
-            # as it was (Users.misnamed!, migration 15).
+            # as it was (Users.misnamed!, migration 15); 10 to 11, a user
+            # says since when they are locked, none before (migration
+            # 16).
             STEPS = {
                 1 => lambda do |doc|
                     rows = doc[:passkeys]
@@ -67,6 +69,11 @@ module Sesam
                 9 => lambda do |doc|
                     rows = doc[:users]
                     Users.misnamed!(rows.map { it[:name] }) if Disk.table?(rows)
+                end,
+                10 => lambda do |doc|
+                    rows = doc[:users]
+                    return unless Disk.table?(rows)
+                    rows.each { it[:locked_at] ||= nil }
                 end
             }.freeze
 

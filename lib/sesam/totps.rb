@@ -10,7 +10,7 @@ module Sesam
     # steps a code of the old secret spends nothing of. An enrolment
     # made or removed is a change of its user's way in
     # (Users#ways_changed!), in the write's transaction, which locks
-    # the user's row before it writes theirs (Users#locked!).
+    # the user's row before it writes theirs (Users#held!).
     class Totps
         # An enrolment there already, for no user, or for a name spelled
         # otherwise than it is kept.
@@ -72,7 +72,7 @@ module Sesam
         # `name`'s enrolment gone; how many there were (0 or 1).
         def remove(name)
             @store.transaction do
-                name = users.locked!(name)
+                name = users.held!(name)
                 @store.delete(TABLE, user: name).tap do |gone|
                     users.ways_changed!(name) if gone.positive?
                 end
@@ -82,9 +82,9 @@ module Sesam
         private
 
         # `name`, spelled as Users keeps it, its row locked
-        # (Users#row_locked); Error else.
+        # (Users#row_held); Error else.
         def spelled!(name)
-            kept = users.row_locked(name)&.[](:name) or
+            kept = users.row_held(name)&.[](:name) or
                 raise Error, "no user #{name}"
             return kept if kept == name.to_s
             raise Error, "seal and enrol for #{kept}, the name kept, " \

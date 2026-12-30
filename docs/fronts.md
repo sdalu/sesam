@@ -443,11 +443,11 @@ case, and these are its limits:
 - An application calling `Totps#spend!`, `Passkeys#seen!` or
   `Users#withdraw_invitation` itself, in a transaction of its own,
   then something that locks the user's row in the same one
-  (`Users#locked!`, `Users#remove`, a password set), takes the two rows
+  (`Users#held!`, `Users#remove`, a password set), takes the two rows
   in the other order than sesam's routes do, the user's first: on
   PostgreSQL or MySQL each may wait for the other, a deadlock the
   database ends by failing one. It locks the user first
-  (`Users#locked!`).
+  (`Users#held!`).
 - An application's own route calling `sesam.confirm!` for a user
   removed since the gate admitted them raises `Users::Error`
   (`user_unknown`), a 500: only sesam's own routes answer it as the

@@ -44,6 +44,8 @@ users`), the script's own name unless said.
 | `remove NAME` | the user, and all that is theirs |
 | `password NAME` | their password, typed; their sessions end |
 | `signout NAME` | every session of theirs ended |
+| `lock NAME` | kept out by every way in, what is theirs kept |
+| `unlock NAME` | let in again |
 | `key add NAME` | a new API key, shown once |
 | `key list NAME` | their API keys |
 | `key remove NAME ID` | one of them, gone |
@@ -61,6 +63,9 @@ users`), the script's own name unless said.
   with `--stdin`; `--remove` leaves none. `signout --passkeys` removes
   every passkey besides: for a device lost, before its user spends a new
   invitation, or the passkey registered with it goes too.
+- `lock` keeps a user out until `unlock`, their password, passkeys and
+  keys left as they are; their sessions and links end for good
+  ([Locking a user](users.md#locking-a-user)).
 - `--json`, anywhere, prints what a command answers as JSON. What the
   application adds of a user is under `details`, apart from sesam's.
 - `help`, and `help COMMAND` for its options.
@@ -75,6 +80,7 @@ not read, 130 where interrupted.
 | Lost | Commands |
 | --- | --- |
 | a password | `invite NAME` |
+| a device, or an account, in other hands | `lock NAME`; once settled, `unlock NAME` |
 | a device holding a passkey | `passkey remove NAME ID`, or `signout NAME --passkeys`, then `invite NAME` |
 | an authenticator app | `app remove NAME`, then `invite NAME` where they are locked out |
 | an API key | `key remove NAME ID`, then `key add NAME` |

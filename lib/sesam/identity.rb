@@ -15,6 +15,10 @@ module Sesam
             new(name: row[:name], gens:, how:, at:)
         end
 
+        # .of, nil for no row or a user locked (Users#lock!): what every
+        # way in reads, so that none lets one in.
+        def self.admitted(row, **) = (of(row, **) if row && !row[:locked_at])
+
         # The same user, said another way (a second proof added).
         def as(how) = with(how:)
     end

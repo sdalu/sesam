@@ -11,7 +11,7 @@ module Sesam
         # The document on disk: read and checked, written whole.
         module Disk
             # The document format this sesam reads and writes.
-            FORMAT = 10
+            FORMAT = 11
 
             # The document at `path`, at this sesam's format, empty
             # tables for an absent file; TooNew past this sesam's format,

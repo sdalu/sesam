@@ -16,7 +16,7 @@ module Sesam
             def address!(name, address, now: Time.now)
                 ip = person_ip(address)
                 @store.transaction do
-                    name = locked!(name)
+                    name = held!(name)
                     @store.delete(:user_addresses, address: ip.to_s)
                     @store.insert(:user_addresses,
                                   { address: ip.to_s, user: name,
@@ -26,7 +26,7 @@ module Sesam
 
             def unaddress!(name, address)
                 @store.transaction do
-                    mine = { user: locked!(name), address: ip_of(address).to_s }
+                    mine = { user: held!(name), address: ip_of(address).to_s }
                     next unless @store.delete(:user_addresses, **mine).zero?
                     raise Error.new(:address_unknown, name: mine[:user],
                                                       address: address.to_s)
@@ -49,10 +49,9 @@ module Sesam
             # `name`'s identity (Identity: name and generations from one
             # read of their row, whatever its case, the row locked
             # (Store#locked) for what the transaction issues under it),
-            # given `how`; nil for no such user.
+            # given `how`; nil for no such user, or one locked.
             def identity(name, how:, at: Time.now)
-                row = row_locked(name) or return nil
-                Identity.of(row, how:, at:)
+                Identity.admitted(row_held(name), how:, at:)
             end
 
             # `name`'s generations (Gens), whatever its case, nil for no
@@ -63,7 +62,7 @@ module Sesam
             # session's) a plain read, which takes no write lock.
             def gens(name)
                 locked = @store.in_transaction?
-                row = (locked ? row_locked(name) : row_named(name)) or
+                row = (locked ? row_held(name) : row_named(name)) or
                     return nil
                 Gens.new(sessions: row[:sessions_gen], given: row[:given_gen],
                          ways: row[:ways_gen])

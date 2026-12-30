@@ -35,6 +35,9 @@ users.address!("alice", "fe80::aa%em0")  # link-local: its interface too
 users.gens("alice")                    # => Gens(sessions, given, ways)
 users.end_sessions!("alice")           # her sessions and tokens end
 users.end_given!("alice")              # what others hold for her ends
+users.lock!("alice")                   # kept out by every way in
+users.locked?("alice")                 # => true
+users.unlock!("alice")                 # let in again
 users.remove("alice")                  # their ways in go with them
 Sesam::Passkeys.new(store).clear("bob")  # a lost device: every passkey
 ```
@@ -270,7 +273,7 @@ worker. A JsonStore needs none of it.
 #### The tables
 
 Its seven tables are `users` (`name`, `password`, `created_at`,
-`name_key`, `sessions_gen`, `given_gen`, `ways_gen`),
+`name_key`, `sessions_gen`, `given_gen`, `ways_gen`, `locked_at`),
 `user_keys`, `invites`, `user_addresses`, `passkeys`, `totps` and
 `spent`, the first five made only where missing.
 
@@ -300,6 +303,9 @@ several rows become the newest open one, else the newest.
   SIGN for k) is refused (migration 15), an `Error` naming each such
   name as `inspect` shows it, before any step, nothing changed: such a
   name is found by no key, so rename those users, then migrate again.
+
+- A user says since when they are locked (`locked_at`, migration 16),
+  none of those there.
 
 A JsonStore's document is upgraded alike, each of these steps, at its
 first read.
@@ -461,6 +467,35 @@ users.end_given!("alice")
 or sends an invitation whose policy ends them as it is spent
 (`invitation: { sessions: :end, ... }`): until then they stay open. The
 API keys are ways in of their own (`Users#keys_of`, `#unkey`).
+
+## Locking a user
+
+`users.lock!("alice")` keeps her out by every way in until
+`users.unlock!("alice")`, what is hers left as it is:
+
+| | Locked | Unlocked |
+| --- | --- | --- |
+| password, passkey, second proof | refused | as before |
+| API keys | refused (401) | as before |
+| sessions | ended | she signs in again |
+| invitation, recovery link, one-shot link | withdrawn, none made | issued again |
+| `sesam.sign_in("alice")`, on her behalf | `Users::Error`, `user_locked` | as before |
+| a LAN address she is known at | the device's (`lan:ADDR`), no one's | hers |
+
+- She is refused as for a wrong password, by the same answer: a lock
+  said would tell a guesser that the password was right. An
+  administrator tells her.
+- What was given out does not come back: a link in a mailbox no longer
+  hers opens nothing once she is unlocked.
+- An administrator may change what she holds meanwhile (her password, a
+  passkey withdrawn); an invitation is refused (`user_locked`).
+- The LAN admits a device, whoever is locked: a route only some may use
+  asks `sesam.user!`.
+- `Users#list` says since when (`locked`), nil for not. Both answer
+  whether they changed anything. The reason, or an end, is the
+  application's to keep.
+
+[The command](command.md) has `lock` and `unlock`.
 
 ## Restoring a backup
 

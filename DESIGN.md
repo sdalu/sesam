@@ -1009,6 +1009,21 @@ price is one user tried by each text that names them, which the client's
 own count bounds, and an address still locked in one place once a link
 is spent, where the login is not.
 
+## A user locked
+
+Kept out, a user would else have to lose what they hold: a password
+removed, passkeys withdrawn, and an invitation to begin again. A lock is
+one moment on their row, and every way in reads its user through one
+place (`Identity.admitted`), which answers no one for a row locked: each
+then refuses as it does a wrong proof, with nothing of its own to
+forget. No answer says there is a lock, since to who guesses, it would
+say that the password was right.
+
+What was given out ends for good, by the generations it was given under,
+and the invitations with it: a lock is often for a mailbox or a device
+in other hands, whose links and sessions must not open once the user is
+let in again.
+
 ## The command is the application's
 
 Four applications had each written a command for their users, each

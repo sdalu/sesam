@@ -70,7 +70,7 @@ class CLIViewTest < Minitest::Test
 
     def test_an_application_draws_as_it_does_elsewhere
         assert_equal 0, cli("list", klass: Boxed)
-        assert_match(/^<name:alice>\|<yes:yes>\|<none:->/, out)
+        assert_match(/^<name:alice>\|[^|]*\|<yes:yes>\|<none:->/, out)
         cli("key", "add", "alice", klass: Boxed)
         assert_match(/^<secret:\S+>$/, out)
         cli("show", "alice", klass: Boxed)

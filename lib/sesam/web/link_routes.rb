@@ -158,14 +158,16 @@ module Sesam
             end
 
             # The link's token spent, and the identity of its user as
-            # read in the spend's transaction; nil where it is not open.
+            # read in the spend's transaction; nil where it is not open,
+            # or its user locked.
             def link_spent(token)
                 store do |store|
                     store.transaction do
                         found = tokens&.spend!("link", token.to_s, store:)
                         users = sesam.users_in(store)
-                        found && [found,
-                                  users.identity(found.user, how: "link")]
+                        identity = found && users.identity(found.user,
+                                                           how: "link")
+                        identity && [found, identity]
                     end
                 end
             end

@@ -89,6 +89,7 @@ module Sesam
         user_name_reserved: "%{name} is reserved",
         user_exists: "user %{name} exists already",
         user_unknown: "no user %{name}",
+        user_locked: "%{name} is locked: unlock them first",
         key_unknown: "%{name} has no key %{id}",
         key_id_malformed: "a key's id is a number: %{id}",
         address_unknown: "%{name} is not known at %{address}",

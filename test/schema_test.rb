@@ -19,7 +19,7 @@ class SchemaTest < Minitest::Test
                         users], (db.tables - [:sesam_schema]).sort
         assert_equal Sesam::Schema.latest, db[:sesam_schema].get(:version)
         assert_equal %i[name password created_at name_key sessions_gen
-                        given_gen ways_gen],
+                        given_gen ways_gen locked_at],
                      db[:users].columns
     end
 

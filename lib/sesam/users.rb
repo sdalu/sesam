@@ -12,6 +12,7 @@ require "sesam/users/invitations"
 require "sesam/users/account"
 require "sesam/users/keys"
 require "sesam/users/listing"
+require "sesam/users/locking"
 
 module Sesam
     # Who may use the application, kept in a store (Sesam.store!, the
@@ -98,6 +99,7 @@ module Sesam
         include Account
         include Keys
         include Listing
+        include Locking
 
         # What is a user's, gone with them (#remove).
         OWNED = (Store::TABLES - %i[users spent]).freeze
@@ -117,7 +119,7 @@ module Sesam
         private_constant :BOUND, :RENAMING
 
         Row = Data.define(:name, :password, :created_at, :keys, :passkeys,
-                          :invite, :addresses)
+                          :invite, :addresses, :locked)
 
         # reserved: names no user may take, whatever their case;
         # strings or symbols. guarded: whether these Users write inside
@@ -206,7 +208,7 @@ module Sesam
         # half way.
         def remove(name)
             @store.transaction do
-                name = locked!(name)
+                name = held!(name)
                 OWNED.each { @store.delete(it, user: name) }
                 @store.delete(:users, name:)
             end
@@ -216,13 +218,13 @@ module Sesam
         # the transaction that depends on what was read, or that writes
         # what is theirs (Passkeys and Totps too): the user's row first,
         # one order for all.
-        def locked!(name)
-            row_locked(name)&.[](:name) or
+        def held!(name)
+            row_held(name)&.[](:name) or
                 raise Error.new(:user_unknown, name: name.to_s)
         end
 
         # #row_named, the row locked.
-        def row_locked(name)
+        def row_held(name)
             key = Users.name_key(name) or return nil
             @store.locked(:users, name_key: key)
         end
@@ -235,7 +237,7 @@ module Sesam
             { name:, name_key: Users.name_key(name),
               created_at: Stamp.ms(now),
               sessions_gen: Store.random_id, given_gen: Store.random_id,
-              ways_gen: Store.random_id }
+              ways_gen: Store.random_id, locked_at: nil }
         end
 
         # The spelling kept of the name `name` met, `name` itself inside

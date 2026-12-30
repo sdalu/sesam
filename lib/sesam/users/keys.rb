@@ -14,7 +14,7 @@ module Sesam
                 secret = SecureRandom.urlsafe_base64(36)
                 label = text_of(label) unless label.nil?
                 @store.transaction do
-                    name = locked!(name)
+                    name = held!(name)
                     @store.insert(:user_keys,
                                   { user: name, digest: digest(secret), label:,
                                     created_at: Stamp.ms(now) })
@@ -33,7 +33,7 @@ module Sesam
             # in decimal (nil too) or none of theirs.
             def unkey(name, id)
                 @store.transaction do
-                    user = locked!(name)
+                    user = held!(name)
                     number = number_of(id) or
                         raise Error.new(:key_id_malformed, id: id.to_s)
                     gone = @store.delete(:user_keys, user:, id: number)
@@ -59,7 +59,7 @@ module Sesam
                 owner = key_owner(secret) or return nil
                 row = @store.first(:users, name: owner)
                 return nil unless row && key_owner(secret) == owner
-                Identity.of(row, how: "key")
+                Identity.admitted(row, how: "key")
             end
 
             private

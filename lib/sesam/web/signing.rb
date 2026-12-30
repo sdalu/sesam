@@ -58,11 +58,15 @@ module Sesam
 
             # The identity of the user `name` finds, as the store keeps
             # their name (Users#identity, whatever its case), now;
-            # Users::Error user_unknown for none: a session is never
-            # given under a second spelling, nor to nobody.
+            # Users::Error user_unknown for none, user_locked for one
+            # locked: a session is never given under a second spelling,
+            # to nobody, nor in the name of one kept out.
             def kept(name, how)
-                with_users { it.identity(name, how:) } or
-                    raise Users::Error.new(:user_unknown, name: name.to_s)
+                with_users do |users|
+                    users.identity(name, how:) or
+                        raise Users::Error.new(:user_locked,
+                                               name: users.found!(name))
+                end
             end
         end
     end

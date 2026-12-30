@@ -39,7 +39,8 @@ class SchemaPinTest < Minitest::Test
                 [:name_key, :string, true, nil],
                 [:sessions_gen, :string, true, nil],
                 [:given_gen, :string, true, nil],
-                [:ways_gen, :string, true, nil]]
+                [:ways_gen, :string, true, nil],
+                [:locked_at, :integer, true, nil]]
     }.freeze
 
     INDEXES = {

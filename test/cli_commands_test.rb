@@ -13,9 +13,9 @@ class CLICommandsTest < Minitest::Test
         @users.add("bob")
         held
         assert_equal 0, cli("list")
-        assert_match(/^user +password +passkeys +app +keys/, out)
-        assert_match(/^alice +yes +1 +yes +1 .*alice@example.org$/, out)
-        assert_match(/^bob( +-){7}$/, out)
+        assert_match(/^user +locked since +password +passkeys +app +keys/, out)
+        assert_match(/^alice +- +yes +1 +yes +1 .*alice@example.org$/, out)
+        assert_match(/^bob( +-){8}$/, out)
         assert_empty @told
     end
 

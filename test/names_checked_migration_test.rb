@@ -34,7 +34,7 @@ class NamesCheckedMigrationTest < Minitest::Test
     def test_names_that_all_match_migrate
         user("alice")
         Sesam.migrate(@db)
-        assert_equal 15, Sesam::Schema.version(@db)
+        assert_equal Sesam::Schema.latest, Sesam::Schema.version(@db)
         assert_equal ["alice"], @db[:users].select_map(:name)
     end
 

@@ -127,7 +127,7 @@ module Sesam
                 store do |store|
                     store.transaction do
                         users = sesam.users_in(store)
-                        users.locked!(identity.name)
+                        users.held!(identity.name)
                         held = second_held(identity.name, proof, store)
                         held && users.identity(
                             identity.name, how: "#{identity.how}+#{held}"
