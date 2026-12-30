@@ -107,6 +107,14 @@ class CLINotHandedTest < Minitest::Test
         assert_match(/an empty address/, err)
     end
 
+    # As a mailer answers that has sent nothing.
+    def test_false_is_no_hand_over
+        klass = Class.new(AppUsers) { define_method(:deliver) { |*| false } }
+        assert_equal 1, cli("invite", "alice", klass:)
+        assert_match(/deliver answered false, not an address/, err)
+        assert_equal ["", 0], [out, @store.count(:invites)]
+    end
+
     def test_true_says_it_was_handed_over
         klass = Class.new(AppUsers) { define_method(:deliver) { |*| true } }
         assert_equal 0, cli("invite", "alice", klass:)

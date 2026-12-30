@@ -16,6 +16,7 @@ require "sesam/cli/passwords"
 require "sesam/cli/people"
 require "sesam/cli/telling"
 require "sesam/cli/text"
+require "sesam/cli/undoing"
 require "sesam/cli/view"
 require "sesam/cli/ways_in"
 
@@ -47,6 +48,7 @@ module Sesam
         include People
         include Passwords
         include Telling
+        include Undoing
         include WaysIn
 
         # What a command refuses, said as one line.
@@ -61,6 +63,12 @@ module Sesam
                 super("the change is kept, but what the application does " \
                       "after it failed: #{why}")
             end
+        end
+
+        # What was to reach someone and did not: an answer not printed, an
+        # invitation not handed over.
+        class Unsaid < Error
+            def why = message
         end
 
         # A command line sesam cannot read, answered with the usage.
@@ -113,12 +121,15 @@ module Sesam
 
         # The command `argv` says run; its exit status.
         def run(argv)
+            begun
             answered(argv)
         rescue Interrupt
             @err.puts
             INTERRUPTED
         rescue Sesam::Error, SystemCallError, *database, *refusals => e
             complained(e)
+        ensure
+            left_said
         end
 
         private
@@ -142,8 +153,8 @@ module Sesam
 
         # `invitation` (Invitation: name, link, expires) handed to its
         # user, once it is kept: what it was handed to (an address), or
-        # true. nil or false where it was not: its link is printed. What
-        # it raises withdraws the invitation.
+        # true; nil where its link is to be printed. Any other answer, as
+        # what it raises, withdraws the invitation.
         def deliver(_invitation, _store) = nil
 
         # `change` (Change), in its transaction in `store`: an audit's

@@ -35,11 +35,46 @@ class CLIDeclaredTest < Minitest::Test
         end
     end
 
+    # `help` is answered with the usage, whatever is declared.
+    def test_a_command_never_reached_is_an_error
+        ["help", "help me"].each do |words|
+            assert_raises(Sesam::CLI::Error, words) do
+                Class.new(AppUsers) { command words, does: "x" }
+            end
+        end
+    end
+
+    # "key-add" would be performed by the method of "key add", and it by
+    # its own; declared anew, or once that is left out, it is not another.
+    def test_a_command_performed_by_another_s_method_is_an_error
+        failed = assert_raises(Sesam::CLI::Error) do
+            Class.new(AppUsers) { command "key-add", "NAME", does: "x" }
+        end
+        assert_match(/key-add: performed as key add is/, failed.message)
+        klass = Class.new(AppUsers) do
+            command "key add", "NAME", does: "another"
+            without "key add"
+            command "key-add", "NAME", does: "x"
+        end
+        assert_equal "x", klass.commands["key-add"].does
+    end
+
+    # What `option` refuses, a command declared with it is refused too.
+    def test_a_command_s_options_are_its_own_alone
+        [{ out: ["--json FILE"] }, { host: ["-h", "--host NAME"] },
+         { one: ["--to X"], two: ["--TO Y"] }].each do |options|
+            assert_raises(Sesam::CLI::Error, options.inspect) do
+                Class.new(AppUsers) { command "export", does: "x", options: }
+            end
+        end
+    end
+
     # One of sesam's options is never taken over unsaid.
     def test_an_option_there_already_is_an_error
         [[:print, "--printer NAME"], [:days, "--for DAYS"],
          [:out, "--json FILE"], [:how, "--help TOPIC"], [:how, "-h"],
-         [:none, "--[no-]print"]].each do |key, switch|
+         [:none, "--[no-]print"], [:none, "--no-print"],
+         [:loud, "--PRINT X"]].each do |key, switch|
             failed = assert_raises(Sesam::CLI::Error, switch) do
                 Class.new(AppUsers) { option "add", key, switch }
             end

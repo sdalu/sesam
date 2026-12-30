@@ -72,8 +72,10 @@ users`), the script's own name unless said.
 
 No command takes a secret as an argument, which a shell's history and
 `ps` keep. A link or a key that could not be printed (a pipe closed, a
-disk full) is taken back, and the command refused. The exit status is 0 once done, 1 where refused, 2 for a line
-not read, 130 where interrupted.
+disk full) is taken back. The exit status is 0 once done, 1 where the
+command was refused or did not finish, 2 for a line not read, 130 where
+interrupted. One that fails once its change is made says so: "the change
+is kept, but was not printed: Broken pipe".
 
 ### A lost password, passkey or phone
 
@@ -100,7 +102,8 @@ Private methods of its class, `link` alone wanted (by `add` and
 - `deliver(invitation, store)`: hand it over (mail it), `invitation`
   saying its `name`, its `link` and when it `expires`; answer whom it
   went to (a String), `true`, or `nil` for a link to be printed. Any
-  other answer, a mail's object among them, counts as a failure. It runs
+  other answer, `false` or a mail's object among them, counts as a
+  failure. It runs
   once the invitation is kept, no lock held while a mail server takes
   its time. What it raises withdraws the invitation, a user just added
   staying.
@@ -164,9 +167,10 @@ end
   method of its name (`key_add` for `"key add"`), given a Call: its
   `store`, `operands`, `options`, and `name`, the user's as kept where
   the first operand is `NAME`. One of sesam's may be declared anew, or
-  its method written otherwise.
+  its method written otherwise; `help` is the usage, never a command.
 - `option(words, key, *spec)` adds one to a command, `spec` being what
-  `OptionParser#on` takes, its key and its switch none the command has;
+  `OptionParser#on` takes, its key and its switch none the command has
+  (`--json`, `--help` and `-h` are every command's);
   `without(*words)` leaves commands out.
 - Its methods are written with what sesam's are ([Writing a
   command](#writing-a-command)).
@@ -234,8 +238,10 @@ end
   secret and shows it, is left before its end: one nobody was shown opens
   nothing. `taken_back(call, user, command:, **about) { |user| ... }` is
   that undoing: a change told with none of the call's options, made all
-  the same where `changed` refuses to be told, and nothing where the user
-  was not kept.
+  the same where `changed` refuses to be told. It does nothing where this
+  run kept no change to that user: a name that was taken is left to who
+  has it. A command that fails says itself whether its change is kept,
+  undone, or could not be undone.
 - `raise Error, "why"` refuses, said in one line, exit status 1. Asking
   something of who runs it: print on `@err`, read from `@input`, and
   refuse where `@input.tty?` is false. Ask before the change, never in

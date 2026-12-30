@@ -15,10 +15,10 @@ module Sesam
             # holds the link) says nothing of who has it.
             def handed(call, made)
                 return if call.options[:print]
-                to = deliver(made, call.store) or return
-                whom!(to)
+                to = deliver(made, call.store)
+                whom!(to) unless to.nil?
             rescue StandardError => e
-                not_handed!(made.name, said_of(e))
+                raise Unsaid, said_of(e)
             end
 
             def whom!(to)
@@ -26,14 +26,16 @@ module Sesam
                 named = to.is_a?(String)
                 return to if named && !to.strip.empty?
                 what = named ? "an empty address" : "a #{to.class}"
+                what = "false" if to == false
                 raise Error, "deliver answered #{what}, not an address " \
                              "nor true"
             end
 
             def not_handed!(name, why)
+                gone = unless_left(", and is withdrawn: invite them " \
+                                   "again, or --print its link")
                 raise Error, "#{name}'s invitation was not handed over " \
-                             "(#{why}), and is withdrawn: invite them " \
-                             "again, or --print its link"
+                             "(#{why})#{gone}"
             end
 
             # Told as an invitation withdrawn, unless another issued

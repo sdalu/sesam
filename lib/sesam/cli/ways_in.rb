@@ -17,9 +17,10 @@ module Sesam
                     change(call) { secret = users(call.store).key(it, label:) }
                     key_said(call.name, secret)
                 end
-            rescue Kept => e
-                raise Error, "#{call.name}'s key was not shown (#{e.why}), " \
-                             "and is removed: add another"
+            rescue Kept, Unsaid => e
+                gone = unless_left(", and is removed: add another")
+                raise Error, "#{call.name}'s key was not shown " \
+                             "(#{e.why})#{gone}"
             end
 
             def key_said(name, secret)

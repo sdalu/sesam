@@ -21,10 +21,12 @@ module Sesam
         # takes), and whether it only reads.
         Command = Data.define(:words, :operands, :does, :options, :reads) do
             # The switches `spec` declares: "for" of "--for DURATION",
-            # "x" of "-x".
+            # "x" of "-x", as OptionParser finds them: a long one in any
+            # case, "_" as "-", and what "no-" says no to.
             def self.switches(spec)
                 spec.grep(String).filter_map do |text|
-                    text[/\A--(?:\[no-\])?([\w-]+)/, 1] || text[/\A-(\w)/, 1]
+                    long = text[/\A--(?:\[no-\]|no-)?([\w-]+)/i, 1]
+                    long&.downcase&.tr("_", "-") || text[/\A-(\w)/, 1]
                 end
             end
 
@@ -34,6 +36,15 @@ module Sesam
                 taken = options.values.flat_map { Command.switches(it) }
                 options.key?(key) ||
                     Command.switches(spec).intersect?(%w[json help h] + taken)
+            end
+
+            # The first of its options it could not take besides the
+            # others, nil for none.
+            def clashing
+                options.keys.find do |key|
+                    with(options: options.except(key))
+                        .takes?(key, options[key])
+                end
             end
 
             # The method that performs it: key_add, given the Call.
@@ -86,14 +97,14 @@ module Sesam
             # `words` a command, performed by the method of that name
             # (key_add for "key add"), given the Call. One declared
             # already is declared anew. Error for words no line would
-            # find, or whose method is a hook's.
+            # find, whose method is a hook's or another command's, or for
+            # an option no line would give it.
             def command(words, operands = "", does:, options: {},
                         reads: false)
                 named!(words)
                 made = Command.new(words:, operands:, does:, options:, reads:)
-                if [*HOOKS, :run].include?(made.action)
-                    raise Error, "command: #{words} is a hook's name"
-                end
+                refused = unfit(made)
+                raise Error, "command: #{words}: #{refused}" if refused
                 commands[words] = made
             end
 
@@ -158,7 +169,22 @@ module Sesam
 
             private
 
+            # Why `made` could not be performed as declared, nil where it
+            # could.
+            def unfit(made)
+                return "a hook's name" if [*HOOKS, :run].include?(made.action)
+                other = commands.values.find do |known|
+                    known.action == made.action && known.words != made.words
+                end
+                return "performed as #{other.words} is" if other
+                clash = made.clashing
+                "its option #{clash} is another's, or every command's" if clash
+            end
+
             def named!(words)
+                if HELP.include?(words.split.first)
+                    raise Error, "command: #{words}: help is the usage"
+                end
                 return if WORDS.match?(words)
                 raise Error, "command: a word or two in lower case, " \
                              "not #{words.inspect}"

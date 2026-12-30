@@ -11,6 +11,7 @@ class CLILockTest < Minitest::Test
         assert @users.locked?("alice")
         assert_match(/\Aalice locked/, out)
         assert_equal 0, cli("unlock", "alice")
+        assert_match(/\Aalice unlocked, let in by/, out)
         refute @users.locked?("alice")
         assert_equal [%w[lock alice], %w[unlock alice]], changes
     end

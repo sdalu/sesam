@@ -51,9 +51,10 @@ module Sesam
                     change(call) { held = made(call, &) }
                     offered(call, held.first)
                 end
-                said(held.first, to) if to
-            rescue Kept => e
+            rescue Kept, Unsaid => e
                 not_handed!(held.first.name, e.why)
+            else
+                said(held.first, to) if to
             end
 
             def made(call)

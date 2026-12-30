@@ -65,6 +65,18 @@ class CLIPasswordTest < Minitest::Test
         assert_equal 2, cli("password", "alice", "--remove", "--stdin")
     end
 
+    # The slowest of it holds no lock on the store.
+    def test_hashed_before_the_transaction
+        held = []
+        made = Sesam::Password.digest(NEW)
+        spied = ->(*, **) { held << @store.in_transaction? and made }
+        Sesam::Password.stub(:digest, spied) do
+            cli("password", "alice", "--stdin", input: "#{NEW}\n")
+        end
+        assert_equal [false], held
+        assert @users.password_match?("alice", NEW)
+    end
+
     # A shell's history and ps keep an argument.
     def test_never_an_argument
         assert_equal 2, cli("password", "alice", NEW)

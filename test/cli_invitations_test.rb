@@ -105,7 +105,14 @@ class CLIInvitationsTest < Minitest::Test
         cli("invite", "alice")
         open = token
         assert_equal 0, cli("uninvite", "alice")
+        assert_equal "alice's invitation withdrawn\n", out
         assert_nil @users.invitation(open)
+    end
+
+    def test_how_many_were_withdrawn
+        cli("invite", "alice")
+        cli("uninvite", "alice", "--json")
+        assert_equal({ "user" => "alice", "withdrawn" => 1 }, json)
         @told.clear
         assert_equal [0, "alice had no open invitation\n"],
                      [cli("uninvite", "alice"), out]

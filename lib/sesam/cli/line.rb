@@ -64,7 +64,7 @@ module Sesam
             end
 
             def complained(error)
-                @err.puts(view.complaint(@program, said_of(error)))
+                @err.puts(view.complaint(@program, outcome(error)))
                 REFUSED
             end
         end
