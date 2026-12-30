@@ -24,6 +24,20 @@ class PasswordsAskedUsersTest < Minitest::Test
         end
     end
 
+    # As with a password kept here: signed out everywhere, by whatever
+    # ends their sessions, while the directory answers.
+    def test_sessions_ended_while_it_is_asked_end_this_one
+        ended = { end_sessions!: [], lock!: [:unlock!], remove: [:add] }
+        ended.each do |first, then_|
+            asking do |*|
+                [first, *then_].each { users.public_send(it, "alice") }
+                :right
+            end
+            sign_in
+            assert_equal 401, call(:get, "/session"), first
+        end
+    end
+
     def test_one_the_hook_adds_is_let_in
         asking do |ctx, name, _|
             ctx.settings.with_users { it.add(name) unless it.exists?(name) }
@@ -34,14 +48,15 @@ class PasswordsAskedUsersTest < Minitest::Test
     end
 
     def test_an_address_is_its_user_s_and_another_is_asked_as_typed
-        @given = { passwords: :asked, sign_in_named: true }
+        @given = { passwords: :asked, sign_in_named: true,
+                   reserved: %w[root] }
         app = asked_app
         app.test_hooks.define_method(:named) do |_ctx, text|
             "alice" if text == MAIL
         end
         @app = WebSupport.bind(app)
         assert_equal 200, sign_in(MAIL)
-        assert_equal 403, sign_in("zed@example.org")
+        %w[zed@example.org root].each { assert_equal 403, sign_in(it) }
         assert_equal %w[alice zed@example.org], @asked
     end
 

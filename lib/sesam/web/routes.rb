@@ -26,6 +26,9 @@ module Sesam
             ALWAYS = ->(_) { true }
             SESSION = ->(settings) { !settings.session.nil? }
             PASSWORD = ->(settings) { settings.sign_in.include?("password") }
+            PASSWORD_SET = lambda do |settings|
+                PASSWORD.call(settings) && !settings.passwords_asked?
+            end
             PASSKEY = ->(settings) { !settings.passkey.nil? }
             PASSKEY_IN = ->(settings) { settings.sign_in.include?("passkey") }
             TOTP = ->(settings) { !settings.totp.nil? }
@@ -45,7 +48,7 @@ module Sesam
 
             ON = {
                 whoami: ALWAYS, sign_out: ALWAYS, sessions_end: SESSION,
-                password_sign_in: PASSWORD, password_change: PASSWORD,
+                password_sign_in: PASSWORD, password_change: PASSWORD_SET,
                 sign_in_options: PASSKEY_IN, sign_in: PASSKEY_IN,
                 passkeys_read: PASSKEY, registration_options: PASSKEY,
                 passkey_add: PASSKEY, passkey_remove: PASSKEY,
@@ -54,7 +57,7 @@ module Sesam
                 confirm_code: CODE,
                 totp_read: TOTP, totp_secret: TOTP, totp_enrol: TOTP,
                 totp_remove: TOTP,
-                invitation_read: INVITED, invitation_accept: PASSWORD,
+                invitation_read: INVITED, invitation_accept: PASSWORD_SET,
                 invited_options: PASSKEY_IN, invited_passkey: PASSKEY_IN,
                 invite_key_options: INVITE_KEY,
                 recover: RECOVERY, link_spend: SESSION

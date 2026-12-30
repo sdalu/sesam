@@ -73,6 +73,18 @@ class PasswordsAskedTest < Minitest::Test
         assert_equal 401, call(:get, "/session")
     end
 
+    # Edited in place, sesam's own name would sign another in.
+    def test_what_the_hook_is_given_is_no_one_else_s
+        given = nil
+        asking do |_ctx, *said|
+            given = said
+            :right
+        end
+        sign_in
+        assert_equal [["alice", PASSWORD], [true, true]],
+                     [given, given.map(&:frozen?)]
+    end
+
     def test_no_store_is_held_meanwhile
         held = nil
         asking do |*|

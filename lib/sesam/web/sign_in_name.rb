@@ -46,25 +46,29 @@ module Sesam
 
             # The same, the password asked (PasswordProof#right?): for a
             # text that names nobody too (#nobody), so that the time taken
-            # does not say who has an account, and so that the hook may
-            # add a user the directory knows. The user is read after it
-            # answered: one it added is found, one locked or removed
-            # meanwhile is not let in.
+            # does not say who has an account. A user is let in as read
+            # before the hook, so that sessions ended meanwhile end this
+            # one too, and read again after it: one locked or removed
+            # meanwhile is not let in, and one the hook added is found.
             def asked(text, name, password)
                 known = kept(name)
+                before = elsewhere(known)
                 asked = known || nobody(text) or return
                 return unless part(SessionRoutes).right?(asked, password)
-                name = known || user(text)
-                with_users { it.password_elsewhere(name) }
+                after = elsewhere(known || user(text))
+                known ? after && before : after
             end
 
+            # The identity of `name`, their password kept elsewhere.
+            def elsewhere(name) = with_users { it.password_elsewhere(name) }
+
             # `text` where it could be a user's name, or an address, and is
-            # nobody's; nil for what no user could be.
+            # nobody's; nil for what no user could be, or a reserved name.
             def nobody(text)
-                return text if sesam.sign_in_named? && SignInName.shaped?(text)
                 Users.name!(text, reserved: sesam.reserved)
-            rescue Users::Error
-                nil
+            rescue Users::Error => e
+                return if e.said.code == :user_name_reserved
+                text if sesam.sign_in_named? && SignInName.shaped?(text)
             end
 
             # The text the body gives, the spaces around it dropped where

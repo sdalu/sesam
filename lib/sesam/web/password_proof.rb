@@ -24,10 +24,12 @@ module Sesam
             # Sesam::Error for an answer it has none of, never read as a
             # yes. An empty one is refused here: a directory may take a
             # bind without a password for an anonymous one, and answer
-            # that it went well.
+            # that it went well. The hook is given frozen copies: one
+            # edited in place would change what is read after it.
             def right?(name, password)
                 return false unless password.is_a?(String) && !password.empty?
-                case said = hook(:check_password, name, password)
+                case said = hook(:check_password, *[name, password]
+                                 .map { it.dup.freeze })
                 when :right then true
                 when :wrong then false
                 when :unavailable

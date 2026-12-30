@@ -1021,10 +1021,11 @@ everyone out. It is the whole application's (`passwords`), not a user's:
 a user with one here and one there would be let in by whichever is
 forgotten.
 
-It is asked of a name nobody has too, and the user read once it
-answered. The one keeps the time taken from saying who has an account;
-the other lets the hook add a user the directory knows, and lets in no
-one locked while the directory was slow.
+It is asked of a name nobody has too, which keeps the time taken from
+saying who has an account. A user is let in as read before it answered,
+so that sessions ended while the directory was slow end this one as well,
+and read again after: one locked meanwhile is refused, and one the hook
+added is found.
 
 ## A user locked
 

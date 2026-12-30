@@ -15,7 +15,7 @@ class RoutesListedTest < Minitest::Test
 
     # What a route refuses a signed in caller with for its feature being
     # off, and what one waiting on another call finds: nothing waiting.
-    OFF = /_off\z/
+    OFF = /_off\z|\Apassword_elsewhere\z/
     NOTHING = %w[pending_closed invitation_closed totp_none].freeze
     BODY = { password: "a long new password", credential: { id: "x" },
              current: PASSWORD }.freeze
@@ -57,6 +57,7 @@ class RoutesListedTest < Minitest::Test
         passwords_alone: { sign_in: %w[password], passkey: nil },
         passkeys_alone: { sign_in: %w[passkey] },
         both: {},
+        passwords_asked: { passwords: :asked },
         an_app_second: { sign_in: %w[password], second: %w[totp],
                          totp: TOTP, passkey: nil },
         a_passkey_second: { sign_in: %w[password], second: %w[passkey],

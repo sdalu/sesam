@@ -369,24 +369,33 @@ What the hook answers:
 - `:right` signs in, or confirms; `:wrong` is a failure, counted;
 - `:unavailable` (the directory is down, or slow) is 503
   `password_unavailable` and counts none, so that an outage locks no one
-  out. Anything else, `true` among them, raises `Sesam::Error`.
+  out. A try is counted until the hook answers, though: five of one user
+  waiting on a slow directory have a sixth refused (429). Anything else, `true` among them, raises `Sesam::Error`.
 
 What it is given, and must hold to:
 
 - `name` is the user's as sesam keeps it; at a sign-in it may be a text
   that is no user's, as it was typed, asked all the same so that the time
   taken does not say who has an account. **Escape it** before it goes into
-  a DN or a filter. A malformed or reserved name is refused unasked, but
-  an address, where `sign_in_named` is true.
+  a DN or a filter. A reserved name is refused unasked, and a malformed
+  one, except where `sign_in_named` is true: any text may be an address.
+- Both are frozen copies.
 - `password` is never empty: a directory may take a bind with no password
   for an anonymous one, and answer that it went well.
 - Neither is logged. The connection is encrypted, and the server's
   certificate verified: `net-ldap` verifies none where it is given no
   `tls_options`.
-- It runs in the request, holding no store: it bounds its own time. A
-  directory that locks an account after some failures counts every one
-  asked here: set its limit above sesam's
-  ([The limits](routes.md#the-limits)).
+- It runs in the request, holding no store: it bounds its own time.
+- Its codes are the directory's: see what yours answers for an account
+  locked or expired, `:wrong` rather than `:unavailable`, which would say
+  that it is there.
+
+**A directory that locks an account after some failures lets a stranger
+lock its user out**, everywhere that directory is used. sesam counts by
+name and address together, never by a name alone
+([The limits](routes.md#the-limits)): from several addresses, tries reach
+the directory without end. Have it lock for a few minutes only, or slow
+down instead.
 
 Users are still sesam's: their sessions, passkeys and keys hang on a row
 of its store. A name the directory knows and sesam does not is refused,
@@ -395,6 +404,9 @@ unless the hook adds it once the directory said `:right`:
 ```ruby
 ctx.settings.with_users { it.add(name) unless it.exists?(name) }
 ```
+
+An address is no name (`add` raises): where `sign_in_named` is true, add
+the login the directory gives for it, which `named` then answers.
 
 What else changes:
 

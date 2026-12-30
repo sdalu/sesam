@@ -248,7 +248,14 @@ module WebSupport
             noting(defaults, told, profiles)
             recovery(defaults, told, profiles) if sesam.recovery
             coding(defaults, sesam)
+            asked(defaults) if sesam.passwords_asked?
             Class.new(defaults)
+        end
+
+        # Who keeps the passwords, where sesam does not: nobody's is
+        # right, unless a test says.
+        def self.asked(defaults)
+            defaults.define_method(:check_password) { |*| :wrong }
         end
 
         # What a change and a notice told, and the profiles.
