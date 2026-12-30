@@ -329,7 +329,7 @@ that no link nobody holds stands in the next one's way.
 
 ### The example
 
-[examples/recovery](https://github.com/sdalu/sesam/tree/v0.9.1/examples/recovery)
+[examples/recovery](https://github.com/sdalu/sesam/tree/v0.10.0/examples/recovery)
 runs it, its hooks printing the mail. A deployment mails it, never
 prints it: the server's output is a log, and a link printed there is a
 credential in it, a way into the account for whoever reads the log.
