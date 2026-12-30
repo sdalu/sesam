@@ -13,6 +13,7 @@ module Sesam
             # Asked for: every command, or those `words` begin.
             def helped(words)
                 @out.puts(usage(words))
+                @out.flush
                 DONE
             end
 

@@ -12,25 +12,31 @@ module Sesam
 
             def key_add(call)
                 label = call.options[:label]
-                secret = change(call) { users(call.store).key(it, label:) }
-                shown_or(-> { key_taken_back(call, secret) }) do
-                    report({ user: call.name, key: secret }) do |view|
-                        ["#{call.name}'s new key, shown this once:",
-                         view.paint(secret, :secret),
-                         "A program sends it as Authorization: Bearer KEY."]
-                    end
+                secret = nil
+                shown_or(-> { key_taken_back(call, secret) if secret }) do
+                    change(call) { secret = users(call.store).key(it, label:) }
+                    key_said(call.name, secret)
+                end
+            rescue Kept => e
+                raise Error, "#{call.name}'s key was not shown (#{e.why}), " \
+                             "and is removed: add another"
+            end
+
+            def key_said(name, secret)
+                report({ user: name, key: secret }) do |view|
+                    ["#{name}'s new key, shown this once:",
+                     view.paint(secret, :secret),
+                     "A program sends it as Authorization: Bearer KEY."]
                 end
             end
 
-            # The key `secret` gone, told as a key removed; gone all the
-            # same where the application refuses to be told.
+            # The key `secret` gone, told as a key removed.
             def key_taken_back(call, secret)
                 digest = OpenSSL::Digest.hexdigest("SHA256", secret)
                 id = call.store.first(:user_keys, digest:)&.[](:id) or return
-                gone = -> { users(call.store).unkey(call.name, id) }
-                told_or(gone) do
-                    change(call, command: "key remove",
-                                 id: id.to_s) { gone.call }
+                taken_back(call, call.name, command: "key remove",
+                                            id: id.to_s) do
+                    call.store.delete(:user_keys, id:)
                 end
             end
 

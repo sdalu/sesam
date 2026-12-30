@@ -98,25 +98,6 @@ class CLIExtendedTest < Minitest::Test
         end
     end
 
-    # `send` would be Ruby's to any other.
-    def test_a_command_of_any_name
-        klass = Class.new(AppUsers) do
-            command "send", "NAMESPACE", does: "send it"
-            define_method(:send) { |call| report(call.operands) { "sent" } }
-        end
-        assert_equal 0, cli("list", klass:)
-        assert_equal 0, cli("send", "ALICE", "--json", klass:)
-        assert_equal %w[ALICE], json, "a NAMESPACE was read as a user"
-    end
-
-    def test_a_command_never_found_is_an_error
-        ["a b c", "", "Key add", "key  add"].each do |words|
-            assert_raises(Sesam::CLI::Error, words) do
-                Class.new(AppUsers) { command words, does: "x" }
-            end
-        end
-    end
-
     # A command of sesam's may be the application's to perform.
     def test_a_command_of_sesam_s_performed_otherwise
         klass = Class.new(AppUsers) do

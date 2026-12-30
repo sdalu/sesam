@@ -7,6 +7,7 @@ require "sesam"
 require "sesam/cli/addresses"
 require "sesam/cli/declared"
 require "sesam/cli/files"
+require "sesam/cli/handing"
 require "sesam/cli/help"
 require "sesam/cli/invitations"
 require "sesam/cli/line"
@@ -38,6 +39,7 @@ module Sesam
         extend Declared
         include Addresses
         include Files
+        include Handing
         include Help
         include Invitations
         include Line
@@ -49,6 +51,17 @@ module Sesam
 
         # What a command refuses, said as one line.
         class Error < Sesam::Error; end
+
+        # A change kept, and what the application does after it failed.
+        class Kept < Error
+            attr_reader :why
+
+            def initialize(why)
+                @why = why
+                super("the change is kept, but what the application does " \
+                      "after it failed: #{why}")
+            end
+        end
 
         # A command line sesam cannot read, answered with the usage.
         class Usage < Error; end

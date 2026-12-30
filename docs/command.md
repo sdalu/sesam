@@ -81,11 +81,12 @@ not read, 130 where interrupted.
 | --- | --- |
 | a password | `invite NAME` |
 | a device, or an account, in other hands | `lock NAME`; once settled, `unlock NAME` |
-| a device holding a passkey | `passkey remove NAME ID`, or `signout NAME --passkeys`, then `invite NAME` |
-| an authenticator app | `app remove NAME`, then `invite NAME` where they are locked out |
+| a device holding a passkey | `passkey remove NAME ID`, then `signout NAME`; or `signout NAME --passkeys`; then `invite NAME` where it was their only way in |
+| an authenticator app | `app remove NAME`, then `signout NAME`, and `invite NAME` where they are locked out |
 | an API key | `key remove NAME ID`, then `key add NAME` |
 
-An invitation spent does what the settings' policy says besides
+`signout` ends the sessions open on the device lost, which the other
+commands leave. An invitation spent does what the settings' policy says besides
 ([What a spent invitation
 does](proxies.md#what-a-spent-invitation-does)).
 
@@ -107,7 +108,11 @@ Private methods of its class, `link` alone wanted (by `add` and
   that an audit's row is kept with it or not at all. `change` says the
   `command` (`"key add"`), the `user` as kept, the `options` and `about`,
   what it was made to (`{ id: "3" }`), never a secret. What it raises,
-  and `store.rollback!`, undo the change.
+  and `store.rollback!`, undo the change. An invitation or a key taken
+  back is told too, as `"uninvite"` or `"key remove"`, with no options:
+  go by the `command`. A notice waits for the change to be kept
+  (`store.after_commit`): one that fails is said, the exit status 1, the
+  change kept, but a link or a key not shown yet, which is taken back.
 - `details(name, store)`: a Hash of what else is known of a user, a
   title each (a text, a number, a moment, a list): columns of `list`,
   lines of `show`.
@@ -119,6 +124,8 @@ Private methods of its class, `link` alone wanted (by `add` and
 
 ## Commands and options of its own
 
+On a `SequelStore`, whose `db` has the application's tables:
+
 ```ruby
 class HouseUsers < AppUsers
     option "add", :email, "--email ADDRESS", "where they are mailed"
@@ -127,10 +134,17 @@ class HouseUsers < AppUsers
 
     private
 
-    # In the change's transaction: the address kept with its user.
+    # In the change's transaction: the address kept with its user, and
+    # gone with them.
     def changed(change, store)
-        email = change.options[:email]
-        store.db[:emails].insert(user: change.user, address: email) if email
+        emails = store.db[:emails]
+        case change.command
+        when "add"
+            address = change.options[:email]
+            emails.insert(user: change.user, address:) if address
+        when "remove"
+            emails.where(user: change.user).delete
+        end
         store.db[:audit].insert(who: change.user, what: change.command)
     end
 
@@ -152,7 +166,8 @@ end
   the first operand is `NAME`. One of sesam's may be declared anew, or
   its method written otherwise.
 - `option(words, key, *spec)` adds one to a command, `spec` being what
-  `OptionParser#on` takes; `without(*words)` leaves commands out.
+  `OptionParser#on` takes, its key and its switch none the command has;
+  `without(*words)` leaves commands out.
 - Its methods are written with what sesam's are ([Writing a
   command](#writing-a-command)).
 - Any other method of sesam's is its own: a class, or a module it
@@ -173,11 +188,11 @@ class ProgramUsers < AppUsers
     def program_add(call)
         label = call.operands.first
         name = "program-#{SecureRandom.hex(4)}"
-        secret = change(call, name, label:) do |user|
-            users(call.store).add(user)
-            users(call.store).key(user, label:)
-        end
-        shown_or(-> { program_gone(call, name) }) do
+        shown_or(-> { program_taken_back(call, name) }) do
+            secret = change(call, name, label:) do |user|
+                users(call.store).add(user)
+                users(call.store).key(user, label:)
+            end
             report({ user: name, key: secret }) do |view|
                 ["#{name}'s key, shown this once:",
                  view.paint(secret, :secret)]
@@ -185,28 +200,29 @@ class ProgramUsers < AppUsers
         end
     end
 
+    def program_taken_back(call, name)
+        taken_back(call, name, command: "program remove") do |user|
+            users(call.store).remove(user)
+        end
+    end
+
     def program_remove(call)
         unless call.name.start_with?("program-")
             raise Error, "#{call.name} is no program"
         end
-        program_gone(call, call.name)
+        change(call) { |user| users(call.store).remove(user) }
         report({ removed: call.name }) { "#{call.name} removed" }
-    end
-
-    def program_gone(call, name)
-        change(call, name, command: "program remove") do |user|
-            users(call.store).remove(user)
-        end
     end
 end
 ```
 
 - `call.operands` are the words given. The first is a user's, as kept,
   only where the command declares it `NAME`; `LABEL` is left as typed.
-- `change(call, user, command:, **about) { |user| ... }` makes a change
-  and tells it (`changed`), in one transaction, and answers the block's
-  value. `user` is `call.name` and `command` the call's unless given;
-  `about` is what `changed` reads in `change.about`: no secret there.
+- `change(call, user, command:, options:, **about) { |user| ... }` makes a
+  change and tells it (`changed`), in one transaction, and answers the
+  block's value. `user` is `call.name`, `command` and `options` the
+  call's, unless given; `about` is what `changed` reads in
+  `change.about`: no secret there.
 - `users(store)`, `passkeys(store)` and `totps(store)` are sesam's own
   calls ([The calls](users.md#the-calls)). One on a name no user has
   raises, and the command is refused; a change of the application's
@@ -214,8 +230,12 @@ end
 - `report(data) { |view| lines }` prints `data` as JSON with `--json`,
   the block's lines else. `view.paint`, `view.table`, `view.pairs` and
   `view.title` draw them.
-- `shown_or(undo) { report(...) }` calls `undo` where the block is left
-  before its end: a secret nobody was shown opens nothing.
+- `shown_or(undo) { ... }` calls `undo` where the block, which makes a
+  secret and shows it, is left before its end: one nobody was shown opens
+  nothing. `taken_back(call, user, command:, **about) { |user| ... }` is
+  that undoing: a change told with none of the call's options, made all
+  the same where `changed` refuses to be told, and nothing where the user
+  was not kept.
 - `raise Error, "why"` refuses, said in one line, exit status 1. Asking
   something of who runs it: print on `@err`, read from `@input`, and
   refuse where `@input.tty?` is false. Ask before the change, never in

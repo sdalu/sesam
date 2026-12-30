@@ -20,6 +20,22 @@ module Sesam
         # it does in a line, its options (a key => what OptionParser#on
         # takes), and whether it only reads.
         Command = Data.define(:words, :operands, :does, :options, :reads) do
+            # The switches `spec` declares: "for" of "--for DURATION",
+            # "x" of "-x".
+            def self.switches(spec)
+                spec.grep(String).filter_map do |text|
+                    text[/\A--(?:\[no-\])?([\w-]+)/, 1] || text[/\A-(\w)/, 1]
+                end
+            end
+
+            # Whether it takes `key`, or a switch of `spec`, already:
+            # --json, --help and -h are every command's.
+            def takes?(key, spec)
+                taken = options.values.flat_map { Command.switches(it) }
+                options.key?(key) ||
+                    Command.switches(spec).intersect?(%w[json help h] + taken)
+            end
+
             # The method that performs it: key_add, given the Call.
             def action = words.tr(" -", "__").to_sym
 
@@ -69,22 +85,28 @@ module Sesam
 
             # `words` a command, performed by the method of that name
             # (key_add for "key add"), given the Call. One declared
-            # already is declared anew. Error for words no line would find.
+            # already is declared anew. Error for words no line would
+            # find, or whose method is a hook's.
             def command(words, operands = "", does:, options: {},
                         reads: false)
-                unless WORDS.match?(words)
-                    raise Error, "command: a word or two in lower case, " \
-                                 "not #{words.inspect}"
+                named!(words)
+                made = Command.new(words:, operands:, does:, options:, reads:)
+                if [*HOOKS, :run].include?(made.action)
+                    raise Error, "command: #{words} is a hook's name"
                 end
-                commands[words] = Command.new(words:, operands:, does:,
-                                              options:, reads:)
+                commands[words] = made
             end
 
             # The command `words` takes an option more, `key` in the
-            # Call's options: `spec` is what OptionParser#on takes.
+            # Call's options: `spec` is what OptionParser#on takes. Error
+            # for a key or a switch it has already.
             def option(words, key, *spec)
                 kept = commands.fetch(words) do
                     raise Error, "option: no command #{words}"
+                end
+                if kept.takes?(key, spec)
+                    raise Error, "option: #{key}, #{spec.first}: there " \
+                                 "already in #{words}"
                 end
                 commands[words] =
                     kept.with(options: kept.options.merge(key => spec))
@@ -135,6 +157,12 @@ module Sesam
             end
 
             private
+
+            def named!(words)
+                return if WORDS.match?(words)
+                raise Error, "command: a word or two in lower case, " \
+                             "not #{words.inspect}"
+            end
 
             # The methods of sesam's an application may not have.
             def sesams

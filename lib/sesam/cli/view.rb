@@ -25,9 +25,13 @@ module Sesam
                 when String then Text.shown(data)
                 when Array then data.map { json(it) }
                 when Time then data.getutc.iso8601(3)
+                when Float then number(data)
                 else data
                 end
             end
+
+            # JSON has no NaN nor infinity.
+            def self.number(float) = float.finite? ? float : float.to_s
 
             def initialize(out, color: View.color?(out))
                 @out = out

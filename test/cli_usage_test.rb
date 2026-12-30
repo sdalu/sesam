@@ -35,6 +35,13 @@ class CLIUsageTest < Minitest::Test
         assert_match(/--for DURATION/, out)
     end
 
+    def test_help_not_written_is_a_failure
+        closed = StringIO.new
+        closed.define_singleton_method(:flush) { raise Errno::ENOSPC }
+        command = AppUsers.new(store: @store, out: closed, err: StringIO.new)
+        assert_equal 1, command.run(%w[help])
+    end
+
     # Every command has its method, and a name in one line of the usage.
     def test_each_command_is_performed
         Sesam::CLI.commands.each_value do |command|

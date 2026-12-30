@@ -46,66 +46,31 @@ module Sesam
             # Withdrawn where it was neither (a mail refused, an output
             # closed, an interrupt).
             def invited(call, &)
-                seconds = duration(call.options[:for])
-                made, token = change(call) { made(call, seconds, &) }
-                undo = -> { withdrawn(call, made.name, token) }
-                to = shown_or(undo) { handed(call, made) }
-                return said(made, to) if to
-                shown_or(undo) { said(made, nil) }
+                held = nil
+                to = shown_or(-> { withdrawn(call, *held) if held }) do
+                    change(call) { held = made(call, &) }
+                    offered(call, held.first)
+                end
+                said(held.first, to) if to
+            rescue Kept => e
+                not_handed!(held.first.name, e.why)
             end
 
-            def made(call, seconds)
+            def made(call)
+                asked = duration(call.options[:for])
                 users = users(call.store)
                 name = yield(users)
-                seconds ||= lasting(call.store, name)
+                seconds = asked || lasting(call.store, name)
                 expires = Time.now + seconds
                 token = users.invite(name, seconds:)
-                [Invitation.new(name:, expires:,
-                                link: link(token, call.options)), token]
+                [Invitation.new(name:, expires:, link: link_of(token, call)),
+                 token]
             end
 
-            # What `made` was handed to, nil where its link is to be
-            # printed. An answer of another kind (a mail's object, which
-            # holds the link) says nothing of who has it.
-            def handed(call, made)
-                return if call.options[:print]
-                to = deliver(made, call.store) or return
-                return to if to == true || to.is_a?(String)
-                raise Error, "deliver answered a #{to.class}, not an " \
-                             "address nor true"
-            rescue StandardError => e
-                raise Error, "#{made.name}'s invitation was not handed over " \
-                             "(#{e.message}), and is withdrawn: invite them " \
-                             "again, or --print its link"
-            end
-
-            # Told as an invitation withdrawn; withdrawn all the same
-            # where the application refuses to be told.
-            def withdrawn(call, name, token)
-                withdraw = -> { users(call.store).withdraw_invitation(token) }
-                told_or(withdraw) do
-                    change(call, name, command: "uninvite") { withdraw.call }
-                end
-            end
-
-            def said(made, to)
-                handed = to ? { handed: to } : { link: made.link }
-                report({ user: made.name, **handed,
-                         expires_at: made.expires }) do |view|
-                    to ? sent(view, made, to) : to_send(view, made)
-                end
-            end
-
-            def sent(view, made, to)
-                whom = " to #{view.plain(to)}" if to != true
-                "#{made.name}'s invitation sent#{whom}, " \
-                    "open until #{view.moment(made.expires)}"
-            end
-
-            def to_send(view, made)
-                ["#{made.name}'s invitation, open until " \
-                 "#{view.moment(made.expires)}. It works once; send it " \
-                 "yourself:", view.paint(made.link, :secret)]
+            def link_of(token, call)
+                link = link(token, call.options).to_s
+                return link unless link.strip.empty?
+                raise Error, "link answered nothing: no invitation made"
             end
 
             def lasting(store, name)

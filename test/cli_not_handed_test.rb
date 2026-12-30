@@ -67,6 +67,46 @@ class CLINotHandedTest < Minitest::Test
         assert_equal 0, @store.count(:invites)
     end
 
+    # An undoing is told with no option: --email is not the
+    # withdrawal's.
+    def test_the_withdrawal_is_told_without_the_options
+        Failing.failure = IOError.new("no mail server")
+        cli("invite", "alice", "--for", "2h", klass: Failing)
+        options = @told.map { |told, _| told.options }
+        assert_equal [{ for: "2h" }, {}], options
+    end
+
+    # The statement a database refused holds the link.
+    def test_a_database_s_statement_is_not_said
+        klass = Class.new(AppUsers) do
+            define_method(:deliver) do |made, _|
+                Sequel.sqlite[:outbox].insert(body: made.link)
+            end
+        end
+        assert_equal 1, cli("invite", "alice", klass:)
+        assert_match(/not handed over \(.*no such table: outbox/, err)
+        refute_match(/INSERT|https:/, err)
+    end
+
+    # Another issued meanwhile withdrew it: nothing of it to undo.
+    def test_one_withdrawn_already_is_told_once
+        users = @users
+        klass = Class.new(AppUsers) do
+            define_method(:deliver) do |*|
+                users.invite("alice") && raise("slow")
+            end
+        end
+        assert_equal 1, cli("invite", "alice", klass:)
+        assert_equal [%w[invite], 1], [changes.map(&:first),
+                                       @store.count(:invites)]
+    end
+
+    def test_an_empty_address_is_no_hand_over
+        klass = Class.new(AppUsers) { define_method(:deliver) { |*| " " } }
+        assert_equal 1, cli("invite", "alice", klass:)
+        assert_match(/an empty address/, err)
+    end
+
     def test_true_says_it_was_handed_over
         klass = Class.new(AppUsers) { define_method(:deliver) { |*| true } }
         assert_equal 0, cli("invite", "alice", klass:)

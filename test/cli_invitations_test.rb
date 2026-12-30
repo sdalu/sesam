@@ -85,6 +85,15 @@ class CLIInvitationsTest < Minitest::Test
         assert_nil @users.named("carol")
     end
 
+    def test_an_empty_link_is_none
+        [nil, "", " "].each do |link|
+            klass = Class.new(AppUsers) { define_method(:link) { |*| link } }
+            assert_equal 1, cli("add", "carol", klass:)
+            assert_match(/link answered nothing/, err)
+            assert_nil @users.named("carol")
+        end
+    end
+
     def test_a_name_refused_or_taken
         ["al ice", "alice", "Alice", "root"].each do |name|
             assert_equal 1, cli("add", name, reserved: %w[root]), name

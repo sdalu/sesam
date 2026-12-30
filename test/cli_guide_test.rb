@@ -52,6 +52,31 @@ class CLIGuideTest < Minitest::Test
         assert_equal 2, cli("address", "list", klass:)
     end
 
+    # Told of an invitation withdrawn, of a user removed: the address
+    # kept once, and gone with its user.
+    def test_an_application_s_own_when_a_mail_fails
+        klass = Class.new(made(0, 1, :HouseUsers)) do
+            define_method(:deliver) { |*| raise IOError, "no mail server" }
+        end
+        assert_equal 1, cli("add", "carol", "--email", "c@x", klass:)
+        assert_equal [%w[add uninvite], ["c@x"]],
+                     [@db[:audit].select_map(:what),
+                      @db[:emails].select_map(:address)]
+        cli("remove", "carol", klass:)
+        assert_equal 0, @db[:emails].count
+    end
+
+    # Taken back though the application refuses to be told.
+    def test_a_program_s_key_not_shown_nor_told
+        klass = Class.new(made(0, 2, :ProgramUsers)) do
+            define_method(:changed) do |change, _|
+                raise Sesam::CLI::Error, "audit" if change.command =~ /remove/
+            end
+        end
+        assert_equal 1, unseen(klass)
+        assert_equal [0, 0], [@users.names.size, @db[:user_keys].count]
+    end
+
     def test_a_program_s_key
         klass = made(0, 2, :ProgramUsers)
         assert_equal 0, cli("program", "add", "Backup", "--json", klass:)
@@ -71,11 +96,7 @@ class CLIGuideTest < Minitest::Test
 
     # A key nobody was shown leaves no program.
     def test_a_program_s_key_not_shown
-        out = StringIO.new
-        out.define_singleton_method(:flush) { raise Errno::EPIPE }
-        command = made(0, 2, :ProgramUsers).new(store: @store, out:,
-                                                err: StringIO.new)
-        assert_equal 1, command.run(%w[program add Backup])
+        assert_equal 1, unseen(made(0, 2, :ProgramUsers))
         assert_empty @users.names
     end
 
@@ -99,6 +120,14 @@ class CLIGuideTest < Minitest::Test
     end
 
     private
+
+    # A program added by `klass`, its output closed: the status.
+    def unseen(klass)
+        out = StringIO.new
+        out.define_singleton_method(:flush) { raise Errno::EPIPE }
+        klass.new(store: @store, out:, err: StringIO.new)
+             .run(%w[program add Backup])
+    end
 
     # `name`, defined by the samples numbered, the line running the
     # command left out.

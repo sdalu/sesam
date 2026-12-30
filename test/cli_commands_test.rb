@@ -64,6 +64,21 @@ class CLICommandsTest < Minitest::Test
         assert_equal 1, cli("key", "remove", "alice", id)
     end
 
+    # Told by the number it is, however it was written.
+    def test_a_key_is_told_by_its_number
+        @users.key("alice")
+        id = @users.keys_of("alice").first.id
+        assert_equal 0, cli("key", "remove", "alice", "00#{id}")
+        assert_equal({ id: id.to_s }, @told.last.first.about)
+    end
+
+    def test_a_security_key_is_said_so
+        passkeys.add("alice", id: "k", public_key: "pk", sign_count: 0,
+                              label: "blue", discoverable: false)
+        cli("passkey", "list", "alice")
+        assert_match(/^k +\S+ +security key +blue$/, out)
+    end
+
     # An id may begin with a dash.
     def test_a_passkey_listed_and_removed
         passkeys.add("alice", id: "-c1", public_key: "pk", sign_count: 0,
