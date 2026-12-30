@@ -32,6 +32,9 @@ class MigrationsResumedTest < Minitest::Test
                 String :digest, primary_key: true
                 Bignum :expires_at, null: false
             end
+        end,
+        16 => lambda do |db|
+            db.alter_table(:users) { add_column :locked_at, :Bignum }
         end
     }.freeze
 

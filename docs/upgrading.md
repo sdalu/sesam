@@ -669,3 +669,17 @@ run Rack::Cascade.new([Pages, Api])
   and admitted on the LAN, is `settings.access.reading(env).client`,
   which also says whether the headers conflict
   (`reading(env).conflict?`).
+
+## From 0.9.1
+
+- A database is migrated once more (migration 16, `users.locked_at`), a
+  JSON store upgrades itself at its first read (format 11): back it up
+  first, since an older sesam reads neither after. Nobody signs in
+  again.
+- `Users#locked!(name)`, which holds a user's row for a transaction, is
+  `Users#held!`, and `#row_locked` is `#row_held`: `lock!` and `locked?`
+  are for a user kept out ([Locking a user](users.md#locking-a-user)).
+- `user_locked` is one more code for an application translating them.
+- `Users::Row`, which `Users#list` answers, has one more member,
+  `locked`.
+- A name holds 48 characters at most, where it held 32.

@@ -17,28 +17,33 @@ module Sesam
                     name = held!(name)
                     next false if locked?(name)
                     withdraw(name, now)
-                    gens = %i[sessions_gen given_gen ways_gen]
-                           .to_h { [it, Store.random_id] }
-                    @store.update(:users,
-                                  { locked_at: Stamp.ms(now), **gens }, name:)
-                    true
+                    turned!(name, Stamp.ms(now)) == 1
                 end
             end
 
             # `name` let in again, by what they still hold; false where
-            # they were not locked.
+            # they were not locked. What was given for them meanwhile
+            # opens nothing.
             def unlock!(name)
                 @store.transaction do
                     name = held!(name)
                     next false unless locked?(name)
-                    @store.update(:users, { locked_at: nil }, name:)
-                    true
+                    turned!(name, nil) == 1
                 end
             end
 
             def locked?(name) = !row_found!(name)[:locked_at].nil?
 
             private
+
+            # `name` locked since `since`, nil for not, their generations
+            # new: what was given out before ends, and unlocked, what the
+            # application gave meanwhile.
+            def turned!(name, since)
+                gens = %i[sessions_gen given_gen ways_gen]
+                       .to_h { [it, Store.random_id] }
+                @store.update(:users, { locked_at: since, **gens }, name:)
+            end
 
             # Error (user_locked) for one locked.
             def unlocked!(name)

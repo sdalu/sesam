@@ -60,12 +60,12 @@ module Sesam
 
             # Whether the caller's credential holds under their user's
             # generations `gens`, as Credential#valid rules: a key while
-            # its user is, a session while it was given under their
-            # sessions generation, and their given one for a session
-            # given on their behalf.
+            # its user is, and is not locked, a session while it was given
+            # under their sessions generation, and their given one for a
+            # session given on their behalf.
             def holds?(gens)
                 return false unless gens
-                return true if key?
+                return with_users { !it.locked?(@caller.user) } if key?
                 held = @caller.gens
                 gens.sessions == held.sessions &&
                     (!@caller.marked? || gens.given == held.given)

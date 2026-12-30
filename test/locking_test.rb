@@ -1,5 +1,9 @@
 # frozen_string_literal: true
 
+require "delegate"
+
+require "minitest/mock"
+
 require "test_helper"
 
 # A user locked (Users#lock!): nothing of theirs opens anything, and
@@ -7,6 +11,16 @@ require "test_helper"
 # (sessions, links, tokens) is not.
 class LockingTest < Minitest::Test
     PASSWORD = "a long enough password"
+
+    # A store noting the rows held in a transaction.
+    class Noting < SimpleDelegator
+        def held = @held ||= []
+
+        def locked(table, **)
+            held << table if in_transaction?
+            super
+        end
+    end
 
     def setup
         @store = TestStore.fresh
@@ -94,6 +108,31 @@ class LockingTest < Minitest::Test
             end
             assert_equal :user_unknown, error.said.code
         end
+    end
+
+    # The row held first, as wherever theirs is written with it: a
+    # sign-in under way is waited for, never met half way.
+    def test_the_row_is_held_for_both
+        noting = Noting.new(@store)
+        users = Sesam::Users.new(noting)
+        users.lock!("alice")
+        users.unlock!("alice")
+        assert_equal %i[users users], noting.held
+    end
+
+    # Hashed anew only for one let in: the time it takes would say that
+    # the password was right.
+    def test_a_weaker_hash_is_left_while_locked
+        weak = Sesam::Password.digest(PASSWORD)
+        @store.update(:users, { password: weak }, name: "alice")
+        @users.lock!("alice")
+        Sesam::Password.stub(:weaker?, true) do
+            @users.password_match?("alice", PASSWORD)
+            assert_equal weak, @store.first(:users)[:password]
+            @users.unlock!("alice")
+            @users.password_match?("alice", PASSWORD)
+        end
+        refute_equal weak, @store.first(:users)[:password]
     end
 
     private

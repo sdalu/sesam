@@ -56,8 +56,9 @@ module Sesam
                 kept = row&.[](:password)
                 matched = Password.match?(password, kept || DECOY)
                 return nil unless kept && matched
-                rehash(row, password)
-                Identity.admitted(row, how: "password")
+                identity = Identity.admitted(row, how: "password")
+                rehash(row, password) if identity
+                identity
             end
 
             # What an unknown name is checked against, so that it takes the

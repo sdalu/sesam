@@ -1020,7 +1020,8 @@ forget. No answer says there is a lock, since to who guesses, it would
 say that the password was right.
 
 What was given out ends for good, by the generations it was given under,
-and the invitations with it: a lock is often for a mailbox or a device
+drawn anew as they are locked and again as they are unlocked, and the
+invitations with it: a lock is often for a mailbox or a device
 in other hands, whose links and sessions must not open once the user is
 let in again.
 

@@ -305,7 +305,8 @@ several rows become the newest open one, else the newest.
   name is found by no key, so rename those users, then migrate again.
 
 - A user says since when they are locked (`locked_at`, migration 16),
-  none of those there.
+  none of those there. A column of the application's by that name is
+  refused, an `Error`: rename it first.
 
 A JsonStore's document is upgraded alike, each of these steps, at its
 first read.
@@ -478,8 +479,9 @@ API keys are ways in of their own (`Users#keys_of`, `#unkey`).
 | password, passkey, second proof | refused | as before |
 | API keys | refused (401) | as before |
 | sessions | ended | she signs in again |
-| invitation, recovery link, one-shot link | withdrawn, none made | issued again |
-| `sesam.sign_in("alice")`, on her behalf | `Users::Error`, `user_locked` | as before |
+| invitation, recovery link, one-shot link, token | withdrawn, none made | issued again |
+| `sesam.sign_in`, `link`, `token` for her | `Users::Error`, `user_locked` | as before |
+| a session of another's she holds (`how: "as"`, `by: "alice"`) | refused | as before, until it lapses |
 | a LAN address she is known at | the device's (`lan:ADDR`), no one's | hers |
 
 - She is refused as for a wrong password, by the same answer: a lock
@@ -487,6 +489,10 @@ API keys are ways in of their own (`Users#keys_of`, `#unkey`).
   administrator tells her.
 - What was given out does not come back: a link in a mailbox no longer
   hers opens nothing once she is unlocked.
+- An application calling the core itself goes by the identities it
+  answers (`password_identity`, `key_identity`, `Passkey#authenticate!`),
+  nil for one locked. `key_owner` says whose a key is, not whether it
+  opens.
 - An administrator may change what she holds meanwhile (her password, a
   passkey withdrawn); an invitation is refused (`user_locked`).
 - The LAN admits a device, whoever is locked: a route only some may use
@@ -502,7 +508,8 @@ API keys are ways in of their own (`Users#keys_of`, `#unkey`).
 A store restored from a backup is as it was that day, and what was
 ended since is open again: sessions ended, a key or a passkey
 removed, an invitation or a one-shot link spent, a password replaced, a
-user removed. sesam cannot tell. Before the application serves again,
+user removed; and a user locked since is let in again. sesam cannot
+tell. Before the application serves again,
 on either store, end every session and withdraw every invitation:
 
 ```ruby

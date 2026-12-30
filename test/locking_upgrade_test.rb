@@ -32,6 +32,21 @@ class LockingUpgradeTest < Minitest::Test
         assert users.password_match?("alice", "a long enough password")
     end
 
+    # A column of the application's by that name is not taken for the
+    # lock.
+    def test_a_column_of_the_application_s_is_refused
+        [[Time, Time.now], [Integer, 5]].each do |type, value|
+            db = Sequel.sqlite
+            Sesam.migrate(db)
+            made(Sesam::SequelStore.new(db))
+            steps(db, 15)
+            db.alter_table(:users) { add_column :locked_at, type }
+            db[:users].update(locked_at: value)
+            error = assert_raises(Sesam::Error) { Sesam.migrate(db) }
+            assert_match(/users.locked_at/, error.message)
+        end
+    end
+
     private
 
     def made(store)

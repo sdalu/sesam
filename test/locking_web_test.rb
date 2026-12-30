@@ -67,14 +67,6 @@ class LockingWebTest < Minitest::Test
                       call(:post, "/session/link", { token: link })]
     end
 
-    # A one-shot link made while they are locked opens nothing either.
-    def test_a_link_made_meanwhile_opens_nothing
-        users.lock!("alice")
-        call(:post, "/link/alice", {}, peer: LAN)
-        assert_equal 404, call(:post, "/session/link",
-                               { token: reply.dig("data", "token") })
-    end
-
     # Answered as any ask is, and nothing mailed.
     def test_no_recovery_link_is_mailed
         users.lock!("alice")

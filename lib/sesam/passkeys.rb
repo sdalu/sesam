@@ -97,6 +97,10 @@ module Sesam
                           sign_count: found.sign_count) == 1
         end
 
+        # Whether `name` is let in (Users#lock!): whose passkey verifies
+        # proves no one while they are locked.
+        def admitted?(name) = !users.locked?(name)
+
         private
 
         def users = Users.new(@store, guarded: @guarded)

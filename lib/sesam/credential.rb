@@ -75,13 +75,27 @@ module Sesam
         # generation, and for one given on their behalf, under their
         # given generation too (Users#end_given!); nil else.
         # No moment compared, so a session given the millisecond its
-        # user's sessions end ends too.
+        # user's sessions end ends too. One held by another acting as the
+        # user ("as") is that other's to use: nil where they are locked.
         def valid(users, held)
             row = users.row_named(held.name) or return nil
             identity = Identity.admitted(row, how: held.how) or return nil
-            gens = identity.gens
-            return nil unless held.sessions == gens.sessions
-            identity if !held.marked? || held.given == gens.given
+            identity if under?(held, identity.gens) &&
+                        !kept_out?(users, held)
+        end
+
+        # Whether the session was given under `gens`.
+        def under?(held, gens)
+            held.sessions == gens.sessions &&
+                (!held.marked? || held.given == gens.given)
+        end
+
+        # Whether the session is one acting as its user, by a user
+        # locked: an application may say another than a user
+        # (Signing#sign_in).
+        def kept_out?(users, held)
+            return false unless held.how == "as"
+            !users.row_named(held.by)&.[](:locked_at).nil?
         end
     end
 end

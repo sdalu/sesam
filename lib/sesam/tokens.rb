@@ -157,11 +157,12 @@ module Sesam
 
         # The generations a token of `kind` for `user` carries, as one
         # field ("" for none, SESSIONS or SESSIONS.GIVEN); nil for no
-        # such user.
+        # such user, or one locked (Users#lock!).
         def bound(kind, user, store)
             return "" if kind.bind == :none
-            gens = Users.new(store).gens(user) or return nil
-            bound_of(kind, gens)
+            users = Users.new(store)
+            gens = users.gens(user) or return nil
+            bound_of(kind, gens) unless users.locked?(user)
         end
 
         # The user, generations, data and expiry `token` opens to for

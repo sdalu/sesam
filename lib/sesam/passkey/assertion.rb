@@ -42,7 +42,8 @@ module Sesam
             # The user `credential` proves, or nil (#authenticate!).
             def checked(credential, challenge, keys, **asked)
                 found = verified(credential, challenge, keys, **asked)
-                found && kept!(found, keys)
+                name = found && kept!(found, keys)
+                name if name && keys.admitted?(name)
             end
 
             # The record verified against (Registered) and the verified

@@ -81,7 +81,8 @@ module Sesam
                 Tokens.purpose("app.#{purpose}").name
             end
 
-            # A token for `purpose` naming the user `name` is kept as.
+            # A token for `purpose` naming the user `name` is kept as;
+            # Users::Error for none, or one locked.
             # One for the caller is bound to the generations their
             # credential was checked with (and a confirmation held),
             # never read again: a reset in between leaves a token that
@@ -90,8 +91,10 @@ module Sesam
                 given = tokens or
                     raise Sesam::Error, "sesam: no session to give tokens"
                 store do |store|
-                    user = sesam.users_in(store).named(name) or
-                        raise Users::Error.new(:user_unknown, name:)
+                    users = sesam.users_in(store)
+                    user = users.found!(name)
+                    raise Users::Error.new(:user_locked, name: user) if
+                        users.locked?(user)
                     gens = own_gens(user)
                     given.issue(purpose, user, store:, gens:, **)
                 end

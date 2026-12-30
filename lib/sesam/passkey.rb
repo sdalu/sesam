@@ -155,7 +155,8 @@ module Sesam
         # proof of the person, whatever its authenticator kept or says;
         # one whose user handle names another user than the
         # credential's owner; to sign in (`stored`), one returning no
-        # user handle; and one whose record's counter moved, or which
+        # user handle; one whose user is locked (Users#lock!); and one
+        # whose record's counter moved, or which
         # was removed, since it was read (Passkeys#seen!). What the
         # store raises propagates.
         def authenticate!(credential, challenge, keys, stored: false)
