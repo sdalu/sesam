@@ -319,6 +319,7 @@ sessions.
 
 ```ruby
 require "net/ldap"  # the application's own gem (net-ldap)
+require "net/ldap/dn"
 require "timeout"
 
 class DirectoryHooks < Sesam::Web::Hooks

@@ -23,6 +23,9 @@ group :development, :test do
     gem "rack-protection", "~> 4.2"
     # sesam/web's Roda front (Sesam::Web::RodaPlugin) and its example.
     gem "roda", "~> 3.111"
+    # The LDAP directory of docs/hooks.md's example (Passwords kept
+    # elsewhere); an application adds it itself, sesam needs none.
+    gem "net-ldap", "~> 0.22"
 end
 
 group :development do
