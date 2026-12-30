@@ -63,7 +63,7 @@ unless said, one that stands still in a test.
   already (`invite_for` says otherwise); and
   `--print`, the link printed and handed to no one.
 - `list` leaves out a column no user has anything in; `--wide` shows
-  every one.
+  every one, and what the application keeps for it (`wide_details`).
 - `password` is typed twice, unseen, or read as a line of standard input
   with `--stdin`; `--remove` leaves none. `signout --passkeys` removes
   every passkey besides: for a device lost, before its user spends a new
@@ -131,6 +131,11 @@ Private methods of its class, `link` alone wanted (by `add` and
 - `details(name, store)`: a Hash of what else is known of a user, a
   title each (a text, a number, a moment, a list): columns of `list`,
   lines of `show`.
+- `wide_details(name, store)`: the same, for what would make `list` too
+  wide: columns with `list --wide` alone, lines of `show` always, and in
+  `--json` beside the others, under `details`. A plain `list` does not
+  call it, so that it may cost more. A title `details` has too is shown
+  as said here (the day in one, the moment in the other).
 - `sections(name, store)`: a Hash of what `show` says below all else, a
   title each: an Array of Hashes, drawn as a table under their keys, or
   of texts, a line each. With `--json`, under `sections` as given.

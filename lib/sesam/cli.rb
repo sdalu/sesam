@@ -101,9 +101,9 @@ module Sesam
 
         # What an application's class may define of sesam's, besides the
         # commands themselves.
-        HOOKS = %i[initialize link deliver changed details refusals view
-                   opened usage_notes json json_error sections
-                   invite_for undelivered].freeze
+        HOOKS = %i[initialize link deliver changed details wide_details
+                   refusals view opened usage_notes json json_error
+                   sections invite_for undelivered].freeze
 
         # store: a store, or a callable yielding one (as a Settings
         # takes it). reserved: the names no user may take. program: what
@@ -173,6 +173,10 @@ module Sesam
         # What else the application knows of the user `name`, by title:
         # columns of `list` and lines of `show`.
         def details(_name, _store) = {}
+
+        # What else, too much for `list`: columns with --wide alone, and
+        # lines of `show`. A title of `details` takes its place there.
+        def wide_details(_name, _store) = {}
 
         # What else `show` says of the user `name`, by title, below their
         # keys and passkeys: rows (an Array of Hashes, drawn as a table)

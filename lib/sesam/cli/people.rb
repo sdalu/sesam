@@ -12,10 +12,13 @@ module Sesam
             private
 
             def list(call)
+                wide = call.options[:wide]
                 rows = users_held(call.store).filter_map do |user|
-                    still(user.name, call.store) { row(call.store, user) }
+                    still(user.name, call.store) do
+                        row(call.store, user, whole: wide || @json)
+                    end
                 end
-                report(rows) { listed(it, rows, call.options[:wide]) }
+                report(rows) { listed(it, rows, wide) }
             end
 
             # Every user (Users#list), an invitation open by the clock.
@@ -44,14 +47,22 @@ module Sesam
                 [[row[:name], :name], [view.moment(row[:locked_at]), :error]]
             end
 
+            # What the application knows of the user `name`, all of it
+            # where `whole`: a plain `list` asks for no more than it shows.
+            def details_of(name, store, whole)
+                held = details(name, store).to_h
+                return held unless whole
+                held.merge(wide_details(name, store).to_h)
+            end
+
             # A user as `list` says them: how many of each way in.
-            def row(store, user)
+            def row(store, user, whole: true)
                 { name: user.name, created_at: user.created_at,
                   locked_at: user.locked,
                   password: user.password, passkeys: user.passkeys,
                   app: !totps(store).of(user.name).nil?, keys: user.keys,
                   invited_until: user.invite, addresses: user.addresses,
-                  details: details(user.name, store).to_h }
+                  details: details_of(user.name, store, whole) }
             end
 
             # One user: as listed, their keys and passkeys one by one.
