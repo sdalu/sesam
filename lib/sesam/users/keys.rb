@@ -8,11 +8,22 @@ module Sesam
         # SHA-256 digest kept; a caller bearing one is its owner
         # (Credential).
         module Keys
+            # `label` in UTF-8, nil for none, bytes not valid in its
+            # encoding and control characters taken out, as from a
+            # passkey's (Passkey::Label): some stores keep them, others
+            # refuse them.
+            def self.label(label)
+                return nil if label.nil?
+                label.to_s.encode("UTF-8", invalid: :replace,
+                                           undef: :replace, replace: "")
+                     .gsub(/[[:cntrl:]]/, "")
+            end
+
             # A new key for `name`: shown once, never again. Its label is
-            # kept as text (#text_of): a Symbol names a column in SQL.
+            # kept as text (.label): a Symbol names a column in SQL.
             def key(name, label: nil, now: Time.now)
                 secret = SecureRandom.urlsafe_base64(36)
-                label = text_of(label) unless label.nil?
+                label = Keys.label(label)
                 @store.transaction do
                     name = held!(name)
                     @store.insert(:user_keys,
@@ -69,15 +80,6 @@ module Sesam
             def number_of(id)
                 return id if id.is_a?(Integer)
                 Integer(id, 10) if id.to_s.b.match?(/\A\d+\z/)
-            end
-
-            # `label` in UTF-8, bytes not valid in its encoding and
-            # control characters taken out, as from a passkey's
-            # (Passkey::Label): some stores keep them, others refuse them.
-            def text_of(label)
-                label.to_s.encode("UTF-8", invalid: :replace,
-                                           undef: :replace, replace: "")
-                     .gsub(/[[:cntrl:]]/, "")
             end
         end
     end

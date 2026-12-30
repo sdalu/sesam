@@ -505,6 +505,46 @@ API keys are ways in of their own (`Users#keys_of`, `#unkey`).
 
 [The command](command.md) has `lock` and `unlock`.
 
+## Importing users
+
+An application that already has users moves them to sesam with what they
+hold, so that nobody chooses a new password nor changes a key in a
+script. `require "sesam/import"` gives the calls, loaded only where asked
+for:
+
+```ruby
+require "sesam/import"
+
+import = Sesam::Import.new(store)
+store.transaction do
+    users.add("alice")
+    import.password("alice", "scrypt$16384$8$1$SALT$HASH")   # => true
+    import.key("alice", "SHA-256 of the key", label: "script")  # => true
+end
+```
+
+- **A password** is given as its hash, never in clear: scrypt alone, as
+  `Password.digest` writes it. `SALT` and `HASH` (32 bytes) are in padded
+  base64 (`[bytes].pack("m0")`), the cost before them as `N$r$p`: N a
+  power of two from 1024 to 1048576, r and p from 1 to 16. Any other is a
+  `Sesam::Import::Error`, bcrypt and argon2 among them: those users
+  are sent an invitation instead. One cheaper than sesam's own cost is
+  made again at it by the first sign-in.
+- **A key** is given as its SHA-256 digest in hexadecimal
+  (`OpenSSL::Digest.hexdigest("SHA256", key)`), and is then sent as any
+  other (`Authorization: Bearer KEY`, `api_keys` true). Only a key drawn at
+  random, 128 bits or more, and holding no space, is worth importing: a
+  chosen word is soon found from such a digest. `now:` is the moment it was
+  made. One another user holds is an `Import::Error`.
+- **Run again**, an import leaves what is there and answers `false`: a
+  password its user changed since is not put back. A key they removed
+  since is: import once, before the application serves with sesam.
+- The user is added first (`user_unknown` else), and in a transaction, as
+  above, an error keeps nothing of it.
+
+Passkeys are not imported: each is bound to the handle it was registered
+under, which sesam makes its own way.
+
 ## Restoring a backup
 
 A store restored from a backup is as it was that day, and what was

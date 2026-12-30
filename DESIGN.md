@@ -1026,6 +1026,17 @@ invitations with it: a lock is often for a mailbox or a device
 in other hands, whose links and sessions must not open once the user is
 let in again.
 
+## What users held before: an optional require
+
+An application with users already would else write into sesam's tables,
+which a later version may change. `Sesam::Import` takes what is kept, a
+hash and a digest, never a secret in clear, and refuses what sesam could
+not check: kept, it would be a password that never matches, found at the
+user's next sign-in. It is apart from Users, since `password!` holds a
+new password to its length and an import cannot: the calls serving an
+application each day take no hash. What is there already is left, so
+that an import may be run again and undoes no change.
+
 ## The command is the application's
 
 Four applications had each written a command for their users, each
