@@ -58,8 +58,9 @@ unless said, one that stands still in a test.
 | `address remove NAME IP` | one of them, no longer |
 | `address list [NAME]` | the LAN addresses known, and whose |
 
-- `add` and `invite` take `--for 90m` (or `2h`, `3d`, `1w`, `1d12h`), a
-  week unless told, a day for a user who has a way in already; and
+- `add` and `invite` take `--for 90m` (or `2h`, `1h30`, `3d`, `1w`,
+  `1d12h`), a week unless told, a day for a user who has a way in
+  already (`invite_for` says otherwise); and
   `--print`, the link printed and handed to no one.
 - `password` is typed twice, unseen, or read as a line of standard input
   with `--stdin`; `--remove` leaves none. `signout --passkeys` removes
@@ -110,7 +111,12 @@ Private methods of its class, `link` alone wanted (by `add` and
   failure. It runs
   once the invitation is kept, no lock held while a mail server takes
   its time. What it raises withdraws the invitation, a user just added
-  staying.
+  staying unless `undelivered` says otherwise.
+- `undelivered`: what becomes of a user just added whose invitation
+  reached no one (`deliver` failed, its link could not be printed):
+  `:keep`, sesam's own answer, or `:remove`, which `changed` is told as
+  `"remove"`. One whose invitation was spent or replaced meanwhile
+  stays.
 - `changed(change, store)`: called in the transaction of each change, so
   that an audit's row is kept with it or not at all. `change` says the
   `command` (`"key add"`), the `user` as kept, the `options` and `about`,
@@ -123,6 +129,12 @@ Private methods of its class, `link` alone wanted (by `add` and
 - `details(name, store)`: a Hash of what else is known of a user, a
   title each (a text, a number, a moment, a list): columns of `list`,
   lines of `show`.
+- `sections(name, store)`: a Hash of what `show` says below all else, a
+  title each: an Array of Hashes, drawn as a table under their keys, or
+  of texts, a line each. With `--json`, under `sections` as given.
+- `invite_for(established)`: the seconds an invitation opens where
+  `--for` does not say, `established` for a user who has a way in
+  already.
 - `refusals`: the exceptions of the application's said as one line, as
   sesam's are; any other is raised.
 - `opened(command) { |store| }`: the store opened, where the application

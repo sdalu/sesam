@@ -55,13 +55,16 @@ module Sesam
             def show(call)
                 store = call.store
                 name = users(store).found!(call.name)
+                whole = whole(store, name)
+                report(whole) { shown(it, whole) }
+            end
+
+            def whole(store, name)
                 user = users_held(store).find { it.name == name } or
                     raise Users::Error.new(:user_unknown, name:)
-                whole = row(store, user).merge(
-                    keys: keys_said(store, name),
-                    passkeys: passkeys_said(store, name)
-                )
-                report(whole) { shown(it, whole) }
+                row(store, user).merge(keys: keys_said(store, name),
+                                       passkeys: passkeys_said(store, name),
+                                       sections: sections(name, store).to_h)
             end
 
             def shown(view, user)
@@ -69,7 +72,20 @@ module Sesam
                  *view.pairs([*facts(view, user), *user[:details]]),
                  "", view.title("API keys"), *keys_lines(view, user[:keys]),
                  "", view.title("Passkeys"),
-                 *passkeys_lines(view, user[:passkeys])]
+                 *passkeys_lines(view, user[:passkeys]),
+                 *user[:sections].flat_map do |title, held|
+                     ["", view.title(title.to_s), *section(view, held)]
+                 end]
+            end
+
+            # `held`, a section's: rows, under the names they have, or
+            # lines.
+            def section(view, held)
+                return ["none"] if held.empty?
+                return held.map { view.plain(it) } unless
+                    held.all?(Hash)
+                names = held.flat_map(&:keys).uniq
+                view.table(names, held.map { it.values_at(*names) })
             end
 
             def facts(view, user)

@@ -25,12 +25,14 @@ class CLIInvitationsTest < Minitest::Test
     end
 
     def test_for_as_long_as_said
-        { "90m" => 1.5, "2h" => 2, "1d12h" => 36, "2w" => 336 }
+        { "90m" => 1.5, "2h" => 2, "1d12h" => 36, "2w" => 336,
+          "1h30" => 1.5, "1d1h05" => 25 + (5 / 60r) }
             .each do |text, hours|
             assert_equal 0, cli("invite", "alice", "--for", text)
             assert_opens "alice", token, hours * HOUR
         end
-        ["0m", "x", "3", "2h!", "-1h", ""].each do |text|
+        ["0m", "x", "3", "2h!", "-1h", "", "1h5", "1h60", "1d30",
+         "1h300", "h30"].each do |text|
             assert_equal 2, cli("invite", "alice", "--for=#{text}"), text
         end
     end

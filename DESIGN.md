@@ -1048,9 +1048,12 @@ for them all in a file of its own. It is loaded only where asked for.
 The invitation is kept, then handed over, as a recovery link is: mailed
 within the transaction, it would hold the store's lock for as long as a
 mail server takes. One not handed over is withdrawn, and a user just
-added stays, being no one's mistake. A change is told inside its
-transaction (`changed`), so that an audit misses none and says none that
-was not kept.
+added stays, being no one's mistake, unless the application says that an
+address refused is one (`undelivered`): the user then goes in one
+transaction with their invitation, and only while it is there still,
+since a mail that failed late may have been read. A change is told
+inside its transaction (`changed`), so that an audit misses none and
+says none that was not kept.
 
 sesam's commands say what a word is (a name, a secret, nothing there)
 and answer their data apart from their text: colours, tables and JSON

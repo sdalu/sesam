@@ -13,6 +13,7 @@ require "sesam/users/account"
 require "sesam/users/keys"
 require "sesam/users/listing"
 require "sesam/users/locking"
+require "sesam/users/removal"
 
 module Sesam
     # Who may use the application, kept in a store (Sesam.store!, the
@@ -100,6 +101,7 @@ module Sesam
         include Keys
         include Listing
         include Locking
+        include Removal
 
         # What is a user's, gone with them (#remove).
         OWNED = (Store::TABLES - %i[users spent]).freeze
@@ -198,20 +200,6 @@ module Sesam
             name
         rescue Conflict
             raise Error.new(:user_exists, name: taken(name))
-        end
-
-        # The user gone, and with them their keys, invitations, passkeys
-        # and sessions (whoever reads a session asks whether its name
-        # exists). Taken here, in one transaction: a store need not
-        # cascade. The user's row locked first, as wherever theirs is
-        # written with it: a spend holding it is waited for, never met
-        # half way.
-        def remove(name)
-            @store.transaction do
-                name = held!(name)
-                OWNED.each { @store.delete(it, user: name) }
-                @store.delete(:users, name:)
-            end
         end
 
         # #found!, the user's row locked (Store#locked) for a write of

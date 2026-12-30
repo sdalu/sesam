@@ -10,19 +10,23 @@ module Sesam
         # lock held while a mail server takes its time; one not handed
         # over is withdrawn, so that no link nobody holds stays open.
         module Invitations
-            # How long an invitation opens unless told: for a user with a
-            # way in already, who asks for it now, a day; a first one,
-            # Users::INVITE_FOR.
+            # How long an invitation opens for a user with a way in
+            # already, unless told (CLI#invite_for): a day.
             ESTABLISHED = 86_400
 
             UNITS = { "m" => 60, "h" => 3600, "d" => 86_400,
                       "w" => 604_800 }.freeze
             DURATION = /\A(?:\d+[mhdw])+\z/
 
+            # The minutes of "1h30", which may go without their "m".
+            MINUTES = /(?<=\dh)[0-5]\d\z/
+
             private
 
             def add(call)
-                invited(call) { it.add(call.name, now: @clock.now) }
+                invited(call, undo: unadding) do |users|
+                    users.add(call.name, now: @clock.now)
+                end
             end
 
             def invite(call)
@@ -44,10 +48,10 @@ module Sesam
             # The invitation of the user the block answers, given Users,
             # all in one change; then handed over, or its link printed.
             # Withdrawn where it was neither (a mail refused, an output
-            # closed, an interrupt).
-            def invited(call, &)
+            # closed, an interrupt), as the method `undo` does it.
+            def invited(call, undo: :withdrawn, &)
                 held = nil
-                to = shown_or(-> { withdrawn(call, *held) if held }) do
+                to = shown_or(-> { __send__(undo, call, *held) if held }) do
                     change(call) { held = made(call, &) }
                     offered(call, held.first)
                 end
@@ -77,12 +81,17 @@ module Sesam
             def lasting(store, name)
                 established = users(store).password?(name) ||
                               passkeys(store).of(name).any?
-                established ? ESTABLISHED : Users::INVITE_FOR
+                seconds = invite_for(established)
+                return seconds if seconds.is_a?(Integer) && seconds.positive?
+                raise Error, "invite_for answered #{seconds.inspect}, not a " \
+                             "number of seconds: no invitation made"
             end
 
-            # The seconds of "90m", "2h30m", "3d", "1w"; nil for none.
+            # The seconds of "90m", "1h30", "2h30m", "3d", "1w"; nil for
+            # none.
             def duration(text)
                 return if text.nil?
+                text = text.sub(MINUTES) { "#{it}m" }
                 seconds = text.scan(/(\d+)([mhdw])/).sum do |count, unit|
                     Integer(count, 10) * UNITS.fetch(unit)
                 end

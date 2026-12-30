@@ -102,7 +102,8 @@ module Sesam
         # What an application's class may define of sesam's, besides the
         # commands themselves.
         HOOKS = %i[initialize link deliver changed details refusals view
-                   opened usage_notes json json_error].freeze
+                   opened usage_notes json json_error sections
+                   invite_for undelivered].freeze
 
         # store: a store, or a callable yielding one (as a Settings
         # takes it). reserved: the names no user may take. program: what
@@ -160,6 +161,10 @@ module Sesam
         # what it raises, withdraws the invitation.
         def deliver(_invitation, _store) = nil
 
+        # What becomes of a user just added whose invitation reached no
+        # one: kept (:keep), or removed with it (:remove).
+        def undelivered = :keep
+
         # `change` (Change), in its transaction in `store`: an audit's
         # row, or what an option of the application's sets, kept with it
         # or not at all. What it raises, and store.rollback!, undo it.
@@ -168,6 +173,18 @@ module Sesam
         # What else the application knows of the user `name`, by title:
         # columns of `list` and lines of `show`.
         def details(_name, _store) = {}
+
+        # What else `show` says of the user `name`, by title, below their
+        # keys and passkeys: rows (an Array of Hashes, drawn as a table)
+        # or lines (an Array of texts).
+        def sections(_name, _store) = {}
+
+        # The seconds an invitation opens where --for does not say:
+        # `established` for a user with a way in already, who asks for it
+        # now; else a first one.
+        def invite_for(established)
+            established ? ESTABLISHED : Users::INVITE_FOR
+        end
 
         # What the application's own commands and hooks refuse, said as
         # one line as sesam's own.
