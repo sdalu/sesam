@@ -84,7 +84,7 @@ module Sesam
                 proof = Proofs::Passkey.new
                 return unless invite.recovery &&
                               sesam.second.include?(proof.kind) &&
-                              proof.usable?(invite.user, store, :second)
+                              proof.usable?(invite.user, store, :second, sesam)
                 sesam_request.refuse(403, :recovery_passkey_held)
             end
 

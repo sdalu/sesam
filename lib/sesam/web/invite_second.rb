@@ -97,7 +97,7 @@ module Sesam
             # Whether `proof` guards `invite`, its user holding it.
             def guarding?(proof, invite, store)
                 proof.guards_invitation?(invite, sesam) &&
-                    proof.usable?(invite.user, store, :second)
+                    proof.usable?(invite.user, store, :second, sesam)
             end
 
             # A kind guarding the invitation, held by its user, that no

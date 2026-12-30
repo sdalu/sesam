@@ -53,7 +53,7 @@ module Sesam
             # is given again, as it was given (a passkey's stays one).
             # A key changes none (Request#session_user!).
             def password_change
-                passwords!
+                passwords_kept!
                 name = sesam_request.session_user!
                 sesam_request.signed_in(changed_password(new_password))
                 answer({ name: })
@@ -86,6 +86,14 @@ module Sesam
             def passwords!
                 return if sesam.sign_in.include?("password")
                 sesam_request.refuse(404, :password_off)
+            end
+
+            # 404 where none is set here: they sign no one in, or are kept
+            # elsewhere (Settings#passwords_asked?).
+            def passwords_kept!
+                passwords!
+                return unless sesam.passwords_asked?
+                sesam_request.refuse(404, :password_elsewhere)
             end
 
             # The password the body gives, text; 422 else.
@@ -160,7 +168,7 @@ module Sesam
 
             def password_set?
                 return false unless sesam_request.credential?
-                with_users { it.password?(sesam_request.who) }
+                with_users { sesam.password?(sesam_request.who, it) }
             end
 
             # Set after the current one is checked, and hashed only

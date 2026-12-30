@@ -410,6 +410,9 @@ given and none worked out from the objects given:
 - `sign_in_named` (false): whether a password sign-in takes an address
   in place of a login ([Signing in by an
   address](hooks.md#signing-in-by-an-address));
+- `passwords` (`:kept`): whether sesam keeps the passwords, or asks
+  another for each, a directory say (`:asked`: [Passwords kept
+  elsewhere](hooks.md#passwords-kept-elsewhere));
 - `second` (none): the kinds that may be asked after a first proof,
   among `passkey`, `totp` and `code`, in the order given, where the
   application says (`second_by`, in
@@ -527,6 +530,10 @@ These are refused:
   (it names a header, a realm and an env key);
 - `api_keys` or `sign_in_named` neither true nor false;
 - `sign_in_named` true where `sign_in` names no `password`;
+- `passwords` neither `:kept` nor `:asked`, or `:asked` where `sign_in`
+  names no `password`; and with `:asked`, `invitation` or `recovery` where
+  `sign_in` names passwords alone, and `recovery` where `second` names
+  `passkey` (a link would set nothing for who holds one);
 - a role list that is not an Array of Strings (a bare String among
   them), that names a kind twice or one that cannot play its role
   (`totp` in `sign_in`, `password` in `second` or `confirm_only`,

@@ -96,7 +96,7 @@ module Sesam
             def second_usable(name, first)
                 store do |store|
                     (sesam.second - [first]).select do |kind|
-                        Proofs[kind].usable?(name, store, :second)
+                        Proofs[kind].usable?(name, store, :second, sesam)
                     end
                 end
             end

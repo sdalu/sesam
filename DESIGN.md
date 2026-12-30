@@ -1010,6 +1010,22 @@ price is one user tried by each text that names them, which the client's
 own count bounds, and an address still locked in one place once a link
 is spent, where the login is not.
 
+## Passwords another keeps
+
+A directory's passwords are asked by a hook, not read through a store of
+sesam's over LDAP: a store holds seven tables in transactions, which a
+directory has not, and a hook needs no LDAP library here. It answers by
+three words rather than true or false, since a directory that is down
+says neither: read as wrong, an outage would count as failures and lock
+everyone out. It is the whole application's (`passwords`), not a user's:
+a user with one here and one there would be let in by whichever is
+forgotten.
+
+It is asked of a name nobody has too, and the user read once it
+answered. The one keeps the time taken from saying who has an account;
+the other lets the hook add a user the directory knows, and lets in no
+one locked while the directory was slow.
+
 ## A user locked
 
 Kept out, a user would else have to lose what they hold: a password

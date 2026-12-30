@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "sesam/settings/policy_wants"
+
 module Sesam
     class Settings
         # What a spent invitation does to the account it resets, said by
@@ -12,6 +14,8 @@ module Sesam
         # with nothing to do is refused, and a field missing is refused
         # where it would answer.
         module Policies
+            include PolicyWants
+
             # The values a field takes; `lasts`, the seconds a link
             # lasts: see Checks#lasts?.
             VALUES = { sessions: %i[end keep], keys: %i[keep drop],
@@ -66,7 +70,7 @@ module Sesam
             def policies!(set)
                 @recovery = policy_of(set, :recovery)
                 @invitation = policy_of(set, :invitation)
-                return if @invitation || @sign_in.empty?
+                return if @invitation || invited_ways.empty?
                 raise Error, "invitation: wanted, sign_in naming a way " \
                              "in (Users#invite)"
             end
@@ -84,24 +88,6 @@ module Sesam
                 given.to_h do |field, value|
                     [field, value!(issuer, field, value)]
                 end.freeze
-            end
-
-            # What each issuer's link or invitation stands on.
-            def issuer_held!(issuer, set)
-                said = if issuer == :invitation
-                           "sign_in is empty" if @sign_in.empty?
-                       else
-                           recovery_held(set)
-                       end
-                raise Error, "#{issuer}: given, and #{said}" if said
-            end
-
-            # A link ends in a sign-in to a session, and an
-            # administrator's invitation stays the way back.
-            def recovery_held(set)
-                return "there is no session" unless @session
-                return "sign_in is empty" if @sign_in.empty?
-                "no invitation (an administrator's)" if set[:invitation].nil?
             end
 
             # Every field answering given, none other.
@@ -136,8 +122,10 @@ module Sesam
             # An invitation spent on a passkey leaves the password where
             # a user may hold both.
             def both_unanswered
-                return if (%w[password passkey] - @sign_in).empty?
-                "sign_in names not both password and passkey"
+                unless (%w[password passkey] - @sign_in).empty?
+                    return "sign_in names not both password and passkey"
+                end
+                "passwords are asked" if passwords_asked?
             end
 
             # A passkey asked second is a second factor, which the

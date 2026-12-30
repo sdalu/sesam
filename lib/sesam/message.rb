@@ -44,6 +44,8 @@ module Sesam
         # What is not offered here.
         sign_in_off: "signing in is not configured here",
         password_off: "passwords are not offered here",
+        password_elsewhere: "your password is not kept here: change it " \
+                            "where it is",
         passkey_off: "passkeys are not configured here",
         security_key_off: "security keys are not offered here: no " \
                           "second proof asks one",
@@ -53,6 +55,8 @@ module Sesam
 
         # Signing in, and what it is refused for.
         sign_in_refused: "name or password refused",
+        password_unavailable: "passwords cannot be checked just now: try " \
+                              "again later",
         current_password_refused: "the current password is refused",
         passkey_refused: "passkey refused",
         passkey_unknown: "no such passkey",

@@ -31,7 +31,7 @@ module Sesam
                 return [] unless admitted.credential?
                 return [] if admitted.caller.marked?
                 proofs = confirmable.select do |proof|
-                    proof.usable?(admitted.who, store, :confirm)
+                    proof.usable?(admitted.who, store, :confirm, sesam)
                 end
                 proofs.concat(Proofs.of_session) if
                     proofs.empty? && admitted.caller.issued

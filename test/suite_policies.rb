@@ -33,7 +33,8 @@ module SuitePolicies
     # Whether `given` wants an invitation's policy it does not say.
     def invited?(given)
         sign_in = given[:sign_in]
-        !given.key?(:invitation) && sign_in.is_a?(Array) && sign_in.any?
+        return false if given.key?(:invitation) || !sign_in.is_a?(Array)
+        (sign_in - (asked?(given) ? %w[password] : [])).any?
     end
 
     # POLICIES[issuer], the fields `given` answers.
@@ -47,9 +48,12 @@ module SuitePolicies
         when :passkeys then !given[:passkey] || second_passkey?(issuer, given)
         when :totp then !named(given).include?("totp")
         when :password_on_passkey
-            !(%w[password passkey] - Array(given[:sign_in])).empty?
+            asked?(given) ||
+                !(%w[password passkey] - Array(given[:sign_in])).empty?
         end
     end
+
+    def asked?(given) = given[:passwords] == :asked
 
     def named(given)
         %i[sign_in second confirm_only].flat_map { Array(given[it]) }

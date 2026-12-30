@@ -24,7 +24,7 @@ module Sesam
             # registered discoverable, its user verified then): a
             # security key proves possession alone, which a second
             # proof asks and a confirmation does not take.
-            def usable?(user, store, role)
+            def usable?(user, store, role, _settings)
                 keys = Passkeys.new(store).of(user)
                 role == :confirm ? keys.any?(&:discoverable) : keys.any?
             end

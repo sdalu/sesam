@@ -34,7 +34,7 @@ module Sesam
             # Spends the invitation on a password (refused, it stays
             # open); signs no one in.
             def invitation_accept
-                part(SessionRoutes).passwords!
+                part(SessionRoutes).passwords_kept!
                 password = part(SessionRoutes).new_password
                 digest = digested(password)
                 name = accepted(:password_set) do |store, user|
@@ -160,11 +160,11 @@ module Sesam
             # What sesam says of `invite` read: whose, until when, whether
             # they have a password, and what the page compares and offers.
             def said_of(invite)
-                password = with_users { it.password?(invite.user) }
+                password = with_users { sesam.password?(invite.user, it) }
                 { name: invite.user,
                   expires_at: invite.expires_at.xmlschema(3),
                   password:, origin: sesam.passkey&.origin,
-                  sign_in: sesam.sign_in,
+                  sign_in: sesam.invited_ways,
                   second: part(InviteSecond).kinds(invite) }
             end
 

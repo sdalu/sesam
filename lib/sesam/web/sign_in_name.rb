@@ -19,7 +19,7 @@ module Sesam
             # the user an application has no address of.
             def self.shaped?(text) = !text.empty? && text.length <= LONGEST
 
-            # The identity (Users#password_identity) of the user the body
+            # The identity (#identity_of) of the user the body
             # names, the password it gives theirs, or 403, counted by the
             # text typed; its failures, and their name's, forgotten once
             # it matches.
@@ -27,8 +27,7 @@ module Sesam
                 text = typed
                 given = sesam_request.body["password"]
                 identity = limits.sign_in_counted(text) do
-                    name = user(text)
-                    with_users { it.password_identity(name, given) }
+                    identity_of(text, given)
                 end
                 sesam_request.refuse(403, :sign_in_refused) unless identity
                 [text, identity.name].each { limits.tries_forgotten!(it) }
@@ -36,6 +35,37 @@ module Sesam
             end
 
             private
+
+            # The identity of the user `text` names, `password` theirs:
+            # kept here, or asked of who keeps it.
+            def identity_of(text, password)
+                name = user(text)
+                return asked(text, name, password) if sesam.passwords_asked?
+                with_users { it.password_identity(name, password) }
+            end
+
+            # The same, the password asked (PasswordProof#right?): for a
+            # text that names nobody too (#nobody), so that the time taken
+            # does not say who has an account, and so that the hook may
+            # add a user the directory knows. The user is read after it
+            # answered: one it added is found, one locked or removed
+            # meanwhile is not let in.
+            def asked(text, name, password)
+                known = kept(name)
+                asked = known || nobody(text) or return
+                return unless part(SessionRoutes).right?(asked, password)
+                name = known || user(text)
+                with_users { it.password_elsewhere(name) }
+            end
+
+            # `text` where it could be a user's name, or an address, and is
+            # nobody's; nil for what no user could be.
+            def nobody(text)
+                return text if sesam.sign_in_named? && SignInName.shaped?(text)
+                Users.name!(text, reserved: sesam.reserved)
+            rescue Users::Error
+                nil
+            end
 
             # The text the body gives, the spaces around it dropped where
             # an address may be typed; "", nobody's, for what is no text

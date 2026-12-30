@@ -10,7 +10,9 @@ module Sesam
 
             def field(role) = role == :confirm ? "current" : nil
 
-            def usable?(user, store, _role) = Users.new(store).password?(user)
+            def usable?(user, store, _role, settings)
+                settings.password?(user, Users.new(store))
+            end
 
             def prover = :SessionRoutes
 
@@ -52,9 +54,11 @@ module Sesam
                 Users.new(store, guarded: true).unpassword!(invite.user)
             end
 
-            # A password kept by no way in: sign_in does not name it.
+            # A password kept by no way in: sign_in does not name it, or
+            # they are asked elsewhere (Settings#passwords_asked?).
             def undeclared?(invite, settings)
-                !invite.recovery && !settings.sign_in.include?(KIND)
+                !invite.recovery && (settings.passwords_asked? ||
+                                     !settings.sign_in.include?(KIND))
             end
 
             # A right one forgets the password's confirmations by the

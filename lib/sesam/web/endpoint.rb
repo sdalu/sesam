@@ -212,6 +212,7 @@ module Sesam
                 recovery = %i[reachable? send_invitation]
                 want(recovery, "recovery is on") if @settings.recovery
                 want(%i[named], "sign_in_named is true") if named?
+                want(%i[check_password], "passwords are asked") if asked?
                 want(%i[send_code], "a list names code") if code?
                 second_needed!
             end
@@ -242,12 +243,14 @@ module Sesam
                     named? or idle(%i[named], "recovery is off, and " \
                                               "sign_in_named is false")
                 end
+                idle(%i[check_password], "passwords are kept") unless asked?
                 idle(%i[send_code], "no list names code") unless code?
                 return unless @settings.second.empty?
                 idle(%i[second_by], "second is empty")
             end
 
             def named? = @settings.sign_in_named?
+            def asked? = @settings.passwords_asked?
             def code? = @settings.confirms.include?("code")
 
             def want(names, why)

@@ -31,12 +31,14 @@ sesam itself answers it at 409.
 | `forwarded_conflict` | 400 | `the proxy's Forwarded and X-Forwarded-For do not name the same client` |
 | `sign_in_off` | 404 | `signing in is not configured here` |
 | `password_off` | 404 | `passwords are not offered here` |
+| `password_elsewhere` | 404 | `your password is not kept here: change it where it is` |
 | `passkey_off` | 404 | `passkeys are not configured here` |
 | `security_key_off` | 404 | `security keys are not offered here: no second proof asks one` |
 | `totp_off` | 404 | `authenticator apps are not offered here` |
 | `code_off` | 404 | `codes by mail are not offered here` |
 | `recovery_off` | 404 | `links are not asked for here` |
 | `sign_in_refused` | 403 | `name or password refused` |
+| `password_unavailable` | 503 | `passwords cannot be checked just now: try again later` |
 | `current_password_refused` | 403 | `the current password is refused` |
 | `passkey_refused` | 403 | `passkey refused` |
 | `passkey_unknown` | 404 | `no such passkey` |

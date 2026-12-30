@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "sesam/settings/passwords"
 require "sesam/settings/sign_in_named"
 
 module Sesam
@@ -11,6 +12,7 @@ module Sesam
         # nothing named is never asked and nothing given goes unused.
         module WayChecks
             include SignInNamed
+            include Passwords
 
             # Each role list, and the role its kinds play (Proof::ROLES).
             LISTS = { sign_in: :first, second: :second,
@@ -38,6 +40,7 @@ module Sesam
                     LISTS.keys.map { list_of(set, it) }
                 lists_held!
                 sign_in_named!(set)
+                passwords!(set)
                 @confirms = (@sign_in + @second + @confirm_only).uniq.freeze
             end
 

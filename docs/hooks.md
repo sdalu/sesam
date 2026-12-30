@@ -16,6 +16,7 @@ thread, and what it answers where the application leaves it out.
 | `named(ctx, text)` | inline, outbox | `nil` |
 | `confirm_by(ctx, name, usable, kind)` | inline | per proof, below |
 | `send_code(ctx, name, code, why)` | inline | `nil` |
+| `check_password(ctx, name, password)` | inline | `:unavailable` |
 | `profile(ctx, name)` | inline | `{}` |
 | `reachable?(ctx, name)` | outbox | `false` |
 | `send_invitation(ctx, name, token)` | outbox | `nil` |
@@ -248,6 +249,10 @@ end
   the address the application keeps), `why` `:second` or `:confirm`;
   `true` once it is, and anything else is a code not sent (422
   `code_not_sent`). By default nil: no code is sent.
+- `check_password(ctx, name, password)`: `:right`, `:wrong` or
+  `:unavailable`, where the passwords are a directory's
+  ([Passwords kept elsewhere](#passwords-kept-elsewhere)); by default
+  `:unavailable`.
 - `profile(ctx, name)`: merged into `GET /session` and the invitation
   check; by default `{}`. `name` is always a user's: it is not called
   for a LAN address no user has. A key of sesam's own there raises
@@ -303,6 +308,111 @@ user has is nobody.
 
 A try is counted by the text typed, not by the user it names, or a login
 locked would say whose an address is ([The limits](routes.md#the-limits)).
+
+### Passwords kept elsewhere
+
+With `passwords: :asked`, sesam keeps no password: the hook
+`check_password` asks who does, an LDAP directory say, at each password
+sign-in and wherever one confirms a change (`current`). The rest is
+sesam's as before: the failures counted, the second proof, the lock, the
+sessions.
+
+```ruby
+require "net/ldap"  # the application's own gem (net-ldap)
+require "timeout"
+
+class DirectoryHooks < Sesam::Web::Hooks
+    TLS = { method: :simple_tls,
+            tls_options: { verify_mode: OpenSSL::SSL::VERIFY_PEER } }.freeze
+    # No such entry, wrong name or password.
+    WRONG = [32, 49].freeze
+    DOWN = [Net::LDAP::Error, SystemCallError, SocketError, IOError,
+            OpenSSL::SSL::SSLError, Timeout::Error].freeze
+
+    def initialize(host:, people:)
+        super()
+        @host = host
+        @people = people  # "ou=people,dc=example,dc=org"
+    end
+
+    def check_password(_ctx, name, password)
+        ldap = directory("uid=#{Net::LDAP::DN.escape(name)},#{@people}",
+                         password)
+        return :right if Timeout.timeout(5) { ldap.bind }
+        code = ldap.get_operation_result.code
+        WRONG.include?(code) ? :wrong : :unavailable
+    rescue *DOWN
+        :unavailable
+    end
+
+    private
+
+    def directory(username, password)
+        Net::LDAP.new(host: @host, port: 636, encryption: TLS,
+                      auth: { method: :simple, username:, password: })
+    end
+end
+```
+
+Its settings, a passkey being offered beside the directory's password:
+
+```ruby
+settings = Sesam::Settings.new(
+    store:, session:, proxies:, fresh_for: 600, passkey:,
+    sign_in: %w[password passkey], passwords: :asked,
+    invitation: { sessions: :end, passkeys: :drop }
+)
+```
+
+What the hook answers:
+
+- `:right` signs in, or confirms; `:wrong` is a failure, counted;
+- `:unavailable` (the directory is down, or slow) is 503
+  `password_unavailable` and counts none, so that an outage locks no one
+  out. Anything else, `true` among them, raises `Sesam::Error`.
+
+What it is given, and must hold to:
+
+- `name` is the user's as sesam keeps it; at a sign-in it may be a text
+  that is no user's, as it was typed, asked all the same so that the time
+  taken does not say who has an account. **Escape it** before it goes into
+  a DN or a filter. A malformed or reserved name is refused unasked, but
+  an address, where `sign_in_named` is true.
+- `password` is never empty: a directory may take a bind with no password
+  for an anonymous one, and answer that it went well.
+- Neither is logged. The connection is encrypted, and the server's
+  certificate verified: `net-ldap` verifies none where it is given no
+  `tls_options`.
+- It runs in the request, holding no store: it bounds its own time. A
+  directory that locks an account after some failures counts every one
+  asked here: set its limit above sesam's
+  ([The limits](routes.md#the-limits)).
+
+Users are still sesam's: their sessions, passkeys and keys hang on a row
+of its store. A name the directory knows and sesam does not is refused,
+unless the hook adds it once the directory said `:right`:
+
+```ruby
+ctx.settings.with_users { it.add(name) unless it.exists?(name) }
+```
+
+What else changes:
+
+- No route sets a password: `PUT /session/password` and
+  `POST /session/invite` are 404 `password_elsewhere`. One left in the
+  store from before is not read. It opens again if `passwords` goes back
+  to `:kept`: `Users#unpassword!` drops it.
+- An invitation, or a recovery link, sets a passkey alone, and the check
+  of one names only that in `sign_in`. Where `sign_in` names passwords
+  alone there is nothing to set: `invitation` and `recovery` are refused.
+- `GET /session` says `password: true` of every user.
+- `password_on_passkey` is not said, there being none to drop.
+- **Someone taken out of the directory keeps their open sessions**, their
+  passkeys and their keys: sesam is told nothing. A job of the
+  application's locks who is gone (`Users#lock!`), or `lifetime` is short.
+- A `Sesam::CLI` leaves out what sets a password: `without "password"`;
+  and where `sign_in` names passwords alone, `add` and `invite` too, whose
+  link would open nothing.
 
 ### After the answer: the outbox
 
@@ -425,6 +535,7 @@ Where the settings need one, the application defines it:
 - `recovery` needs `reachable?` and `send_invitation` (`named` and
   `recovery_asked` stay optional);
 - `sign_in_named` needs `named`;
+- `passwords: :asked` needs `check_password`;
 - `code` in any list needs `send_code`;
 - `code` in `second` needs `second_by` too, whose default never asks
   a code, as does any `second` where `sign_in` names no password: the
@@ -437,6 +548,7 @@ A hook its settings would never call is refused as well:
 
 - the four recovery hooks without `recovery`, but `named` where
   `sign_in_named` is true;
+- `check_password` where `passwords` is `:kept`;
 - `send_code` with no `code` in any list;
 - and `second_by` with `second` empty.
 

@@ -69,7 +69,9 @@ that verb and path is never reached. `open?` is the table's *Open*.
   the login
 - `POST /session/second/challenge`, `POST /session/second` (open): the
   second proof, with the first's `pending` token
-- `PUT /session/password`: changes one's password, confirmed as
+- `PUT /session/password` (404 `password_elsewhere` where `passwords` is
+  `:asked`, as is `POST /session/invite`): changes one's password,
+  confirmed as
   `sesam.confirm!` says (the `current` password, a passkey's
   `credential`, an app's `totp`, ...); other sessions end,
   and a browser's is given again, as it came.

@@ -61,6 +61,14 @@ module Sesam
                 identity
             end
 
+            # `name`'s identity (Identity, how "password"), whatever its
+            # case, their password found right elsewhere
+            # (Settings#passwords_asked?); nil for no such user or one
+            # locked.
+            def password_elsewhere(name)
+                Identity.admitted(row_sought(name), how: "password")
+            end
+
             # What an unknown name is checked against, so that it takes the
             # time a known one does.
             DECOY = Password.digest("not a password, ever")

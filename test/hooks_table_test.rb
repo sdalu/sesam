@@ -55,8 +55,8 @@ class HooksTableTest < Minitest::Test
     include HooksGuide
 
     LEAD = "Each hook"
-    SIMPLE = %i[changed notify send_code profile named reachable?
-                send_invitation recovery_asked].freeze
+    SIMPLE = %i[changed notify send_code check_password profile named
+                reachable? send_invitation recovery_asked].freeze
 
     # Where each hook runs: the outbox for those RecoveryRoutes calls
     # after the answer and for notify, inline for the rest, and for one

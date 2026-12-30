@@ -37,6 +37,11 @@ What it costs, for the guide to say:
 - With `127.0.0.1` in `proxies`, any program of the host that reaches
   the application is any user, no longer a LAN caller alone.
 
+A password asked of a directory (the hook `check_password`) is not this:
+it is given a name and a password, where the proxy gives a name alone, on
+every request. Both have the passwords kept elsewhere, so that no route
+sets one: `Settings#passwords_asked?` would say it for this too.
+
 To settle first: whether a session or a key sent beside the header wins
 over it, and what an address in `lan` is then.
 

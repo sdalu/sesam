@@ -91,6 +91,18 @@ module Sesam
             # is offered only where the application sends it.
             def send_code(_ctx, _name, _code, _why) = nil
 
+            # What `password` is of `name`'s, where sesam keeps none
+            # (Settings#passwords_asked?: a directory does): :right,
+            # :wrong, or :unavailable where that cannot be said now, which
+            # is refused (503 password_unavailable) and counts no failure;
+            # any other answer raises. Asked inline, at each password
+            # sign-in and confirmation, no store held: it bounds its own
+            # time. `name` is a user's, or, at a sign-in, a text that is
+            # nobody's, as whoever typed it wrote it: escaped before a
+            # directory reads it. Neither is ever logged. By default
+            # :unavailable: nobody signs in by a password.
+            def check_password(_ctx, _name, _password) = :unavailable
+
             # What GET /session and an invitation's check say of the user
             # `name` besides, naming none of sesam's keys in either
             # (SessionRoutes::OWN). Not asked for a LAN address no user
