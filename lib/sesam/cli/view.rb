@@ -70,6 +70,16 @@ module Sesam
                 all.map { |row| line(row, wide) }
             end
 
+            # `header` and `rows` as #table takes them, but the columns
+            # where no row holds anything; the first, which names the
+            # row, is kept.
+            def filled(header, rows)
+                kept = header.each_index.select do |at|
+                    at.zero? || rows.any? { cell(it[at]).first != NONE }
+                end
+                [header.values_at(*kept), rows.map { it.values_at(*kept) }]
+            end
+
             # Lines of `pairs` ([title, value]...), a value a text or
             # [text, style].
             def pairs(pairs)

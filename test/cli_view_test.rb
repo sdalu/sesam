@@ -69,12 +69,28 @@ class CLIViewTest < Minitest::Test
     end
 
     def test_an_application_draws_as_it_does_elsewhere
+        @users.lock!(@users.add("bob"))
         assert_equal 0, cli("list", klass: Boxed)
-        assert_match(/^<name:alice>\|[^|]*\|<yes:yes>\|<none:->/, out)
+        assert_match(/^<name:alice>\|[^|]*\|<yes:yes>$/, out)
+        assert_match(/^<name:bob>\|<error:\d{4}[^|]*\|<none:->$/, out)
         cli("key", "add", "alice", klass: Boxed)
         assert_match(/^<secret:\S+>$/, out)
         cli("show", "alice", klass: Boxed)
         assert_match(/^<title:API keys>$/, out)
+    end
+
+    # A column no user has anything in is left out of the text, and only
+    # there; the names stay though nothing else is known of anyone.
+    def test_a_column_nobody_fills_is_not_listed
+        @users.remove("alice")
+        %w[bob carol].each { @users.add(it) }
+        cli("list")
+        assert_equal "user\nbob\ncarol\n", out
+        @users.lock!("carol")
+        cli("list")
+        assert_match(/^user +locked since\nbob +-\ncarol +\d{4}-/, out)
+        cli("list", "--json")
+        assert_equal [nil, false], json.first.values_at("locked_at", "app")
     end
 
     # A label, a name of the application's: shown, never acted on.

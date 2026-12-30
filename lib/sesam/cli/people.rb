@@ -24,8 +24,8 @@ module Sesam
             def listed(view, rows)
                 return "no user yet" if rows.empty?
                 titles = rows.flat_map { it[:details].keys }.uniq
-                view.table([*TITLES, *titles.map(&:to_s)],
-                           rows.map { cells(view, it, titles) })
+                view.table(*view.filled([*TITLES, *titles.map(&:to_s)],
+                                        rows.map { cells(view, it, titles) }))
             end
 
             def cells(view, row, titles)
