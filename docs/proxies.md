@@ -235,14 +235,16 @@ an account loses is always written where it is decided.
 invitation: { sessions: :end, keys: :drop, passkeys: :drop,
               totp: :drop, password_on_passkey: :drop },
 recovery: { lasts: 3600, sessions: :end, keys: :drop,
-            password_on_passkey: :keep }
+            password_on_passkey: :drop }
 ```
 
 - `sessions`, `:end` or `:keep`: whether the user's other sessions
   end; always said.
 - `keys`, `:drop` or `:keep`: their API keys, said where `api_keys`
-  is true. A key that leaked stops working with the account
-  recovered.
+  is true. Dropped, a key that leaked stops working with the account
+  recovered. Kept by a recovery link, a forgotten password stops no
+  program its user runs: for keys that only an administrator makes,
+  who removes one that leaked.
 - `passkeys`, `:drop` or `:keep`: their passkeys, said where a
   `passkey:` is given, and never by `recovery` where `second` names
   `passkey`: a passkey asked second is a second factor, which the
@@ -265,10 +267,12 @@ recovery: { lasts: 3600, sessions: :end, keys: :drop,
   invitation spent on a passkey leaves, said where `sign_in` names
   both `password` and `passkey`. One spent on a password ends with
   that new password whatever it says, the resets running first.
-  Dropped by an administrator's invitation, a password that leaked
-  goes with the reset; kept by a recovery link, a user who only lost
-  a device need not set one again, at the cost of a password that
-  leaked still signing in after the link.
+  Dropped, a password that leaked goes with the reset, and one that
+  was forgotten opens nothing for whoever finds it: a user who still
+  knows theirs signs in with it, and needs no link. Kept, a user
+  who spends the link to add a device need not set one again, but a
+  password that leaked still signs in, and one whose mailbox someone
+  else reads goes on signing in by it, noticing nothing.
 - `lasts`, `recovery` alone: the seconds a link lasts, a whole
   number from 1 to 86400, a day, the longest any token lasts: a
   link left open blocks every new ask for its life.

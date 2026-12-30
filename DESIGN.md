@@ -1136,8 +1136,11 @@ leaked should not go on answering to a key that leaked with it. The
 password an invitation spent on a passkey leaves
 (`password_on_passkey`): a password that leaked would otherwise
 outlive the reset; one spent on a password replaces it anyway (the
-resets run before the spend sets it). An administrator's invitation
-also says what becomes of the app (`totp`).
+resets run before the spend sets it). The guides drop it on a recovery
+link too: whoever knows their password asks for no link, so one kept
+would serve only someone else, and would hide a link spent by another
+reader of the mailbox from an owner still signing in by it. An
+administrator's invitation also says what becomes of the app (`totp`).
 
 The two issuers are told apart because they answer different losses.
 Dropping a way in on a recovery link would let the mailbox alone get

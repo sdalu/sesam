@@ -60,12 +60,13 @@ class ConfigurationsTest < Minitest::Test
         end
     end
 
-    # Beside the passkey kept and the password, both still signing in.
+    # Beside the passkey kept, which still signs in; the password they
+    # had does not.
     def test_a_link_may_add_a_passkey_to_password_or_passkey
         holding("Password or passkey")
         call(:post, "/session/recover", { who: MAILBOX })
         assert spent_on_passkey?(@mailed.last.last.split("#").last)
-        assert_equal [2, 200, 200], [store.count(:passkeys), signed(PASSWORD),
+        assert_equal [2, 403, 200], [store.count(:passkeys), signed(PASSWORD),
                                      signed_by_passkey]
     end
 

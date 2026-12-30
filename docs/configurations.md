@@ -165,14 +165,16 @@ settings = Sesam::Settings.new(
     invitation: { sessions: :end, passkeys: :drop,
                   password_on_passkey: :drop },
     recovery: { lasts: 3600, sessions: :end, passkeys: :keep,
-                password_on_passkey: :keep }
+                password_on_passkey: :drop }
 )
 ```
 
 - A stolen password, or the mailbox, is enough to take the account.
 - A link may add a passkey beside those kept, so whoever reads the
-  mailbox once gains a lasting way in, the password and the passkeys of
-  the account's owner still working. Mail a notice of each change
+  mailbox once gains a lasting way in, the passkeys of the account's
+  owner still working. The password they had does not
+  (`password_on_passkey: :drop`), so an owner who types it learns of
+  the link. Mail a notice of each change
   (`notify`, `:passkey_added`), and list the passkeys on the account's
   page, where its owner sees one not theirs and removes it.
 - `passkeys: :keep` in `recovery:` spares a user who only forgot a
