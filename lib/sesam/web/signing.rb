@@ -45,9 +45,14 @@ module Sesam
 
             # The generations of the user `by` names, for a session they
             # act as another by, which ends with theirs (Session::Held);
-            # nil for one given otherwise, or by who is no user.
+            # nil for one given otherwise, or by who is no user. The
+            # caller's as they were let in by: read again, theirs would
+            # be those after what ended their sessions meanwhile.
             def giver(identity, by)
-                with_users { it.gens(by) } if identity.how == "as"
+                return unless identity.how == "as"
+                held = @caller&.gens
+                return held if held && @caller.user.casecmp?(by.to_s)
+                with_users { it.gens(by) }
             end
 
             # The cookie set and the caller signed in, once the store

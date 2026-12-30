@@ -15,18 +15,23 @@ module Sesam
         end
         private_constant :Options
 
+        # The switches of every command.
+        EVERYS = %w[--json --help -h].freeze
+        private_constant :EVERYS
+
         # A command as declared (Declared#command): its words ("key
         # add"), its operands as the usage says them ("NAME [ID]"), what
         # it does in a line, its options (a key => what OptionParser#on
         # takes), and whether it only reads.
         Command = Data.define(:words, :operands, :does, :options, :reads) do
-            # The switches `spec` declares: "for" of "--for DURATION",
-            # "x" of "-x", as OptionParser finds them: a long one in any
+            # The switches `spec` declares: "--for" of "--for DURATION",
+            # "-x" of "-x", as OptionParser finds them: a long one in any
             # case, "_" as "-", and what "no-" says no to.
             def self.switches(spec)
-                spec.grep(String).filter_map do |text|
+                Array(spec).grep(String).filter_map do |text|
                     long = text[/\A--(?:\[no-\]|no-)?([\w-]+)/i, 1]
-                    long&.downcase&.tr("_", "-") || text[/\A-(\w)/, 1]
+                    next text[/\A-\w/] unless long
+                    "--#{long.downcase.tr("_", "-")}"
                 end
             end
 
@@ -35,7 +40,7 @@ module Sesam
             def takes?(key, spec)
                 taken = options.values.flat_map { Command.switches(it) }
                 options.key?(key) ||
-                    Command.switches(spec).intersect?(%w[json help h] + taken)
+                    Command.switches(spec).intersect?(EVERYS + taken)
             end
 
             # The first of its options it could not take besides the

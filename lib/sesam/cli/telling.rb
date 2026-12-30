@@ -36,19 +36,20 @@ module Sesam
                        options: call.options, **about, &)
                 change = Change.new(command:, user:, options:, about:)
                 kept = keeping(call.store, change.user) do
-                    changing(call, change, &)
+                    [changing(call, change, &), there?(call, change.user)]
                 end
                 return kept.first if kept
                 raise Error, "refused by the application: nothing changed"
             end
 
-            # The block in a transaction of `store`: its value; Kept where
-            # that was kept and what waited for it (an after_commit)
-            # failed. A change to `user` kept is noted (Undoing).
+            # The block in a transaction of `store`: what it answers (a
+            # change's value, and whether `user` is there); Kept where that
+            # was kept and what waited for it (an after_commit) failed. A
+            # change to `user` kept is noted (Undoing).
             def keeping(store, user)
                 done = value = nil
                 store.transaction do
-                    store.after_commit { noted(user, done = value) }
+                    store.after_commit { noted(user, *(done = value)) }
                     value = yield
                 end
             rescue StandardError => e
@@ -56,11 +57,11 @@ module Sesam
                 raise Kept, said_of(e)
             end
 
-            # [the block's value], `change` told unless it changed nothing.
+            # The block's value, `change` told unless it changed nothing.
             def changing(call, change)
                 value = yield(change.user)
                 changed(change, call.store) unless value.equal?(NOTHING)
-                [value]
+                value
             end
 
             # The block's value, nil where `user` was removed from `store`

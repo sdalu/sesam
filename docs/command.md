@@ -163,7 +163,8 @@ class HouseUsers < AppUsers
 end
 ```
 
-- `command(words, operands, does:, options:, reads:)` is performed by the
+- `command(words, operands, does:, options:, reads:)`, its `options` a
+  Hash of what `OptionParser#on` takes by key, is performed by the
   method of its name (`key_add` for `"key add"`), given a Call: its
   `store`, `operands`, `options`, and `name`, the user's as kept where
   the first operand is `NAME`. One of sesam's may be declared anew, or
@@ -241,7 +242,15 @@ end
   the same where `changed` refuses to be told. It does nothing where this
   run kept no change to that user: a name that was taken is left to who
   has it. A command that fails says itself whether its change is kept,
-  undone, or could not be undone.
+  undone, or could not be undone. An `undo` that goes by neither
+  `taken_back` nor `change` is not seen: the command then says to look at
+  what is left.
+- `Kept` and `Unsaid` are what `change` and `report` raise, both a
+  `Sesam::CLI::Error` whose `why` says the reason alone: a change kept
+  whose notice failed, and an answer not printed. Left alone, each is
+  said in English. A command rescues them outside `shown_or`, its undoing
+  run, to say its own words; it does not say what became of the change,
+  which sesam adds where it is not undone.
 - `raise Error, "why"` refuses, said in one line, exit status 1. Asking
   something of who runs it: print on `@err`, read from `@input`, and
   refuse where `@input.tty?` is false. Ask before the change, never in

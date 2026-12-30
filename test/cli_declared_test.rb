@@ -69,6 +69,20 @@ class CLIDeclaredTest < Minitest::Test
         end
     end
 
+    # A text alone as OptionParser takes it; "-v" is not "--v".
+    def test_options_as_optionparser_takes_them
+        options = { out: "--out FILE", loud: ["-v"], verse: ["--v N"],
+                    host: ["--h H"] }
+        klass = Class.new(AppUsers) do
+            command("export", does: "x", options:)
+            option "export", :to, "--to ADDRESS"
+            define_method(:export) { |call| report(call.options) { "" } }
+        end
+        cli(*%w[export --json --out f -v --v 1 --h x --to y], klass:)
+        assert_equal({ "out" => "f", "loud" => true, "verse" => "1",
+                       "host" => "x", "to" => "y" }, json)
+    end
+
     # One of sesam's options is never taken over unsaid.
     def test_an_option_there_already_is_an_error
         [[:print, "--printer NAME"], [:days, "--for DAYS"],

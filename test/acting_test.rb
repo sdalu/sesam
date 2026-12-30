@@ -43,6 +43,16 @@ class ActingTest < Minitest::Test
         ends { users.end_given!("alice") }
     end
 
+    # Ended by another process once the application's guard let him
+    # through, before the session is given: given under what the guard
+    # read, it has ended too.
+    %i[end_sessions! lock! remove].each do |ending|
+        define_method("test_one_given_after_#{ending}_is_ended") do
+            acting_after { users.public_send(ending, "bruno") }
+            assert_equal 401, call(:get, "/session")
+        end
+    end
+
     def test_one_given_by_no_user_goes_on
         clear_cookies
         call(:post, "/as/alice", peer: LAN)
@@ -75,6 +85,18 @@ class ActingTest < Minitest::Test
     end
 
     private
+
+    # bruno's request to act as alice, the block run once it is let in.
+    def acting_after(&meanwhile)
+        app.post("/slow") do
+            name = sesam.who
+            meanwhile.call
+            sesam.sign_in("alice", how: "as", by: name)
+            sesam.answer({})
+        end
+        call(:post, "/session/password", { name: "bruno", password: PASSWORD })
+        assert_equal 200, call(:post, "/slow")
+    end
 
     # The session, open until the block, ends by it.
     def ends

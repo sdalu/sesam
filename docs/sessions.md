@@ -49,7 +49,7 @@ attributes = session.cookie_for("alice", "/app", how: "password",
 # set it as the response's `app_session` cookie (Rack's set_cookie)
 session.held_from(env, "/app")
 # => Held(name: "alice", issued: MILLISECONDS, how: "password", by: nil,
-#         sessions: GEN, given: GEN)
+#         sessions: GEN, given: GEN, giver: nil)
 session.forget("/app")  # the attributes that drop it
 ```
 
