@@ -62,6 +62,8 @@ unless said, one that stands still in a test.
   `1d12h`), a week unless told, a day for a user who has a way in
   already (`invite_for` says otherwise); and
   `--print`, the link printed and handed to no one.
+- `list` leaves out a column no user has anything in; `--wide` shows
+  every one.
 - `password` is typed twice, unseen, or read as a line of standard input
   with `--stdin`; `--remove` leaves none. `signout --passkeys` removes
   every passkey besides: for a device lost, before its user spends a new
@@ -320,9 +322,10 @@ end
   lines undrawn.
 - `list` shows a column only where a user has something in it: no
   `locked since` where no one is locked, no `email` where no one gave
-  one. `--json` says every field of every user all the same.
-  `filled(header, rows)` leaves such columns out of a table of the
-  application's own: `view.table(*view.filled(header, rows))`.
+  one. `--wide` shows them all, and `--json` says every field of every
+  user either way. `filled(header, rows)` leaves such columns out of a
+  table of the application's own:
+  `view.table(*view.filled(header, rows))`.
 - `HouseView.new(@out, color: true)` colours whatever the output, for a
   command with an option saying so.
 - What users wrote (a label, an address) has its control characters

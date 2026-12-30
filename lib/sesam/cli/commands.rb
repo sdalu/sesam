@@ -16,7 +16,9 @@ module Sesam
                 does: "a new invitation, the open one withdrawn",
                 options: INVITED
         command "uninvite", "NAME", does: "their open invitation, withdrawn"
-        command "list", does: "each user, how they sign in", reads: true
+        command "list",
+                does: "each user, how they sign in", reads: true,
+                options: { wide: ["--wide", "every column, empty or not"] }
         command "show", "NAME", does: "one user whole", reads: true
         command "remove", "NAME", does: "the user, and all that is theirs"
         command "password", "NAME",

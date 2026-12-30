@@ -15,17 +15,20 @@ module Sesam
                 rows = users_held(call.store).filter_map do |user|
                     still(user.name, call.store) { row(call.store, user) }
                 end
-                report(rows) { listed(it, rows) }
+                report(rows) { listed(it, rows, call.options[:wide]) }
             end
 
             # Every user (Users#list), an invitation open by the clock.
             def users_held(store) = users(store).list(now: @clock.now)
 
-            def listed(view, rows)
+            # Every column where `wide`, else those a user fills.
+            def listed(view, rows, wide)
                 return "no user yet" if rows.empty?
                 titles = rows.flat_map { it[:details].keys }.uniq
-                view.table(*view.filled([*TITLES, *titles.map(&:to_s)],
-                                        rows.map { cells(view, it, titles) }))
+                table = [[*TITLES, *titles.map(&:to_s)],
+                         rows.map { cells(view, it, titles) }]
+                table = view.filled(*table) unless wide
+                view.table(*table)
             end
 
             def cells(view, row, titles)

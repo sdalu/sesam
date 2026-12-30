@@ -93,6 +93,13 @@ class CLIViewTest < Minitest::Test
         assert_equal [nil, false], json.first.values_at("locked_at", "app")
     end
 
+    def test_every_column_is_listed_where_asked
+        @users.add("bob")
+        cli("list", "--wide")
+        assert_match(/^user +locked since +password .* addresses +email$/, out)
+        assert_match(/^bob( +-){8}$/, out)
+    end
+
     # A label, a name of the application's: shown, never acted on.
     def test_what_users_wrote_reaches_no_terminal_as_an_order
         @known["alice"] = "a\e[2J\nb"
