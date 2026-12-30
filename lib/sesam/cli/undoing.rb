@@ -12,7 +12,7 @@ module Sesam
             # changed and did not undo, and whether each was a user then.
             def begun
                 @kept = {}
-                @undoing = @unseen = @unadded = false
+                @undoing = @unseen = false
                 @left = nil
             end
 

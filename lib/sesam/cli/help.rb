@@ -52,7 +52,11 @@ module Sesam
                         ("[OPTIONS]" if command.options.any?)]
                        .reject { it.to_s.empty? }.join(" ")
                 ["Usage: #{head}", "", "  #{command.does}",
-                 *(["", *command.parser.summarize] if command.options.any?)]
+                 *(["", *switches(command)] if command.options.any?)]
+            end
+
+            def switches(command)
+                command.parser.summarize.map(&:chomp)
             end
         end
     end

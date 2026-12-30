@@ -64,7 +64,15 @@ module Sesam
                     raise Users::Error.new(:user_unknown, name:)
                 row(store, user).merge(keys: keys_said(store, name),
                                        passkeys: passkeys_said(store, name),
-                                       sections: sections(name, store).to_h)
+                                       sections: sections_said(store, name))
+            end
+
+            def sections_said(store, name)
+                sections(name, store).to_h.each do |title, held|
+                    next if held.is_a?(Array)
+                    raise Error, "sections: #{title}: a #{held.class}, not " \
+                                 "an Array"
+                end
             end
 
             def shown(view, user)
@@ -74,7 +82,7 @@ module Sesam
                  "", view.title("Passkeys"),
                  *passkeys_lines(view, user[:passkeys]),
                  *user[:sections].flat_map do |title, held|
-                     ["", view.title(title.to_s), *section(view, held)]
+                     ["", view.title(view.plain(title)), *section(view, held)]
                  end]
             end
 

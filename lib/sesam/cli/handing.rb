@@ -5,6 +5,18 @@ module Sesam
         # An invitation kept, handed over by the application or its link
         # printed; withdrawn where it was neither.
         module Handing
+            # What is said of an invitation not handed over, by what its
+            # undoing did (@undone): nothing, where it was no longer there.
+            UNDONE = {
+                withdrawn: ", and is withdrawn: invite them again, or " \
+                           "--print its link",
+                removed: ", and they are removed: add them again, or " \
+                         "--print its link",
+                nil => "; it was spent, replaced or withdrawn meanwhile: " \
+                       "show says what they have"
+            }.freeze
+            private_constant :UNDONE
+
             private
 
             # What `made` was handed to; nil once its link is said instead.
@@ -32,10 +44,7 @@ module Sesam
             end
 
             def not_handed!(name, why)
-                done = "is withdrawn: invite"
-                done = "they are removed: add" if @unadded
-                gone = unless_left(", and #{done} them again, or --print " \
-                                   "its link")
+                gone = unless_left(UNDONE.fetch(@undone))
                 raise Error, "#{name}'s invitation was not handed over " \
                              "(#{why})#{gone}"
             end
@@ -44,8 +53,9 @@ module Sesam
             # meanwhile withdrew it.
             def withdrawn(call, made, token)
                 taken_back(call, made.name, command: "uninvite") do
-                    gone = users(call.store).withdraw_invitation(token)
-                    gone.zero? ? Telling::NOTHING : gone
+                    undone_as(:withdrawn) do
+                        users(call.store).withdraw_invitation(token) == 1
+                    end
                 end
             end
 
@@ -53,10 +63,16 @@ module Sesam
             # nothing told, where it was spent or replaced meanwhile.
             def unadded(call, made, token)
                 taken_back(call, made.name, command: "remove") do |name|
-                    @unadded = false
-                    @unadded = users(call.store).remove_invited(name, token)
-                    @unadded || Telling::NOTHING
+                    undone_as(:removed) do
+                        users(call.store).remove_invited(name, token)
+                    end
                 end
+            end
+
+            # An undoing's value: `what`, noted, where the block did it.
+            def undone_as(what)
+                @undone = nil
+                yield ? @undone = what : Telling::NOTHING
             end
 
             # What undoes a user added whose invitation reached no one,

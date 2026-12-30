@@ -72,7 +72,7 @@ module Sesam
             # JSON where it is asked for and has any, else text, `usage`
             # below it.
             def complaint_of(said, usage = nil)
-                (json_error(said, usage) if @json) ||
+                (json_error(Text.shown(said), usage) if @json) ||
                     [view.complaint(@program, said), *(["", *usage] if usage)]
             end
         end

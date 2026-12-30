@@ -128,7 +128,7 @@ module Sesam
             begun
             answered(argv)
         rescue Interrupt
-            @err.puts
+            @err.puts unless @json
             INTERRUPTED
         rescue Sesam::Error, SystemCallError, *database, *refusals => e
             complained(e)

@@ -48,12 +48,13 @@ class CLIJsonTest < Minitest::Test
 
     # Of a command, its own usage; the whole of standard error is JSON.
     def test_a_line_not_read_in_the_application_s_form
-        { [] => /COMMAND/, %w[remove] => /remove NAME/,
+        { [] => /COMMAND/, %w[add] => /add NAME/,
           ["\xFF"] => /COMMAND/ }.each do |words, usage|
             assert_equal 2, cli("--json", *words, klass: Formed)
             said = JSON.parse(err)
             assert_match usage, said["usage"].first
             refute_empty said["error"]
+            refute(said["usage"].any? { it.include?("\n") })
         end
     end
 
@@ -63,6 +64,25 @@ class CLIJsonTest < Minitest::Test
         first, second = err.lines.map { JSON.parse(it)["error"] }
         assert_match(/the mail/, first)
         assert_match(/undoing it failed \(the disk\)/, second)
+    end
+
+    # A mail server's words, in whatever bytes they came.
+    def test_an_error_that_is_no_utf8
+        { "bo\u00EEte pleine".b => "bo\u00EEte pleine",
+          "bo\xEEte pleine" => "bo?te pleine" }.each do |given, said|
+            klass = Class.new(Formed) do
+                define_method(:deliver) { |*| raise given }
+            end
+            assert_equal 1, cli("invite", "alice", "--json", klass:)
+            assert_includes JSON.parse(err)["error"], said
+        end
+    end
+
+    def test_an_interrupt_writes_no_line_that_is_not_json
+        klass = Class.new(Formed) do
+            define_method(:deliver) { |*| raise Interrupt }
+        end
+        assert_equal [130, ""], [cli("invite", "alice", "--json", klass:), err]
     end
 
     def test_without_json_an_error_is_text

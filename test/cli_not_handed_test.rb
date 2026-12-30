@@ -97,6 +97,7 @@ class CLINotHandedTest < Minitest::Test
             end
         end
         assert_equal 1, cli("invite", "alice", klass:)
+        refute_match(/is withdrawn/, err)
         assert_equal [%w[invite], 1], [changes.map(&:first),
                                        @store.count(:invites)]
     end

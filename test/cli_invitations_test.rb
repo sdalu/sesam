@@ -31,9 +31,13 @@ class CLIInvitationsTest < Minitest::Test
             assert_equal 0, cli("invite", "alice", "--for", text)
             assert_opens "alice", token, hours * HOUR
         end
+    end
+
+    def test_a_length_not_read_is_said_as_it_was_typed
         ["0m", "x", "3", "2h!", "-1h", "", "1h5", "1h60", "1d30",
-         "1h300", "h30"].each do |text|
+         "1h300", "h30", "x1h30"].each do |text|
             assert_equal 2, cli("invite", "alice", "--for=#{text}"), text
+            assert_match(/, not #{text}$/, err)
         end
     end
 

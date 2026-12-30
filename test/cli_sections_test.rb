@@ -57,6 +57,30 @@ class CLISectionsTest < Minitest::Test
         assert_equal "none\n", out.lines.last
     end
 
+    # Refused alike as text and as JSON.
+    def test_what_is_no_list_is_refused
+        [nil, "text", { a: 1 }].each do |held|
+            klass = Class.new(AppUsers) do
+                define_method(:sections) { |*| { "Notes" => held } }
+            end
+            [%w[show alice], %w[show alice --json]].each do |words|
+                assert_equal 1, cli(*words, klass:)
+                assert_match(/sections: Notes: .*, not an Array$/, err)
+            end
+        end
+    end
+
+    def test_titles_and_names_reach_no_terminal_as_they_are
+        klass = Class.new(AppUsers) do
+            define_method(:sections) { |*| { "A\e[2J" => [{ "b\e[2J" => 1 }] } }
+            define_method(:details) { |*| { "c\e[2J" => 1 } }
+        end
+        assert_equal 0, cli("show", "alice", klass:)
+        refute_includes out, "\e"
+        cli("list", klass:)
+        refute_includes out, "\e"
+    end
+
     # Asked for `show` alone: `list` pays nothing for them.
     def test_a_list_asks_for_none
         klass = Class.new(AppUsers) { define_method(:sections) { |*| raise } }

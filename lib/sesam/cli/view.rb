@@ -63,7 +63,7 @@ module Sesam
             # style], columns aligned.
             def table(header, rows)
                 rows = rows.map { |row| row.map { cell(it) } }
-                all = [header.map { [it.to_s, :none] }, *rows]
+                all = [header.map { [plain(it), :none] }, *rows]
                 wide = all.transpose.map do |cells|
                     cells.map { |text, _| text.size }.max
                 end
@@ -73,10 +73,11 @@ module Sesam
             # Lines of `pairs` ([title, value]...), a value a text or
             # [text, style].
             def pairs(pairs)
-                wide = pairs.map { |title, _| title.to_s.size }.max
+                pairs = pairs.map { |title, value| [plain(title), value] }
+                wide = pairs.map { |title, _| title.size }.max
                 pairs.map do |title, value|
                     text, style = cell(value)
-                    "#{title.to_s.ljust(wide)}  #{styled(text, style)}"
+                    "#{title.ljust(wide)}  #{styled(text, style)}"
                 end
             end
 

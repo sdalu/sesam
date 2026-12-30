@@ -88,6 +88,26 @@ class CLIUndeliveredTest < Minitest::Test
         stays { |_| @users.remove("carol") && @users.add("carol") }
     end
 
+    # A command of its own: one added, then alice invited all the same.
+    class Both < Removing
+        command "both", "NAME", does: "one added, then one invited"
+
+        private
+
+        def both(call)
+            add(call)
+        rescue Sesam::CLI::Error
+            invite(call.with(operands: %w[alice]))
+        end
+    end
+
+    # Each undoing said as it is, two in one run.
+    def test_an_invitation_after_a_user_removed
+        Both.failing = Removing.failing
+        assert_equal 1, cli("both", "carol", klass: Both)
+        assert_match(/alice's .* and is withdrawn: invite/, err)
+    end
+
     def test_an_answer_that_is_neither_adds_no_one
         klass = Class.new(AppUsers) { define_method(:undelivered) { true } }
         assert_equal 1, cli("add", "carol", klass:)
@@ -102,7 +122,7 @@ class CLIUndeliveredTest < Minitest::Test
         Removing.failing = ->(made) { yield(made) && raise("late") }
         assert_equal 1, cli("add", "carol", klass: Removing)
         assert_equal "carol", @users.named("carol")
-        refute_match(/are removed/, err)
+        assert_match(/\(late\); it was spent, replaced or withdrawn mean/, err)
         assert_equal [%w[add carol]], changes
     end
 end

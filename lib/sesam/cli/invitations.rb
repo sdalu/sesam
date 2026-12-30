@@ -50,7 +50,7 @@ module Sesam
             # Withdrawn where it was neither (a mail refused, an output
             # closed, an interrupt), as the method `undo` does it.
             def invited(call, undo: :withdrawn, &)
-                held = nil
+                held = @undone = nil
                 to = shown_or(-> { __send__(undo, call, *held) if held }) do
                     change(call) { held = made(call, &) }
                     offered(call, held.first)
@@ -91,11 +91,11 @@ module Sesam
             # none.
             def duration(text)
                 return if text.nil?
-                text = text.sub(MINUTES) { "#{it}m" }
-                seconds = text.scan(/(\d+)([mhdw])/).sum do |count, unit|
+                whole = text.sub(MINUTES) { "#{it}m" }
+                seconds = whole.scan(/(\d+)([mhdw])/).sum do |count, unit|
                     Integer(count, 10) * UNITS.fetch(unit)
                 end
-                return seconds if DURATION.match?(text) && seconds.positive?
+                return seconds if DURATION.match?(whole) && seconds.positive?
                 raise Usage, "--for: a duration such as 90m, 2h, 3d or 1w, " \
                              "not #{text}"
             end

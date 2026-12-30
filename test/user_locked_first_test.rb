@@ -54,7 +54,10 @@ class UserLockedFirstTest < Minitest::Test
         unkey: ->(users, _) { users.unkey("alice", 1) },
         address: ->(users, _) { users.address!("alice", "192.0.2.8") },
         unaddress: ->(users, _) { users.unaddress!("alice", "192.0.2.7") },
-        remove: ->(users, _) { users.remove("alice") }
+        remove: ->(users, _) { users.remove("alice") },
+        remove_invited: lambda do |users, token|
+            users.remove_invited("alice", token)
+        end
     }.freeze
 
     # The same of what a passkey and an app are written by, given the
