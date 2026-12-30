@@ -106,7 +106,7 @@ settings = Sesam::Settings.new(
 ```
 
 - A stolen password, or the mailbox, is enough to take the account.
-- [examples/recovery](https://github.com/sdalu/sesam/tree/v0.12.0/examples/recovery)
+- [examples/recovery](https://github.com/sdalu/sesam/tree/v0.13.0/examples/recovery)
   runs it.
 
 ## An address, no login
@@ -137,7 +137,7 @@ token = users.invite(name)  # mailed to that address
 - An address changes in that table alone: the user keeps their name, so
   their sessions, their keys and the application's rows on them. Change
   it once a link mailed to the new one is opened, and tell the old one:
-  [examples/email-change](https://github.com/sdalu/sesam/tree/v0.12.0/examples/email-change)
+  [examples/email-change](https://github.com/sdalu/sesam/tree/v0.13.0/examples/email-change)
   does both.
 - Why the address is not the name itself: a name changed is a user made
   anew ([Renaming a user](users.md#renaming-a-user)), and an address
@@ -225,7 +225,7 @@ settings = Sesam::Settings.new(
   [An app wanted of everyone](hooks.md#an-app-wanted-of-everyone).
 - A lost phone is an administrator's invitation, which drops the app
   (`totp: :drop`).
-- [examples/totp](https://github.com/sdalu/sesam/tree/v0.12.0/examples/totp)
+- [examples/totp](https://github.com/sdalu/sesam/tree/v0.13.0/examples/totp)
   runs it, without the links.
 
 ## Passkey alone
@@ -280,7 +280,7 @@ settings = Sesam::Settings.new(
 - List every proxy in `proxies:`: one left out, on the network itself,
   may pass its clients for callers of the network
   ([Listing the proxies](proxies.md#listing-the-proxies)).
-- [examples/lan-and-keys](https://github.com/sdalu/sesam/tree/v0.12.0/examples/lan-and-keys)
+- [examples/lan-and-keys](https://github.com/sdalu/sesam/tree/v0.13.0/examples/lan-and-keys)
   runs it behind a proxy.
 
 ## Programs alone

@@ -1053,7 +1053,7 @@ runs it.
 The example prints its mails, as a deployment never does: the
 server's output is a log, and a link printed there is a credential in
 it. The two routes and the hook, run whole in
-[examples/email-change](https://github.com/sdalu/sesam/tree/v0.12.0/examples/email-change):
+[examples/email-change](https://github.com/sdalu/sesam/tree/v0.13.0/examples/email-change):
 
 ```ruby
 put("/me/email") do

@@ -217,7 +217,7 @@ found.verdict  # :credential, :lan or :refused
 found.name     # "alice", "lan:192.0.2.9", "app:warm"
 ```
 
-[examples/lan-and-keys](https://github.com/sdalu/sesam/tree/v0.12.0/examples/lan-and-keys)
+[examples/lan-and-keys](https://github.com/sdalu/sesam/tree/v0.13.0/examples/lan-and-keys)
 runs a LAN and API keys behind a proxy. It names the hosts it answers
 under, as every deployment does: `set :host_authorization,
 permitted_hosts: ["app.example.org"]`, the deployment's own hosts in
@@ -444,7 +444,7 @@ wants `password` in `sign_in`: a passkey asked second is asked only
 after a password. What a spent invitation does to an app is its
 policy's `totp` (above).
 
-[examples/totp](https://github.com/sdalu/sesam/tree/v0.12.0/examples/totp)
+[examples/totp](https://github.com/sdalu/sesam/tree/v0.13.0/examples/totp)
 runs an app set up, confirmed, and asked at sign-in.
 
 ### A second proof
