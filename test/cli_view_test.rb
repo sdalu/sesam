@@ -101,6 +101,30 @@ class CLIViewTest < Minitest::Test
         assert_match(/a \[2J b$/, out)
     end
 
+    # An application's usage, for the stream it is shown on.
+    class Helped < Sesam::CLI::View
+        def usage(lines, out) = lines.map { "#{out.tty?} #{it}" }
+    end
+
+    class Helping < AppUsers
+        private
+
+        def view = @view ||= Helped.new(@out)
+        def json_error(_, usage) = JSON.generate(usage.first)
+    end
+
+    def test_a_usage_is_drawn_for_the_stream_it_is_shown_on
+        @out = StringIO.new
+        @err = Terminal.new
+        command = Helping.new(store: @store, program: "app user",
+                              out: @out, err: @err)
+        statuses = [%w[help], %w[ad], %w[ad --json]].map { command.run(it) }
+        assert_equal [0, 2, 2], statuses
+        assert_match(/\Afalse Usage: app user COMMAND/, out)
+        assert_match(/^app user: no command ad\n\ntrue Usage:/, err)
+        assert_match(/^"Usage: app user/, err)
+    end
+
     def test_json_is_never_coloured
         cli("list", "--json", klass: Boxed)
         assert_equal "alice", json.first["name"]

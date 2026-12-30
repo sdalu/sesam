@@ -103,6 +103,7 @@ class CLIGuideTest < Minitest::Test
         assert_equal Sesam::CLI::View::STYLES.keys, view::COLOURS.keys
         assert_equal "\e[96malice\e[0m",
                      view.new(@out, color: true).paint("alice", :name)
+        assert_equal ["Usage: x"], view.new(@out).usage(["Usage: x"], @out)
         @users.add("alice")
         assert_equal 0, cli("list", klass: made(0, 3, :PaintedUsers))
     end

@@ -294,6 +294,13 @@ class HouseView < Sesam::CLI::View
         return text.to_s unless color?
         "\e[#{COLOURS.fetch(style)}m#{text}\e[0m"
     end
+
+    def usage(lines, out)
+        on = HouseView.new(out)
+        lines.map do |line|
+            line.sub(/\AUsage:/) { on.paint(it, :title) }
+        end
+    end
 end
 
 class PaintedUsers < AppUsers
@@ -306,6 +313,11 @@ end
 - `table(header, rows)` answers the lines of a table, each cell a text or
   `[text, style]`: overridden, `list` is drawn with the application's own
   tables.
+- `usage(lines, out)` answers the lines of a usage as `out` shows them,
+  sesam's own as they are: for `help`, `out` is the output; for a line
+  not read, standard error, which may be a terminal where the output is
+  not (`@out` above), and the other way round. `json_error` is given the
+  lines undrawn.
 - `list` shows a column only where a user has something in it: no
   `locked since` where no one is locked, no `email` where no one gave
   one. `--json` says every field of every user all the same.

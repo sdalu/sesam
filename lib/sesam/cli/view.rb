@@ -6,8 +6,8 @@ module Sesam
         # in colour on a terminal unless NO_COLOR is set (no-color.org)
         # or it is a dumb one. No meaning rests on colour alone. An
         # application whose command draws otherwise answers a View of its
-        # own (CLI#view), overriding #paint, #table or #title: sesam's
-        # commands say what a word is, never a colour.
+        # own (CLI#view), overriding #paint, #table, #title or #usage:
+        # sesam's commands say what a word is, never a colour.
         class View
             # What a word may be, and how it shows here (SGR codes):
             # a user's name, a title, yes, nothing there, an invitation
@@ -53,6 +53,11 @@ module Sesam
             end
 
             def title(text) = paint(text, :title)
+
+            # The usage's `lines` as they are drawn on `out`: the output
+            # for a help asked for, standard error below a line not read,
+            # where #color? (the output's) does not say.
+            def usage(lines, _out) = lines
 
             # What `program` refuses, and why.
             def complaint(program, said)
