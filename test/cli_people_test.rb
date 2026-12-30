@@ -45,4 +45,16 @@ class CLIPeopleTest < Minitest::Test
         refute_match(/bob/, out)
         assert_match(/^alice/, out)
     end
+
+    # bob's superior unknown is no reason to say there is no bob.
+    def test_a_failure_of_the_application_s_leaves_no_one_out
+        @users.add("bob")
+        klass = Class.new(AppUsers) do
+            define_method(:details) do |name, store|
+                Sesam::Users.new(store).found!("zed") if name == "bob"
+            end
+        end
+        assert_equal [1, ""], [cli("list", klass:), out]
+        assert_match(/no user zed/, err)
+    end
 end

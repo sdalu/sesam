@@ -71,7 +71,7 @@ class CLIInvitationsTest < Minitest::Test
         klass = Class.new(AppUsers) do
             define_method(:deliver) do |made, store|
                 kept = users.invitation(made.link.split("#").last)
-                seen = [store.in_transaction?, kept.user]
+                (seen = [store.in_transaction?, kept.user]) && true
             end
         end
         assert_equal 0, cli("add", "carol", klass:)

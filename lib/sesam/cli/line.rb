@@ -56,8 +56,15 @@ module Sesam
                 words.delete_at(at) if at && words[at] == "--json"
             end
 
+            # What `error` says; of a database's, its own words, not the
+            # statement after them, which may hold what is kept.
+            def said_of(error)
+                return error.message unless database.any? { error.is_a?(it) }
+                error.message.lines.first.to_s.chomp.chomp(":")
+            end
+
             def complained(error)
-                @err.puts(view.complaint(@program, error.message))
+                @err.puts(view.complaint(@program, said_of(error)))
                 REFUSED
             end
         end

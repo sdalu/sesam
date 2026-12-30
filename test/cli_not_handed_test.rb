@@ -54,6 +54,26 @@ class CLINotHandedTest < Minitest::Test
         assert_equal %w[invite uninvite] * 2, changes.map(&:first)
     end
 
+    # A mail's object holds the link: never said, and no answer that it
+    # was handed over.
+    def test_an_answer_that_says_nothing_is_no_hand_over
+        mail = Struct.new(:link) { def to_s = "open #{link}" }
+        klass = Class.new(AppUsers) do
+            define_method(:deliver) { |made, _| mail.new(made.link) }
+        end
+        assert_equal 1, cli("invite", "alice", klass:)
+        assert_match(/deliver answered a \S+, not an address nor true/, err)
+        refute_match(%r{open|https://}, out + err)
+        assert_equal 0, @store.count(:invites)
+    end
+
+    def test_true_says_it_was_handed_over
+        klass = Class.new(AppUsers) { define_method(:deliver) { |*| true } }
+        assert_equal 0, cli("invite", "alice", klass:)
+        assert_match(/\Aalice's invitation sent, open until/, out)
+        assert_equal 1, @store.count(:invites)
+    end
+
     def test_an_interrupt_withdraws_it_too
         Failing.failure = Interrupt
         assert_equal 130, cli("invite", "alice", klass: Failing)

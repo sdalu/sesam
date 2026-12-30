@@ -41,6 +41,28 @@ class CLIOutputTest < Minitest::Test
         assert_equal ["key add", "key remove"], changes.map(&:first)
     end
 
+    # Taken back though the audit refuses to be told.
+    def test_a_key_nobody_saw_is_removed_whatever_is_said
+        klass = Class.new(AppUsers) do
+            define_method(:changed) do |change, _|
+                raise Sesam::CLI::Error, "the audit" if
+                    change.command == "key remove"
+            end
+        end
+        assert_equal 1, closed("key", "add", "alice", klass:)
+        assert_empty @users.keys_of("alice")
+        assert_match(/Broken pipe/, @err.string)
+    end
+
+    # Bytes an application holds: "?" in JSON as in a table.
+    def test_bytes_that_are_no_text_are_shown_in_json_too
+        klass = Class.new(AppUsers) do
+            define_method(:details) { |*| { "n\xE9" => ["\xE9t\xE9"] } }
+        end
+        assert_equal 0, cli("list", "--json", klass:)
+        assert_equal({ "n?" => ["?t?"] }, json.first["details"])
+    end
+
     def test_what_is_known_of_a_user_as_it_is_held
         assert_equal 0, cli("list", klass: Holding)
         assert_match(/admin, staff/, out)
@@ -77,9 +99,9 @@ class CLIOutputTest < Minitest::Test
     private
 
     # The command's status, its output closed.
-    def closed(*words)
-        command = AppUsers.new(store: @store, out: Closed.new,
-                               err: StringIO.new)
+    def closed(*words, klass: AppUsers)
+        command = klass.new(store: @store, out: Closed.new,
+                            err: @err = StringIO.new)
         command.mailbox = @sent
         command.told = @told
         command.known = @known

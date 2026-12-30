@@ -20,7 +20,9 @@ module Sesam
             # `data` as JSON holds it: a moment in ISO 8601.
             def self.json(data)
                 case data
-                when Hash then data.transform_values { json(it) }
+                when Hash
+                    data.to_h { |name, held| [json(name), json(held)] }
+                when String then Text.shown(data)
                 when Array then data.map { json(it) }
                 when Time then data.getutc.iso8601(3)
                 else data

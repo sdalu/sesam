@@ -22,12 +22,15 @@ module Sesam
                 end
             end
 
-            # The key `secret` gone, told as a key removed.
+            # The key `secret` gone, told as a key removed; gone all the
+            # same where the application refuses to be told.
             def key_taken_back(call, secret)
                 digest = OpenSSL::Digest.hexdigest("SHA256", secret)
                 id = call.store.first(:user_keys, digest:)&.[](:id) or return
-                change(call, command: "key remove", id: id.to_s) do |name|
-                    users(call.store).unkey(name, id)
+                gone = -> { users(call.store).unkey(call.name, id) }
+                told_or(gone) do
+                    change(call, command: "key remove",
+                                 id: id.to_s) { gone.call }
                 end
             end
 

@@ -10,7 +10,7 @@ module Sesam
 
             def list(call)
                 rows = users(call.store).list.filter_map do |user|
-                    still { row(call.store, user) }
+                    still(user.name, call.store) { row(call.store, user) }
                 end
                 report(rows) { listed(it, rows) }
             end
@@ -108,7 +108,7 @@ module Sesam
                 users = users(call.store)
                 names = call.name ? [users.found!(call.name)] : users.names
                 rows = names.flat_map do |user|
-                    (still { users.addresses_of(user) } || [])
+                    (still(user, call.store) { users.addresses_of(user) } || [])
                         .map { { address: it, user: } }
                 end
                 report(rows) do |view|

@@ -92,9 +92,11 @@ Private methods of its class, `link` alone wanted (by `add` and
   command's.
 - `deliver(invitation, store)`: hand it over (mail it), `invitation`
   saying its `name`, its `link` and when it `expires`; answer whom it
-  went to, or `nil` for a link to be printed. It runs once the
-  invitation is kept, no lock held while a mail server takes its time.
-  What it raises withdraws the invitation, a user just added staying.
+  went to (a String), `true`, or `nil` for a link to be printed. Any
+  other answer, a mail's object among them, counts as a failure. It runs
+  once the invitation is kept, no lock held while a mail server takes
+  its time. What it raises withdraws the invitation, a user just added
+  staying.
 - `changed(change, store)`: called in the transaction of each change, so
   that an audit's row is kept with it or not at all. `change` says the
   `command` (`"key add"`), the `user` as kept, the `options` and `about`,

@@ -100,11 +100,18 @@ module Sesam
         rescue Interrupt
             @err.puts
             INTERRUPTED
-        rescue Sesam::Error, SystemCallError, *refusals => e
+        rescue Sesam::Error, SystemCallError, *database, *refusals => e
             complained(e)
         end
 
         private
+
+        # What a database that does not answer raises (busy, not
+        # migrated, read only), where Sequel is loaded.
+        def database
+            return [] unless defined?(::Sequel::DatabaseError)
+            [::Sequel::DatabaseError, ::Sequel::PoolTimeout]
+        end
 
         # What the application says of itself.
 

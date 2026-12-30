@@ -50,11 +50,21 @@ module Sesam
                 undo.call unless done
             end
 
-            # The block's value, nil for a user removed meanwhile.
-            def still
+            # The block, which undoes and tells it; `undo` alone where the
+            # application refuses to be told.
+            def told_or(undo)
+                yield
+            rescue StandardError
+                undo.call
+            end
+
+            # The block's value, nil where `user` was removed from `store`
+            # meanwhile; another the application's asks for is its error.
+            def still(user, store)
                 yield
             rescue Users::Error => e
-                raise unless e.said.code == :user_unknown
+                raise if e.said.code != :user_unknown ||
+                         users(store).exists?(user)
                 nil
             end
         end

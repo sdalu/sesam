@@ -65,9 +65,14 @@ module Sesam
             end
 
             # What `made` was handed to, nil where its link is to be
-            # printed.
+            # printed. An answer of another kind (a mail's object, which
+            # holds the link) says nothing of who has it.
             def handed(call, made)
-                deliver(made, call.store) || nil unless call.options[:print]
+                return if call.options[:print]
+                to = deliver(made, call.store) or return
+                return to if to == true || to.is_a?(String)
+                raise Error, "deliver answered a #{to.class}, not an " \
+                             "address nor true"
             rescue StandardError => e
                 raise Error, "#{made.name}'s invitation was not handed over " \
                              "(#{e.message}), and is withdrawn: invite them " \
@@ -78,9 +83,9 @@ module Sesam
             # where the application refuses to be told.
             def withdrawn(call, name, token)
                 withdraw = -> { users(call.store).withdraw_invitation(token) }
-                change(call, name, command: "uninvite") { withdraw.call }
-            rescue StandardError
-                withdraw.call
+                told_or(withdraw) do
+                    change(call, name, command: "uninvite") { withdraw.call }
+                end
             end
 
             def said(made, to)
