@@ -62,6 +62,23 @@ LAN each caller it forwards is a LAN caller. A proxy on the same host
 is one too, at `127.0.0.1` or `::1`. An application taking API keys
 alone counts nothing by address, and says none.
 
+An address listed is believed whoever connects from it. With
+`127.0.0.1` or `::1` listed, that is every program of the host that can
+reach the application: one writing `Forwarded: for=192.0.2.9` is that
+LAN caller. Listening on `127.0.0.1` keeps other machines out, not
+other accounts, and a unix socket is no better by itself, as a server
+may report its callers at `127.0.0.1` too (Puma does). Where not every
+account of the host is trusted:
+
+- listen on a unix socket, in a directory that only the application's
+  account and the proxy's can enter (the application's, the proxy's
+  group, mode 0750; 2750 on Linux, for the socket to take that group),
+  never in `/tmp`;
+- leave the socket itself closed to other accounts: Puma's is open to
+  all unless told (`bind "unix:///var/run/app/web.sock?umask=0007"`).
+
+sesam checks neither: it is not told where the server listens.
+
 ### Writing Forwarded at the proxy
 
 Every proxy listed in `proxies` must write Forwarded itself: the one
@@ -78,8 +95,18 @@ client sent, where `append` would keep it:
 
 ```apache
 ProxyPreserveHost On
+RequestHeader unset X-Forwarded-For
+RequestHeader unset X-Forwarded-Host
+RequestHeader unset X-Forwarded-Proto
+RequestHeader unset X-Forwarded-Scheme
+RequestHeader unset X-Forwarded-Ssl
 RequestHeader set Forwarded "expr=for=%{REMOTE_ADDR};proto=%{REQUEST_SCHEME}"
 ```
+
+The X-Forwarded-* a client sent go too: Rack reads a scheme and a host
+in them, and one that reached the application could have that client's
+own sign-in refused. In nginx each is removed by an empty value
+(`proxy_set_header X-Forwarded-Host "";`).
 
 Leave the client's `Host` out of it: no `host=%{HTTP_HOST}`. It is the
 client's text, and Forwarded is trusted: a `Host` of `a,for=192.0.2.9`,
@@ -88,6 +115,30 @@ copied there, ends the hop and writes another, and the caller is then
 `ProxyPreserveHost` passes the host on in `Host`, where it can say nothing
 else. nginx's `$http_host` is that same text. Apache adds
 X-Forwarded-For itself, which agrees with the line above.
+
+A proxy that must send another `Host` on says the public one in
+Forwarded, written out: `;host=app.example.org` at the end of the line.
+Not `host=%{SERVER_NAME}`: under `UseCanonicalName Off`, Apache's
+default, that name is taken from the client's `Host`.
+
+A second Apache behind the first (`198.51.100.10` here) appends its
+hop to what that one wrote, and treats any other caller as the first
+does:
+
+```apache
+<If "-R '198.51.100.10'">
+    RequestHeader append Forwarded "expr=for=%{REMOTE_ADDR}"
+</If>
+<Else>
+    # the first proxy's RequestHeader lines above, unset and set
+</Else>
+```
+
+It appends `for` alone: the scheme and the host are read from the
+rightmost hop that says them, and its own `proto=http` would hide the
+`https` the client came by. Nor does it remove the X-Forwarded-For the
+first one wrote: its own address alone there would name no client, a
+conflict ([X-Forwarded-For](#x-forwarded-for)).
 
 A proxy that passes the client's header through makes that header
 trusted: its rightmost `for`, the caller, is then the client's to
