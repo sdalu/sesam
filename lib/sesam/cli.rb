@@ -102,16 +102,19 @@ module Sesam
         # What an application's class may define of sesam's, besides the
         # commands themselves.
         HOOKS = %i[initialize link deliver changed details refusals view
-                   opened].freeze
+                   opened usage_notes json json_error].freeze
 
         # store: a store, or a callable yielding one (as a Settings
         # takes it). reserved: the names no user may take. program: what
-        # the usage calls this command, the running one unless said. The
-        # rest are Streams' (out:, err:, input:).
-        def initialize(store:, reserved: [], program: nil, **streams)
+        # the usage calls this command, the running one unless said.
+        # clock: what answers `now`, the moment each change is made at.
+        # The rest are Streams' (out:, err:, input:).
+        def initialize(store:, reserved: [], program: nil, clock: Time,
+                       **streams)
             @store = store
             @reserved = reserved
             @program = program || File.basename($PROGRAM_NAME)
+            @clock = clock
             self.class.own!
             given = Streams.new(**streams)
             @out = given.out
@@ -169,6 +172,17 @@ module Sesam
         # What the application's own commands and hooks refuse, said as
         # one line as sesam's own.
         def refusals = []
+
+        # What the application adds below the usage: lines.
+        def usage_notes = []
+
+        # What a command answers, as --json prints it.
+        def json(data) = JSON.pretty_generate(View.json(data))
+
+        # What went wrong, as --json prints it on standard error, `usage`
+        # the usage's lines for a line not read, nil else; nil for it to
+        # be said as text.
+        def json_error(_said, _usage) = nil
 
         # How text is drawn (View).
         def view = @view ||= View.new(@out)

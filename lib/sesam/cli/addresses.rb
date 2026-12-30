@@ -11,11 +11,15 @@ module Sesam
                 address = Networks.canonical(given)
                 from = users(call.store).address_owner(address)
                 about = { address:, from: (from unless from == name) }.compact
-                change(call, **about) { users(call.store).address!(it, given) }
+                change(call, **about) { known_at!(call.store, it, given) }
                 report({ user: name, **about }) do
                     "#{name} is known at #{address}" \
                         "#{", #{from} no longer" if about[:from]}"
                 end
+            end
+
+            def known_at!(store, user, given)
+                users(store).address!(user, given, now: @clock.now)
             end
 
             def address_remove(call)

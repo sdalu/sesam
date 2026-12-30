@@ -30,7 +30,9 @@ exit AppUsers.new(store:).run(ARGV)
 carries none of it. `store:` is a store, or a callable yielding one, as
 `Sesam::Settings` takes it, and `reserved:` the names no user may take,
 as given there. `program:` is what the usage calls the command (`app
-users`), the script's own name unless said.
+users`), the script's own name unless said. `clock:` is what answers
+`now`, the moment a user, an invitation or a key is made at: `Time`
+unless said, one that stands still in a test.
 
 ## The commands
 
@@ -68,6 +70,8 @@ users`), the script's own name unless said.
   ([Locking a user](users.md#locking-a-user)).
 - `--json`, anywhere, prints what a command answers as JSON. What the
   application adds of a user is under `details`, apart from sesam's.
+  Errors stay text, unless the application says their JSON
+  ([JSON of its own](#json-of-its-own)).
 - `help`, and `help COMMAND` for its options.
 
 No command takes a secret as an argument, which a shell's history and
@@ -124,6 +128,11 @@ Private methods of its class, `link` alone wanted (by `add` and
 - `opened(command) { |store| }`: the store opened, where the application
   makes it then: `command.reads` says that nothing should be created.
 - `view`: how text is drawn ([Colours and tables](#colours-and-tables)).
+- `usage_notes`: lines the application adds below the usage, where it
+  lists commands.
+- `json(data)`: what a command answers, as `--json` prints it ([JSON of
+  its own](#json-of-its-own)).
+- `json_error(said, usage)`: what went wrong, as `--json` prints it.
 
 ## Commands and options of its own
 
@@ -290,6 +299,32 @@ end
 - What users wrote (a label, an address) has its control characters
   taken out before it is drawn, by sesam's `table` and `pairs`; an
   application drawing its own takes them out itself.
+
+## JSON of its own
+
+An application whose other commands print JSON of another form says it
+once, for sesam's commands and its own:
+
+```ruby
+class JsonUsers < AppUsers
+    private
+
+    def json(data) = super({ format: 1, data: })
+
+    def json_error(said, usage)
+        JSON.generate({ error: said, usage: }.compact)
+    end
+end
+```
+
+- `json(data)` answers the text of what a command answers, its `data` a
+  Hash or an Array of them; `super` writes moments in ISO 8601.
+- `json_error(said, usage)` answers the text of what went wrong, on
+  standard error. `usage` is the usage's lines for a line not read (exit
+  status 2), `nil` for a command refused. `nil` answered, sesam's own
+  answer, says it as text. An undoing that failed is said apart, by a
+  second call.
+- Neither is asked for the usage `help` prints, which is text always.
 
 ## A store in a file
 

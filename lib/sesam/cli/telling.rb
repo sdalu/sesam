@@ -16,8 +16,7 @@ module Sesam
             # out at once, so that an output closed, or a disk full, is this
             # command's failure (Unsaid) and not lost as it exits.
             def report(data)
-                text = JSON.pretty_generate(View.json(data)) if @json
-                printed(text || Array(yield(view)))
+                printed(@json ? json(data) : Array(yield(view)))
             end
 
             def printed(text)

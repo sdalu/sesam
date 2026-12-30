@@ -1,15 +1,13 @@
 # frozen_string_literal: true
 
-require "cli_support"
+require "cli_samples"
 
 # docs/command.md, read back out of its Markdown: its table is the
 # commands, its samples run as they are written, and what it says an
 # application may define is what it may.
 class CLIGuideTest < Minitest::Test
-    include CLISupport
+    include CLISamples
 
-    GUIDE = File.read(File.expand_path("../docs/command.md", __dir__))
-    SAMPLES = GUIDE.scan(/^```ruby\n(.*?)^```/m).flatten.freeze
     ROW = /^\| `([a-z ]+?)((?: \[?[A-Z]+\]?)*)` \| (.+?) \|$/
 
     def setup
@@ -109,6 +107,16 @@ class CLIGuideTest < Minitest::Test
         assert_equal 0, cli("list", klass: made(0, 3, :PaintedUsers))
     end
 
+    def test_an_application_s_json
+        klass = made(0, 4, :JsonUsers)
+        assert_equal 0, cli("list", "--json", klass:)
+        assert_equal({ "format" => 1, "data" => [] }, json)
+        assert_equal 1, cli("show", "zed", "--json", klass:)
+        assert_equal({ "error" => "no user zed" }, JSON.parse(err))
+        assert_equal 2, cli("ad", "--json", klass:)
+        assert_equal %w[error usage], JSON.parse(err).keys
+    end
+
     # What the guide gives a command to be written with is there.
     def test_what_a_command_is_written_with
         part = GUIDE[/^## Writing a command\n(.*?)^## /m, 1]
@@ -127,14 +135,5 @@ class CLIGuideTest < Minitest::Test
         out.define_singleton_method(:flush) { raise Errno::EPIPE }
         klass.new(store: @store, out:, err: StringIO.new)
              .run(%w[program add Backup])
-    end
-
-    # `name`, defined by the samples numbered, the line running the
-    # command left out.
-    def made(*samples, name)
-        code = samples.map { SAMPLES.fetch(it) }.join("\n")
-        space = Module.new
-        space.module_eval(code.sub(/^exit .*$/, ""))
-        space.const_get(name)
     end
 end

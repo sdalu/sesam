@@ -11,10 +11,10 @@ module Sesam
             private
 
             def key_add(call)
-                label = call.options[:label]
+                given = { label: call.options[:label], now: @clock.now }
                 secret = nil
                 shown_or(-> { key_taken_back(call, secret) if secret }) do
-                    change(call) { secret = users(call.store).key(it, label:) }
+                    change(call) { secret = users(call.store).key(it, **given) }
                     key_said(call.name, secret)
                 end
             rescue Kept, Unsaid => e

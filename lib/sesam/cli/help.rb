@@ -23,8 +23,8 @@ module Sesam
 
             # A mistake: what, then the usage of `command` or of all.
             def misused(error, command)
-                @err.puts(view.complaint(@program, error.message), "",
-                          usage(command ? command.words.split : []))
+                @err.puts(complaint_of(error.message,
+                                       usage(command&.words.to_s.split)))
                 MISUSED
             end
 
@@ -43,7 +43,8 @@ module Sesam
                 ["Usage: #{@program} COMMAND [OPTIONS]", "",
                  *heads.zip(commands).map do |head, command|
                      "  #{head.ljust(wide)}  #{command.does}"
-                 end, "", "#{@program} help COMMAND: its options.", NOTE]
+                 end, "", "#{@program} help COMMAND: its options.", NOTE,
+                 *usage_notes]
             end
 
             def usage_of(command)

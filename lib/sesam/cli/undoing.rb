@@ -118,9 +118,8 @@ module Sesam
 
             def left_said
                 return unless @left
-                @err.puts(view.complaint(@program, "undoing it failed " \
-                                                   "(#{@left}): what was " \
-                                                   "made is there still"))
+                @err.puts(complaint_of("undoing it failed (#{@left}): what " \
+                                       "was made is there still"))
             end
         end
     end

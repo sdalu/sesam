@@ -12,11 +12,14 @@ module Sesam
             private
 
             def list(call)
-                rows = users(call.store).list.filter_map do |user|
+                rows = users_held(call.store).filter_map do |user|
                     still(user.name, call.store) { row(call.store, user) }
                 end
                 report(rows) { listed(it, rows) }
             end
+
+            # Every user (Users#list), an invitation open by the clock.
+            def users_held(store) = users(store).list(now: @clock.now)
 
             def listed(view, rows)
                 return "no user yet" if rows.empty?
@@ -52,7 +55,7 @@ module Sesam
             def show(call)
                 store = call.store
                 name = users(store).found!(call.name)
-                user = users(store).list.find { it.name == name } or
+                user = users_held(store).find { it.name == name } or
                     raise Users::Error.new(:user_unknown, name:)
                 whole = row(store, user).merge(
                     keys: keys_said(store, name),

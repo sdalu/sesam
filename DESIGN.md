@@ -1054,10 +1054,13 @@ was not kept.
 
 sesam's commands say what a word is (a name, a secret, nothing there)
 and answer their data apart from their text: colours, tables and JSON
-are then each decided in one place, which an application replaces. And a
-class below sesam's shares its names: one that hid a helper would have
-sesam's commands call the application's, so a name taken is refused as
-the command is made, but for the hooks and the commands themselves.
+are then each decided in one place, which an application replaces. An
+error under --json is text unless the application says its form
+(`json_error`): what a program reads there is a promise the
+application makes, with its other commands. And a class below sesam's
+shares its names: one that hid a helper would have sesam's commands
+call the application's, so a name taken is refused as the command is
+made, but for the hooks and the commands themselves.
 
 ## Recovery: an invitation, asked for or given
 

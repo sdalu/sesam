@@ -21,11 +21,11 @@ module Sesam
 
             # The words of `argv`, --json noted and taken off.
             def words_of(argv)
-                words = argv.map(&:to_s).map do |given|
+                words = argv.map(&:to_s)
+                @json = json!(words)
+                words.map do |given|
                     Text.utf8(given) or raise Usage, "#{given.dump}: no text"
                 end
-                @json = json!(words)
-                words
             end
 
             def performed(command, rest)
@@ -64,8 +64,16 @@ module Sesam
             end
 
             def complained(error)
-                @err.puts(view.complaint(@program, outcome(error)))
+                @err.puts(complaint_of(outcome(error)))
                 REFUSED
+            end
+
+            # `said`, what went wrong, as it is printed: the application's
+            # JSON where it is asked for and has any, else text, `usage`
+            # below it.
+            def complaint_of(said, usage = nil)
+                (json_error(said, usage) if @json) ||
+                    [view.complaint(@program, said), *(["", *usage] if usage)]
             end
         end
     end

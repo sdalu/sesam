@@ -22,7 +22,7 @@ module Sesam
             private
 
             def add(call)
-                invited(call) { it.add(call.name) }
+                invited(call) { it.add(call.name, now: @clock.now) }
             end
 
             def invite(call)
@@ -31,7 +31,7 @@ module Sesam
 
             def uninvite(call)
                 gone = change(call) do |name|
-                    count = users(call.store).uninvite(name)
+                    count = users(call.store).uninvite(name, now: @clock.now)
                     count.zero? ? Telling::NOTHING : count
                 end
                 gone = 0 if gone.equal?(Telling::NOTHING)
@@ -62,10 +62,10 @@ module Sesam
                 users = users(call.store)
                 name = yield(users)
                 seconds = asked || lasting(call.store, name)
-                expires = Time.now + seconds
-                token = users.invite(name, seconds:)
-                [Invitation.new(name:, expires:, link: link_of(token, call)),
-                 token]
+                now = @clock.now
+                token = users.invite(name, seconds:, now:)
+                [Invitation.new(name:, link: link_of(token, call),
+                                expires: now + seconds), token]
             end
 
             def link_of(token, call)

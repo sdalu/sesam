@@ -7,7 +7,8 @@ module Sesam
             private
 
             def lock(call)
-                turned(call, true) { users(call.store).lock!(it) }
+                now = @clock.now
+                turned(call, true) { users(call.store).lock!(it, now:) }
             end
 
             def unlock(call)
