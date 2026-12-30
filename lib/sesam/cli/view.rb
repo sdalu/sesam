@@ -33,6 +33,25 @@ module Sesam
             # JSON has no NaN nor infinity.
             def self.number(float) = float.finite? ? float : float.to_s
 
+            # [text, style] of a cell: nothing there, "-"; a list the
+            # application holds, its members. The class's own, since an
+            # application's View may well name a helper `cell`.
+            def self.cell(given)
+                given = [given.join(", ")] if given.is_a?(Array) &&
+                                              !worded?(given)
+                text, style = given
+                text = plain(text)
+                text.empty? ? [NONE, :none] : [text, style]
+            end
+
+            # Whether `given` is [text, style].
+            def self.worded?(given)
+                given.size == 2 && (given[1].nil? || STYLES.key?(given[1]))
+            end
+
+            # `text` with what a terminal would act on taken out.
+            def self.plain(text) = Text.shown(text).gsub(/[[:cntrl:]]/, " ")
+
             def initialize(out, color: View.color?(out))
                 @out = out
                 @color = color
@@ -67,7 +86,7 @@ module Sesam
             # Lines of `rows` under `header`, each cell a text or [text,
             # style], columns aligned.
             def table(header, rows)
-                rows = rows.map { |row| row.map { cell(it) } }
+                rows = rows.map { |row| row.map { View.cell(it) } }
                 all = [header.map { [plain(it), :none] }, *rows]
                 wide = all.transpose.map do |cells|
                     cells.map { |text, _| text.size }.max
@@ -80,7 +99,7 @@ module Sesam
             # row, is kept.
             def filled(header, rows)
                 kept = header.each_index.select do |at|
-                    at.zero? || rows.any? { cell(it[at]).first != NONE }
+                    at.zero? || rows.any? { View.cell(it[at]).first != NONE }
                 end
                 [header.values_at(*kept), rows.map { it.values_at(*kept) }]
             end
@@ -91,14 +110,14 @@ module Sesam
                 pairs = pairs.map { |title, value| [plain(title), value] }
                 wide = pairs.map { |title, _| title.size }.max
                 pairs.map do |title, value|
-                    text, style = cell(value)
+                    text, style = View.cell(value)
                     "#{title.ljust(wide)}  #{styled(text, style)}"
                 end
             end
 
             # `text` with what a terminal would act on taken out: a label
             # or a name comes from its user.
-            def plain(text) = Text.shown(text).gsub(/[[:cntrl:]]/, " ")
+            def plain(text) = View.plain(text)
 
             # Cells and words the commands are written with.
             def yes(given) = given ? ["yes", :yes] : [NONE, :none]
@@ -107,21 +126,6 @@ module Sesam
             def day(time) = time&.strftime("%F")
 
             private
-
-            # [text, style] of a cell: nothing there, "-"; a list the
-            # application holds, its members.
-            def cell(given)
-                given = [given.join(", ")] if given.is_a?(Array) &&
-                                              !worded?(given)
-                text, style = given
-                text = plain(text)
-                text.empty? ? [NONE, :none] : [text, style]
-            end
-
-            # Whether `given` is [text, style].
-            def worded?(given)
-                given.size == 2 && (given[1].nil? || STYLES.key?(given[1]))
-            end
 
             def styled(text, style) = style ? paint(text, style) : text
 

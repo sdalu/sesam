@@ -93,6 +93,31 @@ class CLIViewTest < Minitest::Test
         assert_equal [nil, false], json.first.values_at("locked_at", "app")
     end
 
+    # An application's View with a helper of the name sesam's has.
+    class Celled < Sesam::CLI::View
+        def table(header, rows) = [header, *rows].map { |row| cell(row) }
+
+        private
+
+        def cell(row) = row.map { Array(it).first }.join("|")
+    end
+
+    def test_an_application_s_helper_is_not_taken_for_sesam_s
+        view = Celled.new(@out)
+        klass = Class.new(AppUsers) { define_method(:view) { view } }
+        assert_equal 0, cli("list", klass:)
+        assert_equal "user|password\nalice|yes\n", out
+        cli("show", "alice", klass:)
+        assert_match(/^app +-$/, out)
+    end
+
+    # The first column names the row: kept, whatever it holds.
+    def test_the_columns_filled
+        view = Sesam::CLI::View.new(@out)
+        assert_equal [%w[a c], [[nil, "x"], ["", nil]]],
+                     view.filled(%w[a b c], [[nil, [], "x"], ["", "", nil]])
+    end
+
     def test_every_column_is_listed_where_asked
         @users.add("bob")
         cli("list", "--wide")
