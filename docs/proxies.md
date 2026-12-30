@@ -65,7 +65,9 @@ alone counts nothing by address, and says none.
 An address listed is believed whoever connects from it. With
 `127.0.0.1` or `::1` listed, that is every program of the host that can
 reach the application: one writing `Forwarded: for=192.0.2.9` is that
-LAN caller. Listening on `127.0.0.1` keeps other machines out, not
+LAN caller, and one writing another address at each try guesses a
+password without end, failures being counted by name and address
+together, with no `lan` as well. Listening on `127.0.0.1` keeps other machines out, not
 other accounts, and a unix socket is no better by itself, as a server
 may report its callers at `127.0.0.1` too (Puma does). Where not every
 account of the host is trusted:
