@@ -20,7 +20,7 @@ module Sesam
             def noted(user, value)
                 name = user.to_s.downcase
                 if @undoing
-                    @kept.delete(name)
+                    @kept -= [name]
                 elsif !value.first.equal?(Telling::NOTHING)
                     @kept |= [name]
                 end
@@ -31,15 +31,18 @@ module Sesam
             # nothing. An undoing that fails is said after why it was
             # called (#left_said).
             def shown_or(undo)
+                before = @kept
                 value = yield
                 done = true
                 value
             ensure
-                undone(undo) unless done
+                undone(undo, before) unless done
             end
 
-            def undone(undo)
+            # What was kept is then what was `before`.
+            def undone(undo, before)
                 undoing(&undo)
+                @kept = before
             rescue StandardError => e
                 @left = said_of(e)
             end
@@ -62,7 +65,7 @@ module Sesam
                 if users(call.store).exists?(user)
                     undoing { told_undone(call, user, command, about, &undo) }
                 end
-                @kept.delete(name)
+                @kept -= [name]
             end
 
             # The undoing kept, its notice's failure is not its own.
