@@ -8,16 +8,9 @@ module Sesam
         # SHA-256 digest kept; a caller bearing one is its owner
         # (Credential).
         module Keys
-            # `label` in UTF-8, nil for none, bytes not valid in its
-            # encoding and control characters taken out, as from a
-            # passkey's (Passkey::Label): some stores keep them, others
-            # refuse them.
-            def self.label(label)
-                return nil if label.nil?
-                label.to_s.encode("UTF-8", invalid: :replace,
-                                           undef: :replace, replace: "")
-                     .gsub(/[[:cntrl:]]/, "")
-            end
+            # `label` as text (Label.text), nil for none, neither cut
+            # nor trimmed: an administrator's.
+            def self.label(label) = label.nil? ? nil : Label.text(label)
 
             # A new key for `name`: shown once, never again. Its label is
             # kept as text (.label): a Symbol names a column in SQL.

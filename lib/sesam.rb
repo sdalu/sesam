@@ -65,6 +65,7 @@ module Sesam
     end
 end
 
+require "sesam/label"
 require "sesam/store"
 require "sesam/json_store"
 require "sesam/users"
