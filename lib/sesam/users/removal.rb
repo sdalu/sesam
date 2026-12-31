@@ -9,12 +9,15 @@ module Sesam
             # exists). Taken here, in one transaction: a store need not
             # cascade. The user's row locked first, as wherever theirs is
             # written with it: a spend holding it is waited for, never met
-            # half way.
+            # half way. The sessions go by #sessions_gone alone, whose
+            # order of locks a delete by the user would undo.
             def remove(name)
                 @store.transaction do
                     name = held!(name)
                     sessions_gone(name)
-                    OWNED.each { @store.delete(it, user: name) }
+                    (OWNED - %i[user_sessions]).each do |table|
+                        @store.delete(table, user: name)
+                    end
                     @store.delete(:users, name:)
                 end
             end
