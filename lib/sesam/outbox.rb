@@ -68,12 +68,13 @@ module Sesam
         end
 
         # Every event delivered done, or `within` seconds passed where
-        # given: for tests, and for a server shutting down.
+        # given: for tests, and for a server shutting down. An event
+        # asking it waits for the others alone.
         def drain(within: nil)
             until_at = within && (clock + within)
             @lock.synchronize do
                 forked
-                while pending.positive?
+                while pending > own
                     left = until_at && (until_at - clock)
                     break if left && left <= 0
                     @idle.wait(@lock, left)
@@ -146,6 +147,10 @@ module Sesam
 
         def pending = @lanes.each_value.sum(&:pending)
 
+        # How many of those pending this thread runs: one where it is a
+        # worker, else none.
+        def own = @lanes.each_value.count { it.worker?(Thread.current) }
+
         # Whether `event` finds this outbox closed or its lane full, said
         # so.
         def dropped?(lane, event)
@@ -187,7 +192,7 @@ module Sesam
             @lock.synchronize do
                 lane.released
                 lane.left(Thread.current) unless going
-                @idle.broadcast if pending.zero?
+                @idle.broadcast
             end
         end
     end

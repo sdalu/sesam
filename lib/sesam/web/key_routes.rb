@@ -39,11 +39,11 @@ module Sesam
             def key_remove
                 id = params["id"].to_s
                 name = sesam_request.session_user!
-                with_users { key_known!(it, name, id) }
+                key = with_users { key_known!(it, name, id) }
                 changed!(:key_removed) do |users, user|
                     users.unkey(user, key_known!(users, user, id).id)
                 end
-                answer({ removed: id })
+                answer({ removed: key.id })
             end
 
             private

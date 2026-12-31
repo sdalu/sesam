@@ -31,6 +31,9 @@ module Sesam
                 @queue << event
             end
 
+            # Whether `thread` is a worker of this lane's.
+            def worker?(thread) = @workers.include?(thread)
+
             # One event done: its slot free.
             def released = @pending -= 1
 

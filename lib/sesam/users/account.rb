@@ -115,18 +115,24 @@ module Sesam
             # `address` as one person's: Error for loopback, which is
             # every caller through a socket or a proxy here, and for a
             # link-local IPv6 address without its interface, which a
-            # peer is always reported with: it would match no caller.
+            # peer is always reported with, or any other with one, which
+            # no peer is: it would match no caller.
             def person_ip(address)
                 ip_of(address).tap do |ip|
                     raise Error.new(:address_loopback, address: ip.to_s) if
                         ip.loopback?
-                    raise Error.new(:address_link_local, address: ip.to_s) if
-                        unzoned?(ip)
+                    zoned!(ip) if ip.ipv6?
                 end
             end
 
-            # Whether `ip` is link-local (fe80::/10), no interface named.
-            def unzoned?(ip) = Networks.link_local?(ip) && ip.zone_id.nil?
+            # Refuses the IPv6 address `ip` naming no interface where it is
+            # link-local (fe80::/10), or one where it is not.
+            def zoned!(ip)
+                local = Networks.link_local?(ip)
+                return if local == !ip.zone_id.nil?
+                raise Error.new(:address_link_local, address: ip.to_s) if local
+                raise Error.new(:address_interface, address: ip.to_s)
+            end
 
             # `address` as one IPAddr, an IPv4 mapped into IPv6 as its
             # IPv4 (Networks.native), as the peer a dual-stack socket

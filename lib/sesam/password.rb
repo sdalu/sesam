@@ -69,7 +69,9 @@ module Sesam
 
         # The salt, the hash and the cost `kept` holds, or nil.
         def parsed(kept)
-            kind, *cost, salt, hash = kept.to_s.split("$", -1)
+            text = kept.to_s
+            return nil unless text.valid_encoding?
+            kind, *cost, salt, hash = text.split("$", -1)
             return nil unless kind == "scrypt" && cost.size == 3 &&
                               cost.all?(DECIMAL)
             cost = %i[N r p].zip(cost.map(&:to_i)).to_h

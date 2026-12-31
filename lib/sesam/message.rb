@@ -101,6 +101,8 @@ module Sesam
                           "or a proxy here: not one person's",
         address_link_local: "a link-local address names its interface: " \
                             "write %{address}%%IFACE",
+        address_interface: "only a link-local address names an " \
+                           "interface: %{address}",
         address_network: "one address, not a network: %{address}",
         address_malformed: "not an IP address: \"%{address}\""
     }.freeze

@@ -50,12 +50,15 @@ module Sesam
         end
 
         def find(name, id)
-            row = @store.first(TABLE, user: found!(name), id: id.to_s)
-            row && entry(row)
+            user = found!(name)
+            row = text?(id) && @store.first(TABLE, user:, id: id.to_s)
+            entry(row) if row
         end
 
         # Whose credential `id` is, or nil.
-        def owner_of(id) = @store.first(TABLE, id: id.to_s)&.[](:user)
+        def owner_of(id)
+            @store.first(TABLE, id: id.to_s)&.[](:user) if text?(id)
+        end
 
         # A new credential `id` for `name`; Taken for one registered
         # already, whoever holds it (WebAuthn: a credential id is
@@ -80,7 +83,9 @@ module Sesam
 
         # The passkeys `name` keeps afterwards.
         def remove(name, id)
-            changed(name) { @store.delete(TABLE, user: it, id: id.to_s) }
+            changed(name) do |user|
+                text?(id) ? @store.delete(TABLE, user:, id: id.to_s) : 0
+            end
             of(name)
         end
 
@@ -104,6 +109,13 @@ module Sesam
         private
 
         def users = Users.new(@store, guarded: @guarded)
+
+        # Whether `id` could be a credential's: an answer's is whatever
+        # its sender wrote, and SQL takes no NUL.
+        def text?(id)
+            text = id.to_s
+            text.valid_encoding? && !text.include?("\0")
+        end
 
         # How many of `name`'s passkeys the block (given the name)
         # deleted, in one transaction with the change of their way in

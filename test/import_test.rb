@@ -125,6 +125,13 @@ class ImportTest < Minitest::Test
         assert_empty @users.keys_of("alice")
     end
 
+    # Bytes no text are said as any other that is no hash, so that one
+    # bad row stops no import.
+    def test_bytes_that_are_no_text_are_refused_alike
+        assert_raises(Import::Error) { @import.password("alice", "scrypt$\xFF") }
+        assert_raises(Import::Error) { @import.key("alice", "\xFF") }
+    end
+
     private
 
     # The fields of a hash, one of them each time not as sesam reads it:

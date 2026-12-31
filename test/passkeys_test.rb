@@ -73,6 +73,16 @@ class PasskeysTest < Minitest::Test
         assert_match(/SequelStore/, error.message)
     end
 
+    # An id is what an answer says it is: one no text (a NUL, which SQL
+    # refuses, bytes of no encoding) is nobody's.
+    def test_an_id_that_is_no_text_is_nobody_s
+        ["a\0b", "\xFF"].each do |id|
+            assert_nil @keys.owner_of(id)
+            assert_nil @keys.find("alice", id)
+            assert_equal @keys.of("alice"), @keys.remove("alice", id)
+        end
+    end
+
     # A lost device's, all of a user's at once; others' kept.
     def test_clearing_a_user_s_passkeys
         @keys.add("alice", id: "c2", public_key: "pk", sign_count: 0,

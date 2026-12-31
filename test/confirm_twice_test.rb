@@ -43,8 +43,31 @@ class ConfirmTwiceTest < Minitest::Test
         assert_empty @told.grep(String), "the second kept with no session"
     end
 
+    # A key the first change removed is no way in for the second.
+    def test_a_block_removing_the_caller_s_key_leaves_no_caller
+        clear_cookies
+        assert_equal 401, call(:post, "/own/key-twice", { current: PASSWORD },
+                               "HTTP_AUTHORIZATION" => "Bearer #{ALICE}")
+        assert_empty @told.grep(String), "the second kept with no key"
+    end
+
+    # Nor is a session acting as another, once its giver's are ended.
+    def test_a_block_ending_the_giver_s_sessions_leaves_no_caller
+        token = app.test_settings.tokens.issue("app.email", "alice",
+                                               store: @store, data: "x")
+        cookie = session.cookie_for("alice", "/", how: "as", by: "bruno",
+                                                  gens: gens_of("alice"),
+                                                  giver: gens_of("bruno"))
+        clear_cookies
+        held = "__Host-sesam_session=#{cookie[:value]}"
+        call(:post, "/own/giver-ended", { token: }, "HTTP_COOKIE" => held)
+        assert_equal %w[credential refused], reply["data"]
+    end
+
     def app
         @app ||= super.tap do |built|
+            key_twice_route(built, @told)
+            giver_ended_route(built, users)
             twice_route(built, @told)
             password_twice_route(built, @told)
             end_twice_route(built, @told)
@@ -52,6 +75,29 @@ class ConfirmTwiceTest < Minitest::Test
     end
 
     private
+
+    # POST /own/key-twice: the caller's keys removed, then a change.
+    def key_twice_route(built, told)
+        built.post("/own/key-twice") do
+            sesam.confirm!(sesam.body) do |name, store|
+                users = Sesam::Users.new(store)
+                users.keys_of(name).each { users.unkey(name, it.id) }
+            end
+            sesam.confirm!(sesam.body) { told << "second" }
+        end
+    end
+
+    # POST /own/giver-ended: alice's token spent, bruno's sessions ended;
+    # how the caller is admitted before and after.
+    def giver_ended_route(built, users)
+        built.post("/own/giver-ended") do
+            before = sesam.caller.verdict
+            sesam.spend!("email", sesam.body["token"], kind: :moved) do
+                users.end_sessions!("bruno")
+            end
+            sesam.answer([before, sesam.caller.verdict])
+        end
+    end
 
     # POST /own/twice: two changes confirmed by the one body, each
     # written down once kept.

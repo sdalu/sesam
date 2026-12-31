@@ -40,6 +40,15 @@ class AddressLinkLocalTest < Minitest::Test
         assert_equal "alice", @users.address_owner("169.254.1.2")
     end
 
+    # A peer is reported with one for a link-local address alone.
+    def test_one_of_another_kind_with_an_interface_is_refused
+        error = assert_raises(Sesam::Users::Error) do
+            @users.address!("alice", "2001:db8::1%em0")
+        end
+        assert_equal :address_interface, error.said.code
+        assert_empty @users.addresses_of("alice")
+    end
+
     # A row kept without its interface can still be taken off.
     def test_one_kept_without_its_interface_is_removed
         @store.insert(:user_addresses, { address: "fe80::aa", user: "alice",

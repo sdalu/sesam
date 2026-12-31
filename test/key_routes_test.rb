@@ -46,6 +46,7 @@ class KeyRoutesTest < Minitest::Test
         call(:post, "/keys", MADE)
         id, secret = reply["data"].values_at("id", "secret")
         assert_equal 200, call(:delete, "/keys/#{id}", { current: PASSWORD })
+        assert_equal id, reply.dig("data", "removed")
         assert_equal [:notify, "alice", :key_removed], @told.last
         clear_cookies
         assert_equal 401, call(:get, "/secret", **bearer(secret))

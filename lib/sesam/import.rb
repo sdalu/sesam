@@ -95,7 +95,8 @@ module Sesam
 
         def digest!(given)
             digest = given.to_s
-            return digest.downcase if DIGEST.match?(digest)
+            return digest.downcase if digest.valid_encoding? &&
+                                      DIGEST.match?(digest)
             raise Error, "key: not a SHA-256 digest in hexadecimal"
         end
     end

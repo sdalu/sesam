@@ -58,14 +58,14 @@ module Sesam
                           end
             end
 
-            # Whether the caller's credential holds under their user's
-            # generations `gens`, as Credential#valid rules: a key while
-            # its user is, and is not locked, a session while it was given
-            # under their sessions generation, and their given one for a
-            # session given on their behalf.
+            # Whether the caller's credential is seen to hold by their
+            # user's generations `gens` alone, as Credential#valid rules: a
+            # session given under their sessions generation, and their
+            # given one for a session given on their behalf. Never a key,
+            # which may be gone, nor a session acting as them ("as"),
+            # which its giver's own ending ends: the gate alone tells.
             def holds?(gens)
-                return false unless gens
-                return with_users { !it.locked?(@caller.user) } if key?
+                return false if gens.nil? || key? || @caller.how == "as"
                 held = @caller.gens
                 gens.sessions == held.sessions &&
                     (!@caller.marked? || gens.given == held.given)

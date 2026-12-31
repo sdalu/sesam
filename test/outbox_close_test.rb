@@ -63,6 +63,15 @@ class OutboxCloseTest < Minitest::Test
         assert_empty workers - before
     end
 
+    # It waits for the others, not for itself: with no bound too.
+    def test_an_event_closing_its_own_outbox_waits_for_the_others_alone
+        outbox = Sesam::Outbox.new
+        done = Queue.new
+        outbox.deliver(event { sleep 0.1 and done << :other })
+        outbox.deliver(event { outbox.close(within: nil) or done << :closed })
+        assert_equal %i[other closed], Array.new(2) { done.pop(timeout: 5) }
+    end
+
     # Those whose ensure goes on are waited for together, as long again
     # as the bound, not each in its turn.
     def test_ensures_that_go_on_are_waited_for_once
