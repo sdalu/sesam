@@ -92,6 +92,10 @@ reaches:
 proxy_set_header Forwarded "for=$remote_addr;proto=$scheme";
 ```
 
+Write it in each `location` that has a `proxy_set_header` of its own:
+nginx takes none of an outer level's there, and the client's own Forwarded
+would then pass, to be believed.
+
 In Apache (2.4.10 or later, with `mod_headers`), `set` replaces what the
 client sent, where `append` would keep it:
 
@@ -159,12 +163,15 @@ the client's own is passed on, and none where it sent none:
 
 ```nginx
 proxy_http_version 1.1;
+proxy_set_header Forwarded "for=$remote_addr;proto=$scheme";
 proxy_set_header Upgrade $http_upgrade;
 proxy_set_header Connection $connection_upgrade;
 ```
 
 `$connection_upgrade` being a `map` of `$http_upgrade`: `upgrade`,
-or `close` where it is empty.
+or `close` where it is empty. Forwarded is written again here, and so is
+any other line the `server` level sets (`Host`, each X-Forwarded-*
+emptied): a `location` with one `proxy_set_header` inherits none.
 
 A proxy ending TLS also says the scheme, `proto=https` in Forwarded
 (above) or `X-Forwarded-Proto: https`; `wss` is read as `https`.

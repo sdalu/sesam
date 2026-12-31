@@ -476,6 +476,7 @@ Sesam::Passkeys.new(store).clear("alice")
 users.keys_of("alice").each { users.unkey("alice", it.id) }
 users.end_sessions!("alice")
 users.end_given!("alice")
+users.uninvite("alice")
 ```
 
 Her programs then want new keys, and she registers her passkeys again.
@@ -483,6 +484,10 @@ To keep those known to be hers, look at each first (`Passkeys#of`,
 `Users#keys_of`: a label, and when it was made) and remove the others
 alone. An authenticator app she did not set up goes with
 `Sesam::Totps.new(store).remove("alice")`.
+
+Where users ask for links (`recovery`), put right first the address the
+application mails them to: whoever held the account may have changed it,
+and would have the next link. sesam keeps none, so nothing here does it.
 
 Or send an invitation whose policy ends them as it is spent
 (`invitation: { sessions: :end, passkeys: :drop, keys: :drop, ... }`):

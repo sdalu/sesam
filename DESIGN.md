@@ -1354,7 +1354,11 @@ or a passkey is one more guess at the proofs a second step guesses at:
 whoever holds the password and spent the five would else go on at a
 confirmation. So they can hold up the owner's confirmations by either
 for the window, from every session, the app's removal among them,
-never those by the password. A confirmation's own failures are under a
+never those by the password. Where no second step is asked
+(`confirm_only`), nothing feeds that count, and who holds the password gets
+five guesses for each address they have: accepted, since a count by name
+fed by confirmations would let any session or key left somewhere hold the
+owner up. A confirmation's own failures are under a
 count of their own, each kind apart, never the second step's of a
 sign-in, so that the owner's own slips at a confirmation do not hold
 up their next sign-in from that address. They are counted by the

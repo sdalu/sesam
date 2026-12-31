@@ -808,7 +808,11 @@ The first named that `body` holds is checked:
 
 Each is counted by the caller's credential too, a session by its
 moment and a key as one: five wrong a window for each kind of proof,
-whatever addresses they come from. The credential then confirms no
+whatever addresses they come from. Someone holding the password signs in
+again for another session, and so five more from another address: where
+only a confirmation asks the app (`confirm_only`), their guesses at its
+code grow with their addresses. Naming `totp` in `second` bounds them by
+name (below). The credential then confirms no
 more by that kind until the window passes (by another kind it still
 may); the owner's other sessions go on.
 

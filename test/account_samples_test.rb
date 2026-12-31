@@ -48,6 +48,14 @@ class AccountSamplesTest < Minitest::Test
         assert_empty passkeys.of("alice")
     end
 
+    # Nor a link sent before, an administrator's, still in a mailbox
+    # someone else reads.
+    def test_an_account_taken_back_opens_to_no_link_sent_before
+        token = users.invite("alice")
+        run_sample(BACK.fetch(0))
+        assert_nil users.invitation(token)
+    end
+
     def test_a_store_restored_holds_no_session_nor_invitation
         tokens = %w[alice bruno].map { users.invite(it) }
         run_sample(RESTORED.fetch(0))

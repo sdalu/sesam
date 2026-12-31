@@ -79,7 +79,8 @@ cache policy.
 ### The request's body
 
 The body is sesam's to read (`sesam.body`): the JSON object, parsed
-once and kept in `request.env["sesam.body"]`, so that every later
+once and kept with the request (under `sesam.body` in its env, sesam's own
+to read: call `sesam.body` instead), so that every later
 call, the application's then sesam's, returns the same object; 415
 for a body said to be anything but `application/json`, an empty one
 too, and for one said to be nothing unless it is empty; 422 for one
