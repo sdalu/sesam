@@ -61,9 +61,9 @@ module Sesam
                      request: nil)
                 return unless route&.there?(@settings)
                 own = self.request(::Rack::Request.new(env)) unless request
-                answered(env, route, request || own)
+                answer = answered(env, route, request || own)
             ensure
-                over!(own) if own
+                over!(own, answer) if own
             end
 
             # `route` run by `request`, its answer whole, or its refusal,
@@ -89,8 +89,9 @@ module Sesam
             private
 
             # `request`, one of the Endpoint's own, past its dispatch
-            # (#call).
-            def over!(request)
+            # (#call), its `answer` made or not.
+            def over!(request, answer)
+                request.output&.stood! if answer
                 request.output&.dropped!
                 request.output&.ended!
             end

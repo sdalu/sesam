@@ -59,6 +59,15 @@ class SessionListRoutesTest < Minitest::Test
         assert_equal 3, list(link).size
         assert_refusal 403, "proof_required", ended("x", link)
     end
+
+    # Whatever case the application names the giver in.
+    def test_a_giver_is_kept_as_their_name_is
+        app.post("/as-alice") { sesam.sign_in("alice", how: "as", by: "BRUNO") }
+        call(:post, "/as-alice", {}, **@here)
+        assert_equal "bruno", users.sessions_of("alice").last.by
+        users.end_sessions!("bruno")
+        assert_equal %w[password], users.sessions_of("alice").map(&:how)
+    end
 end
 
 # The setting off, on, and turned.

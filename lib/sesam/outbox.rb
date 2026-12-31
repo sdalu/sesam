@@ -110,7 +110,6 @@ module Sesam
         # Nothing queued, nothing pending, no worker, in this process.
         def emptied
             @lanes = {}
-            @asking = 0
             @pid = Process.pid
         end
 

@@ -50,10 +50,22 @@ module Sesam
             # dispatch, and no answer made in its place (a middleware's
             # 500) carries one.
             def dropped!
-                gone = [*@writes, *@awaited]
+                gone = [*@writes, *@awaited, *@taken]
                 @writes = []
                 @awaited = nil
+                @taken = nil
                 Fate.of(gone, :dropped)
+                nil
+            end
+
+            # The answer the writes were applied to (Output#applied!)
+            # stands, nothing of sesam's past it to replace it: what
+            # follows from each is met (Fate). Applied is not enough: an
+            # after hook of Roda's may still refuse over the answer.
+            def stood!
+                taken = @taken or return
+                @taken = nil
+                Fate.of(taken, :sent)
                 nil
             end
 

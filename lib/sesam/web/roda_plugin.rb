@@ -242,6 +242,8 @@ module Sesam
                     answered = answered(app, &)
                     Dispatched.of(app.env).raised!
                     answer = whole(app, answered)
+                    RodaPlugin.held(app)&.output&.stood!
+                    answer
                 ensure
                     dropped!(app, nil) unless answer
                     RodaPlugin.held(app)&.output&.ended!
@@ -320,6 +322,7 @@ module Sesam
                     kept = app.env[WHOLE]&.[](app)
                     if kept
                         released!(app)
+                        RodaPlugin.held(app)&.output&.stood!
                         unwritten!(app)
                         return kept
                     end

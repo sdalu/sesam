@@ -251,7 +251,7 @@ module Sesam
                 last = taken.reduce(nil) do |status, write|
                     write!(headers, status, write.kind, *write.args)
                 end
-                Fate.of(taken, :sent)
+                (@taken ||= []).concat(taken.select(&:fate))
                 last
             end
 

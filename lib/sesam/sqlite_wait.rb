@@ -34,11 +34,17 @@ module Sesam
             return if to_come?(db) && db.sesam_waits
             least!
             db.extend(Connecting) unless to_come?(db) || db.frozen?
-            all = reached(db) >= db.pool.size
+            all = reached(db) >= opened(db)
             db.sesam_waits = all unless db.frozen?
         end
 
         def self.to_come?(db) = db.singleton_class.include?(Connecting)
+
+        # How many connections are open, those of each server.
+        def self.opened(db)
+            return db.pool.size unless db.sharded?
+            db.pool.servers.sum { db.pool.size(it) }
+        end
 
         # How many of the connections open were set.
         def self.reached(db)
@@ -49,7 +55,7 @@ module Sesam
             end
             count
         end
-        private_class_method :to_come?, :reached
+        private_class_method :to_come?, :opened, :reached
 
         def self.set(connection, opts)
             connection.busy_handler_timeout = Integer(opts[:timeout] || 5000)

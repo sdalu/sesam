@@ -9,7 +9,7 @@ module Sesam
             # What a worker's thread is called.
             NAME = "sesam outbox"
 
-            attr_reader :pending
+            attr_reader :pending, :asking
 
             # The workers hand each event they pop to `run` (the
             # outbox's), with this lane.
@@ -17,6 +17,7 @@ module Sesam
                 @run = run
                 @queue = Queue.new
                 @pending = 0
+                @asking = 0
                 @workers = []
                 @closed = false
             end
@@ -33,6 +34,15 @@ module Sesam
 
             # Whether `thread` is a worker of this lane's.
             def worker?(thread) = @workers.include?(thread)
+
+            # `count` more workers, each running an event that waits for
+            # the others (Draining): as many more take their place
+            # meanwhile, or what is queued would have none to run it. Kept
+            # after, for the next that ask.
+            def asked(count)
+                @asking += count
+                staffed if count.positive? && !@closed
+            end
 
             # One event done: its slot free.
             def released = @pending -= 1
@@ -63,13 +73,14 @@ module Sesam
 
             private
 
-            # WORKERS threads alive, each on this lane's queue, or as many
+            # WORKERS threads alive (and one for each asking), each on this
+            # lane's queue, or as many
             # as the system gives (the process's limit), one at the least;
             # ThreadError for none. The next event asks for the others.
             def staffed
                 @workers.select!(&:alive?)
                 refused = nil
-                (WORKERS - @workers.size).times do
+                (WORKERS + @asking - @workers.size).times do
                     @workers << Thread.new(@queue) { work(it) }
                                       .tap { it.name = NAME }
                 rescue ThreadError => e

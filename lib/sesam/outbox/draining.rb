@@ -21,22 +21,24 @@ module Sesam
             # Until none is pending, or for an `event` asking, none but
             # those asking.
             def waited(until_at, event)
-                while pending > (event ? @asking : 0)
+                while pending > (event ? asking_in_all : 0)
                     left = until_at && (until_at - clock)
                     break if left && left <= 0
                     @idle.wait(@lock, left)
                 end
             end
 
+            def asking_in_all = @lanes.each_value.sum(&:asking)
+
             # The block, given whether this thread is a worker's: an event
-            # then counted among those waiting for the others.
+            # then counted among those waiting for the others (Lane#asked).
             def asking
-                own = @lanes.each_value.count { it.worker?(Thread.current) }
-                @asking += own
+                own = @lanes.each_value.find { it.worker?(Thread.current) }
+                own&.asked(1)
                 @idle.broadcast
-                yield own.positive?
+                yield !own.nil?
             ensure
-                @asking -= own
+                own&.asked(-1)
             end
         end
     end

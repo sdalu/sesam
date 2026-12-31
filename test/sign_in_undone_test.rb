@@ -26,7 +26,33 @@ class SignInUndoneTest < Minitest::Test
         end
     end
 
+    # sesam's own sign-in, its answer made, that an after hook of Roda's
+    # then refuses.
+    def test_one_an_after_hook_refuses_leaves_the_browser_as_it_was
+        setup
+        @app = refusing_after(settings(own_sessions: true))
+        cookie = { "HTTP_COOKIE" => signed_in[/\A[^;]*/] }
+        before = @store.all(:user_sessions)
+        got = call("POST", "/session/password",
+                   { name: "alice", password: PASSWORD },
+                   "HTTP_X_REFUSED" => "1", **cookie)
+        assert_equal [403, nil], [got.status, got["set-cookie"]]
+        assert_equal before, @store.all(:user_sessions)
+        assert_equal 200, call("GET", "/", **cookie).status
+    end
+
     private
+
+    def refusing_after(settings)
+        app = Class.new(Roda)
+        app.plugin(:hooks)
+        app.plugin(Sesam::Web::RodaPlugin, settings:)
+        app.after do
+            request.sesam.refuse(403, :user_required) if env["HTTP_X_REFUSED"]
+        end
+        app.route { |r| r.halt [200, {}, ["ok"]] }
+        app.freeze.app
+    end
 
     def left_as_it_was(front)
         cookie = { "HTTP_COOKIE" => signed_in[/\A[^;]*/] }

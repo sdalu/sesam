@@ -3,7 +3,7 @@
 module Sesam
     module Web
         # What follows from a write of an Output's, besides the answer: a
-        # callable run once it is `sent` (Output#applied!), and one once it
+        # callable run once it is `sent` (Output#stood!), and one once it
         # is `dropped`, never both. A sign-in's cookie has one where
         # sessions are kept in the store (Signing): the session it
         # replaces ends as it is sent, and its own row goes if it is not,

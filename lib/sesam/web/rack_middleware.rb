@@ -124,6 +124,7 @@ module Sesam
                 def own(record, request, answer)
                     record.raised!
                     written(answer, request.output)
+                        .tap { request.output.stood! }
                 rescue AnswerError
                     request.output.closed!(answer[2])
                     raise

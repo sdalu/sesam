@@ -109,7 +109,9 @@ is there:
 - signing out ends that session, a copy of its cookie too;
 - signing in again from a browser ends the one it held, once the answer
   carries the new cookie: a request failing after it leaves both as they
-  were.
+  were. A middleware of the application's that fails once the answer was
+  made is past that: the session replaced has ended, and the new one, whose
+  cookie went nowhere, stays in the list until it lapses.
 
 It costs a write at each sign-in, a read more at each request with a
 session, and a write a quarter of an hour at most for each in use (`seen_at`,

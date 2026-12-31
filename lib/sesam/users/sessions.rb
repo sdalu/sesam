@@ -81,9 +81,11 @@ module Sesam
 
             private
 
-            # The row of a session given `identity`.
+            # The row of a session given `identity`, `by` as its user's name
+            # is kept where it is one's (#sessions_gone looks for it so).
             def session_of(identity, id:, expires:, by: nil, agent: nil)
                 at = Stamp.ms(identity.at)
+                by = named(by) || by
                 { id:, user: identity.name, how: identity.how, given_by: by,
                   agent: agent_of(agent), sessions_gen: identity.gens.sessions,
                   given_gen: identity.gens.given, created_at: at,

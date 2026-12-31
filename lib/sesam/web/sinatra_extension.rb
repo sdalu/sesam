@@ -209,7 +209,7 @@ module Sesam
                 rescue Refused => e
                     answer = failed(app, request, record, e)
                 ensure
-                    request.output.dropped! unless answer
+                    answer ? request.output.stood! : request.output.dropped!
                     request.output.ended!
                 end
 

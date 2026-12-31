@@ -46,6 +46,18 @@ class SqliteWaitTest < Minitest::Test
         assert_equal [4000], set
     end
 
+    # A connection of another server's, open, hides none held.
+    def test_nor_is_one_held_hidden_by_another_server_s
+        @db = Sequel.sqlite(File.join(@dir, "app.db"), servers: { ro: {} })
+        @db.synchronize(:ro) { nil }
+        holding do
+            Sesam::SequelStore.new(@db)
+            refute @db.sesam_waits
+        end
+        Sesam::SequelStore.new(@db)
+        assert @db.sesam_waits
+    end
+
     # The application's own write waiting for one of sesam's.
     def test_the_application_s_own_write_waits_alike
         made = users
