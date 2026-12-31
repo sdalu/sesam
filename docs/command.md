@@ -57,6 +57,7 @@ unless said, one that stands still in a test.
 | `address add NAME IP` | a LAN address they are known at |
 | `address remove NAME IP` | one of them, no longer |
 | `address list [NAME]` | the LAN addresses known, and whose |
+| `sessions sweep` | every user's lapsed sessions, gone from the store |
 
 - `add` and `invite` take `--for 90m` (or `2h`, `1h30`, `3d`, `1w`,
   `1d12h`), a week unless told, a day for a user who has a way in
@@ -71,6 +72,9 @@ unless said, one that stands still in a test.
 - `lock` keeps a user out until `unlock`, their password, passkeys and
   keys left as they are; their sessions and links end for good
   ([Locking a user](users.md#locking-a-user)).
+- `sessions sweep` is for a daily job, where sessions are kept in the
+  store (`own_sessions`, [Sessions](sessions.md)); elsewhere it finds
+  none. It ends no session still open, and `changed` is not told.
 - `--json`, anywhere, prints what a command answers as JSON. What the
   application adds of a user is under `details`, apart from sesam's.
   Errors stay text, unless the application says their JSON

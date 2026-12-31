@@ -2,7 +2,7 @@
 
 module Sesam
     # sesam's own commands (CLI::Declared), each performed by the method
-    # of its name (CLI::People, Invitations, Passwords, WaysIn).
+    # of its name (CLI::People, Invitations, Passwords, WaysIn, Sessions).
     class CLI
         INVITED = {
             for: ["--for DURATION", "how long it opens (90m, 2h, 3d, 1w)"],
@@ -47,5 +47,7 @@ module Sesam
         command "address remove", "NAME IP", does: "one of them, no longer"
         command "address list", "[NAME]",
                 does: "the LAN addresses known, and whose", reads: true
+        command "sessions sweep",
+                does: "every user's lapsed sessions, gone from the store"
     end
 end

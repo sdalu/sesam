@@ -125,8 +125,10 @@ A row holds the user, how and by whom the session was given, the browser's
 `User-Agent`, and when it was given, last seen and lapses; no address. It
 goes when the session is ended, when all of them are, or at their next
 sign-in after it lapsed. The rows of who never comes back stay until
-`users.sessions_lapsed!`, which an application calls now and then (a daily
-task, outside any transaction): it removes every lapsed row, anyone's.
+the command `sessions sweep` ([The command](command.md#the-commands)), or
+`users.sessions_lapsed!` called outside any transaction: a daily task for
+either, which removes every lapsed row, anyone's. The table's moments are
+whole milliseconds since 1970, not seconds.
 
 A sign-out inside a transaction of the application's that then keeps nothing
 keeps the row too: this browser's cookie is dropped, a copy of it opens as
