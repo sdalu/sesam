@@ -89,10 +89,14 @@ is kept, but was not printed: Broken pipe".
 | Lost | Commands |
 | --- | --- |
 | a password | `invite NAME` |
-| a device, or an account, in other hands | `lock NAME`; once settled, `unlock NAME` |
+| a device in other hands | `lock NAME`; once settled, `unlock NAME` |
+| an account in other hands | `lock NAME`, `password NAME`, `signout NAME --passkeys`, `key list NAME` and `key remove NAME ID` for each; then `unlock NAME` |
 | a device holding a passkey | `passkey remove NAME ID`, then `signout NAME`; or `signout NAME --passkeys`; then `invite NAME` where it was their only way in |
 | an authenticator app | `app remove NAME`, then `signout NAME`, and `invite NAME` where they are locked out |
 | an API key | `key remove NAME ID`, then `key add NAME` |
+
+`unlock` gives back every passkey and key left, one that someone else
+added meanwhile too: remove those first.
 
 `signout` ends the sessions open on the device lost, which the other
 commands leave. An invitation spent does what the settings' policy says besides

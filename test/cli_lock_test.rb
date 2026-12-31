@@ -45,6 +45,25 @@ class CLILockTest < Minitest::Test
         assert_match(/^locked since +\d{4}-/, out)
     end
 
+    # docs/command.md's way of taking an account back: each command
+    # serves on one locked, and nothing someone else added is left.
+    def test_an_account_in_other_hands_is_emptied_while_locked
+        passkeys = Sesam::Passkeys.new(@store)
+        passkeys.add("alice", id: "c1", public_key: "pk", sign_count: 0,
+                              label: nil)
+        @users.key("alice")
+        assert_equal [0] * 5, taken_back(@users.keys_of("alice").first.id)
+        assert_empty passkeys.of("alice") + @users.keys_of("alice")
+    end
+
+    # The statuses of the guide's commands, alice's one key `id`.
+    def taken_back(id)
+        [cli("lock", "alice"),
+         cli("password", "alice", "--stdin", input: "a new long one\n"),
+         cli("signout", "alice", "--passkeys"),
+         cli("key", "remove", "alice", id.to_s), cli("unlock", "alice")]
+    end
+
     def test_no_invitation_meanwhile
         cli("lock", "alice")
         assert_equal 1, cli("invite", "alice")

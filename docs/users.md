@@ -458,19 +458,29 @@ What `Users` refuses is a `Users::Error`, whose `said` is the Message
 
 A password set (`Users#password!`) or every passkey removed
 (`Passkeys#clear`) is a change of a way in: it leaves open the sessions
-the user holds, whoever signed in to them. An administrator taking an
-account back from someone ends those too, and what was given on the
+the user holds, whoever signed in to them. Nor does it touch the other
+ways in, and whoever held the account may have left one of their own: a
+passkey, or an API key where `own_keys` is true. An administrator taking
+an account back from someone ends all of it, and what was given on the
 user's behalf:
 
 ```ruby
 users.password!("alice", "another long password")
+Sesam::Passkeys.new(store).clear("alice")
+users.keys_of("alice").each { users.unkey("alice", it.id) }
 users.end_sessions!("alice")
 users.end_given!("alice")
 ```
 
-or sends an invitation whose policy ends them as it is spent
-(`invitation: { sessions: :end, ... }`): until then they stay open. The
-API keys are ways in of their own (`Users#keys_of`, `#unkey`).
+Her programs then want new keys, and she registers her passkeys again.
+To keep those known to be hers, look at each first (`Passkeys#of`,
+`Users#keys_of`: a label, and when it was made) and remove the others
+alone. An authenticator app she did not set up goes with
+`Sesam::Totps.new(store).remove("alice")`.
+
+Or send an invitation whose policy ends them as it is spent
+(`invitation: { sessions: :end, passkeys: :drop, keys: :drop, ... }`):
+until then they stay open.
 
 ## Locking a user
 

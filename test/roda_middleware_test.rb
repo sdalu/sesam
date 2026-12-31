@@ -52,12 +52,15 @@ class RodaMiddlewareTest < Minitest::Test
         assert_equal "Sesam::Web::Api alice true", got.body
     end
 
-    # A middleware that would answer sesam's own path itself.
+    # A middleware answering `path` itself.
     class Grab
-        def initialize(app) = @app = app
+        def initialize(app, path)
+            @app = app
+            @path = path
+        end
 
         def call(env)
-            return @app.call(env) unless env["PATH_INFO"] == "/session"
+            return @app.call(env) unless env["PATH_INFO"] == @path
             [200, { "content-type" => "text/plain" }, ["grabbed"]]
         end
     end
@@ -65,10 +68,20 @@ class RodaMiddlewareTest < Minitest::Test
     # sesam's own routes are answered before any middleware the class
     # mounts: one that would answer /session itself never sees it.
     def test_sesam_s_routes_are_answered_before_the_middleware
-        got = call(app { use Grab }, "GET", "/session", peer: LAN)
+        got = call(app { use Grab, "/session" }, "GET", "/session", peer: LAN)
         assert_equal 200, got.status
         refute_equal "grabbed", got.body
         assert_equal "lan", JSON.parse(got.body).dig("data", "via")
+    end
+
+    # A path sesam's under a setting alone (own_keys) is, without it, as
+    # any other of the application's: the middleware's, once admitted.
+    def test_a_path_not_sesam_s_here_reaches_the_middleware
+        klass = app { use Grab, "/keys" }
+        assert_equal [401, "sign_in_required"],
+                     said(call(klass, "GET", "/keys"))
+        got = call(klass, "GET", "/keys", "HTTP_COOKIE" => signed_in(klass))
+        assert_equal "grabbed", got.body
     end
 
     # A middleware passing on a copy of the env with another body.

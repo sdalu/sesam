@@ -26,14 +26,26 @@ class AccountSamplesTest < Minitest::Test
         @own, @given = %w[password link].map { held(it) }
     end
 
-    # Setting the password leaves both open: the sample's other two
-    # calls end them.
+    # Setting the password leaves both open: the sample's last two calls
+    # end them.
     def test_an_account_taken_back_holds_no_session
         users.password!("alice", "n" * 12)
         assert_equal [true, true], open
         run_sample(BACK.fetch(0))
         assert_equal [false, false], open
         assert users.password_match?("alice", "another long password")
+    end
+
+    # A passkey and a key someone else added while they held it open
+    # nothing any more.
+    def test_an_account_taken_back_keeps_no_way_in_of_another_s
+        passkeys = Sesam::Passkeys.new(@store)
+        passkeys.add("alice", id: "c1", public_key: "pk", sign_count: 0,
+                              label: "theirs")
+        key = users.key("alice", label: "theirs")
+        run_sample(BACK.fetch(0))
+        refute access.allow?(from(WAN, "HTTP_AUTHORIZATION" => "Bearer #{key}"))
+        assert_empty passkeys.of("alice")
     end
 
     def test_a_store_restored_holds_no_session_nor_invitation
