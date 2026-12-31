@@ -43,7 +43,7 @@ module Sesam
             def turned!(name, since)
                 gens = %i[sessions_gen given_gen ways_gen]
                        .to_h { [it, Store.random_id] }
-                @store.delete(:user_sessions, user: name)
+                sessions_gone(name)
                 @store.update(:users, { locked_at: since, **gens }, name:)
             end
 

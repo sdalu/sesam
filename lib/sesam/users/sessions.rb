@@ -23,16 +23,17 @@ module Sesam
             # The session given `identity` (Identity) kept as `said`: its
             # `id`, when it `expires`, `by:` whom it was given and the
             # `agent:` it was given to; the one its browser held before
-            # (`instead`, an id) gone: its cookie is replaced. The rows
-            # lapsed go too, anyone's. Nothing for a user gone meanwhile,
-            # whom the cookie does not admit either.
+            # (`instead`, an id) gone: its cookie is replaced. Their rows
+            # lapsed go too. Nothing for a user gone meanwhile, whom the
+            # cookie does not admit either.
             def session_kept(identity, instead: nil, **said)
                 @store.transaction do
                     held = row_held(identity.name)
                     session_ended!(instead) if instead
                     next unless held
-                    @store.delete_before(:user_sessions, :expires_at,
-                                         Stamp.ms(identity.at))
+                    sessions_gone(held[:name]) do |row|
+                        row[:expires_at] <= Stamp.ms(identity.at)
+                    end
                     @store.insert(:user_sessions, session_of(identity, **said))
                 end
             end
@@ -50,6 +51,23 @@ module Sesam
             # gate at each request, which writes nothing after it.
             def session_row(name, id)
                 @store.first(:user_sessions, id:, user: name)
+            end
+
+            # Every session lapsed by `now` gone, anyone's: how many. A
+            # sign-in takes its own user's alone, those of a user who
+            # never comes back being an application's to sweep, once a day
+            # say. One at a time, and outside any transaction (Error
+            # inside one): holding several of others' rows, it and what
+            # ends a user's could each wait for the other.
+            def sessions_lapsed!(now: Time.now)
+                if @store.in_transaction?
+                    raise Sesam::Error, "sessions_lapsed!: outside any " \
+                                        "transaction"
+                end
+                @store.all(:user_sessions).count do |row|
+                    row[:expires_at] <= Stamp.ms(now) &&
+                        session_ended!(row[:id]).positive?
+                end
             end
 
             # The session `id` ended, whoever's: how many (0 or 1).
@@ -71,6 +89,17 @@ module Sesam
                   agent: agent_of(agent), sessions_gen: identity.gens.sessions,
                   given_gen: identity.gens.given, created_at: at,
                   seen_at: at, expires_at: Stamp.ms(expires) }
+            end
+
+            # `name`'s rows deleted, those the block is true of where
+            # given, one by one by their key: by their user, a database
+            # would lock its index first and then the rows, the other way
+            # round than a session ended alone (#session_ended!), and
+            # each could wait for the other.
+            def sessions_gone(name, &)
+                rows = @store.all(:user_sessions, order: [:id], user: name)
+                rows = rows.select(&) if block_given?
+                rows.each { session_ended!(it[:id]) }
             end
 
             def live?(row, gens, now)

@@ -93,7 +93,7 @@ module Sesam
             def end_sessions!(name)
                 @store.transaction do
                     name = held!(name)
-                    @store.delete(:user_sessions, user: name)
+                    sessions_gone(name)
                     @store.update(:users, { sessions_gen: Store.random_id },
                                   name:)
                 end

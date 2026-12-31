@@ -58,6 +58,20 @@ class SessionRowsTest < Minitest::Test
         assert_equal 0, @store.count(:user_sessions, agent: PHONE)
     end
 
+    # Another's stay until the application sweeps them, one at a time:
+    # a sign-in deleting them would hold rows of users it did not lock.
+    def test_those_lapsed_of_another_go_by_the_sweep
+        users.password!("bruno", PASSWORD)
+        @store.update(:user_sessions, { expires_at: 1 }, agent: PHONE)
+        signed("Desk", "bruno")
+        assert_equal 1, @store.count(:user_sessions, agent: PHONE)
+        assert_equal 1, users.sessions_lapsed!
+        assert_equal 2, @store.count(:user_sessions)
+        assert_raises(Sesam::Error) do
+            @store.transaction { users.sessions_lapsed! }
+        end
+    end
+
     # A session given in a transaction that keeps nothing leaves none.
     def test_a_sign_in_rolled_back_leaves_no_row
         store = @store

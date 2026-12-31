@@ -117,8 +117,10 @@ rows are kept, nor one with a row where they are not.
 
 A row holds the user, how and by whom the session was given, the browser's
 `User-Agent`, and when it was given, last seen and lapses; no address. It
-goes when the session is ended, when all of them are, or at the first
-sign-in, anyone's, after it lapsed.
+goes when the session is ended, when all of them are, or at their next
+sign-in after it lapsed. The rows of who never comes back stay until
+`users.sessions_lapsed!`, which an application calls now and then (a daily
+task, outside any transaction): it removes every lapsed row, anyone's.
 
 The application's code has them too: `users.sessions_of("alice")` (each with
 `id`, `how`, `by`, `agent`, `created_at`, `seen_at`, `expires_at`), and

@@ -13,6 +13,7 @@ module Sesam
             def remove(name)
                 @store.transaction do
                     name = held!(name)
+                    sessions_gone(name)
                     OWNED.each { @store.delete(it, user: name) }
                     @store.delete(:users, name:)
                 end
