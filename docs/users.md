@@ -181,7 +181,9 @@ migrates and the others wait for it, then find nothing left to do.
   with SQLite's own wait, two threads writing at once stop the whole
   process for that long, then one is refused. It asks for the sqlite3 gem
   2.10.2 or later, an `Error` below. Call one of them before
-  `db.freeze`: a frozen database takes it on the connections open alone.
+  `db.freeze`, a frozen database taking it on the connections open alone,
+  and before any other thread uses the database: a connection in use is
+  passed over, until one of them is called again.
 - It is never called inside a transaction: an `Error`, nothing
   changed, with a step to do or none.
 - With a step to do, a database made with `servers:` (shards, or a

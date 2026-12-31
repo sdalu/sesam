@@ -237,7 +237,8 @@ application's own. `DELETE /sessions` is sesam's either way.
   seen_at, expires_at }]`, the oldest first: `current` the one asking,
   `how` and `by` as `GET /session` says them, `agent` the browser's
   `User-Agent` when it signed in (its own word, 255 characters at most:
-  escape it on a page), `seen_at` true to a quarter of an hour. The `id`
+  escape it on a page), `seen_at` true to a quarter of an hour, now
+  for the one asking. The `id`
   opens nothing: the cookie is signed.
 - `DELETE /sessions/:id` ends that one and answers `{ ended }`, the id;
   the caller's own too, its cookie then dropped. One that is not there, or

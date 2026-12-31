@@ -46,11 +46,15 @@ module Sesam
 
             def current?(id) = sesam_request.caller.session == id
 
+            # The one asking is seen now, whatever its row says yet
+            # (Credential#seen).
             def said(kept)
-                { id: kept.id, current: current?(kept.id), how: kept.how,
+                current = current?(kept.id)
+                seen = current ? Time.now : kept.seen_at
+                { id: kept.id, current:, how: kept.how,
                   by: kept.by, agent: kept.agent,
                   created_at: kept.created_at.xmlschema(3),
-                  seen_at: kept.seen_at.xmlschema(3),
+                  seen_at: seen.xmlschema(3),
                   expires_at: kept.expires_at.xmlschema(3) }
             end
 

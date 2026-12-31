@@ -24,6 +24,7 @@ module ConfigurationsSupport
     TABLE = GUIDE.scan(ROW).to_h { |name, *cells| [name, cells] }.freeze
 
     SECRETS = { "SESSION_SECRET" => "s" * 40,
+                "PASSKEY_HANDLE" => "h" * 40,
                 "TOTP_SECRET" => "t" * 40 }.freeze
     MAILBOX = "alice@example.org"
     NEW = "another long password"

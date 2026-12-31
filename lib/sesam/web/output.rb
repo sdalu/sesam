@@ -123,12 +123,14 @@ module Sesam
         # and an answer an exception replaced carries none (#dropped!).
         class Output
             include Dispatching
+            include Unsent
 
             # One write: its kind (:status, :headers, :cookie), what it
             # was given, whether a refusal owns it, none yet claiming it
-            # (#owned!), and its place (#mark) among the request's
-            # writes and those waiting for a commit (#committed).
-            Write = Data.define(:kind, :args, :kept, :place)
+            # (#owned!), its place (#mark) among the request's
+            # writes and those waiting for a commit (#committed), and its
+            # Fate, nil for none.
+            Write = Data.define(:kind, :args, :kept, :place, :fate)
 
             # What every answer of sesam's routes says of caching.
             NO_STORE = %w[cache-control no-store].freeze
@@ -175,8 +177,11 @@ module Sesam
             def headers(given) = written(:headers, given)
 
             # The cookie `name` set to `value` (a Hash, Rack's: value,
-            # path, expires...), a Set-Cookie line of its own.
-            def cookie(name, value) = written(:cookie, name, value)
+            # path, expires...), a Set-Cookie line of its own; its `fate`
+            # where more follows from it (Fate).
+            def cookie(name, value, fate: nil)
+                written(:cookie, name, value, fate:)
+            end
 
             # The same, a write the refusal that follows owns (#owned!):
             # the gate's WWW-Authenticate, the limits' Retry-After, a
@@ -221,41 +226,6 @@ module Sesam
             # the mark #undone! takes the later ones back to.
             def mark = @made
 
-            # The writes made since `mark` (#mark) taken back unwritten:
-            # those of a step of the application's that raised, which
-            # reach no answer, those waiting for a commit (#committed)
-            # among them; none made before it, either kind.
-            def undone!(mark)
-                @writes.reject! { it.place >= mark }
-                @awaited&.reject! { it.place >= mark }
-                nil
-            end
-
-            # A write waiting for the commit of a store's transaction
-            # (#committed): the store, the block making it, and its
-            # place (#mark).
-            Awaited = Data.define(:store, :write, :place)
-
-            # The block (making writes of this Output's: a sign-in's
-            # cookie) run once `store`'s transaction commits
-            # (Store#after_commit: at once outside one), or where the
-            # answer is made while that transaction is still open around
-            # it (#settled!: an application's transaction around the
-            # request, which commits once the answer is made), once
-            # either way; never where the transaction or the savepoint
-            # it was asked in rolled back before the answer is made
-            # (Store#after_rollback). One rolled back after the answer
-            # was made (the transaction around the request) cannot be
-            # taken back: the cookie went with the answer.
-            def committed(store, &write)
-                awaited = Awaited.new(store:, write:, place: placed)
-                (@awaited ||= []) << awaited
-                store.after_rollback { @awaited&.delete(awaited) }
-                store.after_commit do
-                    write.call if @awaited&.delete(awaited)
-                end
-            end
-
             # The writes a refusal owns (#kept_headers, #kept_cookie) that
             # none claimed yet, claimed: the refusal raised next carries
             # them (Refused#owned), and no later one does. They stay
@@ -265,16 +235,6 @@ module Sesam
                 owned = @writes.select(&:kept)
                 @writes = @writes.map { it.kept ? it.with(kept: false) : it }
                 owned
-            end
-
-            # Every write taken back unwritten: the answer they were made
-            # for was replaced, by an exception that left the front's
-            # dispatch, and no answer made in its place (a middleware's
-            # 500) carries one.
-            def dropped!
-                @writes = []
-                @awaited = nil
-                nil
             end
 
             # The writes not applied yet, applied to `headers` (a Rack
@@ -288,23 +248,14 @@ module Sesam
                 settled!
                 taken = @writes.freeze
                 @writes = []
-                taken.reduce(nil) do |status, write|
+                last = taken.reduce(nil) do |status, write|
                     write!(headers, status, write.kind, *write.args)
                 end
+                Fate.of(taken, :sent)
+                last
             end
 
             private
-
-            # The writes waiting for a commit (#committed) made where
-            # their store's transaction is still open as the answer is
-            # made, around it; none where it, or the savepoint they were
-            # asked in, rolled back (#committed took them). None waits
-            # past the answer.
-            def settled!
-                awaited = @awaited or return
-                @awaited = nil
-                awaited.each { it.write.call if it.store.in_transaction? }
-            end
 
             # One write (#applied!) made to `headers`; the status written,
             # `status` (the one before) else. A header's name is written
@@ -338,10 +289,10 @@ module Sesam
                 ::Rack::Utils.set_cookie_header!(headers, name, value)
             end
 
-            def written(kind, *args, kept: false)
+            def written(kind, *args, kept: false, fate: nil)
                 writable!(kind)
                 @writes << Write.new(kind:, args: args.freeze, kept:,
-                                     place: placed)
+                                     place: placed, fate:)
                 nil
             end
 

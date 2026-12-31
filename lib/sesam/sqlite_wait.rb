@@ -13,8 +13,11 @@ module Sesam
         # the connection blocking every other thread for good.
         LEAST = "2.10.2"
 
-        # Every connection of the database's to come.
+        # Every connection of the database's to come, and whether those
+        # open were all reached (.on).
         module Connecting
+            attr_accessor :sesam_waits
+
             def connect(server)
                 super.tap { SqliteWait.set(it, server_opts(server)) }
             end
@@ -22,15 +25,31 @@ module Sesam
 
         # `db`'s connections waiting so, those open and those to come, as
         # long as its `timeout:` says. One frozen takes only those open:
-        # it is given to Sesam.migrate or SequelStore.new before. Nothing
-        # to do for another database, or another driver than sqlite3's.
+        # it is given to Sesam.migrate or SequelStore.new before. One
+        # another thread holds meanwhile is not reached: the next call
+        # tries again until all were. Nothing to do for another database,
+        # or another driver than sqlite3's.
         def self.on(db)
             return unless db.adapter_scheme == :sqlite
-            return if db.singleton_class.include?(Connecting)
+            return if to_come?(db) && db.sesam_waits
             least!
-            db.extend(Connecting) unless db.frozen?
-            db.pool.all_connections { set(it, db.opts) }
+            db.extend(Connecting) unless to_come?(db) || db.frozen?
+            all = reached(db) >= db.pool.size
+            db.sesam_waits = all unless db.frozen?
         end
+
+        def self.to_come?(db) = db.singleton_class.include?(Connecting)
+
+        # How many of the connections open were set.
+        def self.reached(db)
+            count = 0
+            db.pool.all_connections do |connection|
+                set(connection, db.opts)
+                count += 1
+            end
+            count
+        end
+        private_class_method :to_come?, :reached
 
         def self.set(connection, opts)
             connection.busy_handler_timeout = Integer(opts[:timeout] || 5000)

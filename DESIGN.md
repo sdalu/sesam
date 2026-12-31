@@ -239,7 +239,8 @@ whereabouts being more than the page needs to tell one browser from another.
 
 Its anatomy:
 
-```textbase64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
+```text
+base64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
   . base64url(HMAC-SHA256(key, payload))
 
 a session: key = HMAC-SHA256(HMAC-SHA256(secret,

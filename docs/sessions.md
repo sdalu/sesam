@@ -107,13 +107,17 @@ is there:
 - the user lists them and ends one alone ([Managing
   sessions](routes.md#managing-sessions));
 - signing out ends that session, a copy of its cookie too;
-- signing in again from a browser ends the one it held.
+- signing in again from a browser ends the one it held, once the answer
+  carries the new cookie: a request failing after it leaves both as they
+  were.
 
 It costs a write at each sign-in, a read more at each request with a
 session, and a write a quarter of an hour at most for each in use (`seen_at`,
 made after the answer; on a JsonStore, a rewrite of the file). Turned on, or
 off, it signs everyone out once: a cookie without a row is no session where
-rows are kept, nor one with a row where they are not.
+rows are kept, nor one with a row where they are not. Turned back to what it
+was before those cookies lapsed, it lets them in again, ended meanwhile or
+not: end every session first (`users.names.each { users.end_sessions!(it) }`).
 
 A row holds the user, how and by whom the session was given, the browser's
 `User-Agent`, and when it was given, last seen and lapses; no address. It
@@ -121,6 +125,10 @@ goes when the session is ended, when all of them are, or at their next
 sign-in after it lapsed. The rows of who never comes back stay until
 `users.sessions_lapsed!`, which an application calls now and then (a daily
 task, outside any transaction): it removes every lapsed row, anyone's.
+
+A sign-out inside a transaction of the application's that then keeps nothing
+keeps the row too: this browser's cookie is dropped, a copy of it opens as
+before.
 
 The application's code has them too: `users.sessions_of("alice")` (each with
 `id`, `how`, `by`, `agent`, `created_at`, `seen_at`, `expires_at`), and

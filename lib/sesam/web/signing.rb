@@ -28,12 +28,13 @@ module Sesam
             def signed_in(identity, by: nil)
                 @output.writable!(:cookie)
                 session = settings.session or refuse(404, :sign_in_off)
-                id = Store.random_id if settings.own_sessions?
+                id, fate = row_to_come(session)
                 cookie = cookie_of(session, identity, by, id)
                 caller = caller_of(identity, by, id)
+                given = -> { given!(cookie, caller, fate) }
                 store do |held|
                     kept!(held, identity, by, id, cookie) if id
-                    @output.committed(held) { given!(session, cookie, caller) }
+                    @output.committed(held, fate:, &given)
                 end
             end
 
@@ -50,14 +51,31 @@ module Sesam
             private
 
             # The session's row (Users#session_kept), in `store`, with
-            # what the store keeps or not of what gave it: the one this
-            # browser held before goes with its cookie.
+            # what the store keeps or not of what gave it.
             def kept!(store, identity, by, id, cookie)
                 settings.users_in(store).session_kept(
                     identity, id:, by:, agent: http.user_agent,
-                              instead: row_offered(settings.session),
                               expires: identity.at + cookie[:max_age]
                 )
+            end
+
+            # The id of the row of the session about to be given, and what
+            # follows from its cookie; neither where none is kept. Sent,
+            # the sessions this browser no longer holds end, the one it
+            # came with and any given earlier in this request; not sent,
+            # its own row goes, nobody holding it.
+            def row_to_come(session)
+                return unless settings.own_sessions?
+                before = [row_offered(session), *@given_rows].compact
+                id = Store.random_id
+                (@given_rows ||= []) << id
+                [id, Fate.new(sent: -> { rows_ended(before) },
+                              dropped: -> { rows_ended([id]) })]
+            end
+
+            def rows_ended(ids)
+                return if ids.empty?
+                with_users { |users| ids.each { users.session_ended!(it) } }
             end
 
             # The id of the row the request's own cookie names, whether it
@@ -89,8 +107,8 @@ module Sesam
             # The cookie set and the caller signed in, once the store
             # keeps what gave them (Output#committed): a transaction of
             # the application's that rolls back gives no session.
-            def given!(session, cookie, caller)
-                @output.cookie(session.cookie, cookie)
+            def given!(cookie, caller, fate)
+                @output.cookie(settings.session.cookie, cookie, fate:)
                 @caller = caller
                 @given = true
             end

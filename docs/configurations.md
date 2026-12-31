@@ -48,9 +48,10 @@ session = Sesam::Session.new(ENV.fetch("SESSION_SECRET"),
                              lifetime: 30 * 86_400)
 proxies = []             # those clients come through; [] for none
 
-# Where passkeys are used: the origin and the handle, kept for good.
-passkey = Sesam::Passkey.new("https://app.example.org",
-                             name: "Example", handle: "example/")
+# Where passkeys are used: the origin and the handle, kept for good, the
+# handle random, once (openssl rand -hex 32).
+passkey = Sesam::Passkey.new("https://app.example.org", name: "Example",
+                             handle: ENV.fetch("PASSKEY_HANDLE"))
 
 # Where an authenticator app is used: a secret of its own.
 totp = Sesam::Totp.new(ENV.fetch("TOTP_SECRET"), issuer: "Example")

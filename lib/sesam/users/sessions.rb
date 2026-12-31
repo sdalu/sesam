@@ -22,24 +22,23 @@ module Sesam
 
             # The session given `identity` (Identity) kept as `said`: its
             # `id`, when it `expires`, `by:` whom it was given and the
-            # `agent:` it was given to; the one its browser held before
-            # (`instead`, an id) gone: its cookie is replaced. Their rows
-            # lapsed go too. Nothing for a user gone meanwhile, whom the
-            # cookie does not admit either.
-            def session_kept(identity, instead: nil, **said)
+            # `agent:` it was given to; their rows lapsed gone. Nothing
+            # for a user gone meanwhile, whom the cookie does not admit
+            # either.
+            def session_kept(identity, **said)
                 @store.transaction do
-                    held = row_held(identity.name)
-                    session_ended!(instead) if instead
-                    next unless held
-                    sessions_gone(held[:name]) do |row|
-                        row[:expires_at] <= Stamp.ms(identity.at)
-                    end
+                    held = row_held(identity.name) or next
+                    now = Stamp.ms(identity.at)
+                    rows_gone(rows_of(held[:name])
+                              .select { it[:expires_at] <= now })
                     @store.insert(:user_sessions, session_of(identity, **said))
                 end
             end
 
-            # The sessions `name` holds, oldest first: those that would
-            # be let in at `now`, whatever rows are left of others.
+            # The sessions `name` holds, oldest first: those not lapsed
+            # at `now` nor ended. One given before the settings' lifetime
+            # was lowered is among them until it lapses, though the gate,
+            # which alone knows the settings, refuses it.
             def sessions_of(name, now: Time.now)
                 gens = gens(found!(name))
                 @store.all(:user_sessions, order: %i[created_at id],
@@ -91,15 +90,22 @@ module Sesam
                   seen_at: at, expires_at: Stamp.ms(expires) }
             end
 
-            # `name`'s rows deleted, those the block is true of where
-            # given, one by one by their key: by their user, a database
-            # would lock its index first and then the rows, the other way
-            # round than a session ended alone (#session_ended!), and
-            # each could wait for the other.
-            def sessions_gone(name, &)
-                rows = @store.all(:user_sessions, order: [:id], user: name)
-                rows = rows.select(&) if block_given?
-                rows.each { session_ended!(it[:id]) }
+            # Every session of `name`'s gone, those they act as another by
+            # among them, which end with theirs.
+            def sessions_gone(name)
+                acting = @store.all(:user_sessions, how: "as", given_by: name)
+                rows_gone(rows_of(name) | acting)
+            end
+
+            def rows_of(name) = @store.all(:user_sessions, user: name)
+
+            # `rows` deleted one by one by their key, in its order: by
+            # their user, a database would lock its index first and then
+            # the rows, the other way round than a session ended alone
+            # (#session_ended!); in two orders, two ending each other's
+            # would; and each could wait for the other.
+            def rows_gone(rows)
+                rows.map { it[:id] }.sort.each { session_ended!(it) }
             end
 
             def live?(row, gens, now)

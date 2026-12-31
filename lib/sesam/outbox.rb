@@ -2,6 +2,7 @@
 
 require "timeout"
 
+require "sesam/outbox/draining"
 require "sesam/outbox/exits"
 require "sesam/outbox/lane"
 
@@ -30,6 +31,8 @@ module Sesam
     # long as the process runs: one an application replaces, with the
     # settings holding it, is closed (#close).
     class Outbox
+        include Draining
+
         WORKERS = 2
         LIMIT = 100
         TIMEOUT = 30
@@ -66,21 +69,6 @@ module Sesam
                 queued(lane, event) unless dropped?(lane, event)
             end
             nil
-        end
-
-        # Every event delivered done, or `within` seconds passed where
-        # given: for tests, and for a server shutting down. An event
-        # asking it waits for the others alone.
-        def drain(within: nil)
-            until_at = within && (clock + within)
-            @lock.synchronize do
-                forked
-                while pending > own
-                    left = until_at && (until_at - clock)
-                    break if left && left <= 0
-                    @idle.wait(@lock, left)
-                end
-            end
         end
 
         # Closed, for good: no event is taken any more (#deliver says it
@@ -122,6 +110,7 @@ module Sesam
         # Nothing queued, nothing pending, no worker, in this process.
         def emptied
             @lanes = {}
+            @asking = 0
             @pid = Process.pid
         end
 
@@ -147,10 +136,6 @@ module Sesam
         end
 
         def pending = @lanes.each_value.sum(&:pending)
-
-        # How many of those pending this thread runs: one where it is a
-        # worker, else none.
-        def own = @lanes.each_value.count { it.worker?(Thread.current) }
 
         # Whether `event` finds this outbox closed or its lane full, said
         # so.

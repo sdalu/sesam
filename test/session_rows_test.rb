@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "time"
+
 require "sessions_kept"
 
 # Where sessions are kept in the store (own_sessions), a cookie counts
@@ -39,16 +41,39 @@ class SessionRowsTest < Minitest::Test
     end
 
     def test_last_seen_is_said_once_a_while
-        seen = -> { list(@here).first["seen_at"] }
+        seen = -> { @store.first(:user_sessions, agent: PHONE)[:seen_at] }
         first = seen.call
-        travel(600) do
-            seen.call
-            assert_equal first, seen.call
+        travel(600) { secret(@phone) }
+        assert_equal first, seen.call
+        travel(1000) { secret(@phone) }
+        assert_operator seen.call, :>, first
+    end
+
+    # The one asking is seen as it asks, days after it last was.
+    def test_the_one_asking_is_seen_now
+        @store.update(:user_sessions, { seen_at: 0 }, agent: PHONE)
+        said = list(@phone).to_h { [it["agent"], it["seen_at"]] }
+        assert_operator Time.parse(said[PHONE]), :>, Time.now - 60
+    end
+
+    # One acting as alice ends with its giver's sessions: gone from her
+    # list too.
+    def test_a_session_acting_as_her_leaves_with_its_giver
+        users.password!("bruno", PASSWORD)
+        call(:post, "/as/alice", {}, **signed("Desk", "bruno"))
+        assert_equal %w[password password as], hows
+        users.end_sessions!("bruno")
+        assert_equal %w[password password], hows
+    end
+
+    # Two given in one request: the browser keeps the last.
+    def test_the_first_of_two_given_in_a_request_ends
+        app.post("/two") do
+            %w[one two].each { sesam.sign_in("alice", how: "as", by: it) }
+            "done"
         end
-        travel(1000) do
-            seen.call
-            assert_operator seen.call, :>, first
-        end
+        call(:post, "/two", {}, **@here)
+        assert_equal [nil, "two"], users.sessions_of("alice").map(&:by)
     end
 
     def test_those_lapsed_are_not_listed_and_go_at_a_sign_in
@@ -106,6 +131,8 @@ class SessionRowsTest < Minitest::Test
     end
 
     private
+
+    def hows = users.sessions_of("alice").map(&:how)
 
     # POST /ended-twice: the caller's session ended, then a change.
     def ended_twice(done)

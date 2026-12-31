@@ -31,6 +31,21 @@ class SqliteWaitTest < Minitest::Test
         assert_operator took, :<, 3, "the process stood still"
     end
 
+    # A connection another thread holds as the store is made is passed
+    # over, and reached by the next made.
+    def test_a_connection_held_meanwhile_is_reached_by_the_next
+        set = []
+        holding do |connection|
+            connection.define_singleton_method(:busy_handler_timeout=) do |ms|
+                set << ms
+            end
+            Sesam::SequelStore.new(@db)
+            assert_empty set
+        end
+        2.times { Sesam::SequelStore.new(@db) }
+        assert_equal [4000], set
+    end
+
     # The application's own write waiting for one of sesam's.
     def test_the_application_s_own_write_waits_alike
         made = users
@@ -68,6 +83,17 @@ class SqliteWaitTest < Minitest::Test
     end
 
     private
+
+    # The block given a connection another thread holds meanwhile.
+    def holding
+        held, go = Array.new(2) { Queue.new }
+        holder = Thread.new do
+            @db.synchronize { |connection| (held << connection) && go.pop }
+        end
+        yield held.pop
+        go << true
+        holder.join
+    end
 
     def users
         Sesam.migrate(@db)
