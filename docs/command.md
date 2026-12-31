@@ -380,7 +380,8 @@ refused, before it reads anything, to an account that is neither its
 owner, nor root, nor of a group that may write the document, its owner's
 too; and to any but the directory's owner, root among them, where there
 is no document yet. A command that
-only reads makes none: `list` on a mistyped path is refused.
+only reads makes none, nor does `sessions sweep`: `list` on a mistyped
+path is refused.
 
 An SQLite database has no such guard: run the command as the
 application's account.

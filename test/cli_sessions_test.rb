@@ -28,11 +28,16 @@ class CLISessionsTest < Minitest::Test
         assert_empty @told
     end
 
-    # By the command's clock, as every other command.
+    # By the command's clock, as every other command: lapsed from the
+    # very millisecond on, not the one before.
     def test_at_the_moment_its_clock_says
-        later = Struct.new(:now).new(Time.now + 7200)
-        assert_equal 0, sweep(clock: later)
-        assert_equal "3 lapsed sessions removed\n", out
+        ends = @store.first(:user_sessions, id: "a2")[:expires_at]
+        said = [ends - 1, ends].map do |at|
+            sweep("--json", clock: Struct.new(:now)
+                                         .new(Time.at(0, at, :millisecond)))
+            json["lapsed"]
+        end
+        assert_equal [2, 1], said
     end
 
     def test_not_printed_it_is_said_to_be_done
@@ -42,6 +47,21 @@ class CLISessionsTest < Minitest::Test
                                 .run(%w[sessions sweep])
         assert_match(/the change is kept, but was not printed/, err)
         assert_equal ["a2"], ids
+    end
+
+    # One row at a time on a database: those before a failure are gone.
+    def test_stopped_partway_it_says_some_are_gone
+        failing = Module.new do
+            def delete(...) = @again ? raise(Errno::EIO) : (@again = super)
+        end
+        assert_equal 1, sweep(store: on_sqlite.extend(failing))
+        assert_match(/the change is kept, but what follows it failed/, err)
+        assert_equal %w[a2 b1], ids
+    end
+
+    # Its constants are looked up in sesam's class before the top level.
+    def test_an_application_s_sessions_stay_its_own
+        refute Sesam::CLI.const_defined?(:Sessions, false)
     end
 
     # An application that declared it before sesam had it keeps its own.
@@ -58,6 +78,15 @@ class CLISessionsTest < Minitest::Test
 
     def sweep(*, **) = cli("sessions", "sweep", *, **)
     def ids = @store.all(:user_sessions).map { it[:id] }.sort
+
+    # The same rows in a database of the test's, @store from now on.
+    def on_sqlite
+        tables = %i[users user_sessions].to_h { [it, @store.all(it)] }
+        @store = Sesam::SequelStore.new(Sequel.sqlite)
+        Sesam.migrate(@store.db)
+        tables.each { |name, rows| rows.each { @store.insert(name, it) } }
+        @store
+    end
 
     # A session of `name`'s that lapses in `seconds`.
     def kept(name, id, seconds)

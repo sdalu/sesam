@@ -45,9 +45,9 @@ module CLISupport
     private
 
     # `words` run by `klass`; its status, @out and @err what it printed.
-    def cli(*words, klass: AppUsers, input: "", **)
+    def cli(*words, klass: AppUsers, input: "", store: @store, **)
         @out, @err = Array.new(2) { StringIO.new }
-        command = klass.new(store: @store, program: "app user", out: @out,
+        command = klass.new(store:, program: "app user", out: @out,
                             err: @err, input: StringIO.new(input), **)
         { mailbox: @sent, told: @told, known: @known }.each do |name, value|
             command.public_send("#{name}=", value) if

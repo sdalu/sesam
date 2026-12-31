@@ -16,12 +16,18 @@ module Sesam
             # are its database's.
             def kept_by!(store, command)
                 return unless store.is_a?(JsonStore)
+                document!(store) if command.reads
                 path = store.path
-                there = File.exist?(path)
-                if command.reads && !there
-                    raise Error, "#{path}: no such document"
-                end
-                there ? shared!(path) : made_by!(File.dirname(path))
+                return shared!(path) if File.exist?(path)
+                made_by!(File.dirname(path))
+            end
+
+            # Refused where `store` is a JsonStore whose document is not
+            # there: for a command that has nothing to do without one.
+            def document!(store)
+                return unless store.is_a?(JsonStore)
+                return if File.exist?(store.path)
+                raise Error, "#{store.path}: no such document"
             end
 
             # root writes for any owner (JsonStore keeps the document's);

@@ -57,16 +57,18 @@ module Sesam
             # never comes back being an application's to sweep, once a day
             # say. One at a time, and outside any transaction (Error
             # inside one): holding several of others' rows, it and what
-            # ends a user's could each wait for the other.
-            def sessions_lapsed!(now: Time.now)
+            # ends a user's could each wait for the other. All at once on
+            # a JsonStore, locked whole, which writes its document anew
+            # at each change. The block is called each time some went, so
+            # that a caller knows it where a later one fails.
+            def sessions_lapsed!(now: Time.now, &)
                 if @store.in_transaction?
                     raise Sesam::Error, "sessions_lapsed!: outside any " \
                                         "transaction"
                 end
-                @store.all(:user_sessions).count do |row|
-                    row[:expires_at] <= Stamp.ms(now) &&
-                        session_ended!(row[:id]).positive?
-                end
+                at = Stamp.ms(now)
+                return lapsed_at_once(at, &) if @store.is_a?(JsonStore)
+                lapsed_one_by_one(at, &)
             end
 
             # The session `id` ended, whoever's: how many (0 or 1).
@@ -80,6 +82,22 @@ module Sesam
             end
 
             private
+
+            def lapsed_one_by_one(at)
+                @store.all(:user_sessions).count do |row|
+                    next if row[:expires_at] > at
+                    next unless session_ended!(row[:id]).positive?
+                    yield if block_given?
+                    true
+                end
+            end
+
+            # Those lapsed by `at`, whole milliseconds, gone in one write.
+            def lapsed_at_once(at)
+                gone = @store.delete_before(:user_sessions, :expires_at, at + 1)
+                yield if gone.positive? && block_given?
+                gone
+            end
 
             # The row of a session given `identity`, `by` as its user's name
             # is kept where it is one's (#sessions_gone looks for it so).

@@ -27,6 +27,15 @@ class CLIFilesTest < Minitest::Test
         assert_equal 0, ran("list")
     end
 
+    # A daily job on a mistyped path is a failure, not nothing to do.
+    def test_a_sweep_of_no_document_is_refused
+        assert_equal 1, ran("sessions", "sweep")
+        assert_match(/#{@path}: no such document/, @err.string)
+        assert_empty Dir.children(File.dirname(@path))
+        ran("add", "alice")
+        assert_equal 0, ran("sessions", "sweep")
+    end
+
     # Told by the account's number alone: the suite has but its own.
     def test_another_account_s_document_is_refused
         ran("add", "alice")

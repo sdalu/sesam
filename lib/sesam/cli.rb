@@ -14,7 +14,7 @@ require "sesam/cli/line"
 require "sesam/cli/locking"
 require "sesam/cli/passwords"
 require "sesam/cli/people"
-require "sesam/cli/sessions"
+require "sesam/cli/sweeping"
 require "sesam/cli/telling"
 require "sesam/cli/text"
 require "sesam/cli/undoing"
@@ -48,7 +48,7 @@ module Sesam
         include Locking
         include People
         include Passwords
-        include Sessions
+        include Sweeping
         include Telling
         include Undoing
         include WaysIn

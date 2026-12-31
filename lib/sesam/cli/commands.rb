@@ -2,7 +2,7 @@
 
 module Sesam
     # sesam's own commands (CLI::Declared), each performed by the method
-    # of its name (CLI::People, Invitations, Passwords, WaysIn, Sessions).
+    # of its name (CLI::People, Invitations, Passwords, WaysIn, Sweeping).
     class CLI
         INVITED = {
             for: ["--for DURATION", "how long it opens (90m, 2h, 3d, 1w)"],
