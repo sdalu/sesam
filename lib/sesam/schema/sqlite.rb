@@ -10,11 +10,11 @@ module Sesam
         # A migration on SQLite: one transaction, holding the write lock
         # from its start, so that it is kept whole or not at all.
         module Sqlite
-            # One thread of this process at a time: a second one would
-            # wait for the write lock in SQLite's busy timeout, holding
-            # Ruby's own lock, so that the thread migrating could not go
-            # on. Taken before a connection is, never while holding one,
-            # so that two threads sharing a pool of one do not each hold
+            # One thread of this process at a time, for as long as it takes:
+            # a second one would wait for the write lock no longer than
+            # the connection's timeout, then be refused. Taken before
+            # a connection is, never while holding one, so that two
+            # threads sharing a pool of one do not each hold
             # what the other waits for.
             TURN = Monitor.new
             private_constant :TURN

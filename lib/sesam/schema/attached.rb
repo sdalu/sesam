@@ -10,10 +10,10 @@ module Sesam
         module Attached
             # The block, making `table` anew; what was on the table before
             # and is not there as it was after is made again, in its
-            # order.
-            def self.kept(db, table)
+            # order, and the last id it gave stays given (.numbered).
+            def self.kept(db, table, &)
                 before = on(db, table)
-                value = yield
+                value = numbered(db, table, &)
                 after = on(db, table)
                 (before - after).each do |row|
                     there = after.any? { it[:name] == row[:name] }
@@ -48,6 +48,29 @@ module Sesam
                              "migrate, then make it again without"
             end
 
+            # The block, the last id `table` gave (AUTOINCREMENT) then as
+            # it was: a table made anew counts from the rows it was
+            # copied, and would give the id of one deleted again.
+            def self.numbered(db, table)
+                given = last_id(db, table)
+                yield.tap do
+                    now = last_id(db, table)
+                    next if given.nil? || now.to_i >= given
+                    row = db[:sqlite_sequence].where(name: table.to_s)
+                    row.update(seq: given).positive? or
+                        db[:sqlite_sequence].insert(name: table.to_s,
+                                                    seq: given)
+                end
+            end
+
+            # nil where no table of the database's counts so, or this one
+            # gave none.
+            def self.last_id(db, table)
+                counted = db[:sqlite_master].where(name: "sqlite_sequence")
+                return if counted.empty?
+                db[:sqlite_sequence].where(name: table.to_s).get(:seq)
+            end
+
             # The triggers and indexes on `table`, whatever the case it is
             # named in, but those a constraint of its own makes, which
             # have no SQL.
@@ -68,7 +91,8 @@ module Sesam
             def self.dropped(db, row)
                 db.run("DROP #{row[:type]} #{Schema.quoted(row[:name])}")
             end
-            private_class_method :on, :expression?, :dropped
+            private_class_method :on, :expression?, :dropped, :numbered,
+                                 :last_id
         end
         private_constant :Attached
     end

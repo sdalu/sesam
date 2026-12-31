@@ -175,6 +175,13 @@ more: an application's start then takes no lock. With a step to do, it
 runs alone: several processes calling it at their start is fine, one
 migrates and the others wait for it, then find nothing left to do.
 
+- On SQLite, it and `SequelStore.new` have the database's connections wait
+  for another writer without holding Ruby's lock
+  (`busy_handler_timeout=`, for its `timeout:`, 5 seconds unless set):
+  with SQLite's own wait, two threads writing at once stop the whole
+  process for that long, then one is refused. It asks for the sqlite3 gem
+  2.10.2 or later, an `Error` below. Call one of them before
+  `db.freeze`: a frozen database takes it on the connections open alone.
 - It is never called inside a transaction: an `Error`, nothing
   changed, with a step to do or none.
 - With a step to do, a database made with `servers:` (shards, or a
@@ -222,9 +229,8 @@ migrates and the others wait for it, then find nothing left to do.
   a table of the application's own.
 - On SQLite, threads of one process calling it wait for each other, for
   as long as it takes. Another thread writing to the same file
-  meanwhile is not waited for: it waits in SQLite's busy timeout, which
-  holds Ruby's lock and so stops the migration too, and may be refused
-  after it (`database is locked`). Migrate before serving.
+  meanwhile waits for the connection's timeout, then is refused
+  (`database is locked`). Migrate before serving.
 - On PostgreSQL and MySQL it holds an advisory lock of sesam's own,
   waited for as long as it takes. Each step is a transaction on
   PostgreSQL, the ones done kept when a later one fails; on MySQL,

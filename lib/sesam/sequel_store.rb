@@ -38,6 +38,7 @@ module Sesam
                 raise Error, "SequelStore: a Sequel database, not " \
                              "#{db.class}"
             end
+            SqliteWait.on(db)
             @db = db
             @begin = BEGINNING.fetch(db.database_type, {})
             # The weakest lock that makes another writer of the row wait:

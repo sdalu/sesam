@@ -333,15 +333,15 @@ own id, as an application's migrations run by Sequel may hold Sequel's.
 
 SQLite has its write lock, which one transaction around every step holds
 from the start, and which makes the whole run one thing kept or not.
-Threads of one process take turns before it: one waiting for the write
-lock waits inside SQLite, holding Ruby's own lock, and the thread it
-waits for could not go on. That transaction has to be sesam's: SQLite
-turns foreign keys off only outside one, and a table made anew under
-them, its old one dropped, could take with it the application's rows
-that cascade on it. So a call inside a caller's transaction is refused,
-and what no longer runs under the constraint is checked before it is
-kept (`PRAGMA foreign_key_check`), against what was broken before, which
-is the application's.
+Threads of one process take turns before it, for as long as it takes:
+one waiting for the write lock would give up at its connection's
+timeout. That transaction has to be sesam's: SQLite turns foreign keys
+off only outside one, and a table made anew under them, its old one
+dropped, could take with it the application's rows that cascade on it.
+So a call inside a caller's transaction is refused, and what no longer
+runs under the constraint is checked before it is kept (`PRAGMA
+foreign_key_check`), against what was broken before, which is the
+application's.
 
 A row a step does delete (an invitation) has its keys' `ON DELETE`
 applied by a temporary trigger each, which is how SQLite applies them:
@@ -686,6 +686,19 @@ and each waits for the other's gap (one call in seven, six at a time
 on MariaDB 12.3.4), and MariaDB answers a locking read of a row
 changed since with an error. SequelStore asks for READ COMMITTED
 there.
+
+On an SQLite file one writer waits for another in SQLite's code, and the
+wait Sequel sets (`busy_timeout`) holds Ruby's lock: where the writer
+waited for is a thread of the same process, it cannot reach its commit,
+the whole process stands still for the timeout, and the one waiting is
+refused. So sesam sets the driver's other wait (`busy_handler_timeout=`,
+`Sesam::SqliteWait`), on the application's own connections, since one of
+its writes waiting for one of sesam's would freeze both the same. Setting
+it is preferred to a lock of sesam's before each transaction, which the
+application's own writes would not take, and to a line in the guide, which
+one who has not read it finds out about in production. A driver whose wait
+an interrupt leaves broken (before sqlite3 2.10.2) is refused, not used
+with the old wait.
 
 The web layer is shared, and knows no framework: `require
 "sesam/web"` loads Rack alone, and its Endpoint answers sesam's own

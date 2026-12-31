@@ -15,7 +15,7 @@ framework. The rest is asked for, its gem in the application's Gemfile
 | Require | Gives | Gem |
 | --- | --- | --- |
 | `sesam` | the core, JsonStore included | none |
-| `sesam/sequel` | `SequelStore`, `Sesam.migrate` | `sequel`, 5.100 or later |
+| `sesam/sequel` | `SequelStore`, `Sesam.migrate` | `sequel`, 5.100 or later; on SQLite, `sqlite3`, 2.10.2 or later |
 | `sesam/passkey` | `Passkey`, the WebAuthn ceremonies | `webauthn` |
 | `sesam/cli` | `CLI`, users managed from the command line | none |
 | `sesam/import` | `Import`, passwords and keys held before sesam | none |

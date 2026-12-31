@@ -70,9 +70,9 @@ on Roda (the shared layer, `sesam/web`, needs Rack alone), and
 
 Ruby ≥ 3.4; depends on `rack` (3.2.8 or later) and `base64`; a
 SequelStore also on `sequel` (5.100 or later, refused below:
-`Sesam::SEQUEL_LEAST`), passkeys on `webauthn`, a front on its
-framework (`sinatra`, `roda`; bare Rack needs none), which the
-application adds to its own Gemfile.
+`Sesam::SEQUEL_LEAST`; on SQLite, `sqlite3` 2.10.2 or later), passkeys
+on `webauthn`, a front on its framework (`sinatra`, `roda`; bare Rack
+needs none), which the application adds to its own Gemfile.
 
 ```ruby
 # Gemfile

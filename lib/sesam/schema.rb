@@ -2,6 +2,7 @@
 
 require "sequel"
 
+require "sesam/sqlite_wait"
 require "sesam/schema/sqlite"
 
 module Sesam
@@ -155,6 +156,7 @@ module Sesam
     # again.
     def self.migrate(db)
         Schema.inside!(db)
+        SqliteWait.on(db)
         # Read again under the lock before any step is.
         current = Schema.version(db)
         return current if current == Schema.latest
