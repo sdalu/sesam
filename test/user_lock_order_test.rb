@@ -58,8 +58,7 @@ class UserLockOrderTest < Minitest::Test
 
     { routes: ROUTES, more: MORE }.each do |list, routes|
         routes.each do |_whom, past, verb, path, body = nil|
-            said = path.is_a?(Proc) ? "/passkeys/:id" : path
-            name = "test_#{list}_#{verb}_#{said.tr("/:", "_")}_#{past}"
+            name = "test_#{list}_#{verb}_#{path.tr("/:", "_")}_#{past}"
             raise "#{name} is there twice" if method_defined?(name)
             define_method(name) { assert_ordered(past, verb, path, body) }
         end
@@ -82,7 +81,7 @@ class UserLockOrderTest < Minitest::Test
 
     def assert_ordered(past, verb, path, body)
         spied(past)
-        asked = path.is_a?(Proc) ? instance_exec(&path) : path
+        asked = path.sub(":id", @id.to_s)
         given = body && instance_exec(&body)
         @store.transactions.clear
         assert_includes 200..299, call(verb, asked, given), last_response.body

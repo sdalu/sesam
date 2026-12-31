@@ -50,10 +50,9 @@ class UserGoneGapsTest < Minitest::Test
              password: [403, "sign_in_refused"] }.freeze
 
     ROUTES.each do |whom, past, verb, path, body = nil|
-        said = path.is_a?(Proc) ? "/passkeys/:id" : path
-        define_method("test_#{verb}_#{said.tr("/:", "_")}") do
+        define_method("test_#{verb}_#{path.tr("/:", "_")}") do
             gone_in_each_gap(GONE.fetch(whom), past) do
-                asked = path.is_a?(Proc) ? instance_exec(&path) : path
+                asked = path.sub(":id", @id.to_s)
                 call(verb, asked, body && instance_exec(&body))
             end
         end

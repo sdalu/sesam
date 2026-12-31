@@ -34,7 +34,8 @@ module Sesam
             # The kinds sesam itself tells notify: its routes'
             # changes and a one-shot link spent.
             KINDS = %i[password_set passkey_added passkey_removed totp_added
-                       totp_removed sessions_ended link_spent].freeze
+                       totp_removed key_added key_removed sessions_ended
+                       link_spent].freeze
 
             # The values a notice carries (#tell): none that a later
             # write could change after the commit.

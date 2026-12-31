@@ -57,6 +57,7 @@ module Sesam
                 confirm_code: CODE,
                 totp_read: TOTP, totp_secret: TOTP, totp_enrol: TOTP,
                 totp_remove: TOTP,
+                keys_read: ALWAYS, key_add: ALWAYS, key_remove: ALWAYS,
                 invitation_read: INVITED, invitation_accept: PASSWORD_SET,
                 invited_options: PASSKEY_IN, invited_passkey: PASSKEY_IN,
                 invite_key_options: INVITE_KEY,
@@ -65,18 +66,25 @@ module Sesam
             private_constant(*constants(false) - %i[Listed])
 
             # Every route of sesam's (Listed) under `settings` (a
-            # Settings), on or off, in the order of docs/routes.md.
+            # Settings), on or off, in the order of docs/routes.md; one
+            # not there under them (Route#there?), its path then the
+            # application's, left out.
             def self.of(settings)
                 unless settings.is_a?(Settings)
                     raise ArgumentError, "settings: a Sesam::Settings, " \
                                          "not a #{settings.class}"
                 end
-                SETS.flat_map { it::ROUTES }.map do |route|
-                    Listed.new(verb: route.verb.to_s.upcase, path: route.path,
-                               open: route.open,
-                               on: ON.fetch(route.action).call(settings))
-                end.freeze
+                SETS.flat_map { it::ROUTES }
+                    .select { it.there?(settings) }
+                    .map { listed(it, settings) }.freeze
             end
+
+            def self.listed(route, settings)
+                Listed.new(verb: route.verb.to_s.upcase, path: route.path,
+                           open: route.open,
+                           on: ON.fetch(route.action).call(settings))
+            end
+            private_class_method :listed
         end
     end
 end

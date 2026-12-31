@@ -131,8 +131,8 @@ end
   an audit row records:
   - its `name`;
   - its `kind` (`:password_set`, `:passkey_added`, `:passkey_removed`,
-    `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
-    application's own, the `kind:` `sesam.confirm!` or `sesam.spend!`
+    `:totp_added`, `:totp_removed`, `:key_added`, `:key_removed`,
+    `:sessions_ended`; for the application's own, the `kind:` `sesam.confirm!` or `sesam.spend!`
     was given, nil for none);
   - the `proofs` that confirmed it (`kind`, `at`):
     - for a passkey or an app added, the confirmation given at the
@@ -231,8 +231,8 @@ end
 - `confirm_by(ctx, name, usable, kind)`: what confirms a change
   where `sesam.confirm!` is not told, among `usable`; `kind` the
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
-  `:totp_added`, `:totp_removed`, `:sessions_ended`; for the
-  application's own, the `kind:` `sesam.confirm!` was given, `nil`
+  `:totp_added`, `:totp_removed`, `:key_added`, `:key_removed`,
+  `:sessions_ended`; for the application's own, the `kind:` `sesam.confirm!` was given, `nil`
   for none). It is not called for a caller who can give nothing (the
   LAN, a marked session). A kind no list names, and no `fresh`, raises
   `Sesam::Error`, beside others or not; one the user cannot give is

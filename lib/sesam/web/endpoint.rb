@@ -44,7 +44,8 @@ module Sesam
 
             # sesam's answer to `env` (a Rack env), [status, headers,
             # body], where it asks one of sesam's routes (`route`, its
-            # Match: Web.route), nil for any other, which is the
+            # Match: Web.route) there under its settings
+            # (Route#there?), nil for any other, which is the
             # application's: the route run by a Request of its own, or
             # by `request` where a front keeps the request's one (its
             # Api then the same through the whole dispatch: RodaPlugin)
@@ -58,12 +59,11 @@ module Sesam
             def call(env, route: Web.route(env["REQUEST_METHOD"],
                                            env["PATH_INFO"].to_s),
                      request: nil)
-                return unless route
+                return unless route&.there?(@settings)
                 own = self.request(::Rack::Request.new(env)) unless request
                 answered(env, route, request || own)
             ensure
-                own&.output&.dropped!
-                own&.output&.ended!
+                over!(own) if own
             end
 
             # `route` run by `request`, its answer whole, or its refusal,
@@ -87,6 +87,13 @@ module Sesam
             def own?(name) = !@hooks.method(name).owner.equal?(Hooks)
 
             private
+
+            # `request`, one of the Endpoint's own, past its dispatch
+            # (#call).
+            def over!(request)
+                request.output&.dropped!
+                request.output&.ended!
+            end
 
             def settings!(given)
                 return given if given.is_a?(Settings)

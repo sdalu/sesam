@@ -3,10 +3,18 @@
 module Sesam
     module Web
         # A route of a Part's (its ROUTES): the verb and path, the
-        # method of the Part that answers it, and whether it is open to
-        # all (reached unadmitted: Request#run).
-        Route = Data.define(:verb, :path, :action, :open) do
-            def initialize(verb:, path:, action:, open: false) = super
+        # method of the Part that answers it, whether it is open to
+        # all (reached unadmitted: Request#run), and the setting it is
+        # there under (`under`: a question of the Settings', nil for a
+        # route always there), without which its path is the
+        # application's.
+        Route = Data.define(:verb, :path, :action, :open, :under) do
+            def initialize(verb:, path:, action:, open: false, under: nil)
+                super
+            end
+
+            # Whether the route is sesam's under `settings`.
+            def there?(settings) = under.nil? || settings.public_send(under)
 
             # A route reached unadmitted.
             def self.open_to_all(verb, path, action)

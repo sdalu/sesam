@@ -28,9 +28,8 @@ module Sesam
 
             def keys_of(name)
                 name = found!(name)
-                @store.all(:user_keys, order: [:id], user: name).map do |row|
-                    Key.new(**Stamp.times(row.slice(*Key.members), :created_at))
-                end
+                @store.all(:user_keys, order: [:id], user: name)
+                      .map { kept_key(it) }
             end
 
             # `name`'s key `id` gone; Error for an id that is no number
@@ -44,6 +43,12 @@ module Sesam
                     next unless gone.zero?
                     raise Error.new(:key_unknown, name: user, id: id.to_s)
                 end
+            end
+
+            # The key `secret` is (Key, never the secret), or nil.
+            def key_for(secret)
+                row = @store.first(:user_keys, digest: digest(secret))
+                row && kept_key(row)
             end
 
             # Whose key `secret` is, or nil.
@@ -67,6 +72,10 @@ module Sesam
             end
 
             private
+
+            def kept_key(row)
+                Key.new(**Stamp.times(row.slice(*Key.members), :created_at))
+            end
 
             # `id` as the number it writes in decimal, nil for none: read
             # as Ruby reads a number, "010" would be another key, 8.

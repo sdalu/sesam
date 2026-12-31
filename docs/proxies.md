@@ -406,6 +406,9 @@ These settings say what a caller may present or be asked, each as
 given and none worked out from the objects given:
 
 - `api_keys` (false by default): whether a Bearer key is a way in;
+- `own_keys` (false): whether a user signed in lists, makes and removes
+  their own keys ([Managing API keys](routes.md#managing-api-keys)); where
+  it is false, an administrator hands them out;
 - `sign_in` (none by default): the kinds a browser signs in with,
   among `password` and `passkey`, in the order a sign-in screen
   offers them;
@@ -530,7 +533,8 @@ These are refused:
   each use, and what it returns is never read;
 - an `app` that is not ASCII letters, digits and `-` from a letter
   (it names a header, a realm and an env key);
-- `api_keys` or `sign_in_named` neither true nor false;
+- `api_keys`, `own_keys` or `sign_in_named` neither true nor false;
+- `own_keys` true where `api_keys` is false or there is no `session`;
 - `sign_in_named` true where `sign_in` names no `password`;
 - `passwords` neither `:kept` nor `:asked`, or `:asked` where `sign_in`
   names no `password`; and with `:asked`, `invitation` or `recovery` where

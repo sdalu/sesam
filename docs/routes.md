@@ -27,6 +27,9 @@ caller not signed in reaches it) and what it does:
 | `POST` | `/totp/secret` | no | a new app secret, shown once |
 | `POST` | `/totp` | no | keep the app, once its first code is right |
 | `DELETE` | `/totp` | no | remove the app |
+| `GET` | `/keys` | no | list one's API keys (with `own_keys`) |
+| `POST` | `/keys` | no | a new API key, shown once (with `own_keys`) |
+| `DELETE` | `/keys/:id` | no | remove an API key (with `own_keys`) |
 | `POST` | `/session/second/code` | yes | send a code for a second proof |
 | `POST` | `/session/confirm/code` | no | send a code to confirm a change |
 | `POST` | `/session/invite/check` | yes | whose invitation, not spent |
@@ -51,10 +54,12 @@ routes.first               # verb "GET", path "/session", open false, on true
 routes.select(&:on?).map { "#{it.verb} #{it.path}" }
 ```
 
-Every route is in it, whatever the settings. `on?` says whether they turn
-on what the route is for (a passkey's, where `passkey` is given). One that
-is off refuses, and is sesam's all the same: an application's own route on
-that verb and path is never reached. `open?` is the table's *Open*.
+Every route is in it, whatever the settings, but the `/keys` ones where
+`own_keys` is false: those paths are then the application's. `on?` says
+whether the settings turn on what the route is for (a passkey's, where
+`passkey` is given). One that is off refuses, and is sesam's all the
+same: an application's own route on that verb and path is never reached.
+`open?` is the table's *Open*.
 
 ## Route by route
 
@@ -75,9 +80,9 @@ that verb and path is never reached. `open?` is the table's *Open*.
   `sesam.confirm!` says (the `current` password, a passkey's
   `credential`, an app's `totp`, ...); other sessions end,
   and a browser's is given again, as it came.
-  This, `DELETE /sessions`, the `/passkeys` writes and the `/totp`
+  This, `DELETE /sessions`, the `/passkeys`, `/totp` and `/keys`
   writes refuse a marked session (403, `proof_required`), which may
-  list the passkeys, and a key (403, `session_required`): a way in is
+  list the passkeys and the API keys, and a key (403, `session_required`): a way in is
   changed by a session, so that a key left in a script never moves
   the account's way back in. A LAN caller with no session is 403
   `user_required` there
@@ -124,6 +129,8 @@ that verb and path is never reached. `open?` is the table's *Open*.
   itself, not the password, once an app is found: 404 `totp_none`
   first, no proof spent). A code serves once:
   its step is spent, at a sign-in and a confirmation alike
+- `GET /keys`, `POST /keys`, `DELETE /keys/:id`: one's own API keys,
+  where `own_keys` is true ([Managing API keys](#managing-api-keys))
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it, and `second`, what its spend asks besides
   (`["passkey", "totp"]`, `["passkey"]`, `["totp"]`, or `[]`)
@@ -159,7 +166,8 @@ that verb and path is never reached. `open?` is the table's *Open*.
   a second step, a ceremony or a mailed code pending closes.
 - A browser on a trusted network keeps being admitted by its
   address once its cookie is dropped.
-- The user's API keys stay: `Users#unkey` ends them.
+- The user's API keys stay: `DELETE /keys/:id` or `Users#unkey` ends
+  each.
 - A session given by a one-shot link cannot do it (a marked
   session).
 - Its confirmation is counted by the session, as every
@@ -185,6 +193,32 @@ that verb and path is never reached. `open?` is the table's *Open*.
   where `second` names no passkey, before the confirmation is
   checked, since it would serve for nothing); `GET /passkeys`
   lists `discoverable`.
+
+### Managing API keys
+
+`GET /keys`, `POST /keys` and `DELETE /keys/:id`, where `own_keys` is
+true. Where it is not, whatever `api_keys` says, they are no routes of
+sesam's: the paths are the application's own.
+
+- `GET /keys` answers `[{ id, label, created_at }]`, the oldest first:
+  never a secret, of which sesam keeps a digest alone.
+- `POST /keys` `{ label }` answers 201 `{ id, label, created_at, secret }`.
+  The secret is in this answer and no other: a page shows it once, to be
+  copied. The label is cut and trimmed as a passkey's
+  ([Labels](passkeys.md#labels)), null where none is left.
+- `DELETE /keys/:id` answers `{ removed }`, the id. One that is not
+  there, or is another user's, is 404 `key_unknown` before the
+  confirmation, which then spends no proof.
+- Both changes are confirmed by their body as `sesam.confirm!` says (the
+  `current` password, a passkey's `credential`, ...), kinds `:key_added`
+  and `:key_removed`: a key outlives the session that made it, and
+  `DELETE /sessions` ends none.
+- All three are a session's: a key is 403 `session_required`, for the
+  list too, and a LAN caller with no session 403 `user_required`. A
+  marked session lists them, and changes none.
+- A key asks no second proof when it is used. Where `second` guards the
+  accounts, `confirm_by` may ask one of its kinds for `:key_added`
+  ([The hooks one by one](hooks.md#the-hooks-one-by-one)).
 
 ## An invitation's life
 

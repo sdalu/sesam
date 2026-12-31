@@ -149,6 +149,7 @@ that are no text are taken out, spaces and invisible marks at either
 end dropped, before the cut and after it. None given, or nothing left,
 is none (nil), for the page to name in its own language.
 
-An API key's (`Users#key`'s `label:`) has the same characters taken
-out, and is neither cut nor trimmed: it is an administrator's to write.
+An API key's is the same where its user makes it (`POST /keys`).
+`Users#key`'s `label:` has the same characters taken out, and is neither
+cut nor trimmed: it is an administrator's to write.
 

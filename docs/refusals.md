@@ -66,7 +66,7 @@ sesam itself answers it at 409.
 | `user_exists` | none | `user %{name} exists already` |
 | `user_unknown` | none | `no user %{name}` |
 | `user_locked` | none | `%{name} is locked: unlock them first` |
-| `key_unknown` | none | `%{name} has no key %{id}` |
+| `key_unknown` | 404 | `%{name} has no key %{id}` |
 | `key_id_malformed` | none | `a key's id is a number: %{id}` |
 | `address_unknown` | none | `%{name} is not known at %{address}` |
 | `address_loopback` | none | `%{address} is every caller through a socket or a proxy here: not one person's` |

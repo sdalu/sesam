@@ -19,6 +19,7 @@ module Sesam
             Match = Data.define(:set, :route, :params) do
                 def action = route.action
                 def open = route.open
+                def there?(settings) = route.there?(settings)
             end
 
             # A segment of a path that captures: `:` and a name.

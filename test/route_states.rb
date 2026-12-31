@@ -9,29 +9,30 @@ module RouteStates
 
     NEW = "another long password"
 
+    CONFIRMED = -> { { current: PASSWORD } }
+
     # Each route: whom it acts for, what it is asked past (a method
     # below), its verb, path and body.
     ROUTES = [
         [:caller, :signed, :get, "/session"],
         [:caller, :signed, :put, "/session/password",
          -> { { current: PASSWORD, password: NEW } }],
-        [:caller, :signed, :delete, "/sessions",
-         -> { { current: PASSWORD } }],
+        [:caller, :signed, :delete, "/sessions", CONFIRMED],
         [:caller, :signed, :get, "/passkeys"],
-        [:caller, :signed, :post, "/passkeys/challenge",
-         -> { { current: PASSWORD } }],
+        [:caller, :signed, :post, "/passkeys/challenge", CONFIRMED],
         [:caller, :registering, :post, "/passkeys",
          -> { { credential: @made } }],
-        [:caller, :keyed_in, :delete, -> { "/passkeys/#{@id}" },
-         -> { { current: PASSWORD } }],
+        [:caller, :keyed_in, :delete, "/passkeys/:id", CONFIRMED],
         [:caller, :keyed_in, :post, "/session/confirm/challenge"],
         [:caller, :signed, :post, "/session/confirm/code"],
         [:caller, :holding_app, :get, "/totp"],
-        [:caller, :signed, :post, "/totp/secret",
-         -> { { current: PASSWORD } }],
+        [:caller, :signed, :post, "/totp/secret", CONFIRMED],
         [:caller, :enrolling, :post, "/totp",
          -> { { pending: @pending, totp: code } }],
         [:caller, :holding_app, :delete, "/totp", -> { { totp: code } }],
+        [:caller, :signed, :get, "/keys"],
+        [:caller, :signed, :post, "/keys", CONFIRMED],
+        [:caller, :holding_key, :delete, "/keys/:id", CONFIRMED],
         [:invitation, :invited, :post, "/session/invite/check",
          -> { { token: @link } }],
         [:invitation, :invited, :post, "/session/invite",
@@ -54,7 +55,8 @@ module RouteStates
 
     def setup
         super
-        @given = { recovery: {}, second: %w[totp passkey code], totp: TOTP }
+        @given = { recovery: {}, second: %w[totp passkey code], totp: TOTP,
+                   own_keys: true }
         @client = WebAuthn::FakeClient.new(ORIGIN)
         @asked = []
         app.set :test_settings, settings(**@given)
@@ -62,6 +64,11 @@ module RouteStates
     end
 
     private
+
+    def holding_key
+        signed
+        @id = @store.first(:user_keys, user: "alice")[:id]
+    end
 
     def known = users.password!("alice", PASSWORD)
 

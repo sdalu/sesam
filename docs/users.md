@@ -29,6 +29,7 @@ users.password_match?("alice", "a long enough password")  # => true
 users.unpassword!("alice")             # even their last way in
 key = users.key("alice", label: "script")                 # shown once
 users.key_owner(key)                                      # => "alice"
+users.key_for(key)     # its Key: id, user, label, created_at
 users.key_identity(key)  # her Identity: key, row, key again, unlocked
 users.address!("alice", "192.0.2.7")   # a LAN caller named, not proved
 users.address!("alice", "fe80::aa%em0")  # link-local: its interface too

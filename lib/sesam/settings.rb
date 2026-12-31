@@ -12,10 +12,10 @@ module Sesam
     # its trusted networks (`lan`) and proxies (`proxies`, each a list
     # or Networks), what a caller may present or be asked (`api_keys`,
     # `sign_in`, `sign_in_named`, `second`, `confirm_only`), whose
-    # its passwords are (`passwords`), the cookies' path
-    # (`cookie_path`), the Session and Passkey it made, the
-    # Throttle counting failures, the names no user may take
-    # (`reserved`), and the application's name (`app`), which
+    # its passwords are (`passwords`), whether users keep their own keys
+    # (`own_keys`), the cookies' path (`cookie_path`), the Session and
+    # Passkey it made, the Throttle counting failures, the names no user
+    # may take (`reserved`), and the application's name (`app`), which
     # names the realm of a 401, its sign-in header, and the requests it
     # makes to itself; and the limits each route counts against
     # (`limits`, LIMITS unless given), and what a spent invitation
@@ -38,7 +38,8 @@ module Sesam
                      recovery_daily: nil, outbox_timeout: 30, limits: {},
                      reserved: [], app: "sesam", invitation: nil,
                      recovery: nil, fresh_for: nil, totp: nil,
-                     sign_in_named: false, passwords: :kept }.freeze
+                     sign_in_named: false, passwords: :kept,
+                     own_keys: false }.freeze
 
         # Why one counter is no day's count too: an ask would be counted
         # twice under one key, by the window's limit and by the day's.
@@ -64,9 +65,6 @@ module Sesam
         # proof (`second`), confirming alone (`confirm_only`); and what
         # confirms a change, whatever any of them names (`confirms`).
         attr_reader :sign_in, :second, :confirm_only, :confirms
-
-        # Whether a Bearer key is a way in.
-        def api_keys? = @api_keys
 
         # given: DEFAULTS' keys; another is refused, as is a value no
         # gate could work with (Checks, WayChecks). throttle: a quarter

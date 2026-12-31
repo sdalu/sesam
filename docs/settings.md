@@ -16,6 +16,7 @@ it is left out, and the guide whose prose describes it:
 | `lan` | `[]` | [Proxies](proxies.md#who-is-calling) |
 | `proxies` | `[]` | [Proxies](proxies.md#the-caller-behind-proxies) |
 | `api_keys` | `false` | [Proxies](proxies.md#what-a-caller-may-present) |
+| `own_keys` | `false` | [Proxies](proxies.md#what-a-caller-may-present) |
 | `sign_in` | `[]` | [Proxies](proxies.md#what-a-caller-may-present) |
 | `sign_in_named` | `false` | [Hooks](hooks.md#signing-in-by-an-address) |
 | `passwords` | `:kept` | [Hooks](hooks.md#passwords-kept-elsewhere) |

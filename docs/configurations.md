@@ -280,6 +280,9 @@ settings = Sesam::Settings.new(
 - List every proxy in `proxies:`: one left out, on the network itself,
   may pass its clients for callers of the network
   ([Listing the proxies](proxies.md#listing-the-proxies)).
+- An administrator hands the keys out (`users.key`). With `own_keys: true`
+  besides, each user makes and removes their own, signed in
+  ([Managing API keys](routes.md#managing-api-keys)).
 - [examples/lan-and-keys](https://github.com/sdalu/sesam/tree/v0.13.0/examples/lan-and-keys)
   runs it behind a proxy.
 

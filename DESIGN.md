@@ -1370,6 +1370,18 @@ password given or not: a key is a script's credential, often stored
 where the user's session is not, and one left somewhere must not
 move the account's way back in (403 `session_required`).
 
+A user makes their own keys only where the application says so
+(`own_keys`), apart from `api_keys`: keys an administrator hands out are
+a policy, which an upgrade must not turn into everyone's. A key made is
+confirmed though it opens nothing its user cannot already do: it
+outlives the session that made it and every session ended, so a browser
+left open would leave one behind for good. The list is a session's too,
+where a key may list the passkeys: a key found would otherwise say what
+others there are to look for. Without the setting the three paths are the
+application's (`Web::Route`'s `under`), not a 404 of sesam's as a kind
+not offered is: an application may have a `/keys` of its own from before
+sesam had one, and an upgrade must not take it over.
+
 A first proof waiting for its second is a token, not a session nor a
 cookie: it signs nothing in, it lasts minutes, it is spent once, and
 the user's sessions ended end it; the passkey ceremony of the second

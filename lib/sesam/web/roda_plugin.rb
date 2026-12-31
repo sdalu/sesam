@@ -426,9 +426,12 @@ module Sesam
 
                 private
 
-                # Whether `env` asks one of sesam's routes (Web.route).
+                # Whether `env` asks one of sesam's routes (Web.route)
+                # there under the class's settings (Route#there?).
                 def sesams?(env)
-                    Web.route(env["REQUEST_METHOD"], env["PATH_INFO"].to_s)
+                    route = Web.route(env["REQUEST_METHOD"],
+                                      env["PATH_INFO"].to_s) or return false
+                    route.there?(RodaPlugin.endpoint(@klass).settings)
                 end
 
                 # `env` passed to the middleware once `request` is

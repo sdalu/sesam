@@ -4,7 +4,8 @@ module Sesam
     module Web
         # sesam's routes as Rack middleware, in front of an application:
         # a request asking one of them (Web.route) answered by the
-        # Endpoint (Endpoint#call), never reaching the application nor
+        # Endpoint (Endpoint#call: nil for one not there under its
+        # settings), never reaching the application nor
         # its filters, and any other passed to the application (#passed).
         # A front builds on it (SinatraExtension::Mounted), giving its
         # Endpoint its own way (#endpoint) and admitting the request
@@ -23,8 +24,7 @@ module Sesam
             def call(env)
                 Dispatched.of(env).front!(dispatching)
                 route = Web.route(env["REQUEST_METHOD"], env["PATH_INFO"].to_s)
-                return passed(env) unless route
-                endpoint.call(env, route:)
+                (route && endpoint.call(env, route:)) || passed(env)
             end
 
             private

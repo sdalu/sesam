@@ -24,12 +24,12 @@ module Sesam
                 who
             end
 
-            # A user changing a way in (a password, a passkey, an app):
-            # by a session of their own (#user!), never a key, 403
-            # session_required else: a key left in a script must not
-            # move the account's way back in.
-            def session_user!
-                user!.tap { refuse(403, :session_required) if key? }
+            # A user changing a way in (a password, a passkey, an app, a
+            # key): by a session of their own (#user!, and its `proof`),
+            # never a key, 403 session_required else: a key left in a
+            # script must not move the account's way back in.
+            def session_user!(proof: true)
+                user!(proof:).tap { refuse(403, :session_required) if key? }
             end
 
             # 409 change_conflict where the caller's user, in `store`, is
