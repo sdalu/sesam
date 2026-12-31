@@ -71,4 +71,35 @@ class SessionRowsTest < Minitest::Test
         call(:post, "/rolled", {}, **@here)
         assert_equal 2, @store.count(:user_sessions)
     end
+
+    # A row given under generations no longer theirs (a sign-in in
+    # flight as they ended) is no session, listed or not.
+    def test_a_row_of_generations_ended_is_not_listed
+        gone = { sessions_gen: "x" * 16 }
+        @store.update(:user_sessions, gone, agent: PHONE)
+        assert_equal ["Desk/2.0"], users.sessions_of("alice").map(&:agent)
+        users.end_given!("alice")
+        @store.update(:user_sessions, { how: "link" }, agent: "Desk/2.0")
+        assert_empty users.sessions_of("alice")
+    end
+
+    # The caller's own session ended by a change of the application's:
+    # no caller for its next one, in the same request.
+    def test_one_ended_by_a_change_makes_no_second
+        ended_twice(done = [])
+        assert_equal 401, call(:post, "/ended-twice", CURRENT, **@here)
+        assert_empty done
+    end
+
+    private
+
+    # POST /ended-twice: the caller's session ended, then a change.
+    def ended_twice(done)
+        app.post("/ended-twice") do
+            sesam.confirm!(sesam.body) do |_name, store|
+                Sesam::Users.new(store).session_ended!(sesam.caller.session)
+            end
+            sesam.confirm!(sesam.body) { done << true }
+        end
+    end
 end
