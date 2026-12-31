@@ -35,12 +35,14 @@ module Sesam
         # moment (milliseconds), for an application asking
         # how recent its user's proof is; gens, a credential's user's
         # generations as read where it was checked (Users::Gens), which
-        # a change of theirs compares with their row: nil for none.
+        # a change of theirs compares with their row: nil for none;
+        # session, the id of a session's row, where the application keeps
+        # them (Users::Sessions).
         Caller = Data.define(:verdict, :name, :user, :how, :by, :issued,
-                             :gens) do
+                             :gens, :session) do
             def initialize(verdict:, name:, **given)
                 super(verdict:, name:, user: nil, how: nil, by: nil,
-                      issued: nil, gens: nil, **given)
+                      issued: nil, gens: nil, session: nil, **given)
             end
 
             def refused? = verdict == :refused

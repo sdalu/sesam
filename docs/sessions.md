@@ -49,7 +49,7 @@ attributes = session.cookie_for("alice", "/app", how: "password",
 # set it as the response's `app_session` cookie (Rack's set_cookie)
 session.held_from(env, "/app")
 # => Held(name: "alice", issued: MILLISECONDS, how: "password", by: nil,
-#         sessions: GEN, given: GEN, giver: nil)
+#         sessions: GEN, given: GEN, giver: nil, id: nil)
 session.forget("/app")  # the attributes that drop it
 ```
 
@@ -95,6 +95,36 @@ then `new` alone, once what the old one signed has lapsed. The same
 goes for `Sesam::Totp`'s keys, or an app's code is refused by a process
 that cannot open its secret. A code mailed is refused by a process on
 the other step meanwhile, its user asking for another.
+
+### Sessions kept in the store
+
+A session is its cookie and nothing else: nothing in the store says which
+there are, one browser's sign-out drops its cookie and leaves a copy of it
+good, and only all of a user's are ended at once. With `own_sessions: true`
+each has a row besides (`user_sessions`), and a cookie counts while its row
+is there:
+
+- the user lists them and ends one alone ([Managing
+  sessions](routes.md#managing-sessions));
+- signing out ends that session, a copy of its cookie too;
+- signing in again from a browser ends the one it held.
+
+It costs a write at each sign-in, a read more at each request with a
+session, and a write a quarter of an hour at most for each in use (`seen_at`,
+made after the answer; on a JsonStore, a rewrite of the file). Turned on, or
+off, it signs everyone out once: a cookie without a row is no session where
+rows are kept, nor one with a row where they are not.
+
+A row holds the user, how and by whom the session was given, the browser's
+`User-Agent`, and when it was given, last seen and lapses; no address. It
+goes when the session is ended, when all of them are, or at the first
+sign-in, anyone's, after it lapsed.
+
+The application's code has them too: `users.sessions_of("alice")` (each with
+`id`, `how`, `by`, `agent`, `created_at`, `seen_at`, `expires_at`), and
+`users.session_ended!(id)`. A cookie the application makes itself
+(`Session#cookie_for`) has no row, and is no session then: sign in by
+`sesam.sign_in`.
 
 ### How a session was given
 

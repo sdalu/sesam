@@ -74,11 +74,21 @@ module WebSupport
     end
 
     # A cookie for `name`'s session, given by password under their
-    # generations (Users#gens): a name no user holds is given some.
+    # generations (Users#gens): a name no user holds is given some. Kept
+    # in the store too, where the test has them kept (own_sessions).
     def cookie_env(name, now: Time.now)
-        value = session.cookie_for(name, "/", how: "password",
+        id = kept_session(name, now) if @given.to_h[:own_sessions]
+        value = session.cookie_for(name, "/", how: "password", id:,
                                               gens: gens_of(name), now:)[:value]
         { "HTTP_COOKIE" => "__Host-sesam_session=#{value}" }
+    end
+
+    def kept_session(name, now)
+        id = Sesam::Store.random_id
+        identity = Sesam::Identity.new(name:, gens: gens_of(name),
+                                       how: "password", at: now)
+        users.session_kept(identity, id:, expires: now + 3600)
+        id
     end
 
     def gens_of(name)

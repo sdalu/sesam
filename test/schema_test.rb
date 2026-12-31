@@ -16,7 +16,7 @@ class SchemaTest < Minitest::Test
         db = Sequel.sqlite
         Sesam.migrate(db)
         assert_equal %i[invites passkeys spent totps user_addresses user_keys
-                        users], (db.tables - [:sesam_schema]).sort
+                        user_sessions users], (db.tables - [:sesam_schema]).sort
         assert_equal Sesam::Schema.latest, db[:sesam_schema].get(:version)
         assert_equal %i[name password created_at name_key sessions_gen
                         given_gen ways_gen locked_at],

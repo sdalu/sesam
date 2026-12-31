@@ -28,18 +28,49 @@ module Sesam
             def signed_in(identity, by: nil)
                 @output.writable!(:cookie)
                 session = settings.session or refuse(404, :sign_in_off)
-                cookie = cookie_of(session, identity, by)
-                caller = caller_of(identity, by)
-                given = -> { given!(session, cookie, caller) }
-                store { @output.committed(it, &given) }
+                id = Store.random_id if settings.own_sessions?
+                cookie = cookie_of(session, identity, by, id)
+                caller = caller_of(identity, by, id)
+                store do |held|
+                    kept!(held, identity, by, id, cookie) if id
+                    @output.committed(held) { given!(session, cookie, caller) }
+                end
+            end
+
+            # This browser's session cookie dropped, where sessions are
+            # given, and the row of the session it held.
+            def signed_out
+                session = settings.session or return
+                held = row_offered(session)
+                with_users { it.session_ended!(held) } if held
+                @output.cookie(session.cookie,
+                               session.forget(settings.cookie_path))
             end
 
             private
 
-            def cookie_of(session, identity, by)
+            # The session's row (Users#session_kept), in `store`, with
+            # what the store keeps or not of what gave it: the one this
+            # browser held before goes with its cookie.
+            def kept!(store, identity, by, id, cookie)
+                settings.users_in(store).session_kept(
+                    identity, id:, by:, agent: http.user_agent,
+                              instead: row_offered(settings.session),
+                              expires: identity.at + cookie[:max_age]
+                )
+            end
+
+            # The id of the row the request's own cookie names, whether it
+            # is still there or not; nil where none is kept.
+            def row_offered(session)
+                return unless settings.own_sessions?
+                session.held_from(env, settings.cookie_path)&.id
+            end
+
+            def cookie_of(session, identity, by, id)
                 session.cookie_for(identity.name, settings.cookie_path,
                                    gens: identity.gens, now: identity.at,
-                                   how: identity.how, by:,
+                                   how: identity.how, by:, id:,
                                    giver: giver(identity, by))
             end
 
@@ -61,14 +92,16 @@ module Sesam
             def given!(session, cookie, caller)
                 @output.cookie(session.cookie, cookie)
                 @caller = caller
+                @given = true
             end
 
             # The caller a session given `identity` makes.
-            def caller_of(identity, by)
+            def caller_of(identity, by, id)
                 Access::Caller.new(
                     verdict: :credential, name: identity.name,
                     user: identity.name, how: identity.how, by:,
-                    issued: Stamp.ms(identity.at), gens: identity.gens
+                    issued: Stamp.ms(identity.at), gens: identity.gens,
+                    session: id
                 )
             end
 

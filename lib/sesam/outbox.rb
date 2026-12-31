@@ -7,10 +7,11 @@ require "sesam/outbox/lane"
 
 module Sesam
     # What follows a request's answer, off its thread (Settings#outbox):
-    # a notice after a kept change (the notify hook), and a recovery ask
-    # (kind :recover), each kind of APART in a lane of its own and every
-    # other kind in the main one (Lane), so that a burst of recovery
-    # asks neither fills the notices' bound nor holds their workers.
+    # a notice after a kept change (the notify hook), a recovery ask
+    # (kind :recover), and a session said seen (:seen), each kind of
+    # APART in a lane of its own and every other kind in the main one
+    # (Lane), so that a burst of either neither fills the notices' bound
+    # nor holds their workers.
     # Each lane is run by WORKERS threads, started at its first event
     # (none for an application that never delivers one). A process
     # forked since starts with none queued and none pending, its own
@@ -33,7 +34,7 @@ module Sesam
         LIMIT = 100
         TIMEOUT = 30
         EXIT_WAIT = 5
-        APART = %i[recover].freeze
+        APART = %i[recover seen].freeze
 
         # Work for the workers: what it is (`kind`, a Symbol, all that
         # is said of it), and the callable doing it.

@@ -77,7 +77,7 @@ class ConfirmKindTest < Minitest::Test
     def test_a_kind_of_sesam_s_is_refused
         %i[password_set passkey_added passkey_removed totp_added
            totp_removed key_added key_removed sessions_ended
-           link_spent].each do |own|
+           session_ended link_spent].each do |own|
             assert_refused(/sesam's own/) { changed(own) }
             assert_refused(/sesam's own/) { confirmed(own) }
         end

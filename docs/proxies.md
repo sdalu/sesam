@@ -540,8 +540,10 @@ These are refused:
   each use, and what it returns is never read;
 - an `app` that is not ASCII letters, digits and `-` from a letter
   (it names a header, a realm and an env key);
-- `api_keys`, `own_keys` or `sign_in_named` neither true nor false;
+- `api_keys`, `own_keys`, `own_sessions` or `sign_in_named` neither true
+  nor false;
 - `own_keys` true where `api_keys` is false or there is no `session`;
+  `own_sessions` true where there is no `session`;
 - `sign_in_named` true where `sign_in` names no `password`;
 - `passwords` neither `:kept` nor `:asked`, or `:asked` where `sign_in`
   names no `password`; and with `:asked`, `invitation` or `recovery` where

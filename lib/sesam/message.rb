@@ -65,6 +65,7 @@ module Sesam
         passkey_registered: "this passkey is registered already",
         totp_enrolled: "an authenticator app is set up already",
         totp_none: "no authenticator app is set up",
+        session_unknown: "no such session",
         code_not_sent: "the code could not be sent: try again later",
         ceremony_closed: "this ceremony is not open: used, lapsed or " \
                          "missing; start again",
@@ -101,8 +102,7 @@ module Sesam
                           "or a proxy here: not one person's",
         address_link_local: "a link-local address names its interface: " \
                             "write %{address}%%IFACE",
-        address_interface: "only a link-local address names an " \
-                           "interface: %{address}",
+        address_interface: "only a link-local address has one: %{address}",
         address_network: "one address, not a network: %{address}",
         address_malformed: "not an IP address: \"%{address}\""
     }.freeze

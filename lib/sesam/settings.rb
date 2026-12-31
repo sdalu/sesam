@@ -13,9 +13,10 @@ module Sesam
     # or Networks), what a caller may present or be asked (`api_keys`,
     # `sign_in`, `sign_in_named`, `second`, `confirm_only`), whose
     # its passwords are (`passwords`), whether users keep their own keys
-    # (`own_keys`), the cookies' path (`cookie_path`), the Session and
-    # Passkey it made, the Throttle counting failures, the names no user
-    # may take (`reserved`), and the application's name (`app`), which
+    # (`own_keys`) and see their sessions (`own_sessions`), the cookies'
+    # path (`cookie_path`), the Session and Passkey it made, the Throttle
+    # counting failures, the names no user may take (`reserved`), and the
+    # application's name (`app`), which
     # names the realm of a 401, its sign-in header, and the requests it
     # makes to itself; and the limits each route counts against
     # (`limits`, LIMITS unless given), and what a spent invitation
@@ -39,7 +40,7 @@ module Sesam
                      reserved: [], app: "sesam", invitation: nil,
                      recovery: nil, fresh_for: nil, totp: nil,
                      sign_in_named: false, passwords: :kept,
-                     own_keys: false }.freeze
+                     own_keys: false, own_sessions: false }.freeze
 
         # Why one counter is no day's count too: an ask would be counted
         # twice under one key, by the window's limit and by the day's.

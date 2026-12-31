@@ -34,6 +34,16 @@ class SchemaPinTest < Minitest::Test
                     [:digest, :string, false, nil],
                     [:label, :string, true, nil],
                     [:created_at, :integer, false, nil]],
+        user_sessions: [[:id, :string, false, nil],
+                        [:user, :string, false, nil],
+                        [:how, :string, false, nil],
+                        [:given_by, :string, true, nil],
+                        [:agent, :string, true, nil],
+                        [:sessions_gen, :string, false, nil],
+                        [:given_gen, :string, false, nil],
+                        [:created_at, :integer, false, nil],
+                        [:seen_at, :integer, false, nil],
+                        [:expires_at, :integer, false, nil]],
         users: [[:name, :string, false, nil], [:password, :string, true, nil],
                 [:created_at, :integer, false, nil],
                 [:name_key, :string, true, nil],
@@ -48,6 +58,7 @@ class SchemaPinTest < Minitest::Test
         passkeys: [[[:user], false]],
         spent: [[[:expires_at], false]],
         user_keys: [[[:digest], true], [[:user], false]],
+        user_sessions: [[[:expires_at], false], [[:user], false]],
         users: [[[:name_key], true]]
     }.freeze
 

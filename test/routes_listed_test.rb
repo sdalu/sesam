@@ -36,14 +36,17 @@ class RoutesListedTest < Minitest::Test
             .each do |given|
             rows = Routes.of(settings(**given))
                          .map { [it.verb, it.path, it.open?] }
-            assert_equal served - KEYS, rows
+            assert_equal served - OWN, rows
         end
     end
 
-    # A user's own keys': the application's paths where own_keys is not
-    # said, so none of sesam's then.
+    # A user's own keys' and sessions': the application's paths where
+    # own_keys and own_sessions are not said, so none of sesam's then.
     KEYS = [["GET", "/keys", false], ["POST", "/keys", false],
             ["DELETE", "/keys/:id", false]].freeze
+    SESSIONS = [["GET", "/sessions", false],
+                ["DELETE", "/sessions/:id", false]].freeze
+    OWN = (KEYS + SESSIONS).freeze
 
     def test_the_keys_routes_are_listed_with_their_setting_alone
         listed = lambda do |**given|
@@ -51,11 +54,12 @@ class RoutesListedTest < Minitest::Test
                   .map { [it.verb, it.path, it.open?] }
         end
         assert_equal KEYS, listed.call(own_keys: true) - listed.call
+        assert_equal SESSIONS, listed.call(own_sessions: true) - listed.call
     end
 
     def test_with_every_kind_given_every_route_is_on
         assert_empty off(recovery: {}, second: %w[totp passkey code],
-                         totp: TOTP, own_keys: true)
+                         totp: TOTP, own_keys: true, own_sessions: true)
     end
 
     # Keys alone: who is calling, and a sign-out that drops nothing.
@@ -78,7 +82,8 @@ class RoutesListedTest < Minitest::Test
         a_passkey_confirming: { sign_in: %w[password],
                                 confirm_only: %w[passkey] },
         recovery: { recovery: {} },
-        keys_of_their_own: { own_keys: true }
+        keys_of_their_own: { own_keys: true },
+        sessions_of_their_own: { own_sessions: true }
     }.freeze
 
     # Each route off refuses a user signed in as off, or finds nothing;

@@ -223,15 +223,29 @@ link mailed on request would make the mailbox a silent credential,
 where an invitation spent is loud (a password replaced, sessions
 ended, the application told).
 
+An application may have them kept all the same (`own_sessions`), for a page
+where a user sees and ends each. It is a setting, not the rule, since most
+have a few users, whom ending every session serves as well, and the table,
+the read at each request and the rows to sweep are then for nothing. The
+cookie stays what proves the session, its generations what ends them all:
+the row is asked besides, and its absence refuses, so that no path ending a
+user's sessions depends on the rows being right. A cookie of one setting is
+refused under the other, both ways: with rows, one that has none could be
+neither seen nor ended; without, one ended alone would be good again. The
+row says when it was last seen a quarter of an hour late at most, written by
+the outbox: a write in each request would make every reader a writer, and
+one failing would fail a page for a date. No address is kept, a person's
+whereabouts being more than the page needs to tell one browser from another.
+
 Its anatomy:
 
-```text
-base64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
+```textbase64url('NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY EXPIRY_S')
   . base64url(HMAC-SHA256(key, payload))
 
 a session: key = HMAC-SHA256(HMAC-SHA256(secret,
   "sesam cookie session"), COOKIE_PATH); HOW is "as.GIVER" where a
-  user acts as another, GIVER their own sessions generation
+  user acts as another, GIVER their own sessions generation; ISSUED_MS
+  is "MOMENT.ID" where the session has a row (own_sessions), ID its own
 a token: NAME:GENS:ISSUED_MS:NONCE:DATA, NONCE (12 random bytes)
   and DATA base64url, key = HMAC-SHA256(secret, "sesam token PURPOSE")
 a ceremony cookie: a token of the purpose ceremony.KIND, its DATA
@@ -1026,7 +1040,7 @@ is spent, where the login is not.
 ## Passwords another keeps
 
 A directory's passwords are asked by a hook, not read through a store of
-sesam's over LDAP: a store holds seven tables in transactions, which a
+sesam's over LDAP: a store holds eight tables in transactions, which a
 directory has not, and a hook needs no LDAP library here. It answers by
 three words rather than true or false, since a directory that is down
 says neither: read as wrong, an outage would count as failures and lock

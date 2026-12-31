@@ -30,6 +30,8 @@ caller not signed in reaches it) and what it does:
 | `GET` | `/keys` | no | list one's API keys (with `own_keys`) |
 | `POST` | `/keys` | no | a new API key, shown once (with `own_keys`) |
 | `DELETE` | `/keys/:id` | no | remove an API key (with `own_keys`) |
+| `GET` | `/sessions` | no | list one's sessions (with `own_sessions`) |
+| `DELETE` | `/sessions/:id` | no | end one of them (with `own_sessions`) |
 | `POST` | `/session/second/code` | yes | send a code for a second proof |
 | `POST` | `/session/confirm/code` | no | send a code to confirm a change |
 | `POST` | `/session/invite/check` | yes | whose invitation, not spent |
@@ -55,7 +57,8 @@ routes.select(&:on?).map { "#{it.verb} #{it.path}" }
 ```
 
 Every route is in it, whatever the settings, but the `/keys` ones where
-`own_keys` is false: those paths are then the application's. `on?` says
+`own_keys` is false, and `GET /sessions` and `DELETE /sessions/:id` where
+`own_sessions` is: those paths are then the application's. `on?` says
 whether the settings turn on what the route is for (a passkey's, where
 `passkey` is given). One that is off refuses, and is sesam's all the
 same: an application's own route on that verb and path is never reached.
@@ -88,7 +91,8 @@ same: an application's own route on that verb and path is never reached.
   `user_required` there
 - `DELETE /session` (open): signs out this browser only: a copy of
   its cookie stays valid until it lapses or the user's sessions are
-  ended (`DELETE /sessions`, or `Users#end_sessions!`)
+  ended (`DELETE /sessions`, or `Users#end_sessions!`); with
+  `own_sessions` true, the copy ends too
 - `DELETE /sessions`: signs the user out everywhere, this browser
   included: every session of theirs ends (`Users#end_sessions!`) and
   this browser's cookie is dropped; 200 `{ name }` ([Signing out
@@ -131,6 +135,8 @@ same: an application's own route on that verb and path is never reached.
   its step is spent, at a sign-in and a confirmation alike
 - `GET /keys`, `POST /keys`, `DELETE /keys/:id`: one's own API keys,
   where `own_keys` is true ([Managing API keys](#managing-api-keys))
+- `GET /sessions`, `DELETE /sessions/:id`: one's own sessions, where
+  `own_sessions` is true ([Managing sessions](#managing-sessions))
 - `POST /session/invite/check` (open): whose invitation a token is,
   without spending it, and `second`, what its spend asks besides
   (`["passkey", "totp"]`, `["passkey"]`, `["totp"]`, or `[]`)
@@ -219,6 +225,32 @@ sesam's: the paths are the application's own.
 - A key asks no second proof when it is used. Where `second` guards the
   accounts, `confirm_by` may ask one of its kinds for `:key_added`
   ([The hooks one by one](hooks.md#the-hooks-one-by-one)).
+
+### Managing sessions
+
+`GET /sessions` and `DELETE /sessions/:id`, where `own_sessions` is true
+([Sessions kept in the store](sessions.md#sessions-kept-in-the-store)).
+Where it is not, they are no routes of sesam's: the paths are the
+application's own. `DELETE /sessions` is sesam's either way.
+
+- `GET /sessions` answers `[{ id, current, how, by, agent, created_at,
+  seen_at, expires_at }]`, the oldest first: `current` the one asking,
+  `how` and `by` as `GET /session` says them, `agent` the browser's
+  `User-Agent` when it signed in (its own word, 255 characters at most:
+  escape it on a page), `seen_at` true to a quarter of an hour. The `id`
+  opens nothing: the cookie is signed.
+- `DELETE /sessions/:id` ends that one and answers `{ ended }`, the id;
+  the caller's own too, its cookie then dropped. One that is not there, or
+  is another user's, is 404 `session_unknown` before the confirmation,
+  which then spends no proof.
+- It is confirmed by its body as `sesam.confirm!` says, kind
+  `:session_ended`, and as every change does, withdraws the user's recovery
+  links and closes what waits for a second call.
+- A session given on the user's behalf (`how` `link` or `as`) is in the list
+  too, by whom; asking, it reads the list and ends none (403
+  `proof_required`). A key does neither (403 `session_required`).
+- One ended does not end those its holder has by acting as another from it
+  (`how` `as`, an hour at most): `DELETE /sessions` does.
 
 ## An invitation's life
 

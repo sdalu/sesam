@@ -14,6 +14,7 @@ require "sesam/users/keys"
 require "sesam/users/listing"
 require "sesam/users/locking"
 require "sesam/users/removal"
+require "sesam/users/sessions"
 
 module Sesam
     # Who may use the application, kept in a store (Sesam.store!, the
@@ -102,14 +103,16 @@ module Sesam
         include Listing
         include Locking
         include Removal
+        include Sessions
 
         # What is a user's, gone with them (#remove).
         OWNED = (Store::TABLES - %i[users spent]).freeze
 
         # What is bound to its user's name, and no use under another: a
         # passkey answers with the handle of the name it was registered
-        # under, an app's secret is sealed under the name (Totp#seal).
-        BOUND = %i[passkeys totps].freeze
+        # under, an app's secret is sealed under the name (Totp#seal), a
+        # session's cookie says it.
+        BOUND = %i[passkeys totps user_sessions].freeze
 
         # How a user is renamed by hand (#misnamed!), sesam having no
         # rename (docs/users.md, Renaming a user).
@@ -117,7 +120,7 @@ module Sesam
                    "the user column of #{(OWNED - BOUND).join(", ")} and " \
                    "of the application's own tables; their rows of " \
                    "#{BOUND.join(", ")} are deleted, bound to the old " \
-                   "name: they register and enrol again".freeze
+                   "name: they register, enrol and sign in again".freeze
         private_constant :BOUND, :RENAMING
 
         Row = Data.define(:name, :password, :created_at, :keys, :passkeys,

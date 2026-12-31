@@ -1,0 +1,74 @@
+# frozen_string_literal: true
+
+require "sessions_kept"
+
+# Where sessions are kept in the store (own_sessions), a cookie counts
+# while its row is there: what ends a session takes the row, a sign-in
+# makes one, and none is left behind.
+class SessionRowsTest < Minitest::Test
+    include SessionsKept
+
+    # A copy of a cookie its browser signed out with opens nothing.
+    def test_a_sign_out_ends_the_copies_of_its_cookie
+        assert_equal 200, call(:delete, "/session", {}, **@phone)
+        assert_equal([401, 200], [@phone, @here].map { secret(it) })
+    end
+
+    def test_a_browser_signing_in_again_leaves_no_session_behind
+        call(:post, "/session/password",
+             { name: "alice", password: PASSWORD }, **@phone)
+        assert_equal 401, secret(@phone)
+        assert_equal 2, list(@here).size
+    end
+
+    # What ends every session leaves no row of them.
+    def test_what_ends_them_all_leaves_none
+        users.end_sessions!("alice")
+        assert_equal 0, @store.count(:user_sessions)
+        signed("x")
+        users.lock!("alice")
+        assert_equal 0, @store.count(:user_sessions)
+        assert_equal 401, secret(@here)
+    end
+
+    def test_a_password_changed_leaves_the_one_that_changed_it
+        assert_equal 200, call(:put, "/session/password",
+                               { **CURRENT, password: PASSWORD }, **@here)
+        assert_equal 1, list(held).size
+        assert_equal 401, secret(@phone)
+    end
+
+    def test_last_seen_is_said_once_a_while
+        seen = -> { list(@here).first["seen_at"] }
+        first = seen.call
+        travel(600) do
+            seen.call
+            assert_equal first, seen.call
+        end
+        travel(1000) do
+            seen.call
+            assert_operator seen.call, :>, first
+        end
+    end
+
+    def test_those_lapsed_are_not_listed_and_go_at_a_sign_in
+        @store.update(:user_sessions, { expires_at: 1 }, agent: PHONE)
+        assert_equal 1, list(@here).size
+        signed("New")
+        assert_equal 0, @store.count(:user_sessions, agent: PHONE)
+    end
+
+    # A session given in a transaction that keeps nothing leaves none.
+    def test_a_sign_in_rolled_back_leaves_no_row
+        store = @store
+        app.post("/rolled") do
+            store.transaction do
+                sesam.sign_in("alice", how: "as", by: "x")
+                store.rollback!
+            end
+            "done"
+        end
+        call(:post, "/rolled", {}, **@here)
+        assert_equal 2, @store.count(:user_sessions)
+    end
+end

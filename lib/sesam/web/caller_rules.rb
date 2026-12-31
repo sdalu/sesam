@@ -63,12 +63,22 @@ module Sesam
             # session given under their sessions generation, and their
             # given one for a session given on their behalf. Never a key,
             # which may be gone, nor a session acting as them ("as"),
-            # which its giver's own ending ends: the gate alone tells.
+            # which its giver's own ending ends: the gate alone tells, by
+            # the request's own cookie, so not of a session this request
+            # gave (@given). One with a row holds while it is there.
             def holds?(gens)
-                return false if gens.nil? || key? || @caller.how == "as"
+                return false if gens.nil? || !told? || !row_there?
                 held = @caller.gens
                 gens.sessions == held.sessions &&
                     (!@caller.marked? || gens.given == held.given)
+            end
+
+            # Whether the generations tell of the caller's credential.
+            def told? = !key? && (@caller.how != "as" || @given == true)
+
+            def row_there?
+                id = @caller.session or return true
+                with_users { !it.session_row(@caller.user, id).nil? }
             end
 
             # Whether the caller came by a key.

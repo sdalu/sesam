@@ -18,9 +18,15 @@ module Sesam
         # Who a credential names, as their row does now, whatever case
         # a session was given under, and how it was given: "key", or the
         # session's how (Session::Held), by whom, when (milliseconds;
-        # nil for a key), and the user's generations as read to check it
-        # (Users::Gens).
-        Found = Data.define(:name, :how, :by, :issued, :gens)
+        # nil for a key), the user's generations as read to check it
+        # (Users::Gens), and the id of its row (Users::Sessions), nil
+        # for a key or where sessions are not kept.
+        Found = Data.define(:name, :how, :by, :issued, :gens, :session)
+
+        # How long a session goes on being used before its row says so
+        # again, in seconds: a write for each request would make every
+        # reader a writer.
+        SEEN_EVERY = 900
 
         def initialize(settings)
             @settings = settings
@@ -63,11 +69,13 @@ module Sesam
             owner = key && users.key_identity(key)
             if owner
                 return Found.new(name: owner.name, how: "key", by: nil,
-                                 issued: nil, gens: owner.gens)
+                                 issued: nil, gens: owner.gens,
+                                 session: nil)
             end
             identity = held && valid(users, held) or return nil
             Found.new(**held.to_h.slice(:how, :by, :issued),
-                      name: identity.name, gens: identity.gens)
+                      name: identity.name, gens: identity.gens,
+                      session: held.id)
         end
 
         # The user's identity (Identity), read plainly as a key's owner
@@ -81,13 +89,37 @@ module Sesam
             row = users.row_named(held.name) or return nil
             identity = Identity.admitted(row, how: held.how) or return nil
             identity if under?(held, identity.gens) &&
-                        in_hand?(users, held)
+                        in_hand?(users, held) &&
+                        kept?(users, identity.name, held.id)
         end
 
         # Whether the session was given under `gens`.
         def under?(held, gens)
             held.sessions == gens.sessions &&
                 (!held.marked? || held.given == gens.given)
+        end
+
+        # Whether the session of row `id` (nil for none) still has it,
+        # where the application keeps them (Settings#own_sessions?): one
+        # without is ended, or was given before they were kept. Where it
+        # keeps none, one with a row is no session: ended alone, it would
+        # come back with nothing to tell.
+        def kept?(users, name, id)
+            return id.nil? unless @settings.own_sessions?
+            row = id && users.session_row(name, id) or return false
+            seen(row)
+            true
+        end
+
+        # The session of `row` said seen now (Users#session_seen!), where
+        # it last was long ago: by the outbox, so that no request waits
+        # for the write, nor fails with it.
+        def seen(row)
+            now = Time.now
+            return if row[:seen_at] > Stamp.ms(now - SEEN_EVERY)
+            saying = -> { @settings.with_users { it.session_seen!(row, now:) } }
+            @settings.outbox.deliver(Outbox::Event.new(kind: :seen,
+                                                       work: saying))
         end
 
         # Whether a session acting as its user ("as") is still its

@@ -47,6 +47,7 @@ sesam itself answers it at 409.
 | `passkey_registered` | 422 | `this passkey is registered already` |
 | `totp_enrolled` | 409 | `an authenticator app is set up already` |
 | `totp_none` | 404 | `no authenticator app is set up` |
+| `session_unknown` | 404 | `no such session` |
 | `code_not_sent` | 422 | `the code could not be sent: try again later` |
 | `ceremony_closed` | 422 | `this ceremony is not open: used, lapsed or missing; start again` |
 | `invitation_closed` | 404 | `this invitation is not open: used, lapsed or replaced by a newer one` |
@@ -70,7 +71,7 @@ sesam itself answers it at 409.
 | `key_id_malformed` | none | `a key's id is a number: %{id}` |
 | `address_unknown` | none | `%{name} is not known at %{address}` |
 | `address_loopback` | none | `%{address} is every caller through a socket or a proxy here: not one person's` |
-| `address_interface` | none | `only a link-local address names an interface: %{address}` |
+| `address_interface` | none | `only a link-local address has one: %{address}` |
 | `address_link_local` | none | `a link-local address names its interface: write %{address}%%IFACE` |
 | `address_network` | none | `one address, not a network: %{address}` |
 | `address_malformed` | none | `not an IP address: "%{address}"` |

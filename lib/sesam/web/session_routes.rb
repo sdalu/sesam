@@ -62,7 +62,7 @@ module Sesam
             # The session dropped (HttpOnly: the page cannot). A LAN
             # browser stays admitted, the network being its credential.
             def sign_out
-                cookie_dropped
+                sesam_request.signed_out
                 answer({ signed_out: true })
             end
 
@@ -70,7 +70,7 @@ module Sesam
             # (Users#end_sessions!), confirmed as a change is: a stolen
             # cookie alone must not sign the real user out everywhere. A
             # key ends none (Request#session_user!). This browser's
-            # cookie is dropped (#cookie_dropped).
+            # cookie is dropped (Request#signed_out).
             def sessions_end
                 sesam_request.session_user!
                 name = confirm.changed!(sesam_request.body,
@@ -78,7 +78,7 @@ module Sesam
                     sesam.users_in(store, guarded: true).end_sessions!(user)
                     user
                 end
-                cookie_dropped
+                sesam_request.signed_out
                 answer({ name: })
             end
 
@@ -141,14 +141,6 @@ module Sesam
             end
 
             private
-
-            # This browser's session cookie forgotten, where sessions are
-            # given.
-            def cookie_dropped
-                session = sesam.session
-                return unless session
-                cookie(session.cookie, session.forget(sesam.cookie_path))
-            end
 
             # 422 for a password Password.refusal refuses.
             def password_acceptable!(password)

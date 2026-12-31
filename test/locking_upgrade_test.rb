@@ -17,7 +17,7 @@ class LockingUpgradeTest < Minitest::Test
         assert_equal [false, nil], [users.locked?("alice"),
                                     users.list.first.locked]
         assert users.lock!("alice")
-        assert_equal 11, JSON.parse(File.read(@path))["sesam"]
+        assert_equal 12, JSON.parse(File.read(@path))["sesam"]
     end
 
     def test_a_database_of_the_version_before

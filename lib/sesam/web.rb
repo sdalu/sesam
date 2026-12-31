@@ -41,6 +41,7 @@ require "sesam/web/pending"
 require "sesam/web/second_routes"
 require "sesam/web/totp_routes"
 require "sesam/web/key_routes"
+require "sesam/web/session_list_routes"
 require "sesam/web/code_routes"
 require "sesam/web/invite_second"
 require "sesam/web/invited_passkey"
@@ -67,8 +68,8 @@ module Sesam
     module Web
         # The route sets, each a Part answering its ROUTES.
         SETS = [SessionRoutes, PasskeyRoutes, SecondRoutes, TotpRoutes,
-                KeyRoutes, CodeRoutes, InviteRoutes, RecoveryRoutes,
-                LinkRoutes].freeze
+                KeyRoutes, SessionListRoutes, CodeRoutes, InviteRoutes,
+                RecoveryRoutes, LinkRoutes].freeze
 
         # The route sets' routes, matched by every front (RouteTable).
         TABLE = RouteTable.new(SETS)

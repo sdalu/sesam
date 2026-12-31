@@ -3,9 +3,10 @@
 require "securerandom"
 
 module Sesam
-    # A store holds sesam's seven tables (users, user_keys,
-    # user_addresses, invites, passkeys, totps, spent) as rows, Hashes
-    # with Symbol keys; a column not set reads as nil. Two answer to it alike:
+    # A store holds sesam's eight tables (users, user_keys,
+    # user_addresses, invites, passkeys, totps, spent, user_sessions) as
+    # rows, Hashes with Symbol keys; a column not set reads as nil. Two
+    # answer to it alike:
     # SequelStore (the application's database) and JsonStore (a file).
     #
     # `equal` is column => value, matched by equality, a nil matching a
@@ -64,7 +65,7 @@ module Sesam
     #   (Store::Waiting); in a transaction the application opened on its
     #   own Sequel, as Sequel runs them
     #
-    # A table not among the seven is an Error. A store does not cascade:
+    # A table not among the eight is an Error. A store does not cascade:
     # Users and Passkeys check a user there in the transaction that
     # writes, and Users#remove takes what was a user's itself.
     module Store
@@ -83,7 +84,8 @@ module Sesam
             invites: [%i[digest], %i[user]],
             passkeys: [%i[id]],
             totps: [%i[user]],
-            spent: [%i[digest]]
+            spent: [%i[digest]],
+            user_sessions: [%i[id]]
         }.transform_values { |keys| keys.map(&:freeze).freeze }.freeze
 
         # sesam's tables, the only ones a store reads or writes.

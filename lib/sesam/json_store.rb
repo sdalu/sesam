@@ -11,7 +11,7 @@ require "sesam/json_store/lock"
 require "sesam/json_store/transactions"
 
 module Sesam
-    # sesam's seven tables as one JSON document at a path (a store:
+    # sesam's eight tables as one JSON document at a path (a store:
     # lib/sesam/store.rb). Every call runs in a
     # transaction that reads the document fresh from disk, under an
     # exclusive flock on the sidecar PATH.lock (the data file is replaced

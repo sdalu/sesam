@@ -11,6 +11,7 @@ require "sesam/proofs"
 require "sesam/signed"
 require "sesam/spent"
 require "sesam/tokens"
+require "sesam/session/held"
 
 module Sesam
     # A browser's proof of who it is, once signed in: a cookie carrying
@@ -167,21 +168,6 @@ module Sesam
         # then again with the cookie's path (#keys_for).
         COOKIE_KEY = "sesam cookie session"
 
-        # A session as the cookie holds it: whose, when it was given, in
-        # milliseconds (what fresh_for reads), how (Session.how?), by whom, for
-        # a marked one (the application's name for who gave it), the
-        # user's sessions and given generations it was given under
-        # (Users#gens), and for one acting as them ("as") given by a
-        # user, that one's sessions generation (`giver`), nil else: it
-        # ends with theirs (Credential).
-        Held = Data.define(:name, :issued, :how, :by, :sessions, :given,
-                           :giver) do
-            def marked? = MARKED.include?(how)
-
-            # The proofs given, first then second: [] for a marked one.
-            def proofs = Session.proofs_of(how)
-        end
-
         # The proofs a session's `how` says were given ("password+totp":
         # both), none for a marked one or for none said.
         def self.proofs_of(how)
@@ -238,10 +224,12 @@ module Sesam
         # one without `by`, or no generations), and `giver:`, where a
         # user acts as another (`how: "as"`), that user's generations
         # (Users#gens): without them it admits no one. A marked one lasts
-        # marked_for.
+        # marked_for. id: its row's (Users#session_kept), where the
+        # application keeps them.
         def cookie_for(name, cookie_path, gens:, now: Time.now, **marked)
             how = marked[:how]
-            held = [name, Stamp.ms(now), *generations(gens), *mark(**marked)]
+            issued = [Stamp.ms(now), marked.delete(:id)].compact.join(".")
+            held = [name, issued, *generations(gens), *mark(**marked)]
             seconds = MARKED.include?(how) ? @marked_for : @lifetime
             value = stamp(held.join(":"), now + seconds, cookie_path)
             attributes(value, cookie_path, seconds)
@@ -260,7 +248,8 @@ module Sesam
         # browser holding one of another path beside it. Its fields are
         # NAME:ISSUED_MS:SESSIONS:GIVEN:HOW:BY, by the last, which may
         # hold colons (lan:192.0.2.7), empty for none; HOW is "as.GIVER"
-        # for one a user acts by. One issued more
+        # for one a user acts by, ISSUED_MS "MOMENT.ID" for one with a
+        # row of its own. One issued more
         # than Spent::SKEW ahead of `now` is none: a clock set back
         # would keep it fresh for as long. So is one whose expiry lies
         # past its issue plus the lifetime now (marked_for, for a
@@ -306,7 +295,7 @@ module Sesam
         def held_in(offered, keys, now)
             value, expires = Signed.opened(offered, now, keys)
             fields = value&.split(":", 6)
-            held = held_of(fields) if fields&.size == 6
+            held = Held.read(fields) if fields&.size == 6
             held if held && timely?(held, expires, now)
         end
 
@@ -331,19 +320,6 @@ module Sesam
         def seconds!(given, key)
             return given if given.is_a?(Integer) && given.positive?
             raise ArgumentError, "#{key}: seconds, a whole number more than 0"
-        end
-
-        # The session the fields read say, nil for a how unknown, no
-        # generations or a moment that is no number.
-        def held_of(fields)
-            name, issued, sessions, given, said, by = fields
-            how, giver = said.split(".", 2)
-            return nil unless Session.how?(how) && !sessions.empty? &&
-                              !given.empty?
-            Held.new(name:, issued: Integer(issued), how:, giver:,
-                     by: by.empty? ? nil : by, sessions:, given:)
-        rescue ArgumentError
-            nil
         end
 
         # The sessions and given generations of `gens`, each a word.

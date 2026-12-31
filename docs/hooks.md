@@ -133,7 +133,7 @@ end
   - its `name`;
   - its `kind` (`:password_set`, `:passkey_added`, `:passkey_removed`,
     `:totp_added`, `:totp_removed`, `:key_added`, `:key_removed`,
-    `:sessions_ended`; for the application's own, the `kind:` `sesam.confirm!` or `sesam.spend!`
+    `:sessions_ended`, `:session_ended`; for the application's own, the `kind:` `sesam.confirm!` or `sesam.spend!`
     was given, nil for none);
   - the `proofs` that confirmed it (`kind`, `at`):
     - for a passkey or an app added, the confirmation given at the
@@ -166,8 +166,9 @@ end
       so that what a route tells never fails it on a worker.
   - It is told once the change is kept, off the request's thread, by
     the outbox (`settings.outbox`, a `Sesam::Outbox`):
-    - Recovery asks wait in a queue of their own, the notices and the
-      rest in another, each with two workers and at most 100 events,
+    - Recovery asks wait in a queue of their own, the sessions said seen
+      (`own_sessions`) in another, the notices and the rest in a third,
+      each with two workers and at most 100 events,
       those being run among them (two run, 98 wait), one more dropped
       and said by its kind
       (`sesam: outbox full, recover dropped`): a burst of recovery
@@ -233,7 +234,7 @@ end
   where `sesam.confirm!` is not told, among `usable`; `kind` the
   change's (`:password_set`, `:passkey_added`, `:passkey_removed`,
   `:totp_added`, `:totp_removed`, `:key_added`, `:key_removed`,
-  `:sessions_ended`; for the application's own, the `kind:` `sesam.confirm!` was given, `nil`
+  `:sessions_ended`, `:session_ended`; for the application's own, the `kind:` `sesam.confirm!` was given, `nil`
   for none). It is not called for a caller who can give nothing (the
   LAN, a marked session). A kind no list names, and no `fresh`, raises
   `Sesam::Error`, beside others or not; one the user cannot give is

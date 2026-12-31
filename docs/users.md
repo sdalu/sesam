@@ -122,7 +122,7 @@ along in Users itself, as a file has no foreign keys.
 
 ### The JSON store
 
-`Sesam::JsonStore.new(path)` keeps the seven tables as one JSON
+`Sesam::JsonStore.new(path)` keeps the eight tables as one JSON
 document in UTF-8, whatever the process's locale, made at the first
 write (mode 0600; a rewrite keeps the file's mode and group, and its
 owner when written by root). Its lock file `PATH.lock` is made at the
@@ -279,10 +279,11 @@ worker. A JsonStore needs none of it.
 
 #### The tables
 
-Its seven tables are `users` (`name`, `password`, `created_at`,
+Its eight tables are `users` (`name`, `password`, `created_at`,
 `name_key`, `sessions_gen`, `given_gen`, `ways_gen`, `locked_at`),
-`user_keys`, `invites`, `user_addresses`, `passkeys`, `totps` and
-`spent`, the first five made only where missing.
+`user_keys`, `invites`, `user_addresses`, `passkeys`, `totps`, `spent` and
+`user_sessions`, the first five made only where missing. The last stays
+empty unless `own_sessions` is true.
 
 `name_key` is the name in lower case, unique; the three generations
 are 16 random base64url characters each, filled for every user when
@@ -316,6 +317,9 @@ several rows become the newest open one, else the newest.
   holds a value, or is no integer, is refused, an `Error`: rename it
   first. An empty integer one is taken for sesam's, as a run stopped half
   way leaves it: rename it before.
+- The sessions users hold have a table, `user_sessions` (migration 17),
+  empty until `own_sessions` is true. One of the application's by that name
+  is refused, an `Error`: rename it first.
 
 A JsonStore's document is upgraded alike, each of these steps, at its
 first read.
@@ -333,7 +337,7 @@ def rename(store, from, to)
         %i[user_keys user_addresses invites].each do |table|
             store.update(table, { user: to }, user: from)
         end
-        %i[passkeys totps].each { store.delete(it, user: from) }
+        %i[passkeys totps user_sessions].each { store.delete(it, user: from) }
         yield if block_given?     # the application's own tables, moved
         store.delete(:users, name: from)
     end
@@ -345,7 +349,8 @@ rename(store, "alice", "alix")
 The new row goes in before the old one goes: where foreign keys are
 enforced, a row naming a user always finds one.
 
-The passkeys and the app are deleted, never moved: both are bound to
+The sessions are deleted, their cookies saying the old name. So are the
+passkeys and the app, never moved: both are bound to
 the name they were set up under. A passkey answers with the old name's
 handle, and its row, moved, would have its device refuse to register
 again; an app's secret is sealed under the old name, and its row,
@@ -379,6 +384,7 @@ A database refused so is at an older version
 case alone always below 9. `rename` runs on it, through a `SequelStore`
 as it is, less what that version lacks:
 
+- below version 17, `user_sessions`: the table is not there;
 - below version 9, `name_key: to.downcase`: the key and the three
   generations are filled when it is migrated;
 - below version 7, `totps`: there is no such table yet.

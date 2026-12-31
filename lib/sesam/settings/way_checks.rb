@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "sesam/settings/api_keys"
+require "sesam/settings/keys_and_sessions"
 require "sesam/settings/passwords"
 require "sesam/settings/sign_in_named"
 
@@ -14,7 +14,7 @@ module Sesam
         module WayChecks
             include SignInNamed
             include Passwords
-            include ApiKeys
+            include KeysAndSessions
 
             # Each role list, and the role its kinds play (Proof::ROLES).
             LISTS = { sign_in: :first, second: :second,
@@ -37,7 +37,7 @@ module Sesam
             # The role lists, each as given (#list_of), and what
             # confirms: whatever any of them names, in their order.
             def lists!(set)
-                keys!(set)
+                keys_and_sessions!(set)
                 @sign_in, @second, @confirm_only =
                     LISTS.keys.map { list_of(set, it) }
                 lists_held!

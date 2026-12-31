@@ -25,7 +25,11 @@ class StoreKeysTest < Minitest::Test
         totps: { user: [{ user: "alice", secret: "s" },
                         { user: "alice", secret: "t" }] },
         spent: { digest: [{ digest: "d", expires_at: 1 },
-                          { digest: "d", expires_at: 2 }] }
+                          { digest: "d", expires_at: 2 }] },
+        user_sessions: { id: %w[alice bob].map do |user|
+            { id: "s", user:, how: "password", sessions_gen: "s",
+              given_gen: "g", created_at: 1, seen_at: 1, expires_at: 2 }
+        end }
     }.freeze
 
     def test_the_rows_cover_every_key

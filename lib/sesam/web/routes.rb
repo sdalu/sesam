@@ -58,6 +58,7 @@ module Sesam
                 totp_read: TOTP, totp_secret: TOTP, totp_enrol: TOTP,
                 totp_remove: TOTP,
                 keys_read: ALWAYS, key_add: ALWAYS, key_remove: ALWAYS,
+                sessions_read: ALWAYS, session_end: ALWAYS,
                 invitation_read: INVITED, invitation_accept: PASSWORD_SET,
                 invited_options: PASSKEY_IN, invited_passkey: PASSKEY_IN,
                 invite_key_options: INVITE_KEY,

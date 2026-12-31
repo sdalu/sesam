@@ -35,7 +35,7 @@ module Sesam
             # changes and a one-shot link spent.
             KINDS = %i[password_set passkey_added passkey_removed totp_added
                        totp_removed key_added key_removed sessions_ended
-                       link_spent].freeze
+                       session_ended link_spent].freeze
 
             # The values a notice carries (#tell): none that a later
             # write could change after the commit.

@@ -46,6 +46,7 @@ on Roda (the shared layer, `sesam/web`, needs Rack alone), and
      │                                         │
      │ users · user_keys · user_addresses      │
      │ invites · passkeys · totps · spent      │
+     │ user_sessions                           │
      └─────────────────────────────────────────┘
 ```
 

@@ -89,10 +89,14 @@ module Sesam
 
             # Every session `name` holds, ended (a password set or reset, a
             # sign-out everywhere): a new sessions generation, which none
-            # was given under.
+            # was given under, and no row left of them (Sessions).
             def end_sessions!(name)
-                name = found!(name)
-                @store.update(:users, { sessions_gen: Store.random_id }, name:)
+                @store.transaction do
+                    name = held!(name)
+                    @store.delete(:user_sessions, user: name)
+                    @store.update(:users, { sessions_gen: Store.random_id },
+                                  name:)
+                end
             end
 
             # What was given on `name`'s behalf, ended: a session someone

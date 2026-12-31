@@ -473,7 +473,8 @@ Their paths match exactly, a trailing slash being another path
 whatever `strict_paths` says, and a HEAD is answered as its GET with
 no body. An application's own route on one of sesam's verbs and paths
 is never reached by that exact path; the `/keys` ones are sesam's only
-where `own_keys` is true. On Sinatra, which decodes a path
+where `own_keys` is true, `GET /sessions` and `DELETE /sessions/:id` only
+where `own_sessions` is. On Sinatra, which decodes a path
 before it matches its routes, a percent-encoded letter
 (`GET /%73ession`) is not sesam's: it reaches the application's route,
 admitted first as any other request of the application is.
@@ -865,7 +866,7 @@ closes a second step, a ceremony or an enrolment they have pending.
 
 One of sesam's own (`:password_set`, `:passkey_added`,
 `:passkey_removed`, `:totp_added`, `:totp_removed`, `:key_added`,
-`:key_removed`, `:sessions_ended`, `:link_spent`: the list is `Sesam::Web::Change::KINDS`) or one that is
+`:key_removed`, `:sessions_ended`, `:session_ended`, `:link_spent`: the list is `Sesam::Web::Change::KINDS`) or one that is
 no Symbol raises `ArgumentError`: the application's change never
 passes as one of sesam's. A kind sesam adds later is therefore a
 breaking change for an application that uses it as its own kind,

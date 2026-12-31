@@ -23,7 +23,8 @@ module Sesam
             # holding a name no user could be given now refused, left
             # as it was (Users.misnamed!, migration 15); 10 to 11, a user
             # says since when they are locked, none before (migration
-            # 16).
+            # 16); 11 to 12, a table of the sessions users hold, none yet
+            # (migration 17).
             STEPS = {
                 1 => lambda do |doc|
                     rows = doc[:passkeys]
@@ -74,7 +75,8 @@ module Sesam
                     rows = doc[:users]
                     return unless Disk.table?(rows)
                     rows.each { it[:locked_at] ||= nil }
-                end
+                end,
+                11 => ->(doc) { doc[:user_sessions] ||= [] }
             }.freeze
 
             # `doc` at Disk::FORMAT, each upgrade from its own on applied in
