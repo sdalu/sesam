@@ -47,8 +47,10 @@ with: what each check refuses is listed in
 [Refused settings](proxies.md#refused-settings). A `nil` default is
 no value given, which each setting reads in its own way: `throttle`
 and `recovery_daily` made when `nil` (a quarter of an hour's window,
-a day's), `fresh_for` with no default at all where a session is
-given, refused without one ([Freshness](proxies.md#freshness)).
+a day's; an application of several processes gives both, [Several
+processes](limits.md#several-processes)), `fresh_for` with no default at
+all where a session is given, refused without one
+([Freshness](proxies.md#freshness)).
 `proxies` is empty by default for an application of API keys alone:
 with a `session` or a `lan` it is said, `[]` for none
 ([Listing the proxies](proxies.md#listing-the-proxies)).

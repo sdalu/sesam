@@ -434,7 +434,9 @@ Bodies are JSON (`name`, `password`, `current`, `token`, `credential`,
 
 ### What is counted
 
-Counted over the Throttle's window, an IPv6 address by its /64:
+Counted over the Throttle's window, an IPv6 address by its /64, and by
+each process apart unless they share the counts ([Several
+processes](limits.md#several-processes)):
 
 - failed sign-ins by name and address (5) and by address (20), the name
   as typed: with `sign_in_named`, a user's login and their address are

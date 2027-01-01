@@ -55,7 +55,7 @@ on Roda (the shared layer, `sesam/web`, needs Rack alone), and
 - [The parts](docs/modules.md): what each class of sesam is for
 - [Passwords and sessions](docs/sessions.md): how a password is kept and a session is signed
 - [Proxies and who is calling](docs/proxies.md): the caller behind proxies, the LAN, keys and the callers sesam tells
-- [Counting failures](docs/limits.md): the failures counted and their limits
+- [Counting failures](docs/limits.md): the failures counted and their limits, in one process or several
 - [Users](docs/users.md): users, invitations, keys and generations
 - [The command](docs/command.md): users managed from the command line, in an application's own command
 - [Passkeys](docs/passkeys.md): WebAuthn registering and signing in
@@ -139,9 +139,10 @@ run app.freeze
   `FOR UPDATE` on MySQL), while the gate's reads (a key's owner, a
   session's generations) take no lock and open no transaction. The
   suite runs on SQLite and JsonStore alone, which serialize every
-  write. It passed whole on MariaDB 12.3.4, with the migrations from
-  every version and writers racing (2026-12-29, by hand); PostgreSQL
-  and Oracle's MySQL were never run: try a copy of the database first.
+  write. It passed whole on MariaDB 12.3.4 (2027-01-01, by hand), the
+  migrations run from nothing and from several versions, and writers
+  racing (2026-12-31); PostgreSQL and Oracle's MySQL were never run:
+  try a copy of the database first.
 
 - `sesam.same_origin!` takes the request's `Host` for the
   application's own, which only Sinatra's host authorization vouches

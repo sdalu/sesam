@@ -237,9 +237,9 @@ migrates and the others wait for it, then find nothing left to do.
   waited for as long as it takes. Each step is a transaction on
   PostgreSQL, the ones done kept when a later one fails; on MySQL,
   whose DDL no transaction undoes, a step stopped half way is
-  completed by the next run. MariaDB 12.3.4 took them from every
-  version, three processes at once among them (2026-12-29); on another
-  server try a migration on a copy first.
+  completed by the next run. MariaDB 12.3.4 took them from nothing and
+  from several versions, three processes at once among them
+  (2027-01-01); on another server try a migration on a copy first.
 - On another database it is an `Error`, unless its Sequel adapter has
   `with_advisory_lock`.
 
@@ -423,9 +423,9 @@ address) goes in a table of its own keyed by `user`, a foreign key to
 #### Moments
 
 Every moment (`created_at`, an invitation's `expires_at` and
-`used_at`, a passkey's `used_at`) is an integer, milliseconds since the epoch, read the same
-whatever Sequel timezone a process sets; sesam's objects give it back
-as a `Time`, and its answers as ISO 8601
+`used_at`, a passkey's `used_at`) is an integer, milliseconds since the
+epoch, read the same whatever Sequel timezone a process sets; sesam's
+objects give it back as a `Time`, and its answers as ISO 8601
 (`2026-11-17T13:50:46.640+01:00`).
 
 Migrating a database whose moments were times reads each as the

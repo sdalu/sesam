@@ -508,7 +508,8 @@ forks without it): waiting for the child's next call would leave an
 idle one holding the others. The child closes its copy and never
 unlocks it, which would unlock the parent's in mid transaction; the
 parent unlocks before it closes, so that a copy not closed yet holds
-nobody.
+nobody. A SharedThrottle's file is let go of at the fork the same way
+(Forks has both).
 
 ## Sequel: an optional require
 
@@ -1468,10 +1469,12 @@ it is made for one purpose, a sign-in or a confirmation, and serves
 once. A sign-in's carries the digest of the pending token it was
 asked with, and completes that pending sign-in alone: the code is
 the second proof of one first proof, not of any that names the same
-user. Its guesses are counted in memory, but the last of them spends
-its token in the store, as a use would: six digits allow a million
-codes, and a count a restart forgets, or a window shorter than the
-code's life lets lapse, would give a guesser five more each time.
+user. Its guesses are counted by the throttle, under the token's digest
+(a count may be kept in a file, where the token itself would be one to
+present), but the last of them spends its token in the store, as a use
+would: six digits allow a million codes, and a count a restart forgets,
+or a window shorter than the code's life lets lapse, would give a
+guesser five more each time.
 The throttle is therefore refused where a list names code and its
 window is shorter than a code lives. sesam sends nothing and keeps
 no address: the application hands the code over, and says when one

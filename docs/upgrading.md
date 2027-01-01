@@ -690,3 +690,21 @@ run Rack::Cascade.new([Pages, Api])
 - `Users::Row`, which `Users#list` answers, has one more member,
   `locked`.
 - A name holds 48 characters at most, where it held 32.
+
+## From 0.14.1
+
+- A database is migrated once more (migration 18, `passkeys.used_at`), a
+  JSON store upgrades itself at its first read (format 13), which 0.14.1
+  reads no more. Back it up first. A column of that name the application
+  added is refused, nothing changed: rename it, then migrate again.
+- `GET /passkeys` answers one more field, `used_at`, null until the
+  passkey is used again.
+- An application served by several processes (puma's `workers N`) may now
+  have them count failures together, where each limit was multiplied by
+  their number: `throttle:` and `recovery_daily:` are each given a
+  `Sesam::SharedThrottle`, and `limits:` divided among the processes goes
+  back to what it was ([Several
+  processes](limits.md#several-processes)).
+
+What changed in the releases between is in [their
+notes](https://github.com/sdalu/sesam/releases).

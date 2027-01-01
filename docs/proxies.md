@@ -575,7 +575,9 @@ These are refused:
   `Sesam::Passkey`;
 - a `session` not a `Sesam::Session`;
 - a `throttle` or `recovery_daily` not answering `attempt!`,
-  `release!`, `retry_in`, `clear!` and `clear_prefix!`;
+  `release!`, `retry_in`, `clear!` and `clear_prefix!`, or the two being
+  one counter, or one file's (a `SharedThrottle` refuses its file by
+  itself: [Several processes](limits.md#several-processes));
 - a `throttle` without a `window` of ten minutes at the least where a
   list names `code` (a mailed code's life, so its guesses are counted
   while it lives);
