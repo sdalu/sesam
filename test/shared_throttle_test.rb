@@ -51,14 +51,16 @@ class SharedThrottleTest < Minitest::Test
         assert shared.blocked?("", 1)
     end
 
-    # As a Throttle alone would, whichever of them is asked.
+    # As a Throttle alone would, whichever of them is asked. At moments
+    # past, whatever the clock: one ahead of it is of another start.
     def test_it_counts_as_a_throttle_does
         alone = Sesam::Throttle.new(window: 50)
         three = Array.new(3) { shared(window: 50) }
         draw = Random.new(7)
-        600.times do |now|
+        first = Sesam::Throttle.now - 600
+        600.times do |n|
             assert_same_answer(alone, three[draw.rand(3)],
-                               drawn(draw, now.to_f))
+                               drawn(draw, first + n))
         end
         assert_equal alone.size, three.last.size
     end
