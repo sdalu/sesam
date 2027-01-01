@@ -37,6 +37,7 @@ A front loads `sesam/web`, which loads `sesam`.
 | `Access` | who is calling: a user, the LAN, the application, or refused | [Proxies](proxies.md#who-is-calling) |
 | `Forwarded` | the address of each hop in a Forwarded header (RFC 7239) | [Proxies](proxies.md#the-caller-behind-proxies) |
 | `Throttle` | failures counted per key over a window, in memory | [Limits](limits.md) |
+| `SharedThrottle` | the same, shared by the processes of one machine | [Limits](limits.md#several-processes) |
 
 The Settings are frozen once made; what changes is held apart, in their
 Services.

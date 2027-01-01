@@ -279,6 +279,9 @@ before_refork { DB.disconnect } # with fork_worker
 step of the boot does as well for the first, or connecting in each
 worker. A JsonStore needs none of it.
 
+Failures are counted by each process apart unless they share a file
+([Several processes](limits.md#several-processes)).
+
 #### The tables
 
 Its eight tables are `users` (`name`, `password`, `created_at`,

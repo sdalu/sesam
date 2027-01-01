@@ -11,6 +11,7 @@ require "sesam/tokens"
 require "sesam/session"
 require "sesam/forwarded"
 require "sesam/throttle"
+require "sesam/shared_throttle"
 require "sesam/spent"
 
 # Who may use a small Rack application, and how they prove it

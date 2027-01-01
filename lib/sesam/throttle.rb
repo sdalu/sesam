@@ -6,7 +6,8 @@ module Sesam
     # limit the caller names, refused until the oldest failure falls
     # out of the window. Never a name alone: anyone knowing a name
     # could then keep its owner out from elsewhere. In memory, so for
-    # an application served by one process (puma's `workers 0`): a
+    # an application served by one process (puma's `workers 0`;
+    # SharedThrottle counts for several): a
     # restart forgetting the count costs a guesser one window. Only keys
     # with failures still in the window are kept, so that asking about
     # anything else costs nothing; when there are many, every stale
@@ -38,7 +39,7 @@ module Sesam
         end
 
         def blocked?(key, limit, now: Throttle.now)
-            @lock.synchronize { recent(key, now).size >= limit }
+            turn { recent(key, now).size >= limit }
         end
 
         # The seconds until `key` falls under `limit`, as a whole number
@@ -47,11 +48,11 @@ module Sesam
         # window); nil when it is not blocked. Refused tries are not
         # failures, so waiting that long is enough for one more try.
         def retry_in(key, limit, now: Throttle.now)
-            @lock.synchronize { wait(recent(key, now), limit, now) }
+            turn { wait(recent(key, now), limit, now) }
         end
 
         def failed!(key, now: Throttle.now)
-            @lock.synchronize { record(key, now) }
+            turn { change(:record, key, now) }
         end
 
         # A try counted before it is checked, in one step: the seconds
@@ -61,38 +62,34 @@ module Sesam
         # a check and a count apart would let them all pass the check
         # first. A try proved right takes its moment back (#release!).
         def attempt!(key, limit, now: Throttle.now)
-            @lock.synchronize do
+            turn do
                 waited = wait(recent(key, now), limit, now)
-                record(key, now) unless waited
+                change(:record, key, now) unless waited
                 waited
             end
         end
 
         # The one failure counted at `at` for `key` taken back: the try
         # #attempt! counted proved right.
-        def release!(key, at)
-            @lock.synchronize do
-                kept = @hits[key] or next
-                index = kept.index(at)
-                kept.delete_at(index) if index
-                @hits.delete(key) if kept.empty?
-            end
-        end
+        def release!(key, at) = turn { change(:take, key, at) }
 
-        def clear!(key) = @lock.synchronize { @hits.delete(key) }
+        def clear!(key) = turn { change(:drop, key) }
 
         # Every key starting with `prefix` forgotten: one name tried
         # from anywhere ("try:alice@").
-        def clear_prefix!(prefix)
-            @lock.synchronize do
-                @hits.delete_if { |key, _| key.start_with?(prefix) }
-            end
-        end
+        def clear_prefix!(prefix) = turn { change(:drop_prefix, prefix) }
 
         # How many keys are kept.
-        def size = @lock.synchronize { @hits.size }
+        def size = turn { @hits.size }
 
         private
+
+        # The block run alone, no other thread counting.
+        def turn(&) = @lock.synchronize(&)
+
+        # Every change of what is kept: one of #record, #take, #drop and
+        # #drop_prefix, its value nil where nothing changed.
+        def change(what, *given) = send(what, *given)
 
         def window!(given)
             return given if given.is_a?(Numeric) && given.real? &&
@@ -113,6 +110,25 @@ module Sesam
             @hits[key] = (recent(key, now) << now).sort!
         end
 
+        # The one failure of `key` at `at` no longer kept.
+        def take(key, at)
+            kept = @hits[key] or return
+            index = kept.index(at) or return
+            kept.delete_at(index)
+            @hits.delete(key) if kept.empty?
+            at
+        end
+
+        def drop(key) = @hits.delete(key)
+
+        # None walks @hits itself: a process forked meanwhile would be
+        # left with one being walked for good, which takes no new key.
+        def drop_prefix(prefix)
+            gone = @hits.keys.select { it.start_with?(prefix) }
+            gone.each { @hits.delete(it) }
+            gone unless gone.empty?
+        end
+
         # The key's failures in the window; the key forgotten when
         # none is left.
         def recent(key, now)
@@ -125,7 +141,8 @@ module Sesam
         # left, SWEEP at the fewest: a sweep costs the keys it walks, so
         # spread over as many failures, each costs a few at most.
         def sweep(now)
-            @hits.each_key.to_a.each { recent(it, now) }
+            kept = @hits.keys
+            kept.each { recent(it, now) }
             @sweep = [SWEEP, 2 * @hits.size].max
         end
     end

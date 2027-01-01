@@ -1331,8 +1331,23 @@ guesser a fresh count at every try. In memory: for an application in
 one process, a restart costs a guesser one window; N processes
 multiply every limit by N. The counters (the throttle, and the day's
 count of links mailed a name) are settings, so an application served
-by several can give one they share. Only keys with
-failures in the window are kept, so a flood of lookups costs nothing;
+by several gives them one they share (SharedThrottle).
+
+That one is a file, not a table of the store. A count is no part of the
+change it guards: a refusal rolls the change back and must leave the
+count, and on SQLite the change holds the lock a count written beside it
+would wait for. A table would also cost a write to the database for each
+sign-in page shown, on a JsonStore the whole document written anew. The
+file is a journal that each process follows, its counts in its own
+memory: a call reads what the others added, not the whole. Memory shared
+by a fork (Ruby's IO::Buffer, experimental in 3.4) was the other way: it
+reaches only the processes forked once it is made, so that an application
+loaded by each worker would count apart and say nothing of it. What the
+file does not do is count for several machines, whose clocks differ: an
+application served by several gives a counter of its own.
+
+Only keys with failures in the window are kept, so a flood of lookups
+costs nothing;
 the stale ones are swept when there are many, and the next sweep waits
 for twice the keys left, so that keys still counting cost each failure
 a few steps, not a walk of them all.

@@ -148,7 +148,7 @@ module Sesam
         def services!(set)
             throttle = counter_of(set, :throttle, 900)
             daily = counter_of(set, :recovery_daily, 86_400)
-            raise Error, DAILY_SHARED if daily.equal?(throttle)
+            raise Error, DAILY_SHARED if daily == throttle
             @services = Services.new(
                 throttle:, recovery_daily: daily,
                 outbox_timeout: seconds!(set, :outbox_timeout)

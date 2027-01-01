@@ -72,8 +72,12 @@ module Sesam
                 "invite-second:#{invite.id}:#{Stamp.ms(invite.created_at)}"
             end
 
-            # The guesses at the code the token `sent` names.
-            def guesses_key(sent) = "code:#{sent}"
+            # The guesses at the code the token `sent` names, by its
+            # digest: a count may be kept in a file (SharedThrottle), and
+            # a token read there would be one to present.
+            def guesses_key(sent)
+                "code:#{OpenSSL::Digest.hexdigest("SHA256", sent)}"
+            end
 
             # The client counted: behind a trusted proxy, the one it
             # forwarded (Access#reading); over IPv6, its /64
