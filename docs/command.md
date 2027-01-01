@@ -51,7 +51,7 @@ unless said, one that stands still in a test.
 | `key add NAME` | a new API key, shown once |
 | `key list NAME` | their API keys |
 | `key remove NAME ID` | one of them, gone |
-| `passkey list NAME` | their passkeys and security keys |
+| `passkey list NAME` | their passkeys and security keys, when last used |
 | `passkey remove NAME ID` | one of them, gone |
 | `app remove NAME` | their authenticator app, gone |
 | `address add NAME IP` | a LAN address they are known at |

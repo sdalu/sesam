@@ -35,6 +35,9 @@ class MigrationsResumedTest < Minitest::Test
         end,
         16 => lambda do |db|
             db.alter_table(:users) { add_column :locked_at, :Bignum }
+        end,
+        18 => lambda do |db|
+            db.alter_table(:passkeys) { add_column :used_at, :Bignum }
         end
     }.freeze
 

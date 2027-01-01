@@ -39,7 +39,8 @@ module Sesam
         command "key list", "NAME", does: "their API keys", reads: true
         command "key remove", "NAME ID", does: "one of them, gone"
         command "passkey list", "NAME",
-                does: "their passkeys and security keys", reads: true
+                does: "their passkeys and security keys, when last used",
+                reads: true
         command "passkey remove", "NAME ID", does: "one of them, gone"
         command "app remove", "NAME", does: "their authenticator app, gone"
         command "address add", "NAME IP",

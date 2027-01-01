@@ -197,8 +197,12 @@ same: an application's own route on that verb and path is never reached.
   security key (not stored by the authenticator, offered by its
   id: a second factor, not a way in alone; 404 `security_key_off`
   where `second` names no passkey, before the confirmation is
-  checked, since it would serve for nothing); `GET /passkeys`
-  lists `discoverable`.
+  checked, since it would serve for nothing).
+- `GET /passkeys` answers `[{ id, label, discoverable, created_at,
+  used_at }]`, the oldest first. `used_at` is when it was last
+  accepted, for a sign-in, a second step or a confirmation; null where
+  it was not since it was registered, or since sesam records it. It
+  says when, not where: a synced passkey is on several devices.
 
 ### Managing API keys
 

@@ -76,7 +76,7 @@ class CLICommandsTest < Minitest::Test
         passkeys.add("alice", id: "k", public_key: "pk", sign_count: 0,
                               label: "blue", discoverable: false)
         cli("passkey", "list", "alice")
-        assert_match(/^k +\S+ +security key +blue$/, out)
+        assert_match(/^k +\S+ +- +security key +blue$/, out)
     end
 
     # An id may begin with a dash.
@@ -84,7 +84,7 @@ class CLICommandsTest < Minitest::Test
         passkeys.add("alice", id: "-c1", public_key: "pk", sign_count: 0,
                               label: "phone")
         assert_equal 0, cli("passkey", "list", "alice")
-        assert_match(/^-c1 +\S+ +passkey +phone$/, out)
+        assert_match(/^-c1 +\S+ +- +passkey +phone$/, out)
         assert_equal 1, cli("passkey", "remove", "alice", "-c2")
         assert_equal "app user: alice has no passkey -c2\n", err
         assert_equal 0, cli("passkey", "remove", "alice", "-c1")

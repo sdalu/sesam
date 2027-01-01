@@ -322,6 +322,9 @@ several rows become the newest open one, else the newest.
 - The sessions users hold have a table, `user_sessions` (migration 17),
   empty until `own_sessions` is true. One of the application's by that name
   is refused, an `Error`: rename it first.
+- A passkey says when it was last used (`used_at`, migration 18), null
+  for each of those there until it is used again. A column of the
+  application's by that name on `passkeys` is refused as `locked_at` is.
 
 A JsonStore's document is upgraded alike, each of these steps, at its
 first read.
@@ -407,6 +410,8 @@ address) goes in a table of its own keyed by `user`, a foreign key to
   `unnamed` become null when migrated.
 - A passkey's `sign_count` is a 64-bit integer, WebAuthn's counter
   being unsigned 32-bit.
+- A passkey's `used_at` may be null: it was not used since it was
+  registered, or since the column was made.
 - `user_keys` and `passkeys` are indexed on `user` (one index of the
   application's there already is kept, and no second made);
   `invites` by its unique key on `user` alone (`invites_user_key`),
@@ -415,7 +420,7 @@ address) goes in a table of its own keyed by `user`, a foreign key to
 #### Moments
 
 Every moment (`created_at`, an invitation's `expires_at` and
-`used_at`) is an integer, milliseconds since the epoch, read the same
+`used_at`, a passkey's `used_at`) is an integer, milliseconds since the epoch, read the same
 whatever Sequel timezone a process sets; sesam's objects give it back
 as a `Time`, and its answers as ISO 8601
 (`2026-11-17T13:50:46.640+01:00`).

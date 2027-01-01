@@ -39,7 +39,8 @@ module Sesam
                 answer(passkey_keys { it.of(name) }.map do |key|
                     { id: key.id, label: key.label,
                       discoverable: key.discoverable,
-                      created_at: key.created_at.xmlschema(3) }
+                      created_at: key.created_at.xmlschema(3),
+                      used_at: key.used_at&.xmlschema(3) }
                 end)
             end
 

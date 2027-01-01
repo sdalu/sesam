@@ -554,6 +554,13 @@ could then move the new one's counter. The counter's compare-and-set
 the counter, so a record replaced by any other way is not moved
 either.
 
+The same write says when the passkey was last accepted (`used_at`), so
+that a lost or forgotten one can be told from the others. It says
+nothing of where: no session says which passkey opened it, since a
+passkey is not a device (a synced one is on several, and a phone signs
+in a computer beside it), and a page naming one "this device" by it
+would sometimes be wrong.
+
 A passkey signing in alone requires its authenticator to verify its
 user (a PIN, a finger), asked as "required" and checked on the
 answer: a device merely touched proves who holds it, which is a

@@ -6,7 +6,7 @@ module Sesam
         # password: API keys, passkeys, an authenticator app.
         module WaysIn
             # What is said of a passkey: never its public key.
-            PASSKEY = %i[id label discoverable created_at].freeze
+            PASSKEY = %i[id label discoverable created_at used_at].freeze
 
             private
 
@@ -80,10 +80,11 @@ module Sesam
                 return ["none"] if rows.empty?
                 cells = rows.map do |row|
                     [row[:id], view.day(row[:created_at]),
+                     view.day(row[:used_at]),
                      row[:discoverable] ? "passkey" : "security key",
                      row[:label]]
                 end
-                view.table(%w[id added kind label], cells)
+                view.table(%w[id added used kind label], cells)
             end
 
             def passkey_remove(call)

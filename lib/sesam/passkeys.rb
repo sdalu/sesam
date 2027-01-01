@@ -28,9 +28,10 @@ module Sesam
 
         # discoverable: whether the authenticator stores it, signing in
         # without a name (a passkey), or must be offered its id (a
-        # security key).
+        # security key). used_at: when an assertion of its was last
+        # accepted (#seen!), nil for none since it was registered.
         Registered = Data.define(:id, :user, :public_key, :sign_count,
-                                 :label, :created_at, :discoverable)
+                                 :label, :created_at, :discoverable, :used_at)
 
         # guarded: whether these write inside a Web::Change (Users#new).
         def initialize(store, guarded: false)
@@ -90,13 +91,15 @@ module Sesam
         end
 
         # After an assertion verified against `found` (its Registered as
-        # read): whether its counter is now `sign_count`, written where
+        # read): whether its counter is now `sign_count`, and it was used
+        # `now`, written where
         # the record still holds the public key and the counter it was
         # verified against. false where the counter moved meanwhile
         # (another assertion verified against the same counter won), or
         # the key is gone or another. Never creates one.
-        def seen!(found, sign_count)
-            @store.update(TABLE, { sign_count: sign_count.to_i },
+        def seen!(found, sign_count, now: Time.now)
+            @store.update(TABLE, { sign_count: sign_count.to_i,
+                                   used_at: Stamp.ms(now) },
                           user: found.user, id: found.id,
                           public_key: found.public_key,
                           sign_count: found.sign_count) == 1
@@ -145,11 +148,13 @@ module Sesam
             { id:, user: name, public_key: kept.fetch(:public_key),
               sign_count: kept.fetch(:sign_count).to_i,
               label: kept.fetch(:label)&.to_s, created_at: Stamp.ms(Time.now),
-              discoverable: kept.fetch(:discoverable, true) ? true : false }
+              discoverable: kept.fetch(:discoverable, true) ? true : false,
+              used_at: nil }
         end
 
         def entry(row)
-            kept = Stamp.times(row.slice(*Registered.members), :created_at)
+            kept = Stamp.times(row.slice(*Registered.members), :created_at,
+                               :used_at)
             Registered.new(**kept, discoverable: kept[:discoverable] != false)
         end
     end

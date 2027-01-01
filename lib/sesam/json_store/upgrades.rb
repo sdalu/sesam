@@ -24,7 +24,8 @@ module Sesam
             # as it was (Users.misnamed!, migration 15); 10 to 11, a user
             # says since when they are locked, none before (migration
             # 16); 11 to 12, a table of the sessions users hold, none yet
-            # (migration 17).
+            # (migration 17); 12 to 13, a passkey says when it was last
+            # used, none before (migration 18).
             STEPS = {
                 1 => lambda do |doc|
                     rows = doc[:passkeys]
@@ -76,7 +77,12 @@ module Sesam
                     return unless Disk.table?(rows)
                     rows.each { it[:locked_at] ||= nil }
                 end,
-                11 => ->(doc) { doc[:user_sessions] ||= [] }
+                11 => ->(doc) { doc[:user_sessions] ||= [] },
+                12 => lambda do |doc|
+                    rows = doc[:passkeys]
+                    return unless Disk.table?(rows)
+                    rows.each { it[:used_at] ||= nil }
+                end
             }.freeze
 
             # `doc` at Disk::FORMAT, each upgrade from its own on applied in
